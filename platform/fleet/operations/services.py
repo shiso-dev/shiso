@@ -13,6 +13,7 @@ from typing import Any
 from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, models, transaction
+from django.utils import timezone
 
 from base.accounts import permission_files
 from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
@@ -45,6 +46,7 @@ def _unknown_target() -> ValidationError:
 
 S = Operation.State
 TERMINAL = frozenset({S.SUCCEEDED, S.FAILED, S.CANCELED})
+RUNNING_STATES = frozenset({S.RUNNING, S.VERIFYING, S.CANCELING})  # its job may be running
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     S.REQUESTED: frozenset({S.PLANNING, S.FAILED, S.CANCELED}),
     S.PLANNING: frozenset({S.WAITING_FOR_APPROVAL, S.QUEUED, S.FAILED, S.CANCELED}),
@@ -347,9 +349,30 @@ def transition(operation: Operation, to_state: str, actor: User | None = None) -
     locked = Operation.objects.select_for_update().get(pk=operation.pk)
     if to_state not in ALLOWED_TRANSITIONS[locked.state]:
         raise ValidationError(f"An operation cannot go from {locked.state} to {to_state}.")
-    locked.state = to_state
-    locked.save(update_fields=["state", "updated_at"])
+    was, locked.state = locked.state, to_state
+    if to_state in (S.QUEUED, S.WAITING_FOR_APPROVAL):  # a new run: forget the old one
+        locked.started_at = locked.finished_at = None
+    elif to_state == S.RUNNING:
+        locked.started_at, locked.finished_at = timezone.now(), None
+    elif to_state in TERMINAL and was in RUNNING_STATES:  # later, nobody knows when it ended
+        locked.finished_at = timezone.now()
+    locked.save(update_fields=["state", "started_at", "finished_at", "updated_at"])
     return locked
+
+
+def job_waits(operation: Operation) -> None:
+    """Running, but another job has the turn on its server: its clock has not started. Call with
+    the operation locked, as `job_runs`."""
+    if operation.started_at is not None:
+        operation.started_at = None
+        operation.save(update_fields=["started_at"])
+
+
+def job_runs(operation: Operation) -> None:
+    """It has its turn: the clock starts, once."""
+    if operation.started_at is None:
+        operation.started_at = timezone.now()
+        operation.save(update_fields=["started_at"])
 
 
 def visible_operations(ctx: AuthorityContext) -> models.QuerySet[Operation]:

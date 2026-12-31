@@ -32,7 +32,9 @@ export default function Chatter({
 }) {
   const path = threadPath(model, record.id);
   const thread = useThread(path);
-  const [draft, setDraft] = useDraft<Draft>(path);
+  const [draft, setDraft] = useDraft<Draft>(path, ({ body, files }) =>
+    Boolean(body.trim() || files.length),
+  );
   const [focus, setFocus] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const writing = draft?.open ? draft.kind : null;

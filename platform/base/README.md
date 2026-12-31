@@ -9,6 +9,11 @@ The core of SHISO: who is who, who may do what, what was done, and how lists and
 - `audit`: the append-only audit trail and the server error log.
 - `runner`: the workers that run operations and scheduled work (Temporal).
 - `view_engine`: the declarations behind lists, forms and filters, and the generic model API.
+- `modules`: the Modules screen: what each module changes, and installing add-ons.
+- `configuration`: the settings, each with an optional own value for a client, project, environment or server.
+- `vault`: stored secrets, encrypted.
+- `mail_server`: the outgoing mail servers and the mail queue.
+- `backup_storage`: the places backups will be sent to (API only).
 
 In code, a model is named after its app: `accounts.User`, `tenancy.environment`.
 
@@ -26,4 +31,14 @@ Nothing. Every other module depends on this one.
 - Roles that need two-step sign-in: the setting `base.mfa_required_roles` (comma separated, default `administrator`; Settings screen).
 - Server errors are kept for the setting `base.error_retention_days` (Settings screen).
 - Outgoing email goes through one queue (`mail_server/queue.py`). A module registers a source that writes the email at each attempt, so the queue stores no subject or text. The job `mail_send_queue` (every minute) sends what is due, alerts first; `prune_mail_queue` removes finished rows after `base.mail_queue_retention_days` (30).
-- Retention (decision 0178), all Settings: people's audit events `base.audit_retention_days` (455, never below 365), routine events of the system actor `base.system_audit_retention_days` (30; its failures and `retention.*` rows keep the long period), and `base.token_retention_days` (30): `prune_expired_rows` deletes every token, link, email confirmation and trusted browser that long after it expired, was used or was revoked.
+- Retention periods, all on the Settings screen: people's audit events `base.audit_retention_days` (455, never below 365), routine events of the system actor `base.system_audit_retention_days` (30; its failures and `retention.*` rows keep the long period), and `base.token_retention_days` (30): `prune_expired_rows` deletes every token, link, email confirmation and trusted browser that long after it expired, was used or was revoked.
+
+## When the last administrator is locked out
+
+An administrator resets another person's sign-in on screen, with Reset sign-in. The last administrator cannot reset their own. On the SHISO server:
+
+```sh
+uv run python platform/manage.py reset_sign_in <username>
+```
+
+It removes the person's password, authenticator, trusted browsers and sessions, and prints a link that works once, to set a new password.

@@ -13,5 +13,6 @@ This module is one app, `discovery`.
 
 ## Settings
 
-- `SHISO_DISCOVERY_SCHEDULE`: how often servers are scanned.
+- `SHISO_DISCOVERY_SCHEDULE`: switches the automatic scans on or off (on by default).
+- How often each server is scanned: the setting `discovery.rescan_interval_minutes` (Re-scan adopted servers every (minutes), default 15).
 - Rescan records are kept for the setting `discovery.rescan_retention_days` (Settings screen).

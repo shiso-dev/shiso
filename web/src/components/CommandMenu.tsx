@@ -56,6 +56,7 @@ interface Props {
   selected: number;
   setSelected: (selected: number) => void;
   input: RefObject<HTMLInputElement | null>;
+  box: RefObject<HTMLDivElement | null>;
   popover: RefObject<HTMLDivElement | null>;
   menu: MutableRefObject<Menu>;
   setCount: (count: number) => void;
@@ -69,6 +70,7 @@ export default function CommandMenu({
   selected,
   setSelected,
   input,
+  box,
   popover,
   menu,
   setCount,
@@ -254,6 +256,8 @@ export default function CommandMenu({
       isOpen={open}
       onOpenChange={setOpen}
       isNonModal
+      // drawn inside the header's search box, so it stays at its field while the page moves
+      UNSTABLE_portalContainer={box.current ?? undefined}
       placement="bottom start"
       className={styles.searchPopover}
     >

@@ -1,3 +1,4 @@
+import { signIn } from "../api/client";
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
 import { shortCount } from "../lib/limits";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
@@ -394,6 +395,7 @@ function ShellFrame() {
           method="post"
           action="/accounts/logout/"
           onSubmit={() => {
+            signIn.signOutStarted();
             forgetApp();
             endPrefetching(queryClient);
           }}

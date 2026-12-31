@@ -1,3 +1,4 @@
+import { duration } from "../../lib/units";
 import type { Look, RecordData } from "../../lib/view-types";
 import { text } from "./Fields";
 import { Icon } from "./Icon";
@@ -15,6 +16,18 @@ const OPERATION_STEP: Record<string, number> = {
   "Needs attention": 2,
   Succeeded: 3,
 };
+
+/** The states of an operation in which its job may run, so its step moves. */
+const JOB_RUNS = ["running", "verifying", "canceling"];
+
+/** The words each step of an operation can show: it keeps the room of the widest, so no step moves
+ * sideways. */
+const OPERATION_WORDS = [
+  [],
+  ["Approval", "Cancelled", "Rejected"],
+  ["Running", "Queued", "Cancelling", "Cancelled", "Failed", "Needs attention"],
+  [],
+];
 
 export function ProgressTracker({
   value,
@@ -61,17 +74,27 @@ export function ProgressTracker({
     "Needs attention",
     "Rejected",
   ].includes(status);
+  // How long the job runs or ran, from the server's clock; null where nobody knows.
+  const seconds = own === undefined ? undefined : record?.run_seconds;
+  const known = typeof seconds === "number";
+  const runs = known && JOB_RUNS.includes(text(record?.state));
+  const span = known ? (seconds < 60 ? "under 1 min" : duration(seconds)) : "";
+  const all = stages?.length
+    ? stages
+    : ["Requested", "Approval", "Running", "Finished"];
+  const labels = all.filter(
+    (label) => label !== "Approval" || !record?.skips_approval,
+  );
   return (
     <ol
       className={styles.tracker}
       aria-label="Progress"
       data-compact={compact || undefined}
+      data-timed={seconds !== undefined || undefined}
       data-steps={step !== undefined || undefined}
     >
-      {(stages?.length
-        ? stages
-        : ["Requested", "Approval", "Running", "Finished"]
-      ).map((label, index) => {
+      {labels.map((label, shown) => {
+        const index = all.indexOf(label); // also where a step is left out
         const skipped = index !== current && record?.[`${label}_at`] === null;
         const done = (index < current || finished) && !skipped;
         const active = index === current && !done;
@@ -85,18 +108,35 @@ export function ProgressTracker({
               : interrupted
                 ? status === "Needs attention"
                   ? "warning"
-                  : "danger"
+                  : status === "Cancelled"
+                    ? "neutral"
+                    : "danger"
                 : index === 2
                   ? "info"
                   : "warning"
             : "neutral";
+        const word =
+          waits || (active && (interrupted || status === "Cancelling"))
+            ? status
+            : (looks?.[label]?.label ?? label);
+        // under the word "Running" only the new part
+        const time =
+          index === current && span
+            ? `${runs ? (word === "Running" ? "for" : "Running for") : "Took"} ${span}`
+            : "";
         return (
           <li
             key={label}
             data-state={state}
             data-tone={tone}
+            data-pulse={(index === current && runs) || undefined}
             // a model's last stage is done and still the current one, so a phone keeps its word
             aria-current={active || index === declared ? "step" : undefined}
+            // the style keeps the room of the widest of these, in bold
+            data-room={[
+              word,
+              ...((own !== undefined && OPERATION_WORDS[index]) || []),
+            ].join("\n")}
           >
             <span className={styles.trackerDot} aria-hidden="true">
               {step !== undefined && !done && index + 1}
@@ -118,18 +158,22 @@ export function ProgressTracker({
                               : index === 1
                                 ? "approval"
                                 : index === 2
-                                  ? "next"
+                                  ? "running"
                                   : "clock"
                   }
                 />
               )}
             </span>
-            <span className={styles.trackerLabel}>
-              {waits || (active && (interrupted || status === "Cancelling"))
-                ? status
-                : (looks?.[label]?.label ?? label)}
-            </span>
+            <span className={styles.trackerLabel}>{word}</span>
             <span className={styles.sr}>{state}</span>
+            {time && <span className={styles.trackerTime}>{time}</span>}
+            {compact && step === undefined && shown < labels.length - 1 && (
+              <span
+                className={styles.trackerLine}
+                data-line
+                aria-hidden="true"
+              />
+            )}
           </li>
         );
       })}

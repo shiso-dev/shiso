@@ -41,5 +41,13 @@ export function Popover(props: ComponentProps<typeof AriaPopover>) {
     () => (change ? change(false) : state?.close()),
     props.isOpen ?? given?.isOpen ?? state?.isOpen ?? false,
   );
-  return <AriaPopover {...props} />;
+  // react-aria closes a non-modal popover when the page scrolls, which throws away what is being
+  // typed in its field. Every other close it asks for passes.
+  const onOpenChange =
+    props.isNonModal && change
+      ? (open: boolean) => {
+          if (window.event?.type !== "scroll") change(open);
+        }
+      : props.onOpenChange;
+  return <AriaPopover {...props} onOpenChange={onOpenChange} />;
 }

@@ -77,11 +77,20 @@ def _begin(operation: Operation) -> None:
             client_name=environment.client.name,
             database=database,
             database_name=effect["database_name"],
-            odoo_version=effective_value(service, "version")[:20] if service else "",
-            release=str(service.attributes.get("addons_path") or "")[:500] if service else "",
+            **_runs(service),
             operation=operation,
             step_id=effect["step_id"],
         )
+
+
+def _runs(service: Resource | None) -> dict[str, str]:
+    """The Odoo that the backup is of, for its row."""
+    if service is None:
+        return {"odoo_version": "", "release": ""}
+    return {
+        "odoo_version": effective_value(service, "version")[:20],
+        "release": str(service.attributes.get("addons_path") or "")[:500],
+    }
 
 
 def _planned_service(
@@ -102,11 +111,17 @@ def start_given(task: AgentTask) -> None:
         return
     # The plan was checked a moment ago, so its database is this environment's, also when it was
     # away while the row was made.
-    planned = {e["step_id"]: e["database"] for e in steps.planned(task.operation)}
+    effect = next(e for e in steps.planned(task.operation) if e["step_id"] == task.step_id)
     again = row.started_at is not None  # an older agent refused it with the memory in it
-    row.database_id = planned[task.step_id]
+    row.database_id = effect["database"]
     row.started_at = timezone.now()
-    row.save(update_fields=["database", "started_at"])
+    # read again: the operation may have waited for hours since the row was made
+    environment_id = task.operation.targets[0]["id"]
+    database = actions.databases(environment_id).filter(pk=effect["database"]).first()
+    service = _planned_service(environment_id, database, effect) if database else None
+    for field, value in _runs(service).items() if service else ():
+        setattr(row, field, value)
+    row.save(update_fields=["database", "started_at", "odoo_version", "release"])
     if again:
         return
     _look_back(task, row)

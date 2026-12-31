@@ -17,5 +17,5 @@ In code, a model is named after its app: `agents.host`, `operations.operation`.
 ## Settings
 
 - `SHISO_AGENT_DIST_DIR`: where the built agent binaries are served from.
-- `SHISO_LEASE_SWEEP_SCHEDULE`: how often expired leases are swept.
+- `SHISO_LEASE_SWEEP_SCHEDULE`: switches the sweep of expired leases on or off (on by default). It runs every minute.
 - `SHISO_TASK_QUEUE`: the Temporal task queue.

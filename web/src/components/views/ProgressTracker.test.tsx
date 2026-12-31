@@ -99,7 +99,7 @@ it.each([
     const steps = screen.getAllByRole("listitem");
     expect(steps.map((step) => step.dataset.state)).toEqual(states);
     const ended = screen.getByText("Cancelled").closest("li")!;
-    expect(ended.dataset.tone).toBe("danger");
+    expect(ended.dataset.tone).toBe("neutral");
     expect(ended.previousElementSibling!.textContent).toContain(before);
   },
 );

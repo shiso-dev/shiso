@@ -13,6 +13,7 @@ import { reportError } from "../../lib/error-routing";
 import type { createIntent } from "../../lib/intent";
 import { useServices } from "../../lib/services";
 import { fileSize } from "../../lib/units";
+import { useListAtField } from "./list-place";
 import {
   EMPTY_POST,
   useKeptPlace,
@@ -103,6 +104,8 @@ export function Composer({
           `${person.name}\n${person.username}`.toLowerCase().includes(wanted),
         );
   const words = WORDS[draft.kind];
+  const [list, setList] = useState<HTMLElement | null>(null);
+  useListAtField(box, list);
   // The login name only tells two people of one name apart.
   const label = ({ name, username }: Person) =>
     (people.data ?? []).filter((other) => other.name === name).length > 1
@@ -231,18 +234,21 @@ export function Composer({
       <Popover
         isNonModal
         triggerRef={box}
+        ref={setList}
         isOpen={found.length > 0}
         onOpenChange={(open) => {
           if (!open) setTyped(null);
         }}
         placement="bottom start"
-        className={views.popover}
+        className={`${views.popover} ${styles.names}`}
       >
         <ul
           id={`${id}-people`}
           role="listbox"
           aria-label="People to mention"
           className={styles.people}
+          // the text box keeps the focus, also when the list's scrollbar is taken
+          onMouseDown={(event) => event.preventDefault()}
         >
           {found.map((person, index) => (
             <li
@@ -256,9 +262,8 @@ export function Composer({
                 if (index === active)
                   item?.scrollIntoView?.({ block: "nearest" });
               }}
-              onMouseEnter={() => setActive(index)}
-              // the text box keeps the focus
-              onMouseDown={(event) => event.preventDefault()}
+              // not on enter: a list that opens under a resting pointer marks nothing
+              onPointerMove={() => setActive(index)}
               onClick={() => pick(person)}
             >
               {label(person)}
