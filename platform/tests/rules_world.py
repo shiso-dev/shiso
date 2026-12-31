@@ -442,6 +442,9 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
             "source.EnvironmentBranch", environment=env, branch=branch, project=project,
             repository=repo,
         ))  # fmt: skip
+        put("deploy.Deployment", name, make(
+            "deploy.Deployment", environment=env, commit=commit, commit_number=commit.number,
+        ))  # fmt: skip
 
     # alerts
     rule = model("monitoring.AlertRule").objects.order_by("id").first()

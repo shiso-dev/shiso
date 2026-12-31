@@ -43,7 +43,7 @@ def browsers(page, live_server, ui_world):
 def test_preferences_lists_browsers_and_forgets_one(page, live_server, browsers):
     OUT.mkdir(exist_ok=True)
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.goto(f"{live_server.url}/preferences")
+    page.goto(f"{live_server.url}/preferences#tab=security")
     settled(page)
     expect(page.locator("td", has_text="Safari on iPhone")).to_be_visible()
     expect(page.get_by_text("This browser", exact=True).first).to_be_visible()

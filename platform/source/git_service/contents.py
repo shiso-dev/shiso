@@ -22,6 +22,7 @@ from source.git_service.git import ENVIRONMENT, Git, git_for
 from source.git_service.number import answer_bytes, measure
 from source.git_service.processes import end, start
 from source.git_service.rules import (
+    LARGEST_LIST,
     LARGEST_MESSAGE,
     LONGEST_PATH,
     MOST_SUBMODULES,
@@ -43,7 +44,6 @@ from source.git_service.tree import (
     in_module,
 )
 
-MOST_LISTED = 16 * 1024 * 1024  # of the list of a commit's files
 MOST_MODULES, MOST_LINES, MOST_PROBLEMS = 5000, 5000, 500
 # Real repositories have a link for each module at most, so these are far above them and keep the
 # worst case of one call below 100 MB beside the list of files.
@@ -221,7 +221,7 @@ class Commit:
 
     def _list(self) -> None:
         ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", self.call.commit)
-        listed = self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=MOST_LISTED)
+        listed = self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=LARGEST_LIST)
         self._measure(listed)  # first: what it needs for a moment is gone before the tree is made
         self.tree = Tree(listed, self.deadline)
 

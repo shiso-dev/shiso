@@ -37,6 +37,13 @@ class Action:
     client_title: str = ""
     # The capability a person needs over every target (None: only the target scope applies).
     capability: str | None = None
+    # In place of it where the targets are production; None: the same one.
+    production_capability: str | None = None
+    # The level "Can request" is enough, as for a step that only looks. Never for an action that
+    # waits for an approval, which would then be asked for by who may only request it.
+    request_is_enough: bool = False
+    # Its workflow holds a place of the main worker while it waits for a server: `hold_place`.
+    holds_place: bool = False
     # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
     # Decided per operation from its targets by `needs_approval`, never by the caller.
     non_production_exempt: bool = False
@@ -47,6 +54,9 @@ class Action:
     # Which steps an operation has where its plan does not list them (None: the plan's agent
     # steps). An agent only gets a task made from one of these (`fleet.agents.steps.ensure_task`).
     steps: Callable[[Any], list[dict[str, Any]]] | None = None  # (Operation)
+    # What must hold besides the plan's steps before SHISO says an operation succeeded, where its
+    # work goes beyond them (None: nothing).
+    complete: Callable[[Any], bool] | None = None  # (Operation)
     # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
     # operation cannot be cancelled while it runs.
     cancel_task: str = ""
@@ -91,6 +101,13 @@ class Action:
     # The tab Plan: (effects, the person who reads) -> rows of "what", "file", "before", "after".
     # None: the general shape (`fleet.operations.plan_rows`).
     rows: Callable[[list[dict[str, Any]], User], list[dict[str, Any]]] | None = None
+
+    def __post_init__(self) -> None:
+        if self.request_is_enough and self.requires_approval:
+            raise ImproperlyConfigured(
+                f"The operation {self.title!r} needs an approval, so the level to request is not "
+                "enough to run it."
+            )
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
     def heading(
@@ -310,6 +327,8 @@ STEP_TITLES = {
     "core.backup.start": "Start backup",
     "core.fetch.start": "Fetch code",
     "core.fetch.status": "Follow code fetch",
+    "core.place.start": "Put code in place",
+    "core.place.status": "Follow code placement",
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",

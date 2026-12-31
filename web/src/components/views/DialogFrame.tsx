@@ -22,9 +22,13 @@ export function DialogShell({
   wide = false,
   description,
   restoreFocus,
+  layered = true,
   children,
 }: {
   close: () => void;
+  /** False for a question asked while a navigation waits: the history entry of a layer would be
+   * pushed into the middle of it. */
+  layered?: boolean;
   dismissable?: boolean;
   /** Swipe down on the header closes it through `close`. Irreversible confirmations (revoke,
    * delete) turn it off: they must be answered, never swiped away (feature 10). */
@@ -42,7 +46,7 @@ export function DialogShell({
   restoreFocus?: ModalOverlayProps["restoreFocus"];
   children: ReactNode;
 }) {
-  useBackLayer(dismissable ? close : () => {});
+  useBackLayer(dismissable ? close : () => {}, layered);
   const note = useId();
   const swipe = useSwipeDismiss<HTMLDivElement>({
     axis: "y",

@@ -98,6 +98,7 @@ BOUNDED = {
     "accounts_user", "agents_agent", "agents_host",
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
     "configuration_settingvalue",
+    "deploy_deployment",  # the history of an environment, deleted with it
     "discovery_placename", "discovery_relation", "discovery_resource", "django_content_type",
     "mail_server_mailserver", "mfa_authenticator",
     "backup_storage_destination",  # a person adds and deletes each one

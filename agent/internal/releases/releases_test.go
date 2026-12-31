@@ -1,6 +1,7 @@
 package releases
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -61,7 +62,7 @@ func check(t *testing.T, env, name string) (Record, error) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	return Check(root, name, os.Getuid())
+	return Check(context.Background(), root, name, os.Getuid())
 }
 
 func TestAFinishedReleaseIsReadAndItsNumberIsCalculatedAgain(t *testing.T) {
@@ -137,7 +138,7 @@ func TestAReleaseThatIsNotAsItWasPlacedIsRefused(t *testing.T) {
 	env, name, _ := place(t)
 	root, _ := os.OpenRoot(env)
 	defer root.Close()
-	if _, err := Check(root, name, os.Getuid()+1); err == nil {
+	if _, err := Check(context.Background(), root, name, os.Getuid()+1); err == nil {
 		t.Error("a release of another user")
 	}
 }

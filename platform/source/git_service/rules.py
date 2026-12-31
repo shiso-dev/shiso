@@ -16,8 +16,8 @@ from typing import Any
 # 100,000 of them. A host that names more ends in an error, not in a full memory.
 LARGEST_MESSAGE = 8 * 1024 * 1024
 # The list of files of one repository, as Git names it and as its process hands it to the service:
-# `number.MOST_FILES` of them with long names. It never leaves the service.
-LARGEST_LIST = 16 * 1024 * 1024
+# `number.MOST_FILES` of them with paths as long as Odoo's. It never leaves the service.
+LARGEST_LIST = 24 * 1024 * 1024
 # The changed files of a comparison; more are not listed in part, the comparison is refused.
 MOST_CHANGED, MOST_CHANGED_BYTES = 20_000, 3 * 1024**2
 LONGEST_NAME = 4096  # bytes of a path in a commit: Linux takes no longer one

@@ -130,7 +130,7 @@ func newJob(args []string, getenv func(string) string, out io.Writer, uid int) (
 		!filepath.IsLocal(j.Filestore) || j.DB.Port < 1 || j.DB.Port > 65535 {
 		return nil, &copydb.Error{Code: "bad_arguments"}
 	}
-	if !invocationID.MatchString(j.InvocationID) { // without it nobody could cancel the run or tell its output apart
+	if !InvocationID.MatchString(j.InvocationID) { // without it nobody could cancel the run or tell its output apart
 		return nil, &copydb.Error{Code: "no_invocation_id"}
 	}
 	if getenv("SHISO_JOB_TEMPLATE") != Template { // the administrator runs `shiso-agent job allow` again
@@ -831,13 +831,14 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 	return l, nil
 }
 
-var invocationID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+// InvocationID has the form of systemd's, which names the cancel file of one run of a job.
+var InvocationID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // WatchCancel ends ctx with the error "cancelled" when the agent puts cancel-<invocation id> in dir.
 // The ID is this run's, so a request for an earlier run does nothing. The file is never read.
 func WatchCancel(ctx context.Context, dir, id string, every time.Duration) (context.Context, func()) {
 	return watch(ctx, every, func() error {
-		if _, err := os.Lstat(filepath.Join(dir, "cancel-"+id)); err == nil && invocationID.MatchString(id) {
+		if _, err := os.Lstat(filepath.Join(dir, "cancel-"+id)); err == nil && InvocationID.MatchString(id) {
 			return &copydb.Error{Code: "cancelled"}
 		}
 		return nil

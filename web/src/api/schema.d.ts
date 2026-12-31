@@ -706,6 +706,54 @@ export interface paths {
         patch: operations["models_configuration.setting_partial_update"];
         trace?: never;
     };
+    "/api/v1/models/deploy.deployment/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_deploy.deployment_list"];
+        put?: never;
+        post: operations["models_deploy.deployment_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/deploy.deployment/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_deploy.deployment_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["models_deploy.deployment_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/deploy.deployment/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_deploy.deployment_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/discovery.candidate/": {
         parameters: {
             query?: never;
@@ -2882,6 +2930,82 @@ export interface components {
          * @enum {string}
          */
         DeliveryStateEnum: "queued" | "sent" | "failed" | "gave_up" | "skipped";
+        Deployment: {
+            readonly id: number;
+            readonly environment: number;
+            readonly environment_name: string;
+            readonly project: number;
+            readonly client: number;
+            readonly commit: number | null;
+            readonly commit_number: string;
+            readonly commit_title: string;
+            readonly state: components["schemas"]["DeploymentStateEnum"];
+            readonly state_label: string;
+            readonly failure: string;
+            readonly plan_version: number;
+            /** Format: uuid */
+            readonly operation: string | null;
+            readonly requested_by_name: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+        };
+        DeploymentDetail: {
+            readonly id: number;
+            readonly environment: number;
+            readonly environment_name: string;
+            readonly project: number;
+            readonly client: number;
+            readonly commit: number | null;
+            readonly commit_number: string;
+            readonly commit_title: string;
+            readonly state: components["schemas"]["DeploymentStateEnum"];
+            readonly state_label: string;
+            readonly failure: string;
+            readonly plan_version: number;
+            /** Format: uuid */
+            readonly operation: string | null;
+            readonly requested_by_name: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+            readonly plan: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * @description * `checking` - Checking
+         *     * `ready` - Ready
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        DeploymentStateEnum: "checking" | "ready" | "failed";
         Destination: {
             readonly id: number;
             name: string;
@@ -3981,6 +4105,12 @@ export interface components {
          */
         NavigationKindEnum: "project" | "host";
         NavigationResponse: components["schemas"]["Navigation"] | components["schemas"]["LegacyNavigation"];
+        NewDeploymentRequest: {
+            /** Format: int64 */
+            environment: number;
+            /** Format: int64 */
+            commit: number;
+        };
         Notification: {
             readonly id: number;
             readonly record: string;
@@ -4413,6 +4543,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Delivery"][];
         };
+        PaginatedDeploymentList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Deployment"][];
+        };
         PaginatedDestinationList: {
             count: number;
             /**
@@ -4810,6 +4954,7 @@ export interface components {
             client?: number;
             name?: string;
             backup__upload_limit?: string | null;
+            deploy__modules?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };
@@ -5129,6 +5274,7 @@ export interface components {
             readonly open_incidents: number | null;
             readonly environment_problems: number | null;
             backup__upload_limit?: string | null;
+            deploy__modules?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {
@@ -5149,6 +5295,7 @@ export interface components {
             client: number;
             name: string;
             backup__upload_limit?: string | null;
+            deploy__modules?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };
@@ -5262,7 +5409,10 @@ export interface components {
             readonly left_out: number;
             readonly verifying: boolean;
             readonly fetching: boolean;
-            /** @description Until the key was tried, for whoever can go on from here. */
+            /**
+             * @description Until the key was tried, for whoever can go on from here; after a limit of the
+             *     settings, what to do about it.
+             */
             readonly next_step: string | null;
             readonly actions: {
                 [key: string]: {
@@ -5313,9 +5463,9 @@ export interface components {
          *     * `sha256` - Uses SHA-256 numbers, which SHISO does not support
          *     * `busy` - Git was still busy with this repository; verify it again
          *     * `number` - More repositories than SHISO can keep apart (45,533)
-         *     * `size` - Larger than the limit in the settings
+         *     * `size` - Too large to fetch
          *     * `answer` - Has more branches than SHISO can read
-         *     * `branches` - More branches than the limit in the settings
+         *     * `branches` - Too many branches
          *     * `failed` - Git could not read it
          *     * `service` - SHISO's Git service does not answer
          * @enum {string}
@@ -5853,7 +6003,6 @@ export interface components {
             };
             readonly default: string;
             readonly default_text: string;
-            /** @description What the input of `value` differs in by the setting's type; the value stays text. */
             readonly value_input: {
                 [key: string]: unknown;
             };
@@ -7951,6 +8100,152 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Setting"];
                 };
+            };
+        };
+    };
+    "models_deploy.deployment_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                environment?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDeploymentList"];
+                };
+            };
+        };
+    };
+    "models_deploy.deployment_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDeploymentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDetail"];
+                };
+            };
+        };
+    };
+    "models_deploy.deployment_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDetail"];
+                };
+            };
+        };
+    };
+    "models_deploy.deployment_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_deploy.deployment_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "check" | "tick";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -11707,12 +12002,33 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;
                             id: string;
                             name: string;
                             settings: string[];
+                            values: {
+                                [key: string]: string;
+                            };
                         }[];
                     } & {
                         [key: string]: string | null;
@@ -11756,12 +12072,33 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;
                             id: string;
                             name: string;
                             settings: string[];
+                            values: {
+                                [key: string]: string;
+                            };
                         }[];
                     } & {
                         [key: string]: string | null;

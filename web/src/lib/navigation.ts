@@ -143,6 +143,20 @@ export function arrivedByReturn(kind: NavigationKind | undefined) {
   );
 }
 
+/** The router leaves the page where it is when the address names a tab: a page that is opened
+ * stands at its top all the same. A return, a reload and a tab of the same page are left alone. */
+export function opensAtTop(
+  from: { pathname: string; searchStr: string } | undefined,
+  to: { pathname: string; searchStr: string; hash: string },
+) {
+  return (
+    from !== undefined &&
+    to.hash.startsWith("tab=") &&
+    ["PUSH", "REPLACE"].includes(lastAction) &&
+    (from.pathname !== to.pathname || from.searchStr !== to.searchStr)
+  );
+}
+
 /** The menu groups that are not apps (menu.py): they are drawn on the right of the header. */
 export const ATTENTION_GROUP = "attention";
 export const ACCOUNT_GROUP = "account";
@@ -209,15 +223,35 @@ export function forgetApp() {
   }
 }
 
-/** New state for the page that is shown: its address is written again and the page stays where the
- * person has scrolled it to. The router would go to the top; only its own `navigate` can say
- * otherwise, and this sets what that sets (`test_envlists_repair_e2e` fails if an upgrade moves it). */
+/** New state for the page that is shown: its address is written again. A page that has arrived
+ * stays where the person has scrolled it to; one still arriving goes to its top, as the router
+ * does. The router would go to the top either way; only its own `navigate` can say otherwise, and
+ * this sets what that sets (`test_envlists_repair_e2e` fails if an upgrade moves it). Nothing is
+ * written once the history names another page: that would overwrite the other page's entry. */
 export function rewriteAddress(router: object, href: string, state: unknown) {
-  const { history, _scroll } = router as {
-    history: { replace: (path: string, state?: unknown) => void };
+  const {
+    history,
+    state: routerState,
+    _scroll,
+  } = router as {
+    history: {
+      location?: { href: string; state: { __TSR_index?: number } };
+      replace: (path: string, state?: unknown) => void;
+    };
+    state?: { resolvedLocation?: { href: string } };
     _scroll?: { n: boolean };
   };
-  if (_scroll) _scroll.n = false;
+  const at = history.location;
+  // While a Back waits for a save, the browser is already on the entry before and `at` is not.
+  const index = window.history.state?.__TSR_index;
+  if (
+    at &&
+    (at.href !== href ||
+      (index !== undefined && index !== at.state.__TSR_index))
+  )
+    return;
+  if (_scroll && routerState?.resolvedLocation?.href === href)
+    _scroll.n = false;
   history.replace(href, state);
 }
 
@@ -231,4 +265,13 @@ export function records(
     count: page.count - (page.folded ?? 0),
     results: page.results.filter((row) => !row.list_label),
   };
+}
+
+/** What an item's action puts into its address: the parameters of a list. Those of a client page
+ * come to it with its permission check. */
+export function searchOf(action: {
+  type: string;
+  parameters: Record<string, string>;
+}) {
+  return action.type === "client" ? {} : action.parameters;
 }

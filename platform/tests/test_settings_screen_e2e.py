@@ -2,7 +2,7 @@
 
 Wording the screen must show (the contract of these tests): the form fields are labelled
 "Suggested minimum" and "Suggested maximum"; a value outside the range shows an alert-free status
-text on the field containing "outside the suggested range"; a security setting adds
+text on the field starting "Suggested: "; a security setting adds
 "security" to that text.
 """
 
@@ -77,7 +77,7 @@ def test_a_value_outside_the_range_is_saved_with_a_warning_on_the_field(page, li
     authenticate(page, live_server, admin)
     open_setting(page, live_server, "base.list_page_size")
     save_value(page, "5")
-    expect(page.get_by_text("outside the suggested range")).to_be_visible()
+    expect(page.get_by_text("You can still save it")).to_be_visible()
     assert Setting.objects.get(key="base.list_page_size").value == "5"
     assert AuditEvent.objects.get(action="setting.changed").detail["out_of_range"] is True
 
@@ -85,12 +85,12 @@ def test_a_value_outside_the_range_is_saved_with_a_warning_on_the_field(page, li
 def test_a_security_setting_outside_the_range_warns_more_strongly(page, live_server):  # noqa: F811
     ensure_roles()
     authenticate(page, live_server, make_admin("config-admin"))
-    open_setting(page, live_server, "base.session_idle_minutes")
+    open_setting(page, live_server, "base.mfa_trust_days")
     save_value(page, "600")
-    warning = page.get_by_text("outside the suggested range")
+    warning = page.get_by_text("check it before you keep it")
     expect(warning).to_be_visible()
     expect(warning).to_contain_text("security")
-    assert Setting.objects.get(key="base.session_idle_minutes").value == "600"
+    assert Setting.objects.get(key="base.mfa_trust_days").value == "600"
 
 
 def test_an_impossible_value_is_refused_on_the_field(page, live_server):  # noqa: F811

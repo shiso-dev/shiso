@@ -913,16 +913,14 @@ def merged_menus(rec: Registry) -> dict[tuple[str, str], Menu]:
 
 def check_menu_references(rec: Registry, menus: dict[tuple[str, str], Menu]) -> None:
     """Every parent and action must exist, active or not. A submenu without an action is a
-    heading: it sits directly under a top-level menu and has submenus of its own."""
-    parents = {menu_ref(m, "parent") for m in menus.values()}
+    heading: it sits directly under a top-level menu, and is not drawn while no module puts an
+    entry under it."""
     for menu in menus.values():
         parent = menu_ref(menu, "parent")
         if parent is not None and parent not in menus:
             raise fail(menu.el, f"menuitem {menu.id!r}: unknown parent {menu.attrs['parent']!r}")
         if "action" in menu.attrs:
             menu_action(rec, menu)
-        elif parent is not None and (menu.module, menu.id) not in parents:
-            raise fail(menu.el, f"menuitem {menu.id!r}: a submenu of a group needs an action")
         elif parent is not None and menu_ref(menus[parent], "parent") is not None:
             raise fail(
                 menu.el, f"menuitem {menu.id!r}: a heading belongs directly under a top-level menu"

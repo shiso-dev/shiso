@@ -24,13 +24,17 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/secrets"
+	"github.com/shiso-dev/shiso/agent/internal/releases"
 )
 
 const (
-	mostVersions = 20                // that lie ready; the oldest goes first
+	mostVersions = releases.Most     // that lie ready; the oldest goes first
 	longest      = 115 * time.Minute // whatever SHISO says: the unit ends after two hours
 	recordFile   = "fetched.json"
 )
+
+// RecordFile lies beside the files of a version that is whole: ready/<commit>/fetched.json.
+const RecordFile = recordFile
 
 // Allowed is what this server lets the environment have.
 type Allowed struct {

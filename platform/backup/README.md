@@ -32,6 +32,6 @@ The job itself is in `agent/internal/jobs/backup`; its tasks are section E.8 of 
 
 | Setting | Default | Own value for |
 |---|---|---|
-| `backup.enterprise_notice_days` Days before Odoo Enterprise ends | 30 | a client |
+| `backup.enterprise_notice_days` Warn before Odoo Enterprise ends (days) | 30 | a client |
 
 It is in the section `backups`, `GET` and `PATCH /api/v1/settings/backups`; the own value of a client is the field `backup__enterprise_notice_days` of `/api/v1/models/tenancy.client/<id>`. There is no page for it yet.

@@ -259,7 +259,7 @@ def test_e14_the_set_up_page_says_who_is_asked_and_that_a_computer_works():
     assert "SHISO asks everyone for two-step sign-in." in page
     assert "also run on a computer" in page
     assert client.session["mfa.totp.secret"] in page
-    assert 'href="/preferences"' not in page  # it would only lead back here
+    assert 'href="/preferences' not in page  # it would only lead back here
     assert "/accounts/logout/" in page
 
 
@@ -267,7 +267,7 @@ def test_the_set_up_page_of_a_volunteer_keeps_the_way_back():
     store("administrator")
     page = set_up_page(login(person("p", "developer")))
     assert "asks everyone" not in page
-    assert 'href="/preferences"' in page
+    assert 'href="/preferences#tab=security"' in page
 
 
 def test_after_the_set_up_the_person_is_in_with_no_role_too():
