@@ -15,7 +15,8 @@ from .u6c1_permissions_helpers import dev
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALL: set[str] = set(level_sets.LEVELS)
-CHECKS = {"for_user", "holds", "capable_grants", "has_capability", "effective_level", "_capable"}
+CHECKS = {"for_user", "holds", "capable_grants", "has_capability", "effective_level", "_capable",
+          "holds_capability"}  # fmt: skip
 
 
 def checked_in_code() -> set[str]:
@@ -45,6 +46,8 @@ def checked_in_code() -> set[str]:
                     found.add(arg.value)
                 elif isinstance(arg, ast.Attribute) and arg.attr.lower() in ALL:
                     found.add(arg.attr.lower())
+                elif isinstance(arg, ast.Name) and arg.id.isupper() and arg.id.lower() in ALL:
+                    found.add(arg.id.lower())  # a name of permission_keys
     for path in ROOT.rglob("ir.model.access.csv"):  # the access rows name a permission too
         with path.open(encoding="utf-8", newline="") as rows:
             found |= {row["permission"] for row in csv.DictReader(rows)} & ALL
