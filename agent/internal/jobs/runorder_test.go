@@ -4,11 +4,13 @@ package jobs
 // down. Every refusal is the order of TestAGoodOrderIsTakenAndGoesNoFurtherYet with one thing changed.
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/hex"
 	"errors"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -390,12 +392,13 @@ func TestTheSameOrderTwiceIsAnsweredFromTheRecord(t *testing.T) {
 			d.says(`[["sale_x","to upgrade","1.0"]]`)
 		}
 		o := d.order()
-		d.refusedAfter(o, word)
+		first := d.refusedAfter(o, word)
 		again := func(what string) {
 			t.Helper()
 			before, same := d.whole(), d.asItWas()
-			if said := d.runs(o); said != "refused:"+word {
-				t.Errorf("%s: %q, want refused:%s", what, said, word)
+			// The whole answer, the database too: it is what SHISO hears after a power cut.
+			if said, result := d.sends(runRequest(o)); said != "refused:"+word || !reflect.DeepEqual(result, first) {
+				t.Errorf("%s: %q %v, want refused:%s %v", what, said, result, word, first)
 			}
 			same()
 			if d.whole() != before || d.asks != 1 {
@@ -519,6 +522,7 @@ func TestAPowerCutAtEachPointLeavesOneAnswer(t *testing.T) {
 		t.Errorf("runStep was called %d times: it is called before and after each record that a run writes", steps)
 	}
 	seen := map[string]bool{}
+	setups := 0
 	for _, c := range cuts {
 		os.Remove(d.s.at(run41))
 		d.write(state41, c.state)
@@ -551,7 +555,9 @@ func TestAPowerCutAtEachPointLeavesOneAnswer(t *testing.T) {
 		if r, there := d.runRecord(); !there || r.Phase != deploy.RunDone {
 			t.Errorf("after a cut at %q: %+v", point, r)
 		}
-		d.mustAllow(changed())
+		// Each time something to change: a setup with nothing to do looks at nothing.
+		setups++
+		d.mustAllow([][]string{argsOf(), changed()}[setups%2])
 	}
 	for _, point := range []string{"", "accepted", "accepted, number used", "done, number used"} {
 		if !seen[point] {
@@ -651,3 +657,44 @@ func TestARunRecordOfTheAgentBeforeIsStillRead(t *testing.T) {
 		t.Errorf("%q", said)
 	}
 }
+
+// The request is taken without the lock, and another can deploy meanwhile: what counts is what is there under the
+// lock again.
+func TestARunReadsTheStateAgainUnderItsLock(t *testing.T) {
+	d := deployable(t)
+	records, err := os.OpenRoot(d.s.at("/var/lib/shiso-deploy/41"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer records.Close()
+	o := d.order()
+	higher := d.number() + 5
+	changedMeanwhile := false
+	d.ask(runRequest(o))
+	var out bytes.Buffer
+	d.s.runDeploy([]string{"--name", "acme-prod"}, writerFunc(func(line []byte) (int, error) {
+		if bytes.Contains(line, []byte(`"event":"started"`)) {
+			if lock, err := deploy.Lock(records, 0); err == nil {
+				state := deploy.NoState()
+				state.LastNumber = higher
+				d.write(state41, state.Text())
+				changedMeanwhile = true
+				lock.Close()
+			}
+		}
+		return out.Write(line)
+	}))
+	if !changedMeanwhile {
+		t.Skip("the lock is held when the answer begins: nothing can change in between")
+	}
+	if !strings.Contains(out.String(), `"value":"`+statement.ErrOldNumber.Code+`"`) {
+		t.Errorf("%s", out.String())
+	}
+	if _, there := d.runRecord(); there || d.lastNumber() != higher || d.asks != 0 {
+		t.Errorf("run.json %v, last number %d, asked %d", there, d.lastNumber(), d.asks)
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
