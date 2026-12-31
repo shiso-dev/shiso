@@ -102,7 +102,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
         if "status" in keys:
             two_step = dict(children[keys.index("status")])
             two_step.update(field="two_step", key="two_step", label="Two-step sign-in")
-            two_step.update(widget="text", start="")
+            two_step.update(widget="text", start="Not set up")
             children.insert(keys.index("status") + 1, two_step)
     # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
     for children in _lists(expected["accounts.Role"]):

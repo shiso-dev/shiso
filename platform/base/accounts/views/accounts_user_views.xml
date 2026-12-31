@@ -46,7 +46,7 @@
           <field name="username" string="Username"/>
           <field name="email" string="Email"/>
           <field name="status" readonly="1" string="Status" widget="status" start="Not invited"/>
-          <field name="two_step" readonly="1" string="Two-step sign-in"/>
+          <field name="two_step" readonly="1" string="Two-step sign-in" start="Not set up"/>
         </group>
         <group name="access" string="Access">
           <field name="grants" readonly="1" string="Access" widget="access" block="1"/>
