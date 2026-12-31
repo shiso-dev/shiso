@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('operations', '0011_a_job_can_be_asked_to_stop'),
+        ('operations', '0012_operation_turn_asked_at'),
     ]
 
     operations = [
