@@ -129,6 +129,13 @@ def post(channel: "Channel", payload: dict[str, Any]) -> SendResult:
         }
     except ValueError:
         return SendResult(ok=False, error="The signing secret is not a valid whsec_ secret.")
+    # read again after the secrets: ones stored for a new address must not go to the old one
+    if (
+        not type(channel)
+        .objects.filter(pk=channel.pk, url=channel.url, allow_private=channel.allow_private)
+        .exists()
+    ):
+        return SendResult(ok=False, error=contract.ADDRESS_CHANGED)
     return _connect_and_post(target, headers, body, timeout, spent=looked_up)
 
 

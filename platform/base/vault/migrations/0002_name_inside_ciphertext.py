@@ -13,7 +13,8 @@ def rewrite(rows, new_text):
         try:
             ciphertext = new_text(row)
         except InvalidToken:
-            print(f"\n  Secret {row.pk}: no key of SHISO_VAULT_KEYS opens it; left as it is")
+            which = f"Secret {row.pk} ({row.name})"
+            print(f"\n  {which}: no key of SHISO_VAULT_KEYS opens it; left as it is")
             continue
         if ciphertext is not None:
             rows.filter(pk=row.pk).update(ciphertext=ciphertext)  # `updated_at` stays

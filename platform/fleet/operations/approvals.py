@@ -325,6 +325,7 @@ def check_revise(actor: User, operation: Operation, in_scope: bool) -> str | Non
     return None if operation.state in REVISABLE else reasons.REVISE_STATE
 
 
+@audit.audit_denial("operation.revise_denied", "operations.operation")
 @transaction.atomic
 def revise_plan(actor: User, operation: Operation, arguments: Any = None) -> PlanRevision:
     """Re-validate and re-plan; store revision n+1, invalidate earlier approvals, and send a

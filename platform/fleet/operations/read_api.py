@@ -242,6 +242,7 @@ class ApprovalSerializer(serializers.ModelSerializer[Approval]):
         return approvals.approval_is_valid(obj)
 
 
+# a line that warns also says `what_look` (the engine's badge), which is no column either
 class PlanRowSerializer(serializers.Serializer[Any]):
     """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. A line that
     names a production environment also says `production`, which is no column."""
