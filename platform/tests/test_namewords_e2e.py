@@ -6,13 +6,11 @@ import pytest
 from playwright.sync_api import expect
 
 from base.tests.authority_helpers import world as world  # noqa: F401
-from base.tests.invitations_grants_helpers import make_admin
 from base.tests.outbox_helpers import committed
+from source.models import Repository
 
-from .test_envlists_e2e import open_beside_the_side_list
 from .test_envlists_repair_e2e import EDIT, SLOW, press, sign_in
 from .test_focusback_e2e import hold, reached
-from .test_u4a_e2e import authenticate
 from .test_web_e2e import page as page  # noqa: F401
 
 pytestmark = [pytest.mark.e2e, committed]
@@ -72,23 +70,51 @@ def test_ten_letters_typed_at_once_after_edit(page, live_server, world, by, slow
     page.unroute_all(behavior="ignoreErrors")
 
 
-def test_after_edit_the_focus_is_on_name_also_a_little_scrolled(page, live_server, world):  # noqa: F811
-    env = world.envs["A1-stg"]
-    authenticate(page, live_server, make_admin("name-admin"))
-    open_beside_the_side_list(page, live_server, env, (1440, 500))
-    expect(page.get_by_role("heading", name=env.name, level=1)).to_be_visible(timeout=SLOW)
-    page.wait_for_load_state("networkidle")
+# scrollY in every frame of the first 3 seconds after Edit
+WATCH = """() => { window.__y = [scrollY]; const start = performance.now();
+  const frame = () => { window.__y.push(scrollY);
+    if (performance.now() - start < 3000) requestAnimationFrame(frame) };
+  requestAnimationFrame(frame) }"""
+# the field with the focus; "seen" is in sight as a whole, with the word that stands over it
+FOCUS = """() => { const line = document.querySelector('[data-page-frame]')
+    .getBoundingClientRect().bottom;
+  const seen = e => (e.closest('[data-title-stack]') ?? e.labels?.[0] ?? e)
+    .getBoundingClientRect().top >= line && e.getBoundingClientRect().top >= line &&
+    e.getBoundingClientRect().bottom <= innerHeight;
+  const all = [...document.querySelectorAll('main form input:not([type=checkbox]), main select')];
+  const now = document.activeElement;
+  return { field: all.includes(now), title: now === all[0], seen: seen(now),
+    any: all.some(seen) } }"""
+
+
+@pytest.mark.parametrize("record", ["client", "project", "repository"])
+def test_edit_on_a_title_half_under_the_line(page, live_server, world, record):  # noqa: F811
+    address = {
+        "client": lambda: f"/clients/{world.a.pk}",
+        "project": lambda: f"/projects/{world.a1.pk}",
+        "repository": lambda: "/repositories/%s"
+        % Repository.objects.create(project=world.a1, address="https://github.com/a/b.git").pk,
+    }[record]()
+    sign_in(page, live_server, address, (1440, 500))
     edit = page.get_by_role("button", **EDIT)
     expect(edit).to_be_visible(timeout=SLOW)
-    # the page moved so far that Name ends up partly under the record's top line
+    page.wait_for_load_state("networkidle")
     page.evaluate("""() => {
-      const spacer = document.createElement('div');
-      spacer.style.cssText = 'height:2000px;flex:none';
-      document.querySelector('[data-page-frame]').parentElement.append(spacer);
-      window.scrollTo(0, 60);
+      const line = document.querySelector('[data-page-frame]').getBoundingClientRect().bottom;
+      const title = document.querySelector('[data-title-stack]').getBoundingClientRect().top;
+      window.scrollTo(0, title + scrollY - line + 12);
     }""")
+    page.wait_for_timeout(300)
+    before = page.evaluate("scrollY")
+    page.evaluate(WATCH)
     press(page, edit)
-    expect(name_field(page)).to_be_focused()
+    expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=SLOW)
+    page.wait_for_timeout(3200)
+    moved = [y for y in page.evaluate("window.__y") if abs(y - before) > 40]
+    assert not moved, (before, moved[0], moved[-1])
+    now = page.evaluate(FOCUS)
+    assert now["field"], now
+    assert now["seen"] or (not now["any"] and now["title"]), now
 
 
 def test_edit_opens_no_form_while_a_clicked_page_loads(page, live_server, world):  # noqa: F811
