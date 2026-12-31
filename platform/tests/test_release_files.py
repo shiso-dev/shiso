@@ -468,7 +468,7 @@ def test_an_image_without_waiting_security_updates_passes(tmp_path):
 
 def test_a_waiting_security_update_stops_and_is_named(tmp_path):
     done = security(tmp_path, QUIET + OTHER + UPDATE)
-    assert done.returncode == 1
+    assert done.returncode == 3
     assert "libssl3" in done.stderr and "git" not in done.stderr
 
 
