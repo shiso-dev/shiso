@@ -94,7 +94,8 @@ def fetched(operation_id: str, state: str | None) -> dict[str, str]:
         return {"outcome": "failed", "reason": NOT_COUNTED}
     words = Repository.STATES[state][2]
     if state != "works":
-        return {"outcome": "failed", "reason": words}
+        limit = services.limit_reached(_begin(operation_id, FETCH))
+        return {"outcome": "failed", "reason": f"{words}. {limit}" if limit else words}
     _keep_status(operation_id, FETCH, words)
     return {"outcome": "succeeded", "reason": ""}
 

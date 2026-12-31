@@ -55,6 +55,7 @@ class Setting(models.Model):
     maximum = models.IntegerField(null=True, blank=True)  # suggested
     floor = models.IntegerField(default=1)  # a whole number below this cannot work
     ceiling = models.IntegerField(null=True, blank=True)  # a whole number above this cannot work
+    zero_word = models.CharField(max_length=50, blank=True)  # shown for 0, such as "No limit"
     sensitive = models.BooleanField(default=False)  # a security setting: the stronger warning
     section = models.CharField(max_length=50, blank=True)
     heading = models.CharField(max_length=100, blank=True)
@@ -101,6 +102,7 @@ class Setting(models.Model):
         """What is wrong with a declared setting (checked by the data loader), or None."""
         checks = (
             cls.text_error, cls.choices_error, cls.levels_error, cls.types_error, cls.default_error,
+            cls.zero_error,
         )  # fmt: skip
         return next((problem for check in checks if (problem := check(values))), None)
 
@@ -186,6 +188,13 @@ class Setting(models.Model):
                 return f"default {f'for {name} ' if name else ''}{exc}"
         return None
 
+    @staticmethod
+    def zero_error(values: dict[str, Any]) -> str | None:
+        can_be_0 = values.get("type") == INT and values.get("floor", 1) <= 0
+        if values.get("zero_word") and not can_be_0:
+            return "zero_word is for a whole number that can be 0 (floor)"
+        return None
+
     def start(self, environment_type: str = "") -> str:
         """What counts until somebody chooses a value."""
         return str(self.type_defaults.get(environment_type, self.default))
@@ -241,13 +250,13 @@ class Setting(models.Model):
         """The sentence shown when a value is outside the suggested range (the one wording)."""
         low, high = self.minimum, self.maximum
         span = (
-            f"{low} to {high}"
+            f"{low:,} to {high:,}"
             if low is not None and high is not None
-            else f"at least {low}"
+            else f"at least {low:,}"
             if low is not None
-            else f"at most {high}"
+            else f"at most {high:,}"
         )
         text = f"This value is outside the suggested range ({span})."
         if self.sensitive:
             return f"{text} It is a security setting, so check it before you keep it."
-        return text
+        return f"{text} You can still save it."

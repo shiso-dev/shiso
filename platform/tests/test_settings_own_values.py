@@ -749,9 +749,9 @@ def test_a_section_names_each_record_that_differs_once(declare, admin):
     assert save(admin, server, **{FIELD: "3"}).status_code == 200
     assert api_as(admin).get(SECTION).json()["different_for"] == [
         {"model": "tenancy.client", "level": "client", "id": str(env.client.pk), "name": "Acme",
-         "settings": [FIELD, "sample__other"]},
+         "settings": [FIELD, "sample__other"], "values": {FIELD: "1", "sample__other": "2"}},
         {"model": "agents.host", "level": "server", "id": str(server.pk), "name": "web-1",
-         "settings": [FIELD]},
+         "settings": [FIELD], "values": {FIELD: "3"}},
     ]  # fmt: skip
 
 

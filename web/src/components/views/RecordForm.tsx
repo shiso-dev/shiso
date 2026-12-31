@@ -48,7 +48,10 @@ function LeaveQuestion({ answer }: { answer: (answer: Answer) => void }) {
     <DialogShell close={stay} layered={false}>
       <DialogHeader title="Unsaved changes" close={stay} />
       <DialogBody>
-        <p>These values count for everybody. Save them before you leave?</p>
+        <p>
+          These values count for all clients without a value of their own. Save
+          them before you leave?
+        </p>
       </DialogBody>
       <DialogFooter>
         <Button kind="primary" onPress={() => answer("save")}>

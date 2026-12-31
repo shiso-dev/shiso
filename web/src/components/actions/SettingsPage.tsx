@@ -16,6 +16,7 @@ import {
 } from "../views/FieldInput";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewMetadata, ViewNode } from "../../lib/view-types";
+import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import { RecordFormHost } from "../views/RecordForm";
 import { RecordLink } from "../views/RecordLink";
@@ -44,9 +45,11 @@ type Section = RecordData & {
   form: { heading: string; fields: Field[] }[];
   different_for: {
     model: string;
+    level: string;
     id: string;
     name: string;
     settings: string[];
+    values?: Record<string, string>;
   }[];
 };
 
@@ -151,20 +154,33 @@ function SettingRow({
   const changed = typed !== "" && choiceOf(field, typed) !== preset;
   // a time box has no grey text to show the default in
   const unsaid = field.value_input.type === "time" && typed === "";
+  // room for the longest amber sentence, however many lines it takes at this width
+  const room = [field.warning, field.other_warning].filter(Boolean).join(" ");
   return (
     <FieldRow field={false} label={<InputLabel node={drawn} form={form} />}>
-      <div className={styles.settingField}>
-        <FieldInput
-          node={drawn}
-          form={shown}
-          issue={issue}
-          placeholder={
-            chooses(field) ? `${field.default_text} (default)` : field.default
-          }
-        />
-        {(changed || unsaid) && !issue && !form.errors.fields[field.name] && (
-          <FieldHelp>Default: {field.default_text}</FieldHelp>
-        )}
+      <div className={styles.settingField} data-room={room || undefined}>
+        <div>
+          <FieldInput
+            node={drawn}
+            form={shown}
+            issue={issue}
+            placeholder={
+              chooses(field)
+                ? `${field.default_text} (default)`
+                : field.default_text
+            }
+          />
+          {(changed || unsaid) && !issue && !form.errors.fields[field.name] && (
+            <FieldHelp>
+              Default: {field.default_text}
+              {changed && (
+                <Button kind="link" onPress={() => form.set(field.name, "")}>
+                  Reset
+                </Button>
+              )}
+            </FieldHelp>
+          )}
+        </div>
       </div>
     </FieldRow>
   );
@@ -201,7 +217,7 @@ function DifferentFor({ data }: { data: Section }) {
   return (
     <section>
       <h2>Different for</h2>
-      <ul>
+      <ul className={styles.differentFor}>
         {data.different_for.map((own) => {
           const route = items.find(
             (item) =>
@@ -210,14 +226,21 @@ function DifferentFor({ data }: { data: Section }) {
           )?.route;
           return (
             <li key={`${own.model}/${own.id}`}>
-              {route ? (
-                <RecordLink to={`${route}/${own.id}`} label={own.name} />
-              ) : (
-                own.name
-              )}
-              <span className={styles.muted}>
-                {" "}
-                {own.settings.map((name) => labels.get(name)).join(", ")}
+              <span>
+                {route ? (
+                  <RecordLink to={`${route}/${own.id}`} label={own.name} />
+                ) : (
+                  own.name
+                )}{" "}
+                <span className={styles.muted}>({own.level})</span>
+              </span>
+              <span>
+                {own.settings.map((name) => (
+                  <span key={name}>
+                    {labels.get(name)}
+                    {own.values && `: ${own.values[name]}`}
+                  </span>
+                ))}
               </span>
             </li>
           );
@@ -230,7 +253,8 @@ function DifferentFor({ data }: { data: Section }) {
 function Fields({ data, form }: { data: Section; form: RecordForm }) {
   useNamedField(form);
   return (
-    <div className={styles.sheet}>
+    // a record's sheet: the line with Save and Discard stays in view by the same rule
+    <article data-record-sheet className={styles.sheet}>
       <section>
         <div className={styles.groups} data-grid>
           {data.form.map((group) => (
@@ -253,7 +277,7 @@ function Fields({ data, form }: { data: Section; form: RecordForm }) {
         </div>
       </section>
       <DifferentFor data={data} />
-    </div>
+    </article>
   );
 }
 

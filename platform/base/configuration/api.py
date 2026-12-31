@@ -19,8 +19,10 @@ from base.view_engine.model_api import ModelAPI, model_viewset
 
 
 def words(setting: Setting, raw: str) -> str:
-    """`raw` as the screen says it: Yes or No, or the label of a choice. A broken value reads as
-    stored, so it can be seen and repaired."""
+    """`raw` as the screen says it: Yes or No, the label of a choice, or the word a setting has
+    for 0. A broken value reads as stored, so it can be seen and repaired."""
+    if setting.zero_word and raw == "0":
+        return setting.zero_word
     if setting.type == BOOL:
         yes_no = {**dict.fromkeys(TRUE_WORDS, "Yes"), **dict.fromkeys(FALSE_WORDS, "No")}
         return yes_no.get(raw.lower(), raw)

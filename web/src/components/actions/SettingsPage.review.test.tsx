@@ -1,6 +1,6 @@
 /** What the first user review of the settings pages asked for. */
 import { afterEach, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -39,9 +39,7 @@ const section = (values: Values, different: object[]) => ({
     FIELDS.map((f) => [f.name, { value: f.default, source: null }]),
   ),
   different_for: different,
-  form: [
-    { heading: "Storage room", fields: FIELDS },
-  ],
+  form: [{ heading: "Storage room", fields: FIELDS }],
 });
 
 const PAGES = { widgets: "Widgets", gears: "Gears" };

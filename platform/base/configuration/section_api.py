@@ -66,8 +66,9 @@ SHOWN = {
                 "properties": {
                     **{name: {"type": "string"} for name in ("model", "level", "id", "name")},
                     "settings": {"type": "array", "items": {"type": "string"}},
+                    "values": {"type": "object", "additionalProperties": {"type": "string"}},
                 },
-                "required": ["model", "level", "id", "name", "settings"],
+                "required": ["model", "level", "id", "name", "settings", "values"],
             },
         },
     },
@@ -89,23 +90,24 @@ class SectionSerializer(SettingFields):
         return values.Explained(setting.chosen(kind), setting.unchosen(kind), None)
 
 
-def different_for(fields: dict[str, Name]) -> list[dict[str, Any]]:
-    """Each record with a value of its own for one of `fields`, by name, and for which."""
+def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list[dict[str, Any]]:
+    """Each record with a value of its own for one of `fields`, by name, for which, and that
+    value as the screen says it."""
     models = {model._meta.label: model for model in configurable_models()}
     rows = SettingValue.objects.filter(setting__key__in={key for key, _ in fields.values()})
     own = {
-        (key, kind, label, pk)
-        for key, kind, label, pk, levels in rows.values_list(
-            "setting__key", "environment_type", "model", "record_id", "setting__levels"
+        (key, kind, label, pk): raw
+        for key, kind, label, pk, levels, raw in rows.values_list(
+            "setting__key", "environment_type", "model", "record_id", "setting__levels", "value"
         )
         # else its module is not installed, or a release no longer declares the level
         if label in models and models[label].settings_level in levels
     }
-    found: dict[tuple[str, str], list[str]] = {}
+    found: dict[tuple[str, str], dict[str, str]] = {}
     for name, (key, kind) in fields.items():
-        for *which, label, pk in own:
+        for (*which, label, pk), raw in own.items():
             if which == [key, kind]:
-                found.setdefault((label, pk), []).append(name)
+                found.setdefault((label, pk), {})[name] = words(settings[key], raw)
     records = [
         (record, found[label, str(record.pk)])
         for label, model in models.items()
@@ -117,9 +119,10 @@ def different_for(fields: dict[str, Name]) -> list[dict[str, Any]]:
             "level": record.settings_level,
             "id": str(record.pk),
             "name": record.name,
-            "settings": settings,
+            "settings": list(values_of),
+            "values": values_of,
         }
-        for record, settings in sorted(
+        for record, values_of in sorted(
             records, key=lambda r: (r[0].name.casefold(), r[0]._meta.label, r[0].pk)
         )
     ]
@@ -176,7 +179,7 @@ class SectionView(APIView):
         return Response(
             {
                 **part.data,
-                "different_for": different_for(part.names),
+                "different_for": different_for(part.names, part.instance),
                 "form": form_of(rows, part.names),
             }
         )

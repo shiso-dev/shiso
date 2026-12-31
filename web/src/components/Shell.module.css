@@ -397,12 +397,12 @@
 /* A record's line (name, buttons, pager) stays under the header while the record scrolls. Its
    padding takes the room of the margins, so nothing moves when it sticks, and its height is the
    same whether it does. */
-.content:has([data-record-sheet]) .controlPanel:not([data-list]) {
+.content:has([data-record-sheet]) .controlPanel {
   margin-block: calc(-1 * var(--space-3)) 0;
   padding-block: var(--space-3);
   background: var(--surface-subtle);
 }
-.content:has([data-record-sheet]) .controlPanel:not([data-list], [data-tall]) {
+.content:has([data-record-sheet]) .controlPanel:not([data-tall]) {
   position: sticky;
   inset-block-start: var(--header-height, var(--topbar-height));
   z-index: calc(var(--layer-raised) + 1);
