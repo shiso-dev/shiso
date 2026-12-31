@@ -10,13 +10,15 @@ from typing import Any
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
+with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
+    from base.runner.retries import FINISH_RETRY
+
 from workflows.operation import (
     ACTION_RETRY,
     ACTIVITY_TIMEOUT,
     AGENT_HEARTBEAT_TIMEOUT,
     AGENT_RETRY,
     AGENT_STEP_TIMEOUT,
-    DB_RETRY,
     MAX_REASON,
 )
 
@@ -66,7 +68,7 @@ class DeployCheckWorkflow:
             "finish",
             args=[operation_id, outcome, reason],
             start_to_close_timeout=ACTIVITY_TIMEOUT,
-            retry_policy=DB_RETRY,
+            retry_policy=FINISH_RETRY,
         )
         self._phase = outcome
         return outcome

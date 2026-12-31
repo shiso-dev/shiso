@@ -23,6 +23,9 @@ FOLDER = re.compile(r"\d{0,4}", re.ASCII)  # the agent names up to 1,024
 PAGE_FROM = re.compile(r"[A-Za-z0-9_./-]{0,200}", re.ASCII)  # where a next page begins
 # A large Odoo has 1,500 modules, a plan of 0.55 MB; ten times that (4.6 MB) still passes.
 MOST_PLAN = 8 * 1024**2
+# Installed modules counted over all databases: far above what a plan of that size is for.
+MOST_MODULES = 100_000
+MOST_FOLDER = 500  # bytes, the agent's own limit for a folder
 STATES = ("installed", "to install", "to upgrade", "to remove", "uninstallable")
 PENDING = ("to install", "to upgrade", "to remove")
 UNUSED = ("tests", "static", "doc")  # changes in these alone need no update
@@ -44,6 +47,10 @@ LOST = "The installed module {} is not in the new code."
 TOO_LARGE = (
     f"This Odoo has more modules than SHISO plans a deploy for: its plan would be over "
     f"{MOST_PLAN // 1024**2} MB."
+)
+TOO_MANY = "This server names more modules than SHISO plans a deploy for."
+LONG_FOLDER = (
+    f"A folder of this Odoo has a path of over {MOST_FOLDER} bytes, which SHISO does not take."
 )
 DISK = (
     "{:,} MB of disk are free on the database server. SHISO does not know the size of the "
@@ -89,6 +96,10 @@ class Found:
 
 def read_installed(entries: Sequence[str], folders: Sequence[str]) -> list[Installed]:
     """`database/module,state,version,folder`, each part with its one form."""
+    if len(entries) > MOST_MODULES:
+        raise Refused(TOO_MANY)
+    if any(len(folder.encode()) > MOST_FOLDER for folder in folders):
+        raise Refused(LONG_FOLDER)
     found = []
     for place, entry in enumerate(entries, start=1):
         name, *rest = entry.split(",")
@@ -110,6 +121,8 @@ def read_installed(entries: Sequence[str], folders: Sequence[str]) -> list[Insta
 
 
 def read_names(names: Sequence[str]) -> set[str]:
+    if len(names) > MOST_MODULES:
+        raise Refused(TOO_MANY)
     if not all(MODULE.fullmatch(name) for name in names):
         raise Refused("A name in Odoo's own folder is not one SHISO takes.")
     return set(names)
@@ -174,7 +187,15 @@ def _replaced(folder: str, release: str) -> bool:
     return folder.startswith(release) and ".." not in folder.split("/")
 
 
-def _folders(found: Found) -> list[dict[str, Any]]:
+def _forms(found: Found) -> dict[str, str]:
+    """Each folder text of the answers in its one form. Built once: a server can name one long
+    folder for every module."""
+    release = _release(found.environment_id)
+    texts = {one.folder for one in found.installed} | {*found.folders, *found.server["addons_path"]}
+    return {text: _linked(text, release) for text in texts}
+
+
+def _folders(found: Found, forms: Mapping[str, str]) -> list[dict[str, Any]]:
     """The folders of `addons_path` now, each once. Old releases are replaced, Odoo and Enterprise
     stay, and a person ticks which other ones go. A folder that Odoo itself does not name, a link
     for one, cannot go: SHISO cannot tell which modules it brings."""
@@ -182,14 +203,14 @@ def _folders(found: Found) -> list[dict[str, Any]]:
     inside: dict[str, set[str]] = {}
     keep = set()
     for one in found.installed:
-        folder = _linked(one.folder, release)
+        folder = forms[one.folder]
         inside.setdefault(folder, set()).add(one.name)
         if one.name in KEPT_FOR:
             keep.add(folder)
-    known = {_linked(path, release) for path in found.folders}
+    known = {forms[path] for path in found.folders}
     paths: dict[str, str] = {}
     for path in found.server["addons_path"]:
-        paths.setdefault(_linked(path, release), path)
+        paths.setdefault(forms[path], path)
     return [
         {
             "path": path,
@@ -201,7 +222,7 @@ def _folders(found: Found) -> list[dict[str, Any]]:
     ]
 
 
-def _stops(found: Found) -> list[str]:
+def _stops(found: Found, forms: Mapping[str, str]) -> list[str]:
     """What stops a deploy whatever a person ticks."""
     stops = []
     for name in sorted({one.name for one in found.installed if one.state in PENDING}):
@@ -210,14 +231,14 @@ def _stops(found: Found) -> list[str]:
     copies = {
         one.name
         for one in found.installed
-        if one.name in found.repo and DATA_FOLDER.search(_linked(one.folder, release))
+        if one.name in found.repo and DATA_FOLDER.search(forms[one.folder])
     }
     for name in sorted(copies):
         stops.append(
             f"The module {name} has a copy in the data folder, which Odoo reads before the new "
             "code. Remove that copy."
         )
-    old = {one.name for one in found.installed if _replaced(_linked(one.folder, release), release)}
+    old = {one.name for one in found.installed if _replaced(forms[one.folder], release)}
     stops += [LOST.format(name) for name in sorted(old - found.repo.keys() - found.own)]
     return stops
 
@@ -241,6 +262,7 @@ def build(found: Found) -> dict[str, Any]:
     copies: dict[str, list[Installed]] = {}
     for one in found.installed:
         copies.setdefault(one.name, []).append(one)
+    forms = _forms(found)
     plan = {
         "environment_id": found.environment_id,
         "odoo_version": found.odoo_version,
@@ -248,7 +270,7 @@ def build(found: Found) -> dict[str, Any]:
         "installed": sorted(installed),
         "own": sorted(found.own),
         "repo": {name: module.depends for name, module in sorted(found.repo.items())},
-        "folders": _folders(found),
+        "folders": _folders(found, forms),
         "new_folders": [f"{current}/{folder}".rstrip("/") for folder in found.addons],
         "packages": [
             {"name": p.name, "old": p.old_rule, "new": p.new_rule}
@@ -256,7 +278,7 @@ def build(found: Found) -> dict[str, Any]:
         ],
         "server": found.server,
         "may_copy": found.may_copy,
-        "stops": _stops(found),
+        "stops": _stops(found, forms),
         "remarks": _remarks(found),
     }
     if len(json.dumps(plan)) > MOST_PLAN:

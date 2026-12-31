@@ -4,6 +4,7 @@ question is chosen from the answers that are stored, so asking twice gives the s
 import hashlib
 import json
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
@@ -26,6 +27,8 @@ MODULES, OWN = "modules", "own_modules"
 MOST_RESTARTS, MOST_QUESTIONS = 3, 500
 # Every question full: a page of the facts job holds 40 KiB of entries.
 MOST_READ = MOST_QUESTIONS * 40 * 1024
+# A server that answers each question just in time would hold its place for days.
+LONGEST_CHECK = timedelta(hours=1)
 
 DID_NOT_END = "The check did not finish. Check again."
 SET_UP_AGAIN = "The server's set-up cannot answer this yet: set it up again."
@@ -40,6 +43,8 @@ UNSTABLE = "The list of modules changed while SHISO read it. Check again."
 TOO_LONG = "The server's list of modules is longer than SHISO reads."
 NO_CODE = "SHISO cannot read the code now. Check again."
 NOT_THE_SCAN = "The server runs Odoo {}, the last scan saw {}. Scan the server again."
+TOO_OLD = "The check took longer than one hour. Check again."
+REPLACED = "A later check took the place of this one."
 
 
 class Failed(Exception):
@@ -166,6 +171,10 @@ def _questions(operation: Operation) -> list[AgentTask]:
     return sorted(tasks, key=lambda task: int(task.step_id.rpartition("-")[2]))
 
 
+def _too_old(operation: Operation) -> bool:
+    return timezone.now() - operation.created_at > LONGEST_CHECK
+
+
 def next_step(operation: Operation) -> dict[str, Any]:
     """{"step": the next question}, {"failed": why} or {} when everything is known."""
     deployment = deployment_of(operation)
@@ -179,6 +188,8 @@ def next_step(operation: Operation) -> dict[str, Any]:
         return {"failed": str(error)}
     if not answers.question:
         return {}
+    if _too_old(operation):
+        return {"failed": TOO_OLD}
     args = {
         "unit": f"shiso-job-facts-e{deployment.environment_id}.service",
         "question": answers.question,
@@ -244,12 +255,12 @@ def close(operation: Operation) -> str:
     """Store the plan; why not, when it cannot be made."""
     deployment = deployment_of(operation)
     if deployment is None:
-        return ""
+        return REPLACED
     try:
         kept = _checked(operation)
         answers = read(_questions(operation), deployment.environment_id)
         if answers.question:
-            raise Failed(DID_NOT_END)
+            raise Failed(TOO_OLD if _too_old(operation) else DID_NOT_END)
         plan = planning.build(_found(deployment, kept, answers))
     except (Failed, planning.Refused) as error:
         _store(operation, deployment, state=Deployment.State.FAILED, failure=str(error))
