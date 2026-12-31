@@ -42,7 +42,7 @@ reason = "fleet/agents/data/audit_auditeventtype_data.xml gives three event type
 
 [[accepted]]
 difference = '''configuration_setting.help: values changed'''
-reason = "The configuration_setting_data.xml of base and fleet rewrite the help of the password length, of kept tokens and of enrolment links."
+reason = "The configuration_setting_data.xml of base and fleet rewrite the help of the password length, of kept tokens and of enrolment links; who must use two-step sign-in has a new help too (0181)."
 
 [[accepted]]
 difference = '''modules_module.description: values changed'''
@@ -98,7 +98,7 @@ reason = "The same two settings: monitoring.delivery_* became base.mail_*, with 
 
 [[accepted]]
 difference = '''configuration_setting.label: values changed'''
-reason = "Their labels speak of emails and webhooks now, not of alerts alone."
+reason = "Their labels speak of emails and webhooks now, not of alerts alone; the two-step setting's label says who must use it."
 
 [[accepted]]
 difference = '''vault_secret.name: values changed'''
@@ -107,3 +107,7 @@ reason = "mail_server 0003 and monitoring 0013: the password of a mail server an
 [[accepted]]
 difference = '''vault_secret.ciphertext: values changed'''
 reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''configuration_setting.default: values changed'''
+reason = "Two-step sign-in is for everyone now: the shipped default of base.mfa_required_roles (0181 point 1; migration configuration 0010)."

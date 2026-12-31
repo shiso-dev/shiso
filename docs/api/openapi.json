@@ -2377,6 +2377,14 @@
                             "type": "string"
                         },
                         "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "two_step_missing",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
                     }
                 ],
                 "tags": [
@@ -21623,6 +21631,10 @@
                         "type": "string",
                         "maxLength": 150
                     },
+                    "two_step": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "grants": {
                         "type": "array",
                         "items": {
@@ -21653,6 +21665,7 @@
                     "last_login",
                     "permissions",
                     "status",
+                    "two_step",
                     "username"
                 ]
             },
@@ -24690,11 +24703,15 @@
                     },
                     "two_step_required": {
                         "type": "boolean"
+                    },
+                    "two_step_for_everyone": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "browsers",
                     "days",
+                    "two_step_for_everyone",
                     "two_step_on",
                     "two_step_required"
                 ]
