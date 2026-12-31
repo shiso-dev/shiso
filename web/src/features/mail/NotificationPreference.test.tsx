@@ -105,9 +105,9 @@ it("shows the address the server names, and what a person is told about", async 
   await radio("By email");
   expect(screen.getByText("Emails go to ann@example.com.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Help: Notifications" }));
-  expect(
-    (await screen.findByRole("tooltip")).textContent,
-  ).toContain("Creating a record or writing on it makes you follow it.");
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "Creating a record or writing on it makes you follow it.",
+  );
 });
 
 it("saves a choice at once and says so", async () => {

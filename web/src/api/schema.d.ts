@@ -3901,6 +3901,7 @@ export interface components {
             notification: components["schemas"]["NotificationEnum"];
             readonly has_email: boolean;
             readonly can_send: boolean;
+            readonly note: string;
         };
         /**
          * @description * `bell` - bell

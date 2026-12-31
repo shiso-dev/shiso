@@ -18,8 +18,10 @@ const URL = "/api/v1/mail/preferences";
 const HELP = [
   "In SHISO: the bell at the top shows new notifications.",
   "By email: each new one is emailed to you and the bell does not count it.",
-  "No email address: you stay with In SHISO.",
+  "You are told about: records you follow, and messages that mention you. Creating a record or writing on it makes you follow it.",
 ].join("\n");
+const NO_SERVER =
+  "No outgoing mail server is active. Until there is one, notifications appear in the bell. Ask an administrator to set one up.";
 
 export const query = queryOptions({
   queryKey: ["mail-preferences"],
@@ -49,7 +51,8 @@ export default function NotificationPreference() {
       <section aria-labelledby="notifications">
         <div className={`${styles.helped} ${styles.headingWithHelp}`}>
           <h2 id="notifications">Notifications</h2>
-          <HelpTip text={HELP} label="Notifications" />
+          {/* above its icon: beside it, it would cover the choices it explains */}
+          <HelpTip text={HELP} label="Notifications" placement="top" />
         </div>
         {!facts.data ? (
           <RequestState
@@ -78,18 +81,16 @@ export default function NotificationPreference() {
                 By email
               </Radio>
             </RadioGroup>
-            {!facts.data.has_email ? (
-              <FieldHelp>
-                Your account has no email address, so SHISO cannot email you.
-              </FieldHelp>
-            ) : (
+            {/* one place with its room kept, so that a choice moves nothing */}
+            <div className={styles.choiceNote}>
+              {facts.data.has_email &&
               facts.data.notification === "email" &&
-              !facts.data.can_send && (
-                <FieldHelp tone="issue">
-                  No email can be sent yet: no outgoing mail server is active.
-                </FieldHelp>
-              )
-            )}
+              !facts.data.can_send ? (
+                <FieldHelp tone="issue">{NO_SERVER}</FieldHelp>
+              ) : (
+                <FieldHelp>{facts.data.note}</FieldHelp>
+              )}
+            </div>
           </>
         )}
       </section>

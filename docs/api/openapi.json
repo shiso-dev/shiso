@@ -18924,11 +18924,16 @@
                     "can_send": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "note": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "can_send",
                     "has_email",
+                    "note",
                     "notification"
                 ]
             },

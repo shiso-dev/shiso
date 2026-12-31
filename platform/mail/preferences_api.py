@@ -12,13 +12,17 @@ from base.accounts.models import User
 from base.mail_server.services import first_active
 from mail.models import Channel, PersonSettings
 
-NO_ADDRESS = "Your account has no email address, so SHISO cannot email you."
+NO_ADDRESS = (
+    "Your account has no email address, so SHISO cannot email you. Ask an administrator to add one."
+)
+ADDRESS = "Emails go to {}."
 
 
 class NotificationChoiceSerializer(serializers.Serializer[Any]):
     notification = serializers.ChoiceField(choices=Channel.values)
     has_email = serializers.BooleanField(read_only=True)
     can_send = serializers.BooleanField(read_only=True)
+    note = serializers.CharField(read_only=True)  # said under the choices
 
     def validate_notification(self, chosen: str) -> str:
         if chosen == Channel.EMAIL and not self.context["request"].user.email:
@@ -36,6 +40,7 @@ class NotificationPreferenceView(APIView):
             "notification": row.notification if row and person.email else Channel.BELL,
             "has_email": bool(person.email),
             "can_send": first_active() is not None,
+            "note": ADDRESS.format(person.email) if person.email else NO_ADDRESS,
         }
         return Response(data, headers={"Cache-Control": "no-store"})
 

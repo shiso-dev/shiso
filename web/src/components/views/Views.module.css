@@ -2349,6 +2349,11 @@ span + .frame:has(> .lineTable) {
   gap: var(--space-2) var(--space-6);
   margin-block-end: var(--space-4);
 }
+/* two lines: the longest sentence on a wide card */
+.choiceNote {
+  font-size: var(--text-12);
+  min-block-size: 2lh;
+}
 .choiceItem {
   display: flex;
   align-items: center;
