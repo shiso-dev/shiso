@@ -24,6 +24,8 @@ from fleet.agents.tasks import issue_task
 from fleet.operations import services as operations
 from fleet.operations.models import Operation
 
+JOB_MEMORY_MB = 2048  # of one job; the unit on the server allows no more than that
+
 S = Backup.State
 OS = Operation.State
 UNDER_WAY = (OS.RUNNING, OS.CANCELING)
@@ -101,9 +103,12 @@ def start_given(task: AgentTask) -> None:
     # The plan was checked a moment ago, so its database is this environment's, also when it was
     # away while the row was made.
     planned = {e["step_id"]: e["database"] for e in steps.planned(task.operation)}
+    again = row.started_at is not None  # an older agent refused it with the memory in it
     row.database_id = planned[task.step_id]
     row.started_at = timezone.now()
     row.save(update_fields=["database", "started_at"])
+    if again:
+        return
     _look_back(task, row)
     if remove := task.args.get("remove"):
         _record(task.operation, row, "backup.removal_ordered", backup=remove)
@@ -342,3 +347,14 @@ def _find_foreign(operation: Operation, row: Backup) -> None:
         _judge(after)
         server = row.database.host.name if row.database else ""
         _record(operation, row, "backup.not_started_by_shiso", server=server)
+
+
+def memory_of(row: Backup) -> int:
+    """How many MB the job of this backup had, as its start said; 0 when nobody can say. The number
+    is the agent's, so it counts only where it can be right."""
+    said = AgentTaskResult.objects.filter(
+        task__operation=row.operation_id, task__step_id=row.step_id,
+        state=AgentTask.State.SUCCEEDED,
+    ).first()  # fmt: skip
+    memory = answers.said(said.output).get("memory_mb") if said and row.operation_id else None
+    return memory if type(memory) is int and 0 < memory < 2**20 else 0

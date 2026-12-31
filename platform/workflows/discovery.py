@@ -22,6 +22,9 @@ from workflows.operation import (
     MAX_REASON,
 )
 
+with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
+    from base.runner.retries import FINISH_RETRY
+
 
 @workflow.defn
 class HostDiscoveryWorkflow:
@@ -65,6 +68,6 @@ class HostDiscoveryWorkflow:
         if outcome == "needs_attention":
             self._phase = "needs_attention"  # run_agent_task already moved the operation
             return "needs_attention"
-        state = await self._activity("finish", operation_id, outcome, reason)
+        state = await self._activity("finish", operation_id, outcome, reason, retry=FINISH_RETRY)
         self._phase = state or outcome
         return str(self._phase)

@@ -682,11 +682,18 @@ A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`,
 
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
-| `core.backup.start` | `unit`; optional `remove`, the name of a finished backup | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word: `job_not_allowed` when the server does not allow this job for this service, or the job's own word such as `template_outdated`. SHISO never reads the message to find out why; without a word it says only that the backup did not start |
+| `core.backup.start` | `unit`; optional `remove`, the name of a finished backup, and `memory_mb`, a whole number | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor`; after `memory_mb` also `memory_mb` and `memory_limit_mb`, or `memory_error` (below). When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word: `job_not_allowed` when the server does not allow this job for this service, or the job's own word such as `template_outdated`. SHISO never reads the message to find out why; without a word it says only that the backup did not start |
 | `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump), `removed` (backups deleted because `remove` said so); at the end `complete`, `backup` (the folder's name), `manifest_sha256`, and what Odoo wrote about its subscription (below); `error`, a word; `other_run` and `other_cursor` when the unit has run again since |
 | `core.backup.cancel` | `unit`, `invocation_id` | yes | `result` `asked`; the run stops at its next safe point and ends `failed` / `cancelled` |
 
 The `resource` of `start` and `cancel` is that of the Odoo service, `service:<host id>.<Odoo unit>`, the same as for E.6, so that nothing restarts Odoo during its backup. The agent refuses a job that was not made for that service. A run that is over has a result only by the job's own last line in the journal, written by that run: anything else is `failed`, with `error` `time_limit` or `memory_limit` when systemd ended it, or `ended_without_result`. A cursor may be used again. An agent that was restarted answers the same.
+
+`memory_mb` is how many MB the job may use. The agent asks the root helper to set it before each start ([helper.md](../helper.md)); the helper takes the smaller of this number and the unit's own limit, and the result says both: `memory_mb` as it was set and `memory_limit_mb`. When the helper refuses the number, nothing is started. Two older versions do not know it, and with both the job runs with its unit's own limit:
+
+- a helper from before it: the agent starts the job and says `memory_error` `helper_too_old`;
+- an agent from before it: it rejects the task with `args_invalid` and has done nothing. SHISO then sends the same start once more, without `memory_mb`.
+
+SHISO runs the backups of one server one after another. One whose turn has not come gets no task, and holds nothing, until the job before it has ended.
 
 SHISO asks for the state again and again, first after 10 seconds, then less often. A question that nobody answers in time means nothing: SHISO asks again, with the last `cursor` it got. An answer counts only for the run that it names. Each text in a line of the job is checked, also in lines that are no result: the job runs as the user of the client's Odoo.
 
