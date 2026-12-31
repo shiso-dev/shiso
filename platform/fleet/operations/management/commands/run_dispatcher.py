@@ -1,10 +1,9 @@
 import logging
-import os
-import sys
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
-from django.db import connections
+
+from base.runner.management.commands.run_worker import CHECK_HELP, check, end
 
 
 class Command(BaseCommand):
@@ -17,17 +16,17 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--once", action="store_true", help="exit when no event is due")
+        parser.add_argument("--check", action="store_true", help=CHECK_HELP)
 
     def handle(self, *args: Any, **options: Any) -> None:
         from fleet.operations.dispatch import Dispatcher  # the only place temporalio is loaded
 
+        if options.get("check"):
+            end(check(("Temporal does not answer", Dispatcher().connect)))
         code = 0
         try:
             Dispatcher().run(once=options["once"])
         except Exception:
             logging.getLogger(__name__).exception("dispatcher stopped on an error")
             code = 1
-        connections.close_all()
-        sys.stdout.flush()
-        sys.stderr.flush()
-        os._exit(code)
+        end(code)
