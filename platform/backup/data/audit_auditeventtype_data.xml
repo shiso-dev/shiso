@@ -8,5 +8,21 @@
       <field name="action">backup.removal_ordered</field>
       <field name="detail_keys" eval="['backup', 'database']"/>
     </record>
+    <record id="audit_auditeventtype_backup_copy_missing" model="audit.AuditEventType">
+      <field name="action">backup.copy_missing</field>
+      <field name="detail_keys" eval="['backup', 'database', 'destination', 'snapshot']"/>
+    </record>
+    <record id="audit_auditeventtype_backup_copy_found_again" model="audit.AuditEventType">
+      <field name="action">backup.copy_found_again</field>
+      <field name="detail_keys" eval="['backup', 'database', 'destination']"/>
+    </record>
+    <record id="audit_auditeventtype_backup_lost" model="audit.AuditEventType">
+      <field name="action">backup.lost</field>
+      <field name="detail_keys" eval="['backup', 'database', 'destination']"/>
+    </record>
+    <record id="audit_auditeventtype_backup_store_closed" model="audit.AuditEventType">
+      <field name="action">backup.store_closed</field>
+      <field name="detail_keys" eval="['destination', 'environment', 'number', 'reason']"/>
+    </record>
   </data>
 </odoo>

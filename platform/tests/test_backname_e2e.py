@@ -4,7 +4,7 @@ a new name the way back keeps it.
 Alt+Left is the browser's own key and a headless browser has none: `back()` stands for it."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -60,7 +60,7 @@ FOLLOW = """path => {
 
 
 @pytest.fixture
-def opened(page: Any, live_server: Any, world: Any) -> Callable[..., Any]:  # noqa: F811
+def opened(page: Any, live_server: Any, world: Any) -> Iterator[Callable[..., Any]]:  # noqa: F811
     """Signed in at `path`, on a PC or on a phone with touch."""
     ensure_roles()
     admin = make_admin("backname-admin")
@@ -113,7 +113,7 @@ def until(page: Any, holds: str, arg: Any = None) -> None:
 
 
 def y(page: Any) -> int:
-    return round(page.evaluate("window.scrollY"))
+    return int(round(page.evaluate("window.scrollY")))
 
 
 def scroll(page: Any, to: int) -> None:
@@ -323,7 +323,10 @@ def renamed_and_back(
 ) -> tuple[Any, list[str]]:
     """List of projects, project, environment, Edit, one change, the browser's Back."""
     page = opened("/projects", size)
-    enter = (lambda c: c.tap()) if size == PHONE else (lambda c: c.click())
+
+    def enter(link: Any) -> None:
+        link.tap() if size == PHONE else link.click()
+
     enter(page.locator("main").get_by_role("link", name="A1").first)
     shown(page, "A1")
     enter(page.locator("main").get_by_role("link", name="A1-stg").first)

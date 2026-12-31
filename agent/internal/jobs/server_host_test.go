@@ -617,7 +617,7 @@ func TestServer2EAFullDisk(t *testing.T) {
 	now := func() string {
 		link, _ := os.Readlink(small + "/env/current")
 		text, _ := os.ReadFile(small + "/state/state.json")
-		return link + " " + regexp.MustCompile(`"last_number":[0-9]+`).ReplaceAllString(string(text), "") // used up by a change that failed too
+		return link + " " + regexp.MustCompile(`"last_number":[0-9]+|,"used":\[[0-9,]*\]`).ReplaceAllString(string(text), "") // used up by a change that failed too
 	}
 	old := now()
 	fill()
