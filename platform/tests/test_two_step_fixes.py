@@ -212,3 +212,42 @@ def test_a_wrong_code_leaves_no_answered_post_behind():
     assert "Incorrect code." in page
     assert client.session["mfa.totp.secret"] == secret  # the scanned QR code still works
     assert "Incorrect code." not in client.get(ACTIVATE).content.decode()
+
+
+def aged(client: WebClient) -> None:
+    session = client.session
+    methods = session[AUTHENTICATION_METHODS_SESSION_KEY]
+    for method in methods:
+        method["at"] -= 301
+    session[AUTHENTICATION_METHODS_SESSION_KEY] = methods
+    session.save()
+
+
+def test_back_from_the_refusal_is_not_the_password_page():
+    client = newcomer()
+    set_up(client)
+    aged(client)
+    asked = client.get(DEACTIVATE, HTTP_REFERER="http://testserver/preferences")["Location"]
+    assert asked.startswith(REAUTHENTICATE)
+    client.post(asked, {"password": PASSWORD})
+    page = client.get(DEACTIVATE, HTTP_REFERER=f"http://testserver{asked}").content.decode()
+    assert 'href="http://testserver/preferences">Back</a>' in page
+    page = client.get(DEACTIVATE).content.decode()  # the address typed
+    assert 'href="/">Open SHISO</a>' in page
+
+
+def test_the_set_up_address_as_its_own_next_does_not_loop():
+    client = newcomer()
+    set_up(client)
+    first = client.get(f"{ACTIVATE}?{urlencode({'next': ACTIVATE})}")["Location"]
+    assert client.get(first)["Location"] == "/"
+
+
+def test_files_a_browser_asks_for_do_not_replace_the_wanted_page():
+    client = newcomer()
+    client.get("/projects/1")
+    for path in ("ico", "svg"):
+        client.get(f"/favicon.{path}")
+    for path in ("/apple-touch-icon.png", "/site.webmanifest", "/shiso-wordmark.svg"):
+        client.get(path)
+    assert client.session["two_step_wanted"] == "/projects/1"

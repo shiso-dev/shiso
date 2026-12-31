@@ -2,7 +2,7 @@
 "Trust this browser?" page (the choice is made on the code step), plus the person's list."""
 
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from allauth.account.adapter import get_adapter
 from allauth.account.internal.decorators import login_stage_required
@@ -37,6 +37,7 @@ from base.audit import services as audit
 
 WANTED_KEY = "two_step_wanted"  # the page to open after set-up
 REFUSED_KEY = "two_step_refused"  # a mistyped code and allauth's words about it
+CAME_FROM_KEY = "two_step_came_from"  # where the turn-off refusal's button leads
 
 
 def _own_address(request: HttpRequest, address: str) -> str:
@@ -71,7 +72,8 @@ class SetUpTwoStepView(ActivateTOTPView):  # type: ignore[misc]
         if services.has_totp(request.user):
             if request.method == "POST":  # a second click on Activate
                 return self._to_codes()
-            wanted = request.session.get(WANTED_KEY, "")
+            # Taken once: a `next` naming this page would otherwise lead to itself for ever.
+            wanted = request.session.pop(WANTED_KEY, "")
             return HttpResponseRedirect(_own_address(request, wanted))
         # Signing in with the password confirms it for adding the first app. The record keeps
         # its time, so allauth's own limit still counts from the sign-in.
@@ -132,11 +134,19 @@ class TurnOffTwoStepView(DeactivateTOTPView):  # type: ignore[misc]
 
     success_url = "/preferences"
 
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
+        """Notes where the person came from before allauth's password question hides it."""
+        if request.method == "GET":
+            came_from = request.META.get("HTTP_REFERER", "")
+            if not came_from:
+                request.session.pop(CAME_FROM_KEY, None)
+            elif not urlsplit(came_from).path.startswith("/accounts/"):
+                request.session[CAME_FROM_KEY] = came_from
+        return super().dispatch(request, *args, **kwargs)  # type: ignore[no-any-return]
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """A refusal's button leads where the person came from."""
-        came_from = self.request.META.get("HTTP_REFERER", "")
-        if came_from.endswith(self.request.path):
-            came_from = ""
+        came_from = self.request.session.get(CAME_FROM_KEY, "")
         back = _own_address(self.request, came_from)
         return {**super().get_context_data(**kwargs), "came_from": back}
 
