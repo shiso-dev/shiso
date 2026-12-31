@@ -94,6 +94,7 @@ def test_an_address_removed_later_brings_the_notifications_back_to_the_bell(
 ) -> None:
     assert choose(person, "email").status_code == 200
     remove_address(person)
+    assert read(person)["notification"] == "bell"
     tell(w)
     assert unread(person) == 1
     assert not mails().filter(address="").exists()

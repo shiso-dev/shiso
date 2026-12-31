@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
+import { registry } from "../../lib/registry";
 import "./register";
 import Preferences, { queries } from "../../components/actions/Preferences";
 
@@ -142,4 +143,16 @@ it("is not there, and nothing is asked, without the module", async () => {
   await screen.findByRole("heading", { name: "Two-step sign-in" });
   expect(screen.queryByRole("heading", { name: "Notifications" })).toBeNull();
   expect(asked()).toHaveLength(0);
+});
+
+it("leaves the page its other parts when a section cannot be loaded", async () => {
+  registry
+    .category("preferences")
+    .add("test.menu_broken", () => Promise.reject(new Error("broken")));
+  const { services, draw } = setup({}, false);
+  services.navigation.apps.push({ ...INBOX, key: "test.menu_broken" });
+  services.queryClient.setDefaultOptions({ queries: { retry: false } });
+  await Promise.all(queries(services, services.queryClient));
+  draw();
+  expect(await screen.findByLabelText("Start page")).toBeTruthy();
 });
