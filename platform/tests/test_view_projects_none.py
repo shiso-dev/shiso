@@ -377,7 +377,8 @@ def may_test_a_destination(user: User, world: Any) -> bool:
     try:
         services.create_operation(
             user, action_type="backup.destination.test", action_version=1, idempotency_key="k",
-            arguments={"destination": 999_999}, targets=[{"type": "environment", "id": world.a.env.pk}],
+            arguments={"destination": 999_999},
+            targets=[{"type": "environment", "id": world.a.env.pk}],
         )  # fmt: skip
     except PermissionDenied:
         return False
