@@ -28,7 +28,7 @@ from .deploy_check_helpers import (
 )
 
 pytestmark = pytest.mark.django_db
-URL = "/api/v1/models/deploy.deployment"
+URL = "/api/v1/models/deploy.deployment/"
 VERSION = "18.0+e-20260924"
 ODOO, CUSTOM = BEFORE[1], BEFORE[2]
 
@@ -166,13 +166,13 @@ class Deploys(World):
         return operation
 
     def read(self, deployment: int, user: User | None = None) -> dict[str, Any]:
-        response = api_as(user or self.admin).get(f"{URL}/{deployment}")
+        response = api_as(user or self.admin).get(f"{URL}{deployment}")
         assert response.status_code == 200, response.content
         said: dict[str, Any] = response.json()
         return said
 
     def act(self, deployment: int, action: str, user: User | None = None, **body: Any) -> Any:
-        url = f"{URL}/{deployment}/actions/{action}"
+        url = f"{URL}{deployment}/actions/{action}"
         return api_as(user or self.admin).post(url, body, format="json")
 
 
@@ -286,7 +286,7 @@ def test_another_clients_records_are_not_there(world: Deploys) -> None:
     assert rows() == before
     deployment = world.checked()["id"]
     stranger = world.person("developer", world.c.b)
-    assert api_as(stranger).get(f"{URL}/{deployment}").status_code == 404
+    assert api_as(stranger).get(f"{URL}{deployment}").status_code == 404
     assert world.act(deployment, "check", stranger).status_code == 404
     assert world.act(deployment, "tick", stranger, modules={"shop": False}).status_code == 404
 
