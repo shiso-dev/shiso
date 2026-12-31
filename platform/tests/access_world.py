@@ -1,4 +1,16 @@
-"""MOD2 part 2b-access: who may do what on every `fleet` and `discovery` model, as answered today.
+"""Who may do what, as stored: nobody gains or loses a right unnoticed (decision 121).
+
+CHANGING A STORED ANSWER ON PURPOSE (`data/rights_*.json`, locked like this module)
+1. Who: the test author of the packet, never its builder; the coordinator relocks.
+2. A difference that a decision already names is in `ALLOWED` below; nothing is re-recorded.
+3. A new one: name the decision, add one narrow function to `ALLOWED` (which person, model, action,
+   from what to what), or re-record that group on GitHub with `SHISO_WRITE_SNAPSHOT=1`.
+4. A new model, action or kind of operation needs a sample row first, then re-recording.
+5. The reviewer reads the diff of `rights_*.json`: every changed line (model, record, action,
+   answer, people) is named by the decision, and no refusal became "done" beside it.
+6. `rights_*_texts.json` holds the words of refusals; a change there only warns.
+
+The first snapshot here, MOD2 part 2b-access: every `fleet` and `discovery` model.
 
 `tests/data/access_fleet_discovery.json` was taken from the Python `create=`, `edit=`, `delete=`
 and `read=` checks before the access rows existed (`SHISO_WRITE_SNAPSHOT=1` rewrites it), for the
@@ -24,7 +36,7 @@ from typing import Any
 import pytest
 from django.apps import apps
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
 from django.urls import get_resolver
 
 from base.accounts.authority import AuthorityContext
@@ -192,7 +204,8 @@ class Taken:
         self.person = ""
         self.errors: list[str] = []
         self.sent = 0
-        # what was asked -> [requests, seconds], and a profile of one person, to see where a slow
+        self.queries = 0
+        # what was asked -> [requests, seconds, queries], and a profile of one person, to see where a slow
         # run goes
         self.spent: dict[str, list[float]] = {}
         self.profile = cProfile.Profile()
@@ -220,7 +233,7 @@ class Taken:
              value: Any = None) -> Any:  # fmt: skip
         """One request, rolled back: no probe changes what the next one sees."""
         self.sent += 1
-        start = time.perf_counter()
+        start, queries = time.perf_counter(), self.queries
         with transaction.atomic():
             if method == "get":
                 response = api.get(url)
@@ -231,14 +244,23 @@ class Taken:
             self.response(
                 key, response, value(response) if value and response.status_code < 300 else None
             )
+            # a target outside the person's reach: the same status as a bad plan, and a refusal
+            if key.startswith("request ") and response.status_code == 400:
+                if "Unknown target." in response.content.decode():
+                    self.put(key, [400, "out of reach"])
             transaction.set_rollback(True)
         if method != "get" and response.status_code < 300:
             contexts.clear()  # one built during the write saw what is now rolled back
         model, _, what = key.split(" | ")
-        spent = self.spent.setdefault(f"{model} | {what}", [0, 0.0])
+        spent = self.spent.setdefault(f"{model} | {what}", [0, 0.0, 0])
         spent[0] += 1
         spent[1] += time.perf_counter() - start
+        spent[2] += self.queries - queries
         return response
+
+    def count(self, execute: Any, sql: Any, params: Any, many: bool, context: Any) -> Any:
+        self.queries += 1
+        return execute(sql, params, many, context)
 
     def begin(self, person: str) -> None:
         """What follows is asked of this person."""
@@ -258,8 +280,12 @@ class Taken:
     def times(self) -> str:
         out = io.StringIO()
         print(f"requests {self.sent}", file=out)
-        for what, (count, seconds) in sorted(self.spent.items(), key=lambda i: -i[1][1])[:40]:
-            print(f"{seconds:8.1f} s {count:6.0f} x {what}", file=out)
+        for what, (count, seconds, queries) in sorted(self.spent.items(), key=lambda i: -i[1][1])[
+            :40
+        ]:
+            print(
+                f"{seconds:8.1f} s {count:6.0f} x {queries / count:6.0f} queries  {what}", file=out
+            )
         print("the administrator's requests:", file=out)
         stats = pstats.Stats(self.profile, stream=out)
         stats.sort_stats("tottime").print_stats(30)
@@ -615,7 +641,7 @@ def take_group(group: str, world: Any) -> Taken:
     empty = [m for m in listed if not found.get(m)]
     assert not empty, f"models without a sample row: {empty}"
     take = Taken()
-    with contexts_once():
+    with contexts_once(), connection.execute_wrapper(take.count):
         probe_group(take, group, world, who, found)
     take.profile.disable()
     assert not take.errors, "\n".join(take.errors[:60])
