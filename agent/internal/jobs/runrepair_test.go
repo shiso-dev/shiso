@@ -579,7 +579,7 @@ type opener interface {
 	openOdoo(ctx context.Context, l List, e *deploy.Environment, run *deploy.Run) error
 }
 
-func (c *closing) closes() (error, deploy.Run) {
+func (c *closing) closes() (deploy.Run, error) {
 	c.t.Helper()
 	s, ok := any(c.s).(closer)
 	if !ok {
@@ -591,7 +591,7 @@ func (c *closing) closes() (error, deploy.Run) {
 	ctx, cancel := context.WithTimeout(context.Background(), lookLimit)
 	defer cancel()
 	err := s.closeOdoo(ctx, l, e, &run)
-	return err, run
+	return run, err
 }
 
 func TestClosingWritesTheRecordThenTheMarkThenStops(t *testing.T) {
@@ -605,7 +605,7 @@ func TestClosingWritesTheRecordThenTheMarkThenStops(t *testing.T) {
 			}
 		}
 	}
-	err, run := c.closes()
+	run, err := c.closes()
 	if err != nil || stops != 1 || !c.marked() || c.active() || run.Phase != deploy.RunClosed {
 		t.Errorf("%v, %d stops, run %+v", err, stops, run)
 	}
@@ -638,7 +638,7 @@ func TestClosingAnOdooThatDoesNotStopIsAnError(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c := closedWorld(t)
 			hold(c)
-			if err, _ := c.closes(); err == nil {
+			if _, err := c.closes(); err == nil {
 				t.Error("no error")
 			}
 		})

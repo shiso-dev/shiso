@@ -554,9 +554,9 @@ StartLimitIntervalSec=0
 Type=oneshot
 User=root
 ExecStart=/usr/local/bin/shiso-agent apply-update --config /etc/shiso-agent/agent.toml
-# Covers the 90 s health wait, two restarts and a rollback. systemd must never kill the updater
-# between the swap and the rollback.
-TimeoutStartSec=30min
+# systemd must never kill the updater between the swap and the rollback. It also waits, as long as that
+# takes, while a deploy runs or has an Odoo closed.
+TimeoutStartSec=infinity
 UMask=0077
 
 # What it needs, and nothing more. CAP_DAC_OVERRIDE: read the staged files and the journal and

@@ -823,7 +823,7 @@ func TestDeployWhatIsWritten(t *testing.T) {
 	}
 	unit := w.read(unit41)
 	for _, line := range []string{"Description=SHISO deploy to odoo-17.service: environment 41", "ExecStart=/usr/local/bin/shiso-agent job run deploy --name acme-prod",
-		"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41 /var/lib/shiso-jobs/shiso-job-deploy-acme-prod", "ProtectSystem=strict", "IPAddressDeny=any", "RestrictAddressFamilies=AF_UNIX", "WantedBy=multi-user.target", "After=postgresql.service docker.service"} {
+		"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41 /var/lib/shiso-jobs/shiso-job-deploy-acme-prod /var/lib/shiso-closed", "ProtectSystem=strict", "IPAddressDeny=any", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "WantedBy=multi-user.target", "After=postgresql.service docker.service"} {
 		if !strings.Contains(unit, "\n"+line+"\n") {
 			t.Errorf("the unit does not say %s", line)
 		}
@@ -846,7 +846,6 @@ func recordOf(name string) string {
 
 // The number of the last order outlives a run of the command. The keys and the lowest number are the server's (yes_test.go).
 func TestDeployTheLastNumber(t *testing.T) {
-	const now = "1800000000000"
 	number := func(w *world) string {
 		var s map[string]json.RawMessage
 		json.Unmarshal([]byte(w.read(state41)), &s)
