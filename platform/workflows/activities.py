@@ -404,15 +404,18 @@ def _end_unknown(operation: Operation) -> bool:
 @_db
 def finish(operation_id: str, outcome: str, reason: str) -> str:
     """Close the operation, as far as the database agrees. One that needs attention is left to a
-    person. "succeeded" needs the verdict of every step. "failed" and "canceled" of one whose end is
-    not certain make it need attention, and it keeps what it holds. `unsure` is for an agent step
-    that broke after its task was offered: the effect may have happened; if the task was never
-    offered it is a plain failure. Returns the state it chose: needs_attention or failed."""
+    person, and to claim its success is an error. "succeeded" needs the verdict of every step.
+    "failed" and "canceled" of one whose end is not certain make it need attention, and it keeps
+    what it holds. `unsure` is for an agent step that broke after its task was offered: the effect
+    may have happened; if the task was never offered it is a plain failure. Returns the state it
+    chose: needs_attention or failed."""
     with transaction.atomic():
         operation = _lock(operation_id)
         if operation.state in services.TERMINAL:
             return ""
         if operation.state == S.NEEDS_ATTENTION:
+            if outcome == "succeeded":
+                raise _non_retryable("the operation needs attention; not reporting success")
             return "needs_attention"
         steps.withdraw(operation)  # also a request to stop a job that was done before it was read
         if outcome == "unsure":

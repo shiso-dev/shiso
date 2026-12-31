@@ -18,8 +18,9 @@ from fleet.operations.models import Operation, ResourceLease
 from source import jobs as source_jobs
 from tests.test_plan_steps import changed, marker
 from workflows import activities
-from workflows.tests.long_job_helpers import answer, begin
+from workflows.tests.long_job_helpers import answer
 from workflows.tests.service_control_helpers import one_connection as one_connection
+from workflows.tests.test_long_job import begin
 from workflows.tests.test_long_job import server as server
 
 pytestmark = pytest.mark.django_db
@@ -68,7 +69,7 @@ def test_an_end_is_not_believed_while_a_step_has_no_last_word(world, outcome):
     assert ResourceLease.objects.filter(operation=operation, released_at=None).exists()
 
 
-@pytest.mark.parametrize("outcome", ["failed", "canceled", "succeeded", "unsure"])
+@pytest.mark.parametrize("outcome", ["failed", "canceled", "unsure"])
 def test_an_operation_that_needs_attention_is_left_to_a_person(world, outcome):
     operation, step = marker()
     offered(operation, step)
@@ -94,3 +95,11 @@ def test_an_answer_that_is_not_judged_yet_frees_nothing(world, server):
     answer(task, {"message": "x", "may_run": True}, "execution_error")
     assert activities.finish(str(operation.pk), "failed", "x") == "needs_attention"
     assert ResourceLease.objects.filter(operation=operation, released_at=None).exists()
+
+
+def test_success_of_an_operation_that_needs_attention_is_an_error(world):
+    operation, _ = marker()
+    services.transition(operation, Operation.State.NEEDS_ATTENTION)
+    with pytest.raises(ApplicationError):
+        activities.finish(str(operation.pk), "succeeded", "")
+    assert state(operation) == Operation.State.NEEDS_ATTENTION

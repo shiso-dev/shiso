@@ -175,8 +175,8 @@ def test_every_action_with_steps_has_them_accepted(world):
         accept(operation, given.get("steps", [given]))
         accepted.add(operation.action_type)
 
-    odoo([world.envs["B-prod"]], "odoo.service")
-    operation = take(admin, world.envs["B-prod"])
+    odoo([world.envs["B1-prod"]], "odoo.service")
+    operation = take(admin, world.envs["B1-prod"])
     accept(operation, begin(operation))
     accepted.add(operation.action_type)
 
