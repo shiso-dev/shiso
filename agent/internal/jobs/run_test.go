@@ -413,10 +413,11 @@ func TestTheRightsOfTheDeployUnit(t *testing.T) {
 	for _, p := range regexp.MustCompile(`(?m)^ReadWritePaths=(.*)$`).FindAllStringSubmatch(unit, -1) {
 		writable = append(writable, strings.Fields(p[1])...)
 	}
-	for _, p := range []string{"/opt/shiso/envs/41", "/var/lib/shiso-deploy/41", requests, "/var/lib/shiso-closed"} {
-		if !slices.Contains(writable, p) && !slices.Contains(writable, "-"+p) {
-			t.Errorf("the unit cannot write %s: %q", p, writable)
-		}
+	want := []string{"-/etc/odoo", "/opt/shiso/envs/41", "/var/lib/shiso-closed", "/var/lib/shiso-deploy/41", requests}
+	slices.Sort(writable)
+	slices.Sort(want)
+	if !slices.Equal(writable, want) {
+		t.Errorf("the unit can write %q, want %q", writable, want)
 	}
 	if strings.Count(unit, "IPAddressAllow") != 1 {
 		t.Error("the unit reaches more than this server itself")

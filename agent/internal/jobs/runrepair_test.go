@@ -48,12 +48,6 @@ func TestARunCutOffWhileOdooIsClosedGoesBack(t *testing.T) {
 		},
 		"the link and odoo.conf are new": func(c *closing) { c.cut(deploy.RunClosed, true); c.closedDown() },
 		"only the link changes":          func(c *closing) { c.cut(deploy.RunClosed, false); c.closedDown() },
-		"nothing was updating, though the time of it is noted and the copies are gone": func(c *closing) {
-			r := aRun(deploy.RunClosed)
-			r.UpdatingAt = r.ClosedAt
-			c.record(r)
-			c.closedDown()
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := closedWorld(t)
@@ -134,7 +128,14 @@ func TestAWayBackThatWasCutOffIsFinished(t *testing.T) {
 			c.record(failed())
 		}, stops: true},
 		"all put back, the mark there": {plant: func(c *closing) { c.record(failed()); c.closedDown() }},
-		"all put back, Odoo open":      {plant: func(c *closing) { c.record(failed()) }},
+		// On the way back the copies go only after the databases are back.
+		"the databases are back and their copies gone": {plant: func(c *closing) {
+			r := failed()
+			r.UpdatingAt = r.ClosedAt
+			c.record(r)
+			c.closedDown()
+		}},
+		"all put back, Odoo open": {plant: func(c *closing) { c.record(failed()) }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := closedWorld(t)
@@ -267,17 +268,23 @@ func TestWhatSomebodyElseChangedKeepsOdooClosed(t *testing.T) {
 	}
 }
 
-// A database that was being updated is put back before anything opens. This version cannot, so it stays closed.
+// A database that was being updated is put back before anything opens. This version cannot, so it stays closed. On the
+// way forward a missing copy means a database that nothing can put back.
 func TestWithAnUpdatedDatabaseThatCannotBePutBackOdooStaysClosed(t *testing.T) {
-	for _, phase := range []string{deploy.RunClosed, deploy.RunGoingBack} {
-		t.Run(phase, func(t *testing.T) {
+	for name, c2 := range map[string]struct {
+		phase  string
+		copies bool
+	}{"closed": {deploy.RunClosed, true}, "going back": {deploy.RunGoingBack, true}, "closed, and the copy is gone": {deploy.RunClosed, false}} {
+		t.Run(name, func(t *testing.T) {
 			c := closedWorld(t)
-			c.cut(phase, false)
+			c.cut(c2.phase, false)
 			r, _ := c.runRecord()
 			r.UpdatingAt = r.ClosedAt
 			c.record(r)
 			c.closedDown()
-			c.withCopies()
+			if c2.copies {
+				c.withCopies()
+			}
 			c.calls = nil
 			code, _ := c.boot()
 			c.staysClosed(code)
@@ -497,7 +504,7 @@ func TestAnOldReleaseThatDoesNotAnswerEitherIsSaidSo(t *testing.T) {
 	c.isBack()
 }
 
-// The way back is cut at each program it starts. Each cut ends, at the next start, with the old release open.
+// The way back is cut at each program it starts, and before and after each record that it writes (runStep). Each cut ends, at the next start, with the old release open.
 func TestACutAtAnyPointOfTheWayBackEndsTheSame(t *testing.T) {
 	c := closedWorld(t)
 	c.cut(deploy.RunClosed, true)
@@ -524,8 +531,10 @@ func TestACutAtAnyPointOfTheWayBackEndsTheSame(t *testing.T) {
 	}
 	cuts := []left{snapshot()}
 	c.seen = func(string) { cuts = append(cuts, snapshot()) }
+	runStep = func() { cuts = append(cuts, snapshot()) }
+	t.Cleanup(func() { runStep = func() {} })
 	c.boot()
-	c.seen = nil
+	c.seen, runStep = nil, func() {}
 	cuts = append(cuts, snapshot())
 	if len(cuts) < 6 {
 		t.Fatalf("the way back started %d programs", len(cuts)-2)
