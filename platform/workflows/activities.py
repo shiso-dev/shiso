@@ -161,11 +161,18 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     return now
 
 
+def _note_wait(operation: Operation) -> None:
+    """Note that it asked, which keeps its place among those that wait."""
+    # not `save`: nothing about the operation changed that its followers need to hear
+    Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
+
+
 def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
     operation before the first service is touched. Safe to repeat, it finds its own leases. One that
     was cancelled in between needs none: its next step does not start. None while only the job of
-    another operation has its turn on the server: then this one holds nothing, not even its service.
+    another operation has its turn on the server, or one that was approved before this one waits for
+    it: then this one holds nothing, not even its service.
     """
     canceling = operation.state == S.CANCELING  # and what changed meanwhile does not matter
     now = steps.planned(operation) if canceling else _plan_that_holds(operation)
@@ -175,12 +182,18 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     ttl = steps.lease_ttl(len(now)) + steps.watching_ttl(now)
     try:
         if operation.state == S.RUNNING:
+            if steps.turns_ahead(operation):
+                _note_wait(operation)
+                return None
             wanted = {step["resource"] for step in now} | steps.turns(operation)
             leases.acquire(operation, wanted, ttl)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
+            _note_wait(operation)
             return None
         raise ApplicationError(str(exc)) from exc
+    if operation.turn_asked_at:
+        Operation.objects.filter(pk=operation.pk).update(turn_asked_at=None)
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
 
 
