@@ -1,4 +1,6 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { copyText } from "../lib/copy";
 import {
   closeErrorDialog,
   detailsText,
@@ -31,15 +33,21 @@ export function ErrorDialogHost() {
 
 function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
   const [open, setOpen] = useState(false);
+  const [asText, setAsText] = useState(false);
   const panel = useId();
   const hasDetails = info.facts.length > 0 || !!info.trace;
+  const shown = useRef<HTMLDivElement>(null);
+  function reveal() {
+    flushSync(() => {
+      setOpen(true);
+      setAsText(true);
+    });
+    return shown.current;
+  }
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(detailsText(info));
-      notify("Details copied.");
-    } catch {
-      notify("Could not copy the details. Select them and copy.", "error");
-    }
+    // the details are opened first: what is hidden cannot be selected
+    const all = detailsText(info);
+    if (await copyText(all, reveal, "details", true)) notify("Details copied.");
   }
   return (
     <DialogShell
@@ -65,19 +73,34 @@ function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
             >
               See technical details
             </Button>
-            <div id={panel} hidden={!open} className={styles.details}>
-              <dl className={styles.facts}>
-                {info.facts.map((fact) => (
-                  <div key={fact.label}>
-                    <dt>{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {info.trace && (
+            <div
+              ref={shown}
+              id={panel}
+              role="group"
+              aria-label="Technical details"
+              hidden={!open}
+              className={styles.details}
+            >
+              {asText ? (
                 <pre className={styles.trace} tabIndex={0}>
-                  {info.trace}
+                  {detailsText(info)}
                 </pre>
+              ) : (
+                <>
+                  <dl className={styles.facts}>
+                    {info.facts.map((fact) => (
+                      <div key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {info.trace && (
+                    <pre className={styles.trace} tabIndex={0}>
+                      {info.trace}
+                    </pre>
+                  )}
+                </>
               )}
             </div>
           </>

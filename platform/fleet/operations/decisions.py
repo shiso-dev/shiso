@@ -62,12 +62,11 @@ def check_cancel(
         return reasons.CANCEL_PRINCIPAL
     if stops_a_job(operation):
         return None
-    if (
-        action is None
-        # not needs_approval: a revision or a relabel can leave
-        or not (action.requires_approval or action.cancel_task)
-        or operation.state not in CANCELABLE  # a non-production operation waiting (review F3)
-    ):
+    # not needs_approval: a revision or a relabel can leave a non-production operation waiting
+    # (review F3)
+    if action is not None and not (action.requires_approval or action.cancel_task):
+        return action.uncancellable
+    if action is None or operation.state not in CANCELABLE:
         return reasons.CANCEL_STATE
     return None
 

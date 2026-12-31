@@ -12,10 +12,12 @@ from base.tests.outbox_helpers import admin_and_client
 from fleet.agents import protocol, steps
 from fleet.agents.models import AgentTask
 from fleet.agents.tasks import offer_next, record_result
+from fleet.operations.actions import agent_step
 from fleet.operations.models import ResourceLease
 
-from .a5_steps_helpers import approved_operation, body
+from .a5_steps_helpers import body
 from .agents_helpers import make_agent, make_task
+from .u6b1_retry_helpers import agent_operation
 
 pytestmark = pytest.mark.django_db
 admin_and_client = admin_and_client  # the fixture, imported for pytest to find
@@ -145,15 +147,13 @@ def test_an_observation_result_from_such_an_agent_is_an_ordinary_success(ranges)
 
 
 def test_the_workflow_step_fails_with_a_clear_reason_and_leaves_no_lease(admin_and_client, ranges):
-    admin, target = admin_and_client
+    admin, _ = admin_and_client
     agent, _ = make_agent()
-    operation = approved_operation(admin, target)
+    operation = agent_operation(admin, agent.host)
+    step = agent_step(operation.targets, {"name": "m1"})
     with pytest.raises(ValidationError, match="agent_protocol_unsupported"):
-        steps.ensure_task(
-            operation, step_id="step-1", host_id=agent.host_id, task_type="noop.marker",
-            args={"name": "m"}, resource="host:77",
-        )  # fmt: skip
-    assert not ResourceLease.objects.filter(resource="host:77").exists()
+        steps.ensure_task(operation, **step)
+    assert not ResourceLease.objects.filter(resource=step["resource"]).exists()
     assert not AgentTask.objects.filter(operation=operation).exists()
 
 

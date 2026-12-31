@@ -184,6 +184,7 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
     routes = declared_routes(page, live_server)
     sizes = {}
     scripts = set()
+    weighed: dict[str, int] = {}  # each script's compressed size, fetched once
     failures: list[str] = []
     page.on(
         "request",
@@ -214,10 +215,12 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
                 page.get_by_role("dialog", name="Add server").wait_for()
                 ui_gates(page, label + " (Add server dialog)", route, width, failures)
                 page.keyboard.press("Escape")
-        sizes[name] = sum(
-            len(gzip.compress(page.request.get(url).body(), compresslevel=6, mtime=0))
-            for url in list(scripts)  # a late chunk may still arrive while this runs
-        )
+        loaded = list(scripts)  # a late chunk may still arrive while this runs
+        for url in loaded:
+            if url not in weighed:
+                body = page.request.get(url).body()
+                weighed[url] = len(gzip.compress(body, compresslevel=6, mtime=0))
+        sizes[name] = sum(weighed[url] for url in loaded)
         assert sizes[name] < FIRST_SCREEN_JS_MAX, (
             name,
             f"{sizes[name]} B of first-screen JavaScript, limit {FIRST_SCREEN_JS_MAX}, "

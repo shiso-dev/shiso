@@ -226,7 +226,12 @@ function Timeline({ value, node, detail, record }: FieldProps) {
         const time = row.issued_at ?? row.approved_at ?? row.created_at;
         return (
           <li key={index}>
-            <Time value={time} detail={detail} />
+            {/* a step nothing has begun yet has no time to read */}
+            {time ? (
+              <Time value={time} detail={detail} />
+            ) : (
+              <span>Not started yet</span>
+            )}
             <div>
               <strong>
                 {row.plan_revision != null

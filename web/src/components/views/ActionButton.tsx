@@ -6,6 +6,7 @@ import styles from "./Views.module.css";
 import { ApiError, writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { takeFocus } from "../../lib/redraw";
+import type { ToastLink } from "../../lib/notifications";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
  * dialog, any other refusal shows these words in the plain one. */
@@ -14,7 +15,11 @@ const refused = (status: number, body: unknown, words: string) =>
 
 export const actions =
   registry.category<
-    (record: RecordData, services: Services, endpoint?: string) => Promise<void>
+    (
+      record: RecordData,
+      services: Services,
+      endpoint?: string,
+    ) => Promise<void | ToastLink>
   >("button_actions");
 actions.add("retry", async (record, services) => {
   const { response, error } = await services.api.POST(
@@ -29,7 +34,7 @@ actions.add("retry", async (record, services) => {
     );
 });
 actions.add("scan", async (record, services) => {
-  const { response, error } = await services.api.POST(
+  const { data, response, error } = await services.api.POST(
     "/api/v1/models/agents.host/{id}/actions/{action}",
     { params: { path: { id: Number(record.id), action: "scan" } } },
   );
@@ -39,6 +44,13 @@ actions.add("scan", async (record, services) => {
       error,
       "Could not start the scan. Refresh and try again.",
     );
+  const { operation } = data as { operation?: string };
+  if (operation)
+    return {
+      to: `/operations/${operation}`,
+      label: "Operation",
+      words: "Open the operation",
+    };
 });
 
 for (const verb of [
@@ -150,6 +162,7 @@ export function ActionButton({
         type="button"
         className={styles.button}
         data-kind={node.kind}
+        data-action={node.action}
         aria-disabled={!allowed}
         aria-describedby={!allowed ? reasonId : undefined}
         onClick={() => {

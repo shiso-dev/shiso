@@ -57,9 +57,15 @@ class Operation(models.Model):
     state = models.CharField(max_length=24, choices=State.choices, default=State.REQUESTED)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # When the current run began and when it ended (`services.transition`); empty where nobody
+    # knows. Waiting, for an approval or for a turn on its server, is not running.
+    started_at = models.DateTimeField(null=True, blank=True, editable=False)
+    finished_at = models.DateTimeField(null=True, blank=True, editable=False)
     idempotency_key = models.CharField(max_length=200)
     request_hash = models.CharField(max_length=64)  # SHA-256 hex of the canonical request
     targets = models.JSONField()  # canonical list of {"type", "id"}, sorted and deduplicated
+    # When it last asked for a turn on a server and was told to wait; empty once it has its turn.
+    turn_asked_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Written once by the workflow's run_action activity, which skips the effect when it is set.
     result = models.JSONField(null=True, blank=True)
 
@@ -74,6 +80,11 @@ class Operation(models.Model):
                 name="operation_idempotency_uniq",
             )
         ]
+
+    @property
+    def waits_for_turn(self) -> bool:
+        """Running by its state, but told to wait for its turn on a server."""
+        return self.state == self.State.RUNNING and self.turn_asked_at is not None
 
     def audit_targets(self) -> list[tuple[str, list[str]]]:
         """(audit target type, ids of that kind of row) whose events belong to this operation's
@@ -128,11 +139,11 @@ class Operation(models.Model):
 
     @computed(
         store=True,
-        depends=["state"],
+        depends=["state", "turn_asked_at"],
         field=models.CharField(max_length=24, choices=status_choices, default=""),
     )
     def compute_status(cls, records: Sequence[Any], request: None) -> dict[Any, Any]:
-        """The status word shown for the operation's state (decision 0083)."""
-        from fleet.operations.read_api import STATUS_WORDS
+        """The status word shown for the operation (decision 0083)."""
+        from fleet.operations.read_api import status_word
 
-        return {operation.pk: STATUS_WORDS[operation.state] for operation in records}
+        return {operation.pk: status_word(operation) for operation in records}

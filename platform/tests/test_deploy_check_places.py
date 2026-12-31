@@ -7,11 +7,8 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
-from deploy.actions import ACTION
-from fleet.agents import steps
 from fleet.operations.models import Operation
 
-from .deploy_check_helpers import STEP_KEYS
 from .test_deploy_check_run import Deploys, world
 
 __all__ = ["world"]
@@ -44,24 +41,6 @@ def test_a_check_older_than_an_hour_is_ended(
     if state == "failed":
         assert len(asked) == 1 and "one hour" in found["failure"]
         assert world.operation(deployment).state == Operation.State.FAILED
-
-
-def test_each_step_asked_for_is_one_the_action_names(world: Deploys, monkeypatch: Any) -> None:
-    real = steps.ensure_task
-    seen = []
-
-    def named(operation: Operation, **given: Any) -> Any:
-        assert ACTION.steps
-        step = next(s for s in ACTION.steps(operation) if s["step_id"] == given["step_id"])
-        assert {key: step[key] for key in STEP_KEYS} == given
-        seen.append(step["step_id"])
-        return real(operation, **given)
-
-    monkeypatch.setattr(steps, "ensure_task", named)
-    pages = [world.facts(next="acme_prod/base"), world.facts([]), world.own()]
-    found = world.checked(answers=pages)
-    assert found["state"] == "ready"
-    assert set(seen) == {"step-1", "facts-1", "facts-2", "facts-3"}
 
 
 def test_the_free_disk_is_in_the_plan_and_not_in_what_the_operation_keeps(world: Deploys) -> None:

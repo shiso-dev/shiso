@@ -17,10 +17,12 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.urls import URLPattern
 from rest_framework.request import Request
 
+from base.accounts.authority import AuthorityContext
 from base.accounts.level_sets import LEVELS
 from base.accounts.list_permissions import list_view
 from base.accounts.models import ADMINISTRATOR, NavigationEntry
@@ -153,6 +155,8 @@ class SearchKind:
     text_id: bool = False  # the id is no number, so it is sent as text
     # in place of `label`, for names that depend on who asks
     labels: Callable[[Request, list[Any]], list[str]] | None = None
+    # The rows this caller has a page for, where reading one is not enough to open it.
+    openable: Callable[[AuthorityContext, QuerySet[Any]], QuerySet[Any]] | None = None
 
 
 @dataclass(frozen=True)

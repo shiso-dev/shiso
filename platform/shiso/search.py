@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from base import shell_parts
 from base.accounts.list_permissions import may_read
+from base.accounts.scoping import authority_of
 from base.configuration.values import settings_value
 
 SEARCH = shell_parts.load().search
@@ -76,6 +77,8 @@ class SearchView(APIView):
             if not may_read(request, search.viewset):
                 continue
             qs = view.get_queryset()
+            if search.openable:  # a hit must open: the list may hold rows without a page
+                qs = search.openable(authority_of(request), qs)
             if search.related:
                 qs = qs.select_related(*search.related)
             qs = GlobalSearchFilter().filter_queryset(request, qs, view)

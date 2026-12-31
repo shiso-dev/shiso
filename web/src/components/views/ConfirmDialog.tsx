@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../ui/Button";
+import { isNetworkError } from "../../api/connection";
 import { reportError } from "../../lib/error-routing";
 import type { ActionWords } from "../../lib/action-words";
 import {
@@ -35,15 +36,24 @@ export default function ConfirmDialog({
 }) {
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState("");
   async function run() {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
+    setFailed("");
     try {
       await confirm();
       close();
     } catch (error) {
       reportError(error);
+      setFailed(
+        // no answer, or a gateway or proxy (502 and above): the server may have done it
+        isNetworkError(error) ||
+          ((error as { status?: number }).status ?? 0) >= 502
+          ? "No answer came, so it is not known whether this was done."
+          : "This was not done.",
+      );
     } finally {
       busy.current = false;
       setPending(false);
@@ -63,6 +73,7 @@ export default function ConfirmDialog({
         {words.subject && <p>{words.subject}</p>}
         <p>{sentence}</p>
         {facts}
+        {failed && <p role="alert">{failed}</p>}
       </DialogBody>
       <DialogFooter>
         <Button

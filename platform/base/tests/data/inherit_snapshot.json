@@ -373,6 +373,7 @@
    "services"
   ],
   "operation.needs_attention": [
+   "differs",
    "reason",
    "services"
   ],
@@ -385,6 +386,9 @@
   "operation.retried": [
    "approval_kept",
    "attempt"
+  ],
+  "operation.step_refused": [
+   "differs"
   ],
   "operation.succeeded": [
    "action_type",

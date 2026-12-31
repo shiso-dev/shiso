@@ -57,8 +57,8 @@
   outline: none;
 }
 :global(::selection) {
-  background: var(--accent-subtle);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .shell {
   min-block-size: 100dvh;
@@ -208,6 +208,11 @@
 .search {
   position: relative;
   flex: none;
+}
+/* The search stands in the stuck header: while the focus is in it, the page's room under the header
+   must not make the browser scroll up to "show" the field, what is typed or the marked result. */
+:global(html):has(.search:focus-within) {
+  scroll-padding-block-start: 0 !important;
 }
 .searchButton {
   display: flex;
@@ -781,6 +786,12 @@ body:has([data-not-found]) .recordCreate:empty {
 .searchPopover {
   inline-size: max(var(--trigger-width), var(--search-popup-width));
 }
+/* It hangs in the header's search box and ends where the field ends, at every window width: the
+   left edge react-aria works out goes stale when the window changes. */
+.search .searchPopover {
+  left: auto !important;
+  inset-inline-end: 0;
+}
 .searchResults {
   padding: var(--space-3);
   overflow: auto;
@@ -885,6 +896,11 @@ body:has([data-not-found]) .recordCreate:empty {
     order: 3;
     flex-basis: 100%;
     margin: 0;
+  }
+  /* as wide as the field */
+  .search .searchPopover {
+    inline-size: 100%;
+    max-inline-size: 100%;
   }
   .searchField {
     position: static;

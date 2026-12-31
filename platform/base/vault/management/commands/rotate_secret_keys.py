@@ -64,13 +64,13 @@ def _mfa_values(data: dict[str, Any]) -> list[Any]:
     return [v for field in fields for v in (field if isinstance(field, list) else [field])]
 
 
-def _of_another_name() -> Iterator[int]:
+def _of_another_name() -> Iterator[str]:
     """The secrets a key opens and SHISO still refuses to read: copied from another row, or written
     before a secret carried its name."""
     for secret in Secret.objects.order_by("pk").iterator():
         try:
             if unseal(secret.name, secret.ciphertext) is None:
-                yield secret.pk
+                yield f"{secret.pk} ({secret.name})"
         except InvalidToken:
             continue  # no key opens it, which the check says already
 
@@ -95,6 +95,8 @@ class Command(BaseCommand):
 
     def report_keys(self) -> None:
         lost = 0
+        # SHISO's own secrets are on no screen: the number alone would not say which one
+        names = dict(Secret.objects.values_list("pk", "name"))
         for purpose, model, rows in _stored_values():
             keys = settings.SHISO_KEYS[purpose]
             ring = [Fernet(key) for key in keys]
@@ -105,7 +107,7 @@ class Command(BaseCommand):
                 places = [_opened_by(ring, v) for v in values if v or purpose == "vault"]
                 worst = max(places, default=None)  # one value nobody can open spoils the row
                 if worst == len(ring):
-                    unopened.append(str(pk))
+                    unopened.append(f"{pk} ({names[pk]})" if model == "Secret" else str(pk))
                 elif worst == 0:
                     first += 1
                 elif worst is not None:
@@ -119,7 +121,7 @@ class Command(BaseCommand):
             if unopened:
                 self.stdout.write(f"  no key opens {model} {', '.join(unopened)}")
             lost += len(unopened)
-        if foreign := [str(pk) for pk in _of_another_name()]:
+        if foreign := list(_of_another_name()):
             self.stdout.write(f"not encrypted for this name: Secret {', '.join(foreign)}")
         lost += len(foreign)
         if lost:

@@ -34,7 +34,7 @@ class Channel(models.Model):
         return self.name
 
     def secret_name(self, field: str) -> str:
-        return f"monitoring.channel.{self.pk}.{field}"
+        return f"{vault.RESERVED}monitoring.channel.{self.pk}.{field}"
 
     def set_secret(self, field: str, value: str, actor: Any = None) -> None:
         vault.store(actor, self.secret_name(field), value, f"{self.kind} channel {self.name}")
@@ -75,7 +75,7 @@ class Channel(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         with transaction.atomic():
-            Secret.objects.filter(name__startswith=f"monitoring.channel.{self.pk}.").delete()
+            Secret.objects.filter(name__startswith=self.secret_name("")).delete()
             return super().delete(*args, **kwargs)
 
     audit_actor: Any = None  # who creates it, set by the API; a row made by code is a system action

@@ -6,12 +6,13 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from django.db import transaction
+from django.db import InterfaceError, OperationalError, transaction
 from temporalio import activity
 
 from base.runner import runs
 from base.runner.errors import _db, _non_retryable
 from discovery import rescan, scans
+from discovery.models import Scan
 from discovery.schedules import RESCAN
 from fleet.operations import services
 from fleet.operations.models import Operation
@@ -38,8 +39,18 @@ def begin_scan(operation_id: str) -> list[dict[str, Any]]:
 @activity.defn(name="close_scan")
 @_db
 def close_scan(operation_id: str, reason: str) -> str:
-    """Ingest the four outputs, or record why there is no scan. Returns the scan's state."""
-    return scans.finish_scan(Operation.objects.get(pk=operation_id), reason)
+    """Ingest the four outputs, or record why there is no scan. Returns the scan's state.
+    It is tried for as long as the database is away, so every other error has to end it here."""
+    operation = Operation.objects.get(pk=operation_id)
+    try:
+        return scans.finish_scan(operation, reason)
+    except Scan.DoesNotExist:
+        return str(Scan.State.FAILED)  # `begin_scan` never got to open one
+    except (OperationalError, InterfaceError):
+        raise
+    except Exception as exc:  # what an agent answered must not be tried for ever
+        logger.warning("Operation %s: scan not read: %s", operation_id, type(exc).__name__)
+        return scans.finish_scan(operation, "The answers of the server could not be read.")
 
 
 @activity.defn(name="start_rescans")

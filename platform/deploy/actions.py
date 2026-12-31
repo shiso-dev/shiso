@@ -91,6 +91,7 @@ ACTION = Action(
     request_is_enough=True,
     holds_place=True,
     steps=checking.steps_of,
+    uncancellable="A deploy check cannot be cancelled.",
     keep_result=server_config.keep_check_result,
     refusal="You do not have permission to deploy to this environment.",
     rows=lambda effects, viewer: [

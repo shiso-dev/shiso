@@ -125,7 +125,7 @@ def test_undo_puts_a_favorite_back_without_a_request(page, live_server, ui_world
     page.wait_for_timeout(7000)
     assert deletes == []
     assert SavedFilter.objects.filter(name="Undo me").count() == 1
-    page.get_by_role("button", name="Search options", exact=True).click()
+    # the press on the message left the search panel open
     expect(page.get_by_role("button", name="Undo me", exact=True)).to_be_visible()
 
 
