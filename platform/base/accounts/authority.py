@@ -18,17 +18,8 @@ from functools import cached_property
 from typing import Any, NamedTuple, cast
 
 from django.contrib.postgres.expressions import ArraySubquery
-from django.db.models import (
-    Case,
-    CharField,
-    OuterRef,
-    Q,
-    QuerySet,
-    Subquery,
-    Value,
-    When,
-)
-from django.db.models.functions import Coalesce, JSONObject
+from django.db.models import OuterRef, Q, QuerySet
+from django.db.models.functions import JSONObject
 
 from base.accounts import permission_files, permission_keys, services
 from base.accounts.models import ADMINISTRATOR, Grant, PersonCapability, RoleCapability, User
@@ -131,11 +122,8 @@ class AuthorityContext:
         """`for_user` of many people by their ID, in the same 3 queries. Only for people: a service
         account, which its owner limits, and the system actor get nothing here."""
         ids = [person.pk for person in people]
-        live_grants = services.active_grants_of_people(ids)
-        if capability is not None:
-            live_grants = capable_grants(live_grants, capability)
-        reading = Reading(ids, live_grants)
-        return {pk: reading.context(pk) for pk in ids}
+        reading = Reading(ids, services.active_grants_of_people(ids))
+        return {pk: reading.context(pk, capability) for pk in ids}
 
     @classmethod
     def _reaching(
@@ -159,7 +147,8 @@ class AuthorityContext:
 
 
 class _Line(NamedTuple):
-    """One live grant with the level of each permission on it, as `effective_level` reads it."""
+    """One live grant with the level of each permission on it: the person's own override if there
+    is one, else their role's."""
 
     role: str
     client: int | None
@@ -168,7 +157,8 @@ class _Line(NamedTuple):
     levels: dict[str, str]
 
     def counts(self, capability: str | None, levels: frozenset[str] | None) -> bool:
-        """`capable_grants` of this line."""
+        """True if the level of `capability` here is one of `levels` (default: any but none; so
+        `request` counts, and callers that need more pass `levels`, decision 0135)."""
         if capability is None:
             return True
         level = self.levels.get(capability)
@@ -245,35 +235,6 @@ def _reaches(line: _Line) -> bool:
     return line.levels.get(permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS
 
 
-def effective_level(capability: str) -> Coalesce:
-    """The level of `capability` for each grant: the person's own override if there is one, else
-    their role's. An administrator line without client, project and environment takes its role's:
-    a level set on the person takes nothing from it. Subqueries inside the grants query, never a
-    loop per grant.
-
-    A level other than none counts as holding the permission, `request` included; callers that
-    need more pass `levels` (decision 0135).
-    """
-    mine = PersonCapability.objects.filter(user_id=OuterRef("user_id"), capability=capability)
-    role = RoleCapability.objects.filter(role_id=OuterRef("role_id"), capability=capability)
-    own = Case(
-        When(services.UNSCOPED_ADMINISTRATOR, then=Value(None)),
-        default=Subquery(mine.values("level")[:1]),
-    )
-    # the role's level stands once: every subquery is SQL to build, on every request
-    return Coalesce(own, Subquery(role.values("level")[:1]), output_field=CharField())
-
-
-def capable_grants(
-    grants: QuerySet[Grant], capability: str, levels: frozenset[str] | None = None
-) -> QuerySet[Grant]:
-    """`grants` whose effective level of `capability` is one of `levels` (default: any but none)."""
-    qs = grants.annotate(capable_level=effective_level(capability))
-    if levels:
-        return qs.filter(capable_level__in=levels)
-    return qs.filter(capable_level__isnull=False).exclude(capable_level="none")
-
-
 def visible_clients(ctx: AuthorityContext) -> QuerySet[Client]:
     return cast("QuerySet[Client]", _scoped("tenancy.Client", ctx))
 
@@ -311,8 +272,8 @@ def has_capability(
         return False
     if any(t["type"] not in (*TARGET_MODELS, "host") for t in targets):
         return False
-    capable = capable_grants(services.active_grants(user), capability, levels)
-    ctx = Reading([user.pk], capable).context(user.pk)
+    reading = Reading([user.pk], services.active_grants(user))
+    ctx = reading.context(user.pk, capability, levels)
     return covers_targets(ctx, targets)
 
 
