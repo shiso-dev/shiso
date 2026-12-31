@@ -8,6 +8,7 @@ import pytest
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.stages import LoginStageController
 from allauth.mfa.models import Authenticator
+from allauth.mfa.totp.forms import ActivateTOTPForm
 from allauth.usersessions.models import UserSession
 from django.db import connection
 from django.test import Client as WebClient
@@ -86,6 +87,24 @@ def test_m1_the_app_is_not_added_if_ending_fails():
         with pytest.raises(RuntimeError):
             enrol(client)
     assert not Authenticator.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_a_second_click_on_activate_shows_the_recovery_codes():
+    ensure_roles()
+    user = make_user("p", "developer")
+    client = login(user)
+    read = ActivateTOTPForm.clean_code
+
+    def the_first_click_lands_meanwhile(form):
+        code = read(form)
+        add_totp(user)
+        return code
+
+    with patch.object(ActivateTOTPForm, "clean_code", the_first_click_lands_meanwhile):
+        answer = enrol(client)
+    assert (answer.status_code, answer["Location"]) == (302, "/accounts/2fa/recovery-codes/")
+    assert Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).count() == 1
 
 
 @pytest.mark.django_db
