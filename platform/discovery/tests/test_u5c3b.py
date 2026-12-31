@@ -64,8 +64,9 @@ def test_a_scoped_person_sees_only_their_own_environments_in_the_item(c: Ctx, mo
     assert "p-a / e-a" in body
     assert "p-b" not in body and "e-b" not in body and "beta" not in body.lower()
     assert "shared with other environments" in body
-    # mutation proof: without the trim by `derived_for` the other client's environment shows
-    monkeypatch.setattr(visibility, "derived_for", lambda ctx, resource: resource.derived)
+    # mutation proof: without the trim by `members_for` the other client's environment shows
+    everyone = lambda ctx, resource: resource.derived["members"]  # noqa: E731
+    monkeypatch.setattr(visibility, "members_for", everyone)
     assert "p-b / e-b" in str(separation(api_as(adopter)))
 
 
