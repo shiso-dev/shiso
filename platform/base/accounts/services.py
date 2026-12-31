@@ -75,7 +75,8 @@ def mfa_required_roles() -> list[str]:
     return named if "administrator" in named else ["administrator", *named]
 
 
-_ROLES_HINT = "Type everyone, or role codes such as administrator, developer."
+# no full stop: the form ends the sentence
+_ROLES_HINT = "Type everyone, or role codes such as administrator, developer"
 
 
 def check_mfa_required_roles(raw: str, record: object = None) -> None:

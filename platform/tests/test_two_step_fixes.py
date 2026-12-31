@@ -20,7 +20,7 @@ pytestmark = pytest.mark.django_db
 CODES = "/accounts/2fa/recovery-codes/"
 DEACTIVATE = "/accounts/2fa/totp/deactivate/"
 REAUTHENTICATE = "/accounts/reauthenticate/"
-ROLES_HINT = "Type everyone, or role codes such as administrator, developer."
+ROLES_HINT = "Type everyone, or role codes such as administrator, developer"
 # Never followed: another site, however it is spelt, and a script.
 HOSTILE = [
     "https://evil.example/x",
