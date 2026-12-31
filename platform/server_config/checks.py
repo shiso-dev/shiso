@@ -62,12 +62,13 @@ BAD_STATE = (
     "A file of SHISO's set-up on the server is missing or was changed. A person has to look at "
     "the server."
 )
+DISK_FULL = "The disk of the server is full. Free some space on it, then check again."
 # The agent's words. The first also stands for other refusals of the helper, so it counts for this
 # task type only.
 NOT_ALLOWED = "helper: refused: unit, cursor or range not allowed"
 BAD_LIST = "the deploy job ended: bad_list"
 # The job's words for an end that a new check alone does not change.
-ENDS = {"bad_state": BAD_STATE, "not_repaired": NOT_REPAIRED}
+ENDS = {"bad_state": BAD_STATE, "not_repaired": NOT_REPAIRED, "disk_full": DISK_FULL}
 OLD_SET_UP = "The server's set-up for deploys cannot be read any more: set it up again."
 OTHER_ENVIRONMENT = "The server is set up for another environment: set it up again for this one."
 OTHER_SERVICE = (
