@@ -13,6 +13,7 @@ import {
 } from "../lib/notifications";
 import { TOAST_MS } from "../lib/limits";
 import { useSwipeDismiss } from "../lib/swipe";
+import { RecordLink } from "./views/RecordLink";
 export { notify, notifyStatus, announce } from "../lib/notifications";
 function ToastItem({ item }: { item: Toast }) {
   const [hovered, setHovered] = useState(false);
@@ -40,8 +41,14 @@ function ToastItem({ item }: { item: Toast }) {
     <li
       ref={swipe.ref}
       onPointerDown={swipe.onPointerDown}
+      // A used link has done the message's work; the focus it keeps would stop the clock.
+      onClick={(event) => {
+        if ((event.target as Element).closest("a")) dismiss(item.id);
+      }}
       className={styles.toast}
       data-kind={item.kind}
+      // not data-tone, which would colour all the text
+      data-look={item.look?.tone}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
@@ -50,8 +57,17 @@ function ToastItem({ item }: { item: Toast }) {
           setFocused(false);
       }}
     >
-      <Icon name={item.kind === "success" ? "check" : "warning"} />
+      <Icon
+        name={
+          item.look?.icon ?? (item.kind === "success" ? "check" : "warning")
+        }
+      />
       <span>{item.message}</span>
+      {item.link && (
+        <RecordLink to={item.link.to} label={item.link.label}>
+          {item.link.words}
+        </RecordLink>
+      )}
       {item.undo && (
         <button
           type="button"

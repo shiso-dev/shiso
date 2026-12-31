@@ -194,9 +194,11 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
                 return None
             wanted = {step["resource"] for step in now} | steps.turns(operation)
             leases.acquire(operation, wanted, ttl)
+            services.job_runs(operation)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
             _note_wait(operation)
+            services.job_waits(operation)
             return None
         raise _refused(exc) from exc
     if operation.turn_asked_at:

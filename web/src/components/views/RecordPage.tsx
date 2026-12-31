@@ -20,6 +20,7 @@ import { usePageCommands } from "../../lib/commands";
 import { evaluateDomain } from "../../lib/domains";
 import { recordCommands } from "../../lib/record-commands";
 import type {
+  Look,
   ModelConfig,
   RecordData,
   ViewMetadata,
@@ -76,6 +77,12 @@ const REVERSE: Record<string, string> = {
 function nodesOf(node: ViewNode): ViewNode[] {
   return [node, ...(node.children ?? []).flatMap(nodesOf)];
 }
+/** The look of the record's status, as its badge takes it: the row's own, or the model's. */
+const statusLook = (record: RecordData, form: ViewNode) =>
+  (record.status_look as Look | undefined) ??
+  nodesOf(form).find((node) => node.field === "status" && node.looks)?.looks?.[
+    text(record.status)
+  ];
 const shows = (node: ViewNode, record: RecordData) =>
   !node.visible || evaluateDomain(node.visible, record);
 
@@ -250,12 +257,14 @@ export function RecordPage({
         ],
       });
     if (lastStatus.current && lastStatus.current !== data.status)
-      notifyStatus(`${title} is now ${text(data.status)}.`);
+      notifyStatus(
+        `${title} is now ${text(data.status)}.`,
+        statusLook(data, metadata.form),
+      );
     lastStatus.current = text(data.status);
   }, [
     data,
-    metadata.form.title,
-    metadata.form.title_context,
+    metadata.form,
     config.label,
     config.route,
     parent,
@@ -318,7 +327,7 @@ export function RecordPage({
     }
     pending.current = true;
     try {
-      await send(verb, data);
+      const link = await send(verb, data);
       notify(
         verb === "reactivate" || verb === "unarchive"
           ? actionWords(
@@ -337,6 +346,8 @@ export function RecordPage({
                   : verb === "fetch"
                     ? "Fetch started."
                     : "Done.",
+        "success",
+        link || undefined,
       );
       await refresh();
     } catch (error) {
@@ -348,7 +359,7 @@ export function RecordPage({
   /** The verb's own handler, or else the plain call of its action. */
   async function send(verb: string, record: RecordData) {
     const handler = actions.get(verb);
-    if (handler) await handler(record, services, config.endpoint);
+    if (handler) return await handler(record, services, config.endpoint);
     else
       await writeJSON(
         recordPath(config.endpoint, record.id, verb),

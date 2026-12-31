@@ -1811,6 +1811,41 @@ section + section > .detailTitle {
 .trackerLabel {
   color: var(--text);
 }
+.trackerTime {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A step's colour goes over, not at once. */
+.tracker li::before,
+.trackerDot {
+  transition:
+    color var(--motion-ui) var(--ease-out),
+    background-color var(--motion-ui) var(--ease-out),
+    box-shadow var(--motion-ui) var(--ease-out);
+}
+/* The running job: only its ring fades and comes back, on a layer of its own over the dot. */
+.tracker li[data-pulse] > .trackerDot {
+  box-shadow: none;
+}
+.tracker li[data-pulse] > .trackerDot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--space-half) currentColor;
+  animation: ring var(--motion-pulse) ease-in-out infinite;
+}
+@keyframes ring {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tracker li[data-pulse] > .trackerDot::after {
+    animation: none;
+  }
+}
 .tracker li[data-state="not started"] {
   color: var(--text-muted);
 }
@@ -1826,6 +1861,33 @@ section + section > .detailTitle {
 }
 .tracker[data-compact] li:last-child {
   padding-inline-end: 0;
+}
+/* Every step keeps the room of its widest word in bold, so nothing moves sideways. */
+.tracker[data-compact] .trackerLabel::after {
+  content: attr(data-room);
+  white-space: pre;
+  display: block;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--weight-bold);
+}
+/* The word begins beside its ring, also where it keeps the room of a wider one. */
+.tracker[data-compact] .trackerLabel {
+  text-align: start;
+}
+/* The time hangs under its step and begins with the ring; an operation keeps the room for it in
+   every state. */
+.tracker[data-compact][data-timed] {
+  /* the row moves up by what the time gets below it, so the card stays where it is */
+  margin-block: calc(-1 * var(--space-1)) var(--space-3);
+}
+.tracker[data-compact] .trackerTime {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  font-size: var(--text-12);
+  line-height: var(--space-4);
 }
 .tracker[data-compact] li:not(:first-child)::before {
   inset: 50% auto auto 0;

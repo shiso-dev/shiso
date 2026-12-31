@@ -19284,6 +19284,21 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "run_seconds": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "skips_approval": {
+                        "type": "boolean",
+                        "description": "It needs no approval and never had one: its page shows no approval step.",
+                        "readOnly": true
+                    },
+                    "waits_for_turn": {
+                        "type": "boolean",
+                        "description": "Running by its state, but another job has the turn on its server.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19325,13 +19340,16 @@
                     "plan_revision",
                     "rejection_reason",
                     "repository_status",
+                    "run_seconds",
+                    "skips_approval",
                     "status",
                     "status_look",
                     "status_url",
                     "summary",
                     "targets",
                     "title",
-                    "updated_at"
+                    "updated_at",
+                    "waits_for_turn"
                 ]
             },
             "OperationListResponse": {
