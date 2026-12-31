@@ -39,6 +39,8 @@ import { notifyUndo } from "../../lib/notifications";
 import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
+// with this page, not later: a reset sign-in must never stand without a window over it
+import InviteDialog from "./InviteDialog";
 import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
@@ -62,7 +64,6 @@ const RecordFormHost = lazy(
 );
 const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
 const AdoptDialog = lazy(later(() => import("./AdoptDialog")));
-const InviteDialog = lazy(later(() => import("./InviteDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
 const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
 const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
@@ -556,25 +557,21 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "invite" && (
-        <Suspense fallback={null}>
-          <InviteDialog
-            config={config}
-            record={data}
-            again={Boolean(data.actions?.send_invitation_again)}
-            close={() => setDialog(null)}
-          />
-        </Suspense>
+        <InviteDialog
+          config={config}
+          record={data}
+          again={Boolean(data.actions?.send_invitation_again)}
+          close={() => setDialog(null)}
+        />
       )}
       {signInLink && dialog !== "confirm" && (
-        <Suspense fallback={null}>
-          <InviteDialog
-            config={config}
-            record={data}
-            again={false}
-            newSignIn={signInLink}
-            close={() => setSignInLink("")}
-          />
-        </Suspense>
+        <InviteDialog
+          config={config}
+          record={data}
+          again={false}
+          newSignIn={signInLink}
+          close={() => setSignInLink("")}
+        />
       )}
       {dialog === "module" && (
         <Suspense fallback={null}>
