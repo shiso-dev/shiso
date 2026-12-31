@@ -8,7 +8,7 @@ fails inside a savepoint, and then reads the winner's row, so exactly one operat
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.apps import apps
@@ -16,7 +16,12 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
-from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
+from base.accounts.authority import (
+    TARGET_MODELS,
+    AuthorityContext,
+    covers_targets,
+    has_capability,
+)
 from base.accounts.models import User
 from base.audit import services as audit
 from base.configuration.values import settings_value
@@ -35,7 +40,11 @@ from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
-UNSTORABLE = re.compile("[\x00\ud800-\udfff]")  # PostgreSQL takes no text with one of these
+# not in a reason: control characters except line breaks, characters that turn the direction of
+# writing, and lone surrogates, which PostgreSQL does not take
+MISLEADING = re.compile(
+    "[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
+)
 
 
 class IdempotencyConflict(Exception):
@@ -47,6 +56,17 @@ class AnswerChanged(Exception):
 
     def __init__(self) -> None:
         super().__init__("What you may do here has changed. Open the window again.")
+
+
+def under_way_words(action_type: str, how: str) -> str:
+    return f"A {action_type.rpartition('.')[2]} is {how}."
+
+
+class AlreadyWaiting(Exception):
+    """The same person has this request waiting for an approval already."""
+
+    def __init__(self, action_type: str) -> None:
+        super().__init__(under_way_words(action_type, "waiting for approval"))
 
 
 def _unknown_target() -> ValidationError:
@@ -144,12 +164,17 @@ def _extras(action_type: str, reason: Any, as_request: Any) -> dict[str, Any]:
     if as_request is not None and type(as_request) is not bool:
         raise ValidationError({"as_request": ["Expected true or false."]})
     found = {} if as_request is None else {"as_request": as_request}
+    if isinstance(reason, str):
+        reason = reason.strip()
     if reason is None or reason == "":
         return found
     if not ACTIONS[action_type].can_be_requested:
         raise ValidationError({"reason": ["This action takes no reason."]})
-    if not isinstance(reason, str) or len(reason) > REASON_LENGTH or UNSTORABLE.search(reason):
+    if not isinstance(reason, str) or len(reason) > REASON_LENGTH:
         raise ValidationError({"reason": [f"Write at most {REASON_LENGTH} characters of text."]})
+    if MISLEADING.search(reason):
+        why = "Write plain text, without control characters or characters that turn its direction."
+        raise ValidationError({"reason": [why]})
     return {**found, "reason": reason}
 
 
@@ -208,7 +233,23 @@ def _settle_request(
     if as_request is not None and as_request != operation.is_request:
         raise AnswerChanged
     if operation.is_request:
+        _refuse_a_second(operation, principal)
         operation.save(update_fields=["is_request"])
+
+
+def _refuse_a_second(operation: Operation, principal: User) -> None:
+    """The grey button's rule, asked on the server too. The lock holds back another post of the
+    same person until this one is committed."""
+    User.objects.select_for_update(no_key=True).get(pk=principal.pk)
+    waiting = Operation.objects.filter(
+        principal=principal,
+        action_type=operation.action_type,
+        targets=operation.targets,
+        is_request=True,
+        state=S.WAITING_FOR_APPROVAL,
+    )
+    if waiting.exists():
+        raise AlreadyWaiting(operation.action_type)
 
 
 @audit.audit_denial("operation.create_denied", "operations.operation")
@@ -324,7 +365,10 @@ def holds_capability(
     action_type: str,
     targets: list[dict[str, Any]],
     effects: Sequence[dict[str, Any]] = (),
+    held: Callable[[str, frozenset[str]], AuthorityContext] | None = None,
 ) -> bool:
+    """`held`: the person's context of a capability at these levels, kept by a page that asks
+    often."""
     if capability in SERVER_WIDE and {t["type"] for t in targets} == {"host"}:
         # a server belongs to no client, so no grant "covers" it: the permission itself decides
         if person.is_service_account:
@@ -332,7 +376,9 @@ def holds_capability(
         return AuthorityContext.for_user(person).holds(capability, "all")
     production = production_class(action_type, targets, effects)
     levels = PRODUCTION_LEVELS if production else NON_PRODUCTION_LEVELS
-    return has_capability(person, capability, targets, levels)
+    if held is None:
+        return has_capability(person, capability, targets, levels)
+    return not person.is_service_account and covers_targets(held(capability, levels), targets)
 
 
 def may_request(person: User, action_type: str, targets: list[dict[str, Any]]) -> bool:

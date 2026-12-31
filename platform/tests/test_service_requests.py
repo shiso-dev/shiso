@@ -17,7 +17,13 @@ from base.configuration.models import Setting
 from base.tenancy.models import Environment
 from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+    require_mfa_for,
+)
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.operations_helpers import env_target
 from base.tests.test_service_accounts import make_sa
@@ -77,7 +83,7 @@ class Team:
         self, name: str, role: str, client: Any = None, totp: bool = True, **levels: str
     ) -> User:
         """`levels` are the person's own exceptions: restart="all", approve="all"."""
-        user = make_user(name)
+        user = make_user(name) if totp else make_user_without_two_step(name)
         if role == "administrator":
             grant(user, role)
         else:
@@ -327,6 +333,7 @@ def test_answering_a_request_asks_for_a_fresh_two_step_code(team, env):
 
 
 def test_without_two_step_sign_in_a_request_cannot_be_approved(team):
+    require_mfa_for("administrator")  # else who has no two-step sign-in reads nothing at all
     operation = team.request(team.person("fc", "consultant"))
     response = team.approve(team.person("dev", "developer", totp=False), operation)
     assert response.status_code == 400, response.content

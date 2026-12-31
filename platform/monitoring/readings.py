@@ -18,7 +18,7 @@ import operator
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -67,6 +67,7 @@ class Subject:
     ids: tuple[uuid.UUID, ...] = ()  # the sample rows' subject ids
     slots: tuple[int, ...] = (0,)  # the probe slots of an environment
     detail: str = ""
+    unknown_until: datetime | None = None  # what was sampled up to then says nothing
 
     @property
     def key(self) -> tuple[int | None, int | None]:
@@ -285,8 +286,22 @@ def judge_rows(
                 if cells
                 else silence
             )
+        if subject.unknown_until:
+            verdicts = _said_nothing(verdicts, moments, subject.unknown_until, interval)
         judged.append((subject, moments, verdicts))
     return judged
+
+
+def _said_nothing(
+    verdicts: list[str],
+    moments: list[datetime],
+    end: datetime,
+    interval: Callable[[datetime], timedelta],
+) -> list[str]:
+    """Unknown up to `end`, and one interval longer for a sample that was late. Not dropped: a
+    missing sample of the process counts as failed."""
+    until = end + interval(end)
+    return [UNKNOWN if at <= until else v for at, v in zip(moments, verdicts, strict=True)]
 
 
 def judge_platform(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Judged:
@@ -397,15 +412,24 @@ def judge_failed_operations(
     ]
 
 
-def _without_planned_stops(
+def _after_planned_stops(
     memo: Memo, last: datetime, subjects: list[Subject], open_ones: list[Environment]
 ) -> list[Subject]:
-    """An environment that was stopped on purpose is not judged, unless this rule has an open
-    incident for it: that one recovers its usual way."""
+    """An environment that was stopped on purpose is not judged, and after a start nothing from
+    before its end is, unless this rule has an open incident for it: that one is judged as
+    always."""
     if "planned_stops" not in memo:
         memo["planned_stops"] = planned_stops(memo["environments"].values(), last)
-    quiet = memo["planned_stops"] - {e.pk for e in open_ones}
-    return [s for s in subjects if s.environment is None or s.environment.pk not in quiet]
+    stops = memo["planned_stops"]
+    open_ids = {e.pk for e in open_ones}
+    found = []
+    for subject in subjects:
+        pk = subject.environment.pk if subject.environment else None
+        if pk is None or pk in open_ids:
+            found.append(subject)
+        elif pk not in stops.quiet:
+            found.append(replace(subject, unknown_until=stops.before_start.get(pk)))
+    return found
 
 
 def judge(rule: AlertRule, minutes: list[datetime], active: Sequence[Any], memo: Memo) -> Judged:
@@ -429,5 +453,5 @@ def judge(rule: AlertRule, minutes: list[datetime], active: Sequence[Any], memo:
         else hosts(memo, minutes[-1], host_list)
     )
     if rule.metric in PROCESS_METRICS:
-        subjects = _without_planned_stops(memo, minutes[-1], subjects, envs)
+        subjects = _after_planned_stops(memo, minutes[-1], subjects, envs)
     return judge_rows(rule, kind, subjects, minutes, memo)

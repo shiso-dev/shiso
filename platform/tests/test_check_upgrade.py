@@ -118,6 +118,10 @@ def test_every_kind_of_loss_or_change_is_found(pair, change: str, line: str) -> 
     assert found(pair, change) == {line}
 
 
+def test_a_default_that_the_database_holds_is_compared_as_its_value() -> None:
+    assert check_upgrade.model_default()("agents_agent", "server_yes_date") == ""
+
+
 def test_an_accepted_line_counts_once_and_an_old_one_fails() -> None:
     accepted = {"person: rows added", "gone: table gone"}
     new, stale = check_upgrade.judge({"person: rows added", "line: rows lost"}, accepted)

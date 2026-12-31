@@ -121,7 +121,8 @@ def test_a_failed_operation_alarms_also_while_stopped_on_purpose(world):
     odoo = Odoo(world)
     odoo.did("stop", 0)
     odoo.did("restart", 1, end=S.FAILED)
-    Operation.objects.filter(state=S.FAILED).update(updated_at=minute(1))
+    # it never ran, so the stop on purpose still counts
+    Operation.objects.filter(state=S.FAILED).update(updated_at=minute(1), started_at=None)
     odoo.samples(1, 3, BAD)
     assert odoo.alarms() == []
     assert incidents("operation_failed", environment=odoo.env).exists()

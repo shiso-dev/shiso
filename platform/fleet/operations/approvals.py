@@ -11,7 +11,10 @@ An approval is *stored* once and *judged* live by `approval_is_valid`, so losing
 or the 24 h window ends it without any hook. Only a new plan revision invalidates explicitly.
 """
 
+import json
+from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from typing import Any
 
 from allauth.mfa.base.forms import BaseAuthenticateForm
@@ -43,6 +46,7 @@ from fleet.operations.actions import (
 from fleet.operations.models import Approval, Operation, PlanRevision, approval_lifetime
 
 S = Operation.State
+Right = Callable[..., bool]  # `may_answer`, or a page's kept answers of it
 APPROVE = permission_keys.APPROVE_PROD_CHANGE
 # Work that has not begun: only there does "The approver must be someone else" judge an approval.
 # What was allowed to begin goes on to its end; one that stops halfway is worse.
@@ -89,18 +93,40 @@ def may_answer(
     action_type: str,
     targets: Targets,
     effects: list[dict[str, Any]],
+    held: Callable[[str, frozenset[str]], AuthorityContext] | None = None,
 ) -> bool:
     """Who may say yes, by their rights alone (`ctx` is their `approval_context`). A request takes
     somebody who may do it themselves, and in production also the right to approve production."""
     if is_request:
-        capability = str(ACTIONS[action_type].capability)
-        # shortcut: a query or two for each request asked about; build the context of the
-        # capability once per page if lists of requests get slow.
-        if not services.holds_capability(ctx.user(), capability, action_type, targets, effects):
+        action = ACTIONS.get(action_type)
+        if action is None or not services.holds_capability(
+            ctx.user(), str(action.capability), action_type, targets, effects, held
+        ):
             return False
         if not production_class(action_type, targets, effects):
             return True
     return _covers_reach(ctx, targets, effects)
+
+
+def judged_once(request: Request) -> Right:
+    """`may_answer` for the person reading a page: one answer for each kind of thing asked about,
+    and their context of a capability kept for the request. A write that decides does not ask it."""
+    found: dict[str, bool] = {}
+    held = partial(authority_of, request, fresh_in_writes=True)
+
+    def right(
+        ctx: AuthorityContext,
+        is_request: bool,
+        action_type: str,
+        targets: Targets,
+        effects: list[dict[str, Any]],
+    ) -> bool:
+        key = json.dumps([is_request, action_type, targets, reach(effects)])
+        if key not in found:
+            found[key] = may_answer(ctx, is_request, action_type, targets, effects, held)
+        return found[key]
+
+    return right
 
 
 def is_own_request(user_id: int | None, operation: Operation) -> bool:
@@ -130,20 +156,17 @@ def _approvers(excluded: tuple[int | None, ...] = ()) -> list[AuthorityContext]:
 
 
 def candidates(
-    is_request: bool, action_type: str, excluded: tuple[int | None, ...]
+    is_request: bool, action_type: str, excluded: tuple[int | None, ...], targets: Targets
 ) -> list[AuthorityContext]:
     """The approval contexts of the people who might answer; `may_answer` decides."""
     if not is_request:
         return _approvers(excluded)
-    capability = str(ACTIONS[action_type].capability)
+    action = ACTIONS.get(action_type)
+    if action is None:
+        return []
     people = list(_people(excluded))
-    held = AuthorityContext.for_people(people, capability)
-    # shortcut: asks each holder in turn; narrow by their scope if an installation has hundreds.
-    return [
-        approval_context(person)
-        for person in people
-        if held[person.pk].is_administrator or held[person.pk].environment_ids
-    ]
+    held = AuthorityContext.for_people(people, str(action.capability))
+    return [approval_context(p) for p in people if covers_targets(held[p.pk], targets)]
 
 
 def few_approvers_warning() -> str:
@@ -180,7 +203,7 @@ def waits_words(
     that nobody can, where nobody can; else by what they must be allowed to do."""
     found = [
         ctx.user_id
-        for ctx in candidates(is_request, action_type, excluded)
+        for ctx in candidates(is_request, action_type, excluded, targets)
         if may_answer(ctx, is_request, action_type, targets, effects)
     ]
     if not found:
@@ -207,8 +230,10 @@ def _listed(names: list[str]) -> str:
     return " or ".join(part for part in (", ".join(names[:-1]), names[-1]) if part)
 
 
-def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
-    if reason := check_decide(ctx, operation):
+def check_approve(
+    ctx: AuthorityContext, operation: Operation, right: Right = may_answer
+) -> str | None:
+    if reason := check_decide(ctx, operation, right):
         return reason
     return own_request_reason(operation) if is_own_request(ctx.user_id, operation) else None
 
@@ -217,7 +242,9 @@ def own_request_reason(operation: Operation) -> str:
     """Why the requester cannot approve, and whether somebody else can."""
     # shortcut: asks every approver in turn, only for the requester's own rows while the setting is
     # on; keep the answer per page if lists of own operations get slow.
-    others = candidates(operation.is_request, operation.action_type, requester_ids(operation))
+    others = candidates(
+        operation.is_request, operation.action_type, requester_ids(operation), operation.targets
+    )
     if any(check_decide(ctx, operation) is None for ctx in others):
         return reasons.SELF_APPROVAL
     return reasons.SELF_APPROVAL_NOBODY
@@ -228,13 +255,15 @@ def _too_late(operation: Operation) -> str:
     return reasons.DECIDED_TOO_LATE[S.QUEUED if operation.waits_for_turn else operation.state]
 
 
-def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
+def check_decide(
+    ctx: AuthorityContext, operation: Operation, right: Right = may_answer
+) -> str | None:
     """The role and the state: all that rejecting asks, and what approving asks first."""
     # the targets first: who has no right there needs no look at the plan
     if not operation.is_request and not covers_targets(ctx, operation.targets):
         return reasons.APPROVAL
     effects = services.latest_effects(operation)
-    if not may_answer(ctx, operation.is_request, operation.action_type, operation.targets, effects):
+    if not right(ctx, operation.is_request, operation.action_type, operation.targets, effects):
         return reasons.APPROVAL
     if operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
         return _too_late(operation)
@@ -424,9 +453,11 @@ def _grant(actor: User, operation: Operation, revision: PlanRevision, now: datet
 REVISABLE = frozenset({S.REQUESTED, S.PLANNING, S.WAITING_FOR_APPROVAL, S.QUEUED, S.REJECTED})
 
 
-def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
+def check_reject(
+    ctx: AuthorityContext, operation: Operation, right: Right = may_answer
+) -> str | None:
     """Rejecting asks what approving asks (scope, role, MFA), but only while it waits."""
-    reason = check_decide(ctx, operation)
+    reason = check_decide(ctx, operation, right)
     if reason == reasons.APPROVAL or operation.state == S.WAITING_FOR_APPROVAL:
         return reason
     return _too_late(operation)

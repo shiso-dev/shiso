@@ -67,7 +67,7 @@ def on_resource(user: Any, resource_id: int) -> Q:
 
     page = AuthorityContext.for_user(user, VIEW_INVENTORY)
     resource = access.load().scoped("discovery.Resource", page).filter(pk=resource_id).first()
-    step = _step_of(resource) if resource else None
+    step = step_of(resource) if resource else None
     return naming_step(step) if step else NONE
 
 
@@ -84,12 +84,12 @@ def on_services(runtimes: Iterable[Any]) -> Q:
     """Whose newest plan has a step for one of these Odoo services."""
     found = NONE
     for runtime in runtimes:
-        if step := _step_of(runtime):
+        if step := step_of(runtime):
             found |= naming_step(step)
     return found
 
 
-def _step_of(resource: Any) -> dict[str, Any] | None:
+def step_of(resource: Any) -> dict[str, Any] | None:
     """What a step that is for this resource holds; None for a kind that no plan names."""
     if resource.kind == "database":
         return {"database": resource.pk}

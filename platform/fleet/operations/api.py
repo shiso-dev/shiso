@@ -215,6 +215,7 @@ OPERATION_API = ModelAPI(
     ),
     filter_params={
         "action_version": "action_version",
+        "environment": "target_rows__target_environment_id",  # matched by `filter_records`
         "project": "target_rows__target_project_id",
         "client": "target_rows__target_client_id",
         "host": "target_rows__target_host_id",
@@ -291,7 +292,7 @@ def create_operation(self: Any, request: Request, **kwargs: Any) -> Response:
             reason=data.get("reason"),
             as_request=data.get("as_request"),
         )
-    except services.AnswerChanged as exc:
+    except (services.AnswerChanged, services.AlreadyWaiting) as exc:
         raise Conflict(str(exc)) from None
     except services.IdempotencyConflict:
         raise Conflict("This Idempotency-Key was used with a different request.") from None

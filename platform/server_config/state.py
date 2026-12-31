@@ -57,9 +57,9 @@ def remember(step: dict[str, Any], answer: dict[str, Any], asked: datetime | Non
     part, number = kept_under(order)
     if did and removes and part != "service":
         rows.filter(part=part, database_number=number).delete()
-        of_service.update(control=order["control"], logs=order["logs"])  # of what stays
+        of_service.update(control=order["control"], read_logs=order["logs"])  # of what stays
         return
-    ticks = {"control": order["control"], "logs": order["logs"]}
+    ticks = {"control": order["control"], "read_logs": order["logs"]}
     if part == "service":
         if did:
             of_service.update(**ticks)
@@ -149,7 +149,7 @@ def _ready(rows: list[EnvironmentSetup], several: bool) -> str:
     said: dict[str, list[str]] = {}  # the words -> the services they are true of
     for unit, of_unit in units.items():
         parts = [setup.PARTS[r.part].word for r in of_unit if r.part in setup.PARTS]
-        ticks = [(of_unit[0].control, "start and stop"), (of_unit[0].logs, "logs")]
+        ticks = [(of_unit[0].control, "start and stop"), (of_unit[0].read_logs, "logs")]
         words = ", ".join(dict.fromkeys([*parts, *(word for tick, word in ticks if tick)]))
         said.setdefault(words, []).append(unit)
     if not several:
@@ -264,7 +264,7 @@ def _service(
         "reason": reason or "",
         # a right is given by a tick and never offered ticked; every order carries both
         "control": first.control if first else False,
-        "logs": first.logs if first else False,
+        "logs": first.read_logs if first else False,
         "parts": parts,
         "ready": [
             {

@@ -139,7 +139,7 @@ def test_the_ticks_of_one_service_leave_the_others(world: Any) -> None:
     second_service(world)
     EnvironmentSetup.objects.create(
         environment=world.env, host=world.c.host, unit=FIRST, part="backup",
-        database_number=1, set_up=True, control=True, logs=True,
+        database_number=1, set_up=True, control=True, read_logs=True,
     )  # fmt: skip
     database = Resource.objects.get(kind="database", name=OTHER_DATABASE).pk
     chosen = {"service": service(OTHER_SERVICE).pk, "database": database}
@@ -147,7 +147,7 @@ def test_the_ticks_of_one_service_leave_the_others(world: Any) -> None:
     apply = create(world, setup.APPLY, {"look": str(looking.pk)})
     approve(world, apply)
     end(apply, *start(apply), {"result": "done"})
-    ticks = {r.unit: (r.control, r.logs) for r in EnvironmentSetup.objects.all()}
+    ticks = {r.unit: (r.control, r.read_logs) for r in EnvironmentSetup.objects.all()}
     assert ticks == {FIRST: (True, True), OTHER_SERVICE: (False, False)}
 
 
