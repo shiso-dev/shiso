@@ -398,7 +398,12 @@ def test_attack_12_an_administrator_who_lost_the_role_is_refused(declare, admin)
 
 
 def test_attack_14_only_the_services_write_values_and_no_data_file_does():
-    writes = re.compile(r"SettingValue\([^m]|SettingValue\.objects[^\n]*\b(create|update|delete)\(")
+    verbs = "create|update|delete|bulk_create|bulk_update|get_or_create|update_or_create"
+    writes = re.compile(
+        rf"SettingValue\([^m]|SettingValue\.objects[^\n]*\b({verbs})\("
+        rf"|Setting\.objects[^\n]*\b({verbs})\("
+        r"|\bsetting\.(value|type_values)(\[[^\]]*\])? = "
+    )
     found = sorted(
         p.relative_to(PLATFORM).as_posix()
         for p in PLATFORM.rglob("*.py")

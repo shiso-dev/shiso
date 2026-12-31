@@ -375,8 +375,8 @@ def test_after_a_failed_step_the_service_never_shows_the_old_state(
 def test_a_step_without_a_word_shows_an_unknown_state_only_if_the_agent_was_asked(world):
     op, plan = running(world, "restart")
     Resource.objects.filter(kind="runtime").update(status={"active_state": "active"})
-    for step, offered in ((plan[0], True), (plan[1], False)):
-        task = steps.ensure_task(op, **step)
+    tasks = [steps.ensure_task(op, **step) for step in plan[:2]]  # while the operation runs
+    for step, task, offered in zip(plan, tasks, (True, False), strict=False):
         past = task.issued_at - 2 * steps.task_ttl()
         AgentTask.objects.filter(pk=task.pk).update(
             issued_at=past, expires_at=past + steps.task_ttl(),

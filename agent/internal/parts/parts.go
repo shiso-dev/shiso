@@ -32,7 +32,7 @@ var All = []Part{
 		"/var/lib/shiso-agent", "/var/lib/shiso-agent-new", "/var/lib/shiso-agent-old",
 		"/etc/shiso-agent/enrolled.json", "/etc/shiso-agent",
 		"/run/shiso-agent-install.lock",
-		"/usr/local/bin/shiso-agent", "/usr/local/bin/shiso-agent.new", "/usr/local/bin/shiso-agent.prev",
+		"/usr/local/bin/shiso-agent", "/usr/local/bin/shiso-agent.new", "/usr/local/bin/shiso-agent.prev", Restic + "*",
 	}},
 }
 

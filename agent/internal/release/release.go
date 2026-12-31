@@ -62,6 +62,8 @@ var (
 	ErrNotNewer      = &Refusal{"not_newer", "the release is not newer than the installed version"}
 	ErrWrongPlatform = &Refusal{"wrong_platform", "the release is for another os or architecture"}
 	ErrFileMismatch  = &Refusal{"file_mismatch", "a file does not match the manifest"}
+	ErrOtherVersion  = &Refusal{"other_version", "the release is not the installed version"}
+	ErrNoTool        = &Refusal{"no_tool", "the release does not bring this program for this host"}
 )
 
 // CodeOf is the refusal code of err, or "error" when it is not a Refusal.
@@ -137,6 +139,8 @@ func ParseKey(text string) (ed25519.PublicKey, error) {
 type FileEntry struct {
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`
+	// Version is what a program that comes with the agent says about itself; empty for the agent and the helper.
+	Version string `json:"version,omitempty"`
 }
 
 // Manifest is manifest.json. Parse it only from bytes whose signature has been verified.
@@ -158,40 +162,9 @@ func VerifyBundle(manifestRaw, sig []byte, key ed25519.PublicKey, installed, goo
 // VerifyBundleKeys is VerifyBundle for a release signed by any one of keys (the current and the
 // spare). A key that is nil or not 32 bytes counts as no key.
 func VerifyBundleKeys(manifestRaw, sig []byte, keys []ed25519.PublicKey, installed, goos, goarch string) (Manifest, error) {
-	keys = slices.DeleteFunc(slices.Clone(keys), func(k ed25519.PublicKey) bool { return len(k) != ed25519.PublicKeySize })
-	if len(keys) == 0 {
-		return Manifest{}, ErrNoKey
-	}
-	raw, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(string(sig)))
-	if err != nil || len(raw) != ed25519.SignatureSize ||
-		!slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool { return ed25519.Verify(k, manifestRaw, raw) }) {
-		return Manifest{}, ErrBadSignature
-	}
-	var m Manifest
-	if err := json.Unmarshal(manifestRaw, &m); err != nil {
-		return Manifest{}, refuse(ErrBadManifest, "%v", err)
-	}
-	next, err := ParseVersion(m.Version)
+	m, next, err := verifySigned(manifestRaw, sig, keys, goos, goarch)
 	if err != nil {
-		return Manifest{}, refuse(ErrBadManifest, "%v", err)
-	}
-	if len(m.Files) == 0 {
-		return Manifest{}, refuse(ErrBadManifest, "no files")
-	}
-	names := BinaryFiles(goos, goarch)
-	_, hasAgent := m.Files[names[0]]
-	_, hasHelper := m.Files[names[1]]
-	if !hasAgent && !hasHelper {
-		return Manifest{}, refuse(ErrWrongPlatform, "the release has no files for %s/%s", goos, goarch)
-	}
-	for _, name := range names {
-		e, ok := m.Files[name]
-		if !ok || !sha256Re.MatchString(e.SHA256) || e.Size <= 0 || e.Size > MaxBinaryBytes {
-			return Manifest{}, refuse(ErrBadManifest, "no valid entry for %s", name)
-		}
-	}
-	if m.OS != goos || (m.Arch != "" && m.Arch != goarch) {
-		return Manifest{}, refuse(ErrWrongPlatform, "release %s/%s, this host %s/%s", m.OS, m.Arch, goos, goarch)
+		return Manifest{}, err
 	}
 	cur, err := ParseVersion(installed)
 	if err != nil {
@@ -201,6 +174,70 @@ func VerifyBundleKeys(manifestRaw, sig []byte, keys []ed25519.PublicKey, install
 		return Manifest{}, refuse(ErrNotNewer, "release %s, installed %s", m.Version, installed)
 	}
 	return m, nil
+}
+
+// ToolFile is the name in a release of a program that comes with the agent, such as "restic".
+func ToolFile(tool, goos, goarch string) string { return tool + "-" + goos + "-" + goarch }
+
+// VerifyInstalled is for a program that comes with the agent and is installed after it: the
+// release must be signed as an update is, bring tool for this host, and be exactly the installed
+// version. An older one, although validly signed, could bring back a program with a known hole.
+func VerifyInstalled(manifestRaw, sig []byte, keys []ed25519.PublicKey, installed, goos, goarch, tool string) (Manifest, error) {
+	m, _, err := verifySigned(manifestRaw, sig, keys, goos, goarch)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if m.Version != installed {
+		return Manifest{}, refuse(ErrOtherVersion, "release %s, installed %s", m.Version, installed)
+	}
+	if name := ToolFile(tool, goos, goarch); !m.valid(name) {
+		return Manifest{}, refuse(ErrNoTool, "no valid entry for %s", name)
+	}
+	return m, nil
+}
+
+func (m Manifest) valid(name string) bool {
+	e, ok := m.Files[name]
+	return ok && sha256Re.MatchString(e.SHA256) && e.Size > 0 && e.Size <= MaxBinaryBytes
+}
+
+// verifySigned is what every use of a release asks first: the signature, then its form and platform.
+func verifySigned(manifestRaw, sig []byte, keys []ed25519.PublicKey, goos, goarch string) (Manifest, Version, error) {
+	keys = slices.DeleteFunc(slices.Clone(keys), func(k ed25519.PublicKey) bool { return len(k) != ed25519.PublicKeySize })
+	if len(keys) == 0 {
+		return Manifest{}, Version{}, ErrNoKey
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(string(sig)))
+	if err != nil || len(raw) != ed25519.SignatureSize ||
+		!slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool { return ed25519.Verify(k, manifestRaw, raw) }) {
+		return Manifest{}, Version{}, ErrBadSignature
+	}
+	var m Manifest
+	if err := json.Unmarshal(manifestRaw, &m); err != nil {
+		return Manifest{}, Version{}, refuse(ErrBadManifest, "%v", err)
+	}
+	next, err := ParseVersion(m.Version)
+	if err != nil {
+		return Manifest{}, Version{}, refuse(ErrBadManifest, "%v", err)
+	}
+	if len(m.Files) == 0 {
+		return Manifest{}, Version{}, refuse(ErrBadManifest, "no files")
+	}
+	names := BinaryFiles(goos, goarch)
+	_, hasAgent := m.Files[names[0]]
+	_, hasHelper := m.Files[names[1]]
+	if !hasAgent && !hasHelper {
+		return Manifest{}, Version{}, refuse(ErrWrongPlatform, "the release has no files for %s/%s", goos, goarch)
+	}
+	for _, name := range names {
+		if !m.valid(name) {
+			return Manifest{}, Version{}, refuse(ErrBadManifest, "no valid entry for %s", name)
+		}
+	}
+	if m.OS != goos || (m.Arch != "" && m.Arch != goarch) {
+		return Manifest{}, Version{}, refuse(ErrWrongPlatform, "release %s/%s, this host %s/%s", m.OS, m.Arch, goos, goarch)
+	}
+	return m, next, nil
 }
 
 // Digest reads r (at most limit bytes; more is an error) and returns its SHA-256 and length.

@@ -23,6 +23,7 @@ from typing import Any, cast
 import psycopg
 import pytest
 import yaml
+from cryptography.fernet import Fernet
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
 from django.db import connection
@@ -891,6 +892,7 @@ def test_the_prune_worker_needs_the_prune_password_not_the_owners(monkeypatch, s
         roles.check()
 
     monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", "prune-sentinel")
+    monkeypatch.setenv("SHISO_RECOVERY_KEY", Fernet.generate_key().decode())  # the backup jobs'
     roles.check()
     env = roles.environment(job)
     assert env["SHISO_PRUNE_DB_PASSWORD"] == "prune-sentinel"
@@ -914,6 +916,7 @@ def test_the_prune_password_may_come_from_a_file(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "SHISO_PRUNE_DB_PASSWORD"} | {
         "DJANGO_SETTINGS_MODULE": "shiso.settings",
         "SHISO_PRUNE_DB_PASSWORD_FILE": str(tmp_path / "password"),
+        "SHISO_RECOVERY_KEY": Fernet.generate_key().decode(),  # the backup jobs'
     }
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=PLATFORM_DIR, env=env, capture_output=True, text=True

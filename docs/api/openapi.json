@@ -11294,7 +11294,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -11423,7 +11425,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -12475,6 +12479,7 @@
             "AttentionKindEnum": {
                 "enum": [
                     "scheduled_work",
+                    "tool_missing",
                     "waiting_for_approval",
                     "failed_operation",
                     "operation_needs_attention",
@@ -12489,6 +12494,7 @@
                     "same_project_not_approved",
                     "open_incident",
                     "silent_repository",
+                    "agent_update_needed",
                     "foreign_backup",
                     "enterprise_ended",
                     "enterprise_ends_soon",
@@ -12496,7 +12502,7 @@
                     "same_odoo_id"
                 ],
                 "type": "string",
-                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
+                "description": "* `scheduled_work` - scheduled_work\n* `tool_missing` - tool_missing\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `agent_update_needed` - agent_update_needed\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
             },
             "AttentionPage": {
                 "type": "object",
@@ -12870,6 +12876,18 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -12878,6 +12896,7 @@
                     "client",
                     "client_name",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -12899,6 +12918,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -13106,6 +13126,18 @@
                         },
                         "readOnly": true
                     },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
+                    },
                     "command": {
                         "type": "string",
                         "description": "What the server's administrator types to allow this backup; empty when that is not what\nis missing, and when the database or its service changed since.",
@@ -13119,6 +13151,7 @@
                     "client_name",
                     "command",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -13140,6 +13173,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -13790,13 +13824,20 @@
                         "nullable": true,
                         "maxLength": 500
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "inherited_settings": {
                         "type": "object",
                         "additionalProperties": {
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -13922,6 +13963,11 @@
                         }
                     },
                     "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "backup__upload_limit": {
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
@@ -14415,6 +14461,68 @@
                 ],
                 "type": "string",
                 "description": "* `gt` - above\n* `ge` - at or above\n* `lt` - below\n* `le` - at or below"
+            },
+            "Copy": {
+                "type": "object",
+                "description": "One backup on one destination. It says nothing of the store.",
+                "properties": {
+                    "destination": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "destination_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CopyStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "checked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "operation": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "checked_at",
+                    "destination",
+                    "destination_name",
+                    "operation",
+                    "state",
+                    "state_label",
+                    "text"
+                ]
+            },
+            "CopyStateEnum": {
+                "enum": [
+                    "waiting",
+                    "sending",
+                    "stored",
+                    "failed",
+                    "unheard"
+                ],
+                "type": "string",
+                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard"
             },
             "Delivery": {
                 "type": "object",
@@ -15814,6 +15922,50 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -15832,6 +15984,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "logs",
                     "name",
@@ -16044,6 +16197,50 @@
                         "type": "integer",
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -16054,6 +16251,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "name",
                     "observation",
@@ -16078,6 +16276,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -17262,6 +17465,50 @@
                     "logs": {
                         "type": "object",
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17279,6 +17526,7 @@
                     "enrolled_at",
                     "health",
                     "id",
+                    "inherited_settings",
                     "last_heartbeat",
                     "logs",
                     "machine_id",
@@ -20945,6 +21193,11 @@
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21046,6 +21299,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21065,6 +21323,11 @@
                     "provider": {
                         "type": "string",
                         "maxLength": 120
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21214,6 +21477,11 @@
                         "minLength": 1,
                         "maxLength": 200
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -21314,6 +21582,9 @@
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "configure_access": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_connections": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "discover_hosts": {
@@ -22137,6 +22408,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -22153,7 +22429,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -22212,6 +22490,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     },
                     "source__largest_repository_gb": {
                         "type": "string",
@@ -23729,6 +24012,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "manage_connections": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_connections_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "discover_hosts": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
@@ -23773,6 +24063,7 @@
                     "initiate_prod_deploy_label",
                     "key",
                     "mail_clear_history_label",
+                    "manage_connections_label",
                     "manage_source_label",
                     "name",
                     "overwrite_prod_label",

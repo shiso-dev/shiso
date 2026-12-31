@@ -12,11 +12,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from backup.models import Backup
+from backup.models import Backup, BackupCopy
 from backup.tests.enterprise_helpers import backed_up
 from base import shell_parts
 from base.accounts.models import Grant, Role, User
 from base.audit.models import ServerError
+from base.backup_storage.models import Destination
 from base.runner import runs
 from base.shell_parts import SOON, AttentionKind, AttentionSource, attention_item
 from base.tenancy.models import Client, Environment, Project
@@ -24,7 +25,9 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from discovery.models import DriftProposal, Resource
 from discovery.tests.discovery_access_helpers import seed_resource
+from fleet.agents import tools
 from fleet.agents.api import HostViewSet
+from fleet.agents.models import Host
 from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_agent, make_host, make_operation
 from fleet.tests.operations_helpers import set_state
@@ -64,6 +67,14 @@ def foreign_backup(env: Environment) -> Backup:
         client_name=env.client.name, database_name="acme", step_id="step-1",
         state=Backup.State.FAILED, error="storage_full", started_at=now, foreign_at=now,
     )  # fmt: skip
+
+
+def waits_for_restic(host: Host, env: Environment) -> None:
+    """A copy of a backup from this server that found no restic there."""
+    found = seed_resource(host, "uncopied", env)
+    backup = backed_up(env, 100, of=found)
+    where = Destination.objects.create(name="Store", kind="s3")
+    BackupCopy.objects.create(backup=backup, destination=where, error="restic_missing")
 
 
 def silent(project: Project) -> Repository:
@@ -134,6 +145,10 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     for name, days in (("A1-prod", -1), ("B1-prod", 10)):  # Odoo Enterprise ended, and ends soon
         enterprise(envs[name], days)
     silent(envs["A1-prod"].project)
+    # SHISO could not download a program, and a server's agent is too old to get it
+    monkeypatch.setattr(tools, "failure", lambda program: "the publisher did not answer")
+    monkeypatch.setattr(tools, "release_version", lambda: "99.0.0")
+    waits_for_restic(agent.host, envs["A2-stg"])
     monkeypatch.setattr(runs, "any_job_since", lambda: long_ago)
     return world
 

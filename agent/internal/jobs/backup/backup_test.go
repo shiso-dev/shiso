@@ -188,7 +188,7 @@ func TestCancelFile(t *testing.T) {
 	run := func(id, file string) error {
 		os.WriteFile(filepath.Join(dir, file), nil, 0o600)
 		defer os.Remove(filepath.Join(dir, file))
-		ctx, stop := watchCancel(t.Context(), dir, id, 5*time.Millisecond)
+		ctx, stop := WatchCancel(t.Context(), dir, id, 5*time.Millisecond)
 		defer stop()
 		select {
 		case <-ctx.Done():

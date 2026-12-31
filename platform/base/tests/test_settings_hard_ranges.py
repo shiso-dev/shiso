@@ -67,7 +67,7 @@ COUNTS = [
     "source.new_repositories_per_day",
     "mail.attachment_max_mb", "mail.email_max_mb", "mail.email_hourly_limit",
     "source.largest_repository_gb", "source.largest_manifest_mb",
-    "source.commits_per_branch", "source.most_branches",
+    "source.commits_per_branch", "source.most_branches", "backup.upload_limit",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},
