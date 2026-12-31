@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -112,6 +113,11 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	}
 	if err := s.free(ctx, services...); err != nil {
 		return err
+	}
+	if old != nil { // said before the person is asked anything
+		if err := s.finished(*old); err != nil {
+			return err
+		}
 	}
 	shared, err := s.judge(ctx, &l)
 	if err != nil {
@@ -237,6 +243,9 @@ func (s server) unitLost(l List) bool {
 // unreadRun is the refusal for a record of the last run that cannot be read.
 type unreadRun struct{ error }
 
+// settleWait is how long a command waits for the job that ends a run.
+const settleWait = 20 * time.Minute
+
 // putBack writes that unit once more, as its list says, and starts it. Nothing else can be looked at before: the Odoo can
 // still be closed.
 func (s server) putBack(ctx context.Context, l List, before seen, in io.Reader, out io.Writer) error {
@@ -256,7 +265,9 @@ This writes that unit as it was and starts it, and changes nothing else. Then lo
 	if _, err := s.systemctl(ctx, "daemon-reload"); err != nil {
 		return err
 	}
-	_, started := s.systemctl(ctx, "start", "--wait", "--", unit)
+	waiting, stop := context.WithTimeout(ctx, settleWait)
+	_, started := s.systemctl(waiting, "start", "--wait", "--", unit)
+	stop()
 	if left := errors.Join(s.free(ctx, l), s.finished(l)); left != nil {
 		return errors.Join(left, started)
 	}
@@ -542,8 +553,9 @@ func (s server) noForeignRelease(l List) error {
 	case none || state.Current == nil && state.Change == nil:
 		return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
 	}
-	if !none {
-		return nil
+	// Only allowing deploys writes the key of the marks, and a removal keeps it. A state comes also with a backup.
+	if _, err := os.Lstat(s.at(l.stateFolder() + "/" + deploy.FingerprintFile)); !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	there, err := os.ReadDir(s.at(l.releases()))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -731,6 +743,9 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	ticks.say(out)
+	if err := s.finished(l); err != nil {
+		return err
+	}
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -748,7 +763,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return fmt.Errorf("a deploy to %s ended meanwhile: run this command again", l.systemd())
 	}
 	if s.typed() { // as removedByHand, under the lock that is held already
-		if err := s.writeNumber(l, s.now().UnixMilli()); err != nil {
+		if err := s.writeNumber(l, s.removalNumber()); err != nil {
 			return err
 		}
 	}
@@ -811,7 +826,7 @@ func (s server) closedByOthers(l List) bool {
 func (l List) render(confFolder string) string {
 	var b strings.Builder
 	unit := l.unitName()
-	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit), "ConfFolder": confFolder}); err != nil {
+	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit), "ConfFolder": confFolder, "Closed": helper.ClosedDir, "Minutes": 45 + 15*len(l.Databases)}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()
@@ -822,20 +837,25 @@ func (l List) render(confFolder string) string {
 // Its rights are those of the look at the rules: files that only Odoo's user can read and the request that the agent owns
 // (CAP_DAC_OVERRIDE), the environment of a running process (CAP_SYS_PTRACE), and a question to PostgreSQL and to sudo
 // as another user (CAP_SETUID and CAP_SETGID); and CAP_CHOWN, because the odoo.conf it writes keeps its owner. There is no
-// User=root: it is root without that line, and with it systemd 255 takes CAP_SETUID away. It can write in three folders
-// and in that of odoo.conf, whatever its rights are, and not in the releases, which another job places. Everybody it
-// asks answers through a socket of this server. Its memory has a limit, because what it reads belongs in part to other
+// User=root: it is root without that line, and with it systemd 255 takes CAP_SETUID away. It can write in four folders
+// and in that of odoo.conf, whatever its rights are, and not in the releases, which another job places. Its network is
+// this server's own, for the question whether Odoo answers. Its memory has a limit, because what it reads belongs in part to other
 // users; what the kernel keeps of a release's files it takes back by itself.
-// shortcut: two minutes are enough for a check; a run will need more time.
+// A job that cannot put a change back ends with 75 and is started again each minute, without a last time. Its time
+// grows with the databases.
 var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
 After=postgresql.service docker.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec
 ExecStart=/usr/local/bin/shiso-agent job run deploy --name {{.L.Name}}
-RuntimeMaxSec=2min
+RuntimeMaxSec={{.Minutes}}min
+Restart=on-abnormal
+RestartForceExitStatus=75
+RestartSec=1min
 TimeoutStopSec=60
 MemoryMax=512M
 MemorySwapMax=0
@@ -844,7 +864,7 @@ KillMode=control-group
 UMask=0077
 
 ProtectSystem=strict
-ReadWritePaths={{.Folder}} {{.State}} {{.Request}}
+ReadWritePaths={{.Folder}} {{.State}} {{.Request}} {{.Closed}}
 {{with .ConfFolder}}ReadWritePaths=-{{.}}
 {{end}}ReadOnlyPaths=-{{.Folder}}/releases
 ProtectHome=read-only
@@ -852,7 +872,8 @@ InaccessiblePaths=-/run/docker.sock
 PrivateTmp=yes
 PrivateDevices=yes
 IPAddressDeny=any
-RestrictAddressFamilies=AF_UNIX
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_SETUID CAP_SETGID CAP_SYS_PTRACE
 AmbientCapabilities=

@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -281,6 +282,22 @@ func (e *Environment) Restore() error {
 	}
 	e.State = old
 	return e.forget()
+}
+
+// Restored says whether the link and odoo.conf are as before an unfinished change, whether or not the state says so.
+func (e *Environment) Restored() bool {
+	if !e.pointsAt(e.State.Current) {
+		return false
+	}
+	if e.State.Change == nil || e.State.Change.Phase != phaseConf {
+		return true
+	}
+	c, text, err := e.foldersBefore()
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	return bytes.Equal(text, c.text)
 }
 
 // point moves the link in one step; for nil it takes the link away. The link is relative, so it is right inside a

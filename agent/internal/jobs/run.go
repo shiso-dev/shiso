@@ -112,7 +112,7 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 		return fail("bad_list")
 	}
 	unit := l.unitName()
-	l, e, lock, broken, why := s.repair(l.Name)
+	l, e, lock, broken, why, code := s.repair(l.Name)
 	if lock != nil {
 		lock.Close() // a check changes nothing and can take a minute, and so can the deletion of what the agent left
 	}
@@ -123,7 +123,7 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 	switch {
 	case broken != "":
 		out.FailBecause(broken, why)
-		return 1
+		return code
 	case refused != nil:
 		return fail("bad_request")
 	case !asked:
@@ -136,52 +136,67 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 	return 0
 }
 
-// repair takes the lock, reads the list and the state, and puts back what a change that was cut off replaced. The lock
-// is the caller's to close. broken says what is wrong, and why is more about it for the journal: Odoo's user can stand
-// in the way of a repair, and then only the administrator can go on.
-func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken, why string) {
+// repair takes the lock, reads the list and the state, and ends what a run that was cut off left. The lock is the
+// caller's to close. broken says what is wrong, and why is more about it for the journal: Odoo's user can stand in the
+// way of a repair, and then only the administrator can go on. code is the job's exit code then: tryAgain while a run is
+// not ended and can be, so that a disk that somebody clears brings Odoo back without a command.
+func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken, why string, code int) {
+	fail := func(word, more string) (List, *deploy.Environment, *os.File, string, string, int) {
+		return l, nil, lock, word, more, 1
+	}
 	l, err := s.readList(name)
 	if err != nil {
-		return l, nil, nil, "bad_list", ""
+		return fail("bad_list", "")
 	}
 	records, err := s.openOwn(l.stateFolder(), true)
 	if err != nil {
-		return l, nil, nil, "bad_state", ""
+		return fail("bad_state", "")
 	}
 	defer records.Close()
 	if lock, err = deploy.Lock(records, s.patience); errors.Is(err, deploy.ErrLocked) {
-		return l, nil, nil, "locked", ""
+		unended := s.runFinished(l)
+		l, e, lock, broken, why, code = fail("locked", "")
+		if unended != nil && !errors.As(unended, new(unreadRun)) {
+			code = tryAgain
+		}
+		return l, e, lock, broken, why, code
 	} else if err != nil {
-		return l, nil, nil, "bad_state", ""
+		return fail("bad_state", "")
 	}
 	// Whoever had the lock may have been the command, with another list.
 	environment := l.Environment
 	if l, err = s.readList(name); err != nil || l.Environment != environment {
-		return l, nil, lock, "bad_list", ""
+		return fail("bad_list", "")
 	}
 	if e, err = s.openEnvironment(l); err != nil {
-		return l, nil, lock, "bad_state", ""
+		return fail("bad_state", "")
 	}
-	// What the record of the last run says comes before anything else. Only one that was cut off before Odoo was
-	// touched can be settled here.
+	// What the record of the last run says comes before anything else. A record that is not known is left to a person.
 	run, ran, err := e.ReadRun()
-	if err != nil || ran && run.Phase != deploy.RunAccepted && run.Phase != deploy.RunDone {
-		return l, nil, lock, "bad_state", "the record of the last deploy, " + deploy.RunFile + ", needs a person"
+	phases := []string{deploy.RunAccepted, deploy.RunClosed, deploy.RunOpened, deploy.RunGoingBack, deploy.RunDone}
+	if err != nil || ran && !slices.Contains(phases, run.Phase) {
+		return fail("bad_state", "the record of the last deploy, "+deploy.RunFile+", needs a person")
+	}
+	if ran && run.Phase != deploy.RunAccepted && run.Phase != deploy.RunDone {
+		if broken, why = s.settleRun(l, e, run); broken != "" {
+			return l, nil, lock, broken, why, tryAgain
+		}
+		return l, e, lock, "", "", 0
 	}
 	if err := e.Restore(); err != nil {
-		return l, nil, lock, "not_repaired", said(err)
+		return fail("not_repaired", said(err))
 	}
 	if ran && run.Phase == deploy.RunAccepted {
 		run.Phase, run.Outcome, run.Reason = deploy.RunDone, "failed", "interrupted"
 		if err := e.WriteRun(run); err != nil {
-			return l, nil, lock, recordWord(err), said(err)
+			return fail(recordWord(err), said(err))
 		}
 	}
 	// A record that is not written could let a release go that odoo.conf names by now.
 	if err := s.saveInUse(l, e); err != nil {
-		return l, nil, lock, recordWord(err), said(err)
+		return fail(recordWord(err), said(err))
 	}
-	return l, e, lock, "", ""
+	return l, e, lock, "", "", 0
 }
 
 // said is an error as an administrator reads it, in one line and without the word that SHISO knows it by.

@@ -623,7 +623,9 @@ func (s server) repaired(ctx context.Context, name string, j installedJob) error
 	if unfinished() == nil {
 		return nil
 	}
-	s.systemctl(ctx, "start", "--wait", "--", j.unit+".service") // whether it helped is asked of the files
+	waiting, stop := context.WithTimeout(ctx, settleWait)
+	defer stop()
+	s.systemctl(waiting, "start", "--wait", "--", j.unit+".service") // whether it helped is asked of the files
 	return unfinished()
 }
 

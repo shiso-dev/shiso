@@ -286,10 +286,18 @@ func within[T any](limit time.Duration, read func() (T, error)) (T, error) {
 // lists are the lists of all environments of this server. One that cannot be read is an error: nobody could
 // say what it holds.
 func (s server) lists() ([]List, error) {
-	files, _ := filepath.Glob(s.at(listDir) + "/deploy-*.json")
+	files, err := os.ReadDir(s.at(listDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
 	var all []List
 	for _, f := range files {
-		l, err := s.readList(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "deploy-"), ".json"))
+		name, isDeploy := strings.CutPrefix(f.Name(), "deploy-")
+		name, isJSON := strings.CutSuffix(name, ".json")
+		if !isDeploy || !isJSON {
+			continue
+		}
+		l, err := s.readList(name)
 		if err != nil {
 			return nil, fmt.Errorf("%w. If the agent was updated since, take it away and set up this environment again in SHISO. If not, find out first who changed it", err)
 		}

@@ -36,7 +36,7 @@ func (p properties) one(key string) string { return strings.Join(p[key], " ") }
 // Every command of a unit, with its flags: the properties without Ex leave out "+", "!" and "!!".
 var commands = []string{"ExecConditionEx", "ExecStartPreEx", "ExecStartEx", "ExecStartPostEx", "ExecReloadEx", "ExecStopEx", "ExecStopPostEx"}
 
-var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
+var asked = "Id,LoadState,ActiveState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
 
 // units asks systemd about several services at once.
 func (s server) units(ctx context.Context, names ...string) ([]properties, error) {
@@ -113,8 +113,13 @@ func checkConf(path string) error {
 	return nil
 }
 
-// readConf reads the odoo.conf: a file that has this one name, reached without a link.
+// readConf reads the odoo.conf: a file that has this one name, reached without a link. It has an end: a folder on the
+// way can be on a disk that does not answer.
 func (s server) readConf(path string) ([]byte, error) {
+	return within(readLimit, func() ([]byte, error) { return s.readConfNow(path) })
+}
+
+func (s server) readConfNow(path string) ([]byte, error) {
 	if err := checkConf(path); err != nil {
 		return nil, err
 	}

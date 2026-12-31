@@ -34,6 +34,8 @@ type server struct {
 	taking bool
 	// onTheWay is nil but in the tests: it comes before each folder that parents looks at, which may not answer.
 	onTheWay func(path string)
+	// pause is nil but in the tests: how the job waits.
+	pause func(context.Context, time.Duration) error
 	// looks is nil but in the tests: the context of everything a run looks at before Odoo would be stopped.
 	looks func(context.Context) (context.Context, context.CancelFunc)
 	// missing names the programs that the fetch job needs and this server lacks; nil in the tests.
