@@ -11,7 +11,9 @@ from django.utils import timezone
 from backup.models import BackupCopy, Repository
 from base.audit.models import AuditEvent
 from base.backup_storage import s3
+from base.backup_storage.connection import StorageError
 from base.backup_storage.models import Destination
+from base.backup_storage.rclone import TOOK_TOO_LONG, UNREACHABLE
 from base.tests.backup_storage_helpers import storage  # noqa: F401
 from base.tests.test_backup_storage_protection import main, tested
 
@@ -25,6 +27,7 @@ from .lock_helpers import (
     root,
     second_copy,
     send_to,
+    store_of,
 )
 from .look_helpers import Restic, Sent, look, restic
 from .test_send import (
@@ -46,6 +49,8 @@ __all__ = [
 
 Reply = tuple[int, dict[str, str], bytes]
 UNSAID = (400, b"<Error><Code>NoSuchObjectLockConfiguration</Code></Error>")
+PAGE = (200, b"<html>Sign in to this network</html>")
+CUT = (200, b"<Retention><Mode>COMPLIANCE</Mode></Retention>" + b" " * s3.BODY_LIMIT)
 DENIED = (403, b"<Error><Code>AccessDenied</Code></Error>")
 
 
@@ -133,8 +138,13 @@ def retention(bucket: Locks, answer: tuple[int, bytes]) -> None:
 
 @pytest.mark.parametrize(
     ("answer", "why", "shut"),
-    [(DENIED, "no_lock_answer", False), (UNSAID, "not_locked", True)],
-    ids=["may not be read", "there is none"],
+    [
+        (DENIED, "no_lock_answer", False),
+        (UNSAID, "not_locked", True),
+        (PAGE, "no_lock_answer", False),
+        (CUT, "no_lock_answer", False),
+    ],
+    ids=["may not be read", "there is none", "not an answer", "cut off"],
 )
 def test_without_the_headers_the_retention_is_asked(
     sent: Sent, bucket: Locks, answer: tuple[int, bytes], why: str, shut: bool
@@ -194,17 +204,20 @@ def test_closing_a_store_leaves_one_event(sent: Sent, bucket: Locks, why: str) -
 @pytest.mark.parametrize(
     ("case", "word"),
     [("hidden", "unchangeable"), ("older than the test", "unchangeable"),
-     ("younger than the test", "changeable"), ("an old one and a young one", "changeable")],
+     ("younger than the test", "changeable"), ("an old one and a young one", "changeable"),
+     ("the last test failed", "changeable")],
 )  # fmt: skip
 def test_only_a_file_unlocked_since_the_last_test_takes_the_destinations_word(
     sent: Sent, bucket: Locks, case: str, word: str
 ) -> None:
     fill(bucket, sent)
     now = timezone.now()
-    Destination.objects.filter(pk=sent.copy.destination_id).update(tested_at=now - DAY)
+    Destination.objects.filter(pk=sent.copy.destination_id).update(
+        tested_at=now - DAY, test_ok=case != "the last test failed"
+    )
     if case == "hidden":
         bucket.put(root(sent) + "index/i1", marker=True)
-    if case in ("older than the test", "an old one and a young one"):
+    if case in ("older than the test", "an old one and a young one", "the last test failed"):
         bucket.put(root(sent) + "data/00/old", modified=now - 2 * DAY, mode="")
     if case in ("younger than the test", "an old one and a young one"):
         bucket.put(root(sent) + "data/zz/new", mode="")
@@ -223,3 +236,68 @@ def test_after_a_failed_look_a_store_rests_for_an_hour(sent: Sent, bucket: Locks
     Repository.objects.update(locks_failed_at=timezone.now() - timedelta(minutes=61))
     look()
     assert counts(sent.copy)
+
+
+@pytest.mark.parametrize("marker_first", [True, False])
+def test_a_snapshot_with_a_marker_in_its_history_is_asked_about(
+    sent: Sent, bucket: Locks, marker_first: bool
+) -> None:
+    fill(bucket, sent)
+    for marker in (marker_first, not marker_first):
+        bucket.put(root(sent) + "snapshots/s2", marker=marker, mode="" if marker else "GOVERNANCE")
+    look()
+    assert sent.copy.unseen_why == "not_locked" and not counts(sent.copy) and closed(sent)
+
+
+def test_an_unlocked_file_is_kept_when_a_later_question_fails(sent: Sent, bucket: Locks) -> None:
+    fill(bucket, sent)
+    now = timezone.now()
+    Destination.objects.filter(pk=sent.copy.destination_id).update(
+        tested_at=now - DAY, test_ok=True
+    )
+    bucket.put(root(sent) + "data/00/old", modified=now - 2 * DAY, mode="")
+    real = bucket._head
+
+    def head(key: str, version: str) -> Reply:
+        return (500, {}, b"") if key.endswith("data/ab/ab1") else real(key, version)
+
+    bucket._head = head  # type: ignore[method-assign]
+    look()
+    assert sent.copy.unseen_why == "not_locked" and closed(sent)
+
+
+def test_a_list_without_the_test_file_is_not_unchangeable(
+    main: Any, storage: Any  # noqa: F811
+) -> None:  # fmt: skip
+    storage.lock()
+    empty = b"<ListVersionsResult><IsTruncated>false</IsTruncated></ListVersionsResult>"
+    storage._versions_answer = lambda prefix: (200, {}, empty)
+    assert tested(main)[1:] == ("changeable", s3.NOT_LISTED)
+
+
+@pytest.mark.parametrize("silence", [UNREACHABLE, TOOK_TOO_LONG], ids=["gone", "slow"])
+def test_a_break_during_the_test_leaves_the_word_as_it_was(
+    main: Any, storage: Any, monkeypatch: pytest.MonkeyPatch, silence: str  # noqa: F811
+) -> None:  # fmt: skip
+    storage.lock()
+    assert tested(main)[1] == "unchangeable"
+
+    def broken(*args: Any) -> None:
+        raise StorageError(silence)
+
+    monkeypatch.setattr(s3, "versions", broken)
+    assert tested(main)[:2] == (False, "unchangeable")
+
+
+def test_a_character_number_without_an_end_rests_the_store(sent: Sent, bucket: Locks) -> None:
+    fill(bucket, sent)
+    real = bucket._list
+
+    def listed(query: dict[str, str]) -> Reply:
+        status, headers, body = real(query)
+        long = b"ab1&#" + b"1" * 5000 + b";</Key>"
+        return status, headers, body.replace(b"ab1</Key>", long)
+
+    bucket._list = listed  # type: ignore[method-assign]
+    look()
+    assert sent.copy.unseen_why == "no_lock_answer" and store_of(sent).locks_failed_at
