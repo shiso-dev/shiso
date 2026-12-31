@@ -7,9 +7,8 @@ from typing import Any
 
 import pytest
 from django.utils import timezone
-from tests.tenancy_helpers import api_as
 
-from backup import send, shell
+from backup import send
 from backup.models import BackupCopy
 from backup.tests.test_destination_test import Server, destination
 from backup.tests.test_send import (  # noqa: F401  # fixtures
@@ -27,6 +26,7 @@ from backup.tests.test_send import (  # noqa: F401  # fixtures
     world,
 )
 from base.accounts.models import User
+from base.tests.authority_helpers import api_as
 
 pytestmark = pytest.mark.django_db
 
@@ -76,12 +76,13 @@ def test_another_failure_is_not_tried_again(sent: None) -> None:
 def test_a_server_that_cannot_get_restic_stands_under_attention(
     sent: None,
     server: Server,  # noqa: F811
+    admin: User,  # noqa: F811
     tmp_path: Path,
     settings: Any,
 ) -> None:
     def rows() -> list[dict[str, Any]]:
-        source = next(s for s in shell.ATTENTION if s.kinds[0].key == "agent_update_needed")
-        return source.items(None, None)  # type: ignore[arg-type]
+        found = api_as(admin).get("/api/v1/attention", {"filter": "agent_update_needed"})
+        return list(found.data["results"])
 
     settings.SHISO_AGENT_DIST_DIR = tmp_path
     (tmp_path / "manifest.json").write_text(json.dumps({"version": "99.0.0", "files": {}}))

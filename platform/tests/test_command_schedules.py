@@ -15,6 +15,7 @@ from monitoring import partitions
 
 NO_PRUNE = {
     "backup_storage_look",
+    "get_programs",
     "make_store_passwords",
     "send_backups",
     "mail_send_queue",
