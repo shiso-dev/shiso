@@ -97,8 +97,8 @@ id_of() { C ps -aq "$1"; }
 state() { sudo docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$(id_of "$1")"; }
 all_healthy() {
   local s
-  for s in $LONG; do [ "$(state "$s")" = "running healthy" ] || return 1; done
-  [ "$(state git)" = "running " ] # it has no health check
+  for s in $LONG; do [ "$(state "$s")" = "running healthy" ] || { echo "$s: $(state "$s")"; return 1; }; done
+  [ "$(state git)" = "running " ] || { echo "git: $(state git)"; return 1; } # it has no health check
 }
 web() { curl -sS -m 10 -H 'Host: shiso.test' -H 'X-Forwarded-Proto: https' "$@"; }
 code() { web -o /dev/null -w '%{http_code}' "$@"; }
@@ -256,7 +256,7 @@ may_read() { # may_read SERVICE <command to run a shell in it> -- <names>
   while [ "$1" != -- ]; do run+=("$1"); shift; done
   shift
   expect "$service reads its own secrets and no other" \
-    "$(row "$("${run[@]}" "$READS" 2>/dev/null | tr -d '\r')")" "$(row "$@" ran)"
+    "$(row "$("${run[@]}" "$READS" | tr -d '\r')")" "$(row "$@" ran)"
 }
 for s in web live worker background dispatcher; do may_read $s C exec -T $s sh -c -- $KEYS; done
 may_read prune C exec -T prune sh -c -- $KEYS db_prune_password recovery_key
@@ -479,7 +479,7 @@ WORKERS="worker background prune dispatcher"
 marks() { for s in $WORKERS; do sudo docker inspect -f '{{.RestartCount}} {{.State.StartedAt}}' "$(id_of $s)"; done; }
 unhealthy() {
   local s
-  for s in $WORKERS; do [ "$(state "$s")" = "running unhealthy" ] || return 1; done
+  for s in $WORKERS; do [ "$(state "$s")" = "running unhealthy" ] || { echo "$s: $(state "$s")"; return 1; }; done
 }
 had=$(marks)
 C stop postgres >/dev/null 2>&1
