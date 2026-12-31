@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
@@ -113,8 +114,8 @@ def test_any_other_administrator_line_is_as_before(world, how):
         "ended": {"expires_at": timezone.now() - timedelta(hours=1)},
         "without two-step sign-in": {},
     }[how]
-    if how != "without two-step sign-in":
-        add_totp(late)
+    if how == "without two-step sign-in":
+        Authenticator.objects.filter(user=late).delete()  # the helper gives everyone the app
     Grant.objects.create(user=late, role=Role.objects.get(key="administrator"), **scope)
     assert not any(rights(late, world).values())
     assert late not in recipients.recipients_for(server_incident(world))
@@ -220,7 +221,8 @@ def test_an_administrator_to_be_reads_as_one_and_has_no_right_yet(world, how):
     if how == "not active yet":
         User.objects.filter(pk=late.pk).update(is_active=False)
         late.refresh_from_db()
-        add_totp(late)
+    else:
+        Authenticator.objects.filter(user=late).delete()  # the helper gives everyone the app
     page = person_permissions.permissions_of(late)
     for row in page:
         assert (row["override"], row["differs"]) == ("none", False), row["capability"]
