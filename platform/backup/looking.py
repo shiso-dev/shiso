@@ -100,14 +100,14 @@ def _found(looked: BackupCopy, there: bool) -> None:
 
 
 def _look(copy: BackupCopy) -> bool:
-    """False when the destination could not be reached."""
+    """False when nothing more is to be asked of the destination in this run."""
     BackupCopy.objects.filter(pk=copy.pk).update(look_tried_at=timezone.now())
     try:
         there = _held(copy)
     except restic.CouldNotLook as error:
         _still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
         _still(copy).update(unseen_why=error.why)
-        return error.reached or error.why != "unreachable"
+        return error.reached or error.why not in ("unreachable", "login")
     _found(copy, there)
     return True
 

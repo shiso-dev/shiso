@@ -66,13 +66,14 @@ class Store:
             code = self._run(argv, said, most, take)
             if self.over.is_set():
                 raise CouldNotLook("too_much")
-            if time.monotonic() >= self.end:
-                raise CouldNotLook("unreachable")
-            if code == NO_STORE:
-                raise NoStoreThere
-            if code == WRONG_KEY:
-                raise CouldNotLook("wrong_key")
-            if code:
+            late = time.monotonic() >= self.end
+            if not late:
+                if code == NO_STORE:
+                    raise NoStoreThere
+                if code == WRONG_KEY:
+                    raise CouldNotLook("wrong_key")
+            if late or code:
+                # restic may try a refused login again until the time is over
                 said.seek(0)
                 why = "login" if REFUSED.search(said.read(MOST_SAID)) else "unreachable"
                 raise CouldNotLook(why)
