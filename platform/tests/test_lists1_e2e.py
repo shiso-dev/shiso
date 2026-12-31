@@ -577,7 +577,7 @@ def test_two_short_tags_stay_on_one_line(page: Page, live_server, ui_world, rout
     box = page.locator("#list-search").locator("xpath=..")
     plain = box.bounding_box()
     page.goto(f"{live_server.url}/{route}?search=acme%0A{words}&search_field={fields}")
-    expect(box.locator(":scope > span")).to_have_count(2)
+    expect(box.locator(":scope > div > span")).to_have_count(2)
     tagged = box.bounding_box()
     assert plain and tagged and abs(plain["height"] - tagged["height"]) < 0.5, (plain, tagged)
 
@@ -669,7 +669,7 @@ def test_the_tint_and_ring_of_a_cross_stay_inside_its_tag(page: Page, live_serve
         page, live_server, ui_world, "environments?search=acme&search_field=client__name", width
     )
     cross = chip(page, "Client: acme")
-    tag = page.locator("#list-search").locator("xpath=../span").bounding_box()
+    tag = page.locator("#list-search").locator("xpath=../div/span").bounding_box()
     button = cross.bounding_box()
     assert tag and button
     left, wide = button["x"], button["width"]
