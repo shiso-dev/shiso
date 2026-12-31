@@ -58,7 +58,11 @@ older() {
     [ -n "$b" ]
 }
 
-is_version() { printf '%s\n' "$1" | grep -qx "$A_VERSION"; }
+# `grep` alone is content with one good line among several.
+is_version() {
+    case $1 in *[!0-9A-Za-z.-]*) return 1 ;; esac
+    printf '%s\n' "$1" | grep -qx "$A_VERSION"
+}
 
 [ $# -eq 2 ] || [ $# -eq 3 ] || die "usage: check-release.sh <folder> <key file> [<installed version>]"
 FOLDER=$1
@@ -89,8 +93,14 @@ grep -qx '  "kind": "shiso-release",' "$FOLDER/release.json" || die "release.jso
 version=$(sed -n 's/^  "version": "\('"$A_VERSION"'\)",$/\1/p' "$FOLDER/release.json")
 is_version "$version" || die "release.json names no version"
 if [ $# -eq 3 ]; then
-    is_version "$3" || die "the installed version '$3' is not a version"
-    ! older "$version" "$3" || die "release $version is older than the installed version $3"
+    is_version "$3" || die "the installed version is not a version"
+    # 1 is "not older"; 2 is a number too long for `[`.
+    older "$version" "$3" 2>/dev/null
+    case $? in
+        1) ;;
+        0) die "release $version is older than the installed version $3" ;;
+        *) die "cannot compare release $version with the installed version $3" ;;
+    esac
 fi
 
 # Every "name" of the document must be read as a file, or a line of another form would pass unchecked.
