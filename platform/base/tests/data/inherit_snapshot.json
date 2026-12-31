@@ -534,13 +534,15 @@
    "approved_by",
    "databases",
    "operation",
-   "part"
+   "part",
+   "service"
   ],
   "server_config.environment_set_up": [
    "approved_by",
    "databases",
    "operation",
-   "part"
+   "part",
+   "service"
   ],
   "server_config.server_allowed": [
    "agent_id",

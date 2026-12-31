@@ -87,10 +87,12 @@ def test_who_may_approve_reads_the_text_and_who_cannot_gets_nothing(world: Any) 
     looking = look(world)
     looking = end(looking, *start(looking), {"result": "ready", "text": [NEIGHBOUR]})
     apply = create(world, setup.APPLY, {"look": str(looking.pk)})
-    # one with a client's grant alone, and one who also holds the permission over all servers
+    # one with a client's grant alone, and one who also holds the permissions over all servers
+    # (to see them and to manage them)
     managing = make_user("manager")
     Grant.objects.create(user=managing, role=Role.objects.get(key="developer"), client=world.c.a)
-    PersonCapability.objects.create(user=managing, capability="manage_servers", level="all")
+    for capability in ("discover_hosts", "manage_servers"):
+        PersonCapability.objects.create(user=managing, capability=capability, level="all")
     add_totp(managing)
     # an administrator holds every permission, also with a personal "none" for this one
     lowered = make_admin("lowered")
