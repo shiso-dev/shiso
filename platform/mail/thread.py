@@ -188,6 +188,19 @@ def _clean(value: Any) -> Any:
     return scrub_text(value) if isinstance(value, str) else value
 
 
+def _same_records(label: str) -> set[str]:
+    """Every label a record of `label` may have history under: the record can be deleted through
+    its real model or through a proxy that keeps a history of its own."""
+    labels = {label}
+    models_: list[Any] = apps.get_models()
+    for model in models_:
+        if model._meta.proxy and getattr(model, "own_history", False):
+            pair = {model._meta.label_lower, str(model._meta.concrete_model._meta.label_lower)}
+            if label in pair:
+                labels |= pair
+    return labels
+
+
 def purge(label: str, ids: Any) -> None:
     """Delete the chatter of the records `ids` of model `label`, followers included."""
     _purge(label, [str(pk) for pk in ids])
@@ -195,10 +208,11 @@ def purge(label: str, ids: Any) -> None:
 
 def _purge(label: str, keys: Any) -> None:
     """All or nothing, also for a caller whose own transaction is on another connection."""
+    labels = _same_records(label)
     with transaction.atomic():
-        messages = Message.objects.filter(model=label, record_id__in=keys)
+        messages = Message.objects.filter(model__in=labels, record_id__in=keys)
         clear_history.delete_messages(messages.values_list("pk", flat=True))
-        Follower.objects.filter(model=label, record_id__in=keys).delete()
+        Follower.objects.filter(model__in=labels, record_id__in=keys).delete()
 
 
 def purge_queryset(queryset: Any) -> None:

@@ -97,7 +97,11 @@ def without_added_parts(node: Any) -> Any:
         return out
     if isinstance(node, dict):
         added = ("clear_history", "address_filters")
-        empty = ("help_field", "input_field")  # later keys: left out only where nothing is set
+        empty = (
+            "help_field",
+            "input_field",
+            "final",
+        )  # later keys: left out only where nothing is set
         return {
             k: without_added_parts(v)
             for k, v in node.items()

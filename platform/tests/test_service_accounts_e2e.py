@@ -14,12 +14,15 @@ from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import settled
 from .test_web_e2e import axe as axe
 from .test_web_e2e import page as page
-from .ui_select import choose
 
 pytestmark = [pytest.mark.e2e, committed]
 
 
 def press(page: Page, target: Locator, keyboard: bool) -> None:
+    if keyboard and target.get_attribute("role") == "option":
+        page.keyboard.press("ArrowDown")  # focus stays in the field; the arrow picks
+        page.keyboard.press("Enter")
+        return
     if not keyboard:
         target.click()
         return
@@ -33,7 +36,8 @@ def make_account(page: Page, live_server, keyboard: bool) -> User:
     settled(page)
     press(page, page.get_by_role("button", name="New", exact=True), keyboard)
     page.get_by_role("textbox", name="Name").fill("ci-bot")
-    choose(page, "Owner", "u4a-administrator")
+    page.get_by_role("combobox", name="Owner", exact=True).fill("u4a-admin")
+    press(page, page.get_by_role("option", name="u4a-administrator"), keyboard)
     press(page, page.get_by_role("button", name="Save changes", exact=True), keyboard)
     page.wait_for_url(re.compile(r"/service-accounts/\d+$"))
     settled(page)
