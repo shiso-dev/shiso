@@ -26,12 +26,12 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         try:
             return str(super().get_client_ip(request))
         except ImproperlyConfigured:
+            if request.user.is_authenticated:  # on every request, so without a log line
+                return str(request.META.get("REMOTE_ADDR", ""))
             logger.error(
                 "SHISO_TRUSTED_PROXY_COUNT is higher than the number of addresses in "
                 "X-Forwarded-For: set it to the number of proxies in front of SHISO"
             )
-            if request.user.is_authenticated:
-                return str(request.META.get("REMOTE_ADDR", ""))
             words = "SHISO cannot take sign-ins: tell your administrator."
             answer = HttpResponse(words, status=400, content_type="text/plain; charset=utf-8")
             raise ImmediateHttpResponse(answer) from None

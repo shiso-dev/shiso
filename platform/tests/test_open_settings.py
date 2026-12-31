@@ -114,6 +114,23 @@ def test_a_public_address_over_http_is_refused(run_python, debug):
     )
 
 
+@pytest.mark.parametrize("base_url", [None, "http://localhost:8000"])
+def test_a_public_name_among_the_hosts_needs_an_https_base_url(run_python, base_url):
+    env = {"SHISO_ALLOWED_HOSTS": "localhost,shiso.example.com"}
+    if base_url:
+        env["SHISO_BASE_URL"] = base_url
+    proc = run_python(LOAD, drop=() if base_url else ("SHISO_BASE_URL",), **env)
+    assert proc.returncode != 0
+    assert "SHISO_BASE_URL" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "base_url", ["shiso.lan", "http:shiso.lan", "https:/shiso.lan", "HTTPS://shiso.lan", "http://"]
+)
+def test_a_base_url_without_a_scheme_or_a_host_is_refused(run_python, base_url):
+    refused(run_python, "SHISO_BASE_URL", SHISO_BASE_URL=base_url)
+
+
 @pytest.mark.parametrize("scheme", ["HTTP", "HTTPS", "ftp"])
 def test_only_a_base_url_written_https_passes_on_a_public_name(run_python, scheme):
     env = PUBLIC | {"SHISO_BASE_URL": f"{scheme}://shiso.example.com"}
@@ -165,10 +182,12 @@ def test_a_proxy_count_that_is_too_high_answers_400(client, settings, caplog):
 
 
 @pytest.mark.django_db
-def test_a_signed_in_person_is_not_stopped_by_a_count_that_is_too_high(client, settings):
+def test_a_signed_in_person_is_not_stopped_by_a_count_that_is_too_high(client, settings, caplog):
     client.force_login(make_admin("proxy-boss"))
     settings.ALLAUTH_TRUSTED_PROXY_COUNT = 2
     client.raise_request_exception = False
-    answer = client.get("/api/v1/me", HTTP_X_FORWARDED_FOR="203.0.113.5")
-    assert answer.status_code < 500
+    with caplog.at_level(logging.WARNING):
+        answer = client.get("/accounts/2fa/", HTTP_X_FORWARDED_FOR="203.0.113.5")
+    assert answer.status_code in (200, 302)
+    assert "SHISO_TRUSTED_PROXY_COUNT" not in caplog.text
     assert not ServerError.objects.exists()

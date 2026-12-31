@@ -108,7 +108,7 @@ Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a 
 SHISO does not start with open settings, and names every wrong one:
 
 - An https `SHISO_BASE_URL` needs `SHISO_TRUSTED_PROXY_COUNT` above 0: 1 for one nginx, Caddy, Traefik or cloudflared, 2 for one behind the other. A count higher than the addresses in `X-Forwarded-For` makes sign-in answer 400 and logs the variable's name.
-- A public `SHISO_BASE_URL` needs https. Public is a name with a dot (except names ending in `.localhost`, `.test`, `.internal`, `.local`, `.lan`, `.home.arpa`) or an IP address that is not private, loopback or link-local. Inside the own network http is allowed.
+- With a public name or address in `SHISO_BASE_URL` or `SHISO_ALLOWED_HOSTS`, `SHISO_BASE_URL` must be the https address. Public is a name with a dot (except names ending in `.localhost`, `.test`, `.internal`, `.local`, `.lan`, `.home.arpa`) or an IP address that is not private, loopback or link-local. Inside the own network http is allowed.
 - A real installation (https, a public address or host, or `SHISO_DEBUG` off with a host other than this PC) refuses `SHISO_DEBUG`, `*` in `SHISO_ALLOWED_HOSTS`, a `SHISO_SECRET_KEY` of fewer than 50 characters or 5 different ones or starting with `django-insecure-`, and the `.env.example` placeholders.
 
 The web process refuses a request over 2.5 MB with 413 (a message's files have their own limit, the setting for the size of attachments), the async process one over 256 KiB.

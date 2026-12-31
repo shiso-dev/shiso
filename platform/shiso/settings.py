@@ -350,9 +350,10 @@ def _is_public(host: str) -> bool:
 
 
 _BASE_HOST = urlsplit(SHISO_BASE_URL).hostname or ""
+_PUBLIC_INSTALL = any(_is_public(host) for host in (_BASE_HOST, *ALLOWED_HOSTS))
 _REAL_INSTALL = (
     SHISO_BASE_URL.startswith("https://")
-    or any(_is_public(host) for host in (_BASE_HOST, *ALLOWED_HOSTS))
+    or _PUBLIC_INSTALL
     or (
         not DEBUG
         and (_BASE_HOST not in _LOCAL_HOSTS or any(h not in _LOCAL_HOSTS for h in ALLOWED_HOSTS))
@@ -395,10 +396,15 @@ if _REAL_INSTALL:
             "SHISO_SECRET_KEY is too weak: set a random one of at least 50 characters, at least 5 "
             "of them different, not starting with django-insecure-"
         )
-if _is_public(_BASE_HOST) and not SHISO_BASE_URL.startswith("https://"):
+if _PUBLIC_INSTALL and not SHISO_BASE_URL.startswith("https://"):
     _open.append(
-        "SHISO_BASE_URL is a public address without https: set its https address, starting with "
-        "https://"
+        "SHISO is reached by a public name or address, so SHISO_BASE_URL must be its https "
+        "address, starting with https://"
+    )
+elif not (_BASE_HOST and SHISO_BASE_URL.startswith(("http://", "https://"))):
+    _open.append(
+        "SHISO_BASE_URL must start with http:// or https:// and name a host, such as "
+        "https://shiso.example.com"
     )
 if _open:
     raise ImproperlyConfigured("; ".join(_open))
