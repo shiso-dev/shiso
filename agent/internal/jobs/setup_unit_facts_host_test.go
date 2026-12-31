@@ -35,9 +35,9 @@ rows='[["sale","installed","19.0.1.0"]]'
 `
 
 // standingIn makes the stand-in the Python of the Odoo service, and says yes for the server.
-func standingIn(t *testing.T) (o statement.Setup, data string) {
+func standingIn(t *testing.T) statement.Setup {
 	t.Helper()
-	data = home + "/.local/share/Odoo"
+	data := home + "/.local/share/Odoo"
 	sh(t, "printf '{\"agent_id\":\""+setupAgent+"\",\"machine_id\":\"%s\"}\\n' $(cat /etc/machine-id) >/etc/shiso-agent/enrolled.json")
 	sh(t, "mkdir -p /opt/standin/addons/sale /etc/systemd/system/odoo-17.service.d && echo {} >/opt/standin/addons/sale/__manifest__.py && rm -rf "+data+"/addons")
 	if err := os.WriteFile("/opt/standin/python3", []byte(strings.ReplaceAll(standIn, "@DATA@", data)), 0o755); err != nil {
@@ -56,12 +56,12 @@ func standingIn(t *testing.T) (o statement.Setup, data string) {
 	t.Cleanup(func() { command("yes", "job", "remove", "server") })
 
 	return statement.Setup{Action: "allow", Part: "deploy", Unit: "odoo-17.service", Deploy: &statement.SetupDeploy{Also: []string{}, Repository: "git@git.example.com:acme/odoo.git",
-		Submodules: []string{}, HostKeys: []string{}}}, data
+		Submodules: []string{}, HostKeys: []string{}}}
 }
 
 func TestServer8Facts(t *testing.T) {
 	const unit = "shiso-job-facts-e41.service"
-	o, data := standingIn(t)
+	o := standingIn(t)
 	setsUpOnHost(t, o)
 	if out := sh(t, "systemd-analyze verify /etc/systemd/system/"+unit+" 2>&1 | grep "+unit+" || true"); out != "" {
 		t.Errorf("systemd does not like the unit: %s", out)
@@ -97,7 +97,7 @@ func TestServer8FactsElsewhere(t *testing.T) {
 	})
 	sh(t, "echo '127.0.0.2 db.example.com' >>/etc/hosts && printf 'db_host = db.example.com\\ndb_name = prod\\n' >>/etc/odoo/odoo.conf")
 	sh(t, "systemd-run -q --unit=listen-elsewhere socat TCP-LISTEN:5432,bind=127.0.0.2,fork,reuseaddr /dev/null")
-	o, _ := standingIn(t)
+	o := standingIn(t)
 	if out, err := command("yes", "job", "allow", "databases", "--environment", "41", "--unit", "odoo-17.service"); err != nil || !strings.Contains(out, "at 127.0.0.2 only") {
 		t.Fatal(err, out)
 	}
