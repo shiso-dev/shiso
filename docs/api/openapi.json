@@ -15416,6 +15416,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15559,6 +15565,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
