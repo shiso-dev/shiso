@@ -25,7 +25,7 @@ from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
 from base.tenancy.models import PartnerInstallation
 
-from .invitations_grants_helpers import api_as, make_admin, make_user
+from .invitations_grants_helpers import api_as, make_admin, make_user, make_user_without_two_step
 
 pytestmark = pytest.mark.django_db
 
@@ -260,12 +260,13 @@ def test_the_failed_sign_in_limit_applies_at_once():
 # 5.7 Two-step roles: one setting, checked against the real roles --------------------------------
 
 
-def test_the_two_step_roles_are_one_setting_with_administrator_by_default():
-    assert settings_value("base.mfa_required_roles") == "administrator"
+def test_the_two_step_setting_asks_everyone_by_default():
+    assert settings_value("base.mfa_required_roles") == "everyone"
 
 
 def test_the_two_step_roles_setting_decides_who_must_enrol():
-    developer = make_user("dev")
+    change("base.mfa_required_roles", "administrator")
+    developer = make_user_without_two_step("dev")
     Grant.objects.create(user=developer, role=Role.objects.get(key="developer"))
     assert not account_services.mfa_enrolment_required(developer)
     change("base.mfa_required_roles", "administrator,developer")
@@ -282,7 +283,7 @@ def test_the_two_step_roles_are_checked_against_the_real_role_codes(raw):
         .status_code
         == 400
     )
-    assert settings_value("base.mfa_required_roles") == "administrator"
+    assert settings_value("base.mfa_required_roles") == "everyone"
 
 
 def test_known_role_codes_are_accepted_with_spaces():
