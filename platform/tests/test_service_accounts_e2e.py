@@ -6,14 +6,19 @@ import re
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
-from base.accounts.models import ApiToken, User
+from base.accounts import services as accounts
+from base.accounts.models import ApiToken, Role, User
+from base.tenancy.models import Client
+from base.tests.invitations_grants_helpers import make_user
 from base.tests.outbox_helpers import committed
+from base.tracking import track
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import settled
 from .test_web_e2e import axe as axe
 from .test_web_e2e import page as page
+from .ui_select import choose
 
 pytestmark = [pytest.mark.e2e, committed]
 
@@ -38,6 +43,7 @@ def make_account(page: Page, live_server, keyboard: bool) -> User:
     # nothing that only a saved account has
     expect(page.get_by_text("Created", exact=True)).to_have_count(0)
     expect(page.get_by_text("Status", exact=True)).to_have_count(0)
+    expect(page.get_by_role("heading", name="Access")).to_have_count(0)
     page.get_by_role("textbox", name="Name").fill("ci-bot")
     page.get_by_role("combobox", name="Owner", exact=True).fill("u4a-admin")
     press(page, page.get_by_role("option", name="u4a-administrator"), keyboard)
@@ -85,6 +91,10 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     press(page, confirm.get_by_role("button", name="Revoke", exact=True), keyboard)
     expect(tokens).to_contain_text("Revoked")
     assert ApiToken.objects.get(service_account=account).revoked_at
+    # a token that is still good when the account is deactivated
+    accounts.issue_api_token(ui_world["users"]["administrator"], account)
+    page.reload()
+    settled(page)
 
     # the owner leads to the person; nothing on the record can be edited
     expect(page.get_by_role("link", name="u4a-administrator", exact=True)).to_be_visible()
@@ -109,9 +119,33 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     expect(said.get_by_text("svc-ci-bot was deactivated.")).to_be_visible()
     expect(page.get_by_role("button", name="Undo")).to_have_count(0)
     expect(page.get_by_role("button", name="Issue token")).to_have_count(0)
+    expect(tokens).to_contain_text("Account inactive")  # without a reload
     account.refresh_from_db()
     assert not account.is_active
     page.goto(f"{live_server.url}/service-accounts")
     settled(page)
     row = page.get_by_role("row").filter(has_text="svc-ci-bot")
     expect(row).to_contain_text("Inactive")
+
+
+def test_access_is_given_on_the_record_and_never_beyond_the_owner(page, live_server, ui_world):
+    admin = ui_world["users"]["administrator"]
+    owner = make_user("svc-owner")
+    client = Client.objects.create(name="Owned", slug="owned")
+    track(client, None)
+    account = accounts.create_service_account(admin, owner, "bare")
+    authenticate(page, live_server, admin)
+    page.goto(f"{live_server.url}/service-accounts/{account.pk}")
+    settled(page)
+    page.get_by_role("button", name="Grant access", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Grant access to svc-bare")
+    choose(dialog, "Role", "Developer")
+    choose(dialog, "Limited to", "One client")
+    choose(dialog, "Client", "Owned")
+    give = dialog.get_by_role("button", name="Grant access", exact=True)
+    give.click()
+    expect(dialog).to_contain_text("only be given access where its owner has access")
+    accounts.create_grant(admin, owner, Role.objects.get(key="developer"), client)
+    give.click()
+    expect(dialog).to_have_count(0)
+    expect(page.get_by_role("region", name="Access", exact=True)).to_contain_text("Developer")

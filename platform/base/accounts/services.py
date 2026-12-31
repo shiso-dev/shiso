@@ -382,7 +382,9 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
         Environment: owner.environment_ids,
     }
     if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
-        raise ValidationError("A service account can only be granted scope its owner can see.")
+        raise ValidationError(
+            "A service account can only be given access where its owner has access."
+        )
 
 
 @audit.audit_denial("service_account.created", "accounts.serviceaccount")

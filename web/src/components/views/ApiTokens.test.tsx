@@ -95,6 +95,9 @@ it("shows a new token once, also while the list is read again", async () => {
   });
   await user.click(within(ask).getByRole("button", { name: "Close anyway" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe("Issue token"),
+  );
   expect(container.ownerDocument.body.innerHTML).not.toContain(SECRET);
   expect(window.location.href + JSON.stringify(history.state)).not.toContain(
     SECRET,

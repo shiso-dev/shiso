@@ -233,6 +233,7 @@ def token(page: Page, server: Any, ui_world: Any, width: int) -> Locator:
     page.get_by_role("option", name="u4a-administrator").click()
     page.get_by_role("button", name="Save changes", exact=True).click()
     page.wait_for_url(re.compile(r"/service-accounts/\d+$"))
+    settled(page)
     page.get_by_role("button", name="Issue token", exact=True).click()
     return page.get_by_role("dialog", name="Issue token")
 

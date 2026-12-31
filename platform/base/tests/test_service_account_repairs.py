@@ -116,7 +116,7 @@ def test_the_record_gives_access_and_never_more_than_the_owner_can_see(admin, ow
     line = {"user": account["id"], "role": "developer", "client": client.pk}
     refused = api_as(admin).post(GRANTS, line, format="json")
     assert refused.status_code == 400, refused.content
-    assert "its owner can see" in refused.content.decode()
+    assert "where its owner has access" in refused.content.decode()
     mine = {**line, "user": owner.pk}
     assert api_as(admin).post(GRANTS, mine, format="json").status_code == 201
     given = api_as(admin).post(GRANTS, line, format="json")
