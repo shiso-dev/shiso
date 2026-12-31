@@ -19,7 +19,7 @@ import { FieldGroup, FieldRow } from "./FieldInput";
 import OperationDialog from "./OperationDialogs";
 import { RecordLink } from "./RecordLink";
 import { RequestState } from "./RequestState";
-import ServerSaid, { useServerWords } from "./ServerSaid";
+import ServerSaid, { SaidBox, useServerWords } from "./ServerSaid";
 import styles from "./Views.module.css";
 
 const OPERATIONS = modelRoute("operations.operation");
@@ -44,6 +44,13 @@ interface Service {
     databases: { id: number; name: string }[];
   }[];
   ready: { part: string; database: number; label: string }[];
+}
+
+/** What was set up for a service that is no more. */
+interface Gone {
+  label: string;
+  server: string;
+  command: string;
 }
 
 interface Ticks {
@@ -140,7 +147,7 @@ export default function ServerSetupDialog({
 }) {
   const { data, startData } = useServices();
   const choices = useAskedOnce(() =>
-    writeJSON<{ services: Service[] }>(
+    writeJSON<{ services: Service[]; gone?: Gone[] }>(
       recordPath(endpoint, record.id, verb),
       "POST",
       startData.csrf_token,
@@ -327,9 +334,16 @@ export default function ServerSetupDialog({
                   />
                 </FieldRow>
               ))}
+            {choices.data!.gone?.map((one) => (
+              <p key={one.command} className={styles.notice}>
+                {one.label}: the Odoo service it was set up for is gone. To take
+                it away, type on {one.server}: <code>{one.command}</code>
+              </p>
+            ))}
           </FieldGroup>
         ) : apply ? (
           <Ending
+            server={given!.server}
             operation={applied.data}
             id={apply}
             reason={approval?.allowed ? undefined : approval?.reason}
@@ -396,11 +410,15 @@ function Look({
       </p>
       {result === "ready" ? (
         <ServerSaid operation={id} server={given.server} />
+      ) : reason ? (
+        <SaidBox server={given.server} service={words.data.service}>
+          {reason}
+        </SaidBox>
       ) : (
         <p role="alert" className={styles.notice}>
           {result === "nothing"
             ? "Nothing to change: the server is set up this way."
-            : reason || message}
+            : message}
         </p>
       )}
     </>
@@ -412,8 +430,10 @@ function Ending({
   id,
   operation,
   reason,
+  server,
 }: {
   id: string;
+  server: string;
   operation: Operation | undefined;
   reason: string | undefined;
 }) {
@@ -432,12 +452,19 @@ function Ending({
     return <p role="status">The server is setting it up.</p>;
   if (state === "succeeded") return <p role="status">Done.</p>;
   return (
-    <p role="alert" className={styles.notice}>
-      {NOT_RUN.includes(state)
-        ? "The set-up was not run."
-        : words.data?.outcome || DID_NOT_END}{" "}
-      {words.data?.reason} {link}
-    </p>
+    <>
+      <p role="alert" className={styles.notice}>
+        {NOT_RUN.includes(state)
+          ? "The set-up was not run."
+          : words.data?.outcome || DID_NOT_END}{" "}
+        {link}
+      </p>
+      {words.data?.reason && (
+        <SaidBox server={server} service={words.data.service}>
+          {words.data.reason}
+        </SaidBox>
+      )}
+    </>
   );
 }
 

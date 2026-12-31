@@ -48,12 +48,30 @@ export default function ServerSaid({
     );
   if (!shown) return <p role="alert">{words.data.message}</p>;
   return (
+    <SaidBox server={server} service={words.data.service}>
+      {lines!.join("\n")}
+    </SaidBox>
+  );
+}
+
+/** Every word of a server's that a page shows stands here, with its sender and the warning: it
+ * comes through the agent, and SHISO never says it as its own. */
+export function SaidBox({
+  server,
+  service,
+  children,
+}: {
+  server: string;
+  service: string;
+  children: string;
+}) {
+  return (
     <figure className={styles.said}>
       <figcaption>
-        Said by the server {server} about {words.data.service}
+        Said by the server {server} about {service}
       </figcaption>
       <pre dir="ltr" tabIndex={0}>
-        {lines!.join("\n")}
+        {children}
       </pre>
       <p>
         The whole of it, with the lines to type, is on the server:{" "}
