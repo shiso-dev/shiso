@@ -1,6 +1,6 @@
 """Declared presets and strictly validated typed browser conditions only narrow scoped lists."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import partial
 from itertools import zip_longest
 from typing import Any, cast
@@ -74,6 +74,18 @@ class WordSearchFilter(SearchFilter):
         return queryset
 
 
+def sent_fields(view: Any, request: Request, lookups: Iterable[str]) -> list[str]:
+    """Of the lookups the list declares for its search, those whose column this person is sent."""
+    declaration = declarations()[view.ui_model]
+    serializer = declaration.list_serializer(context={"request": request})
+    visible, columns = serializer.visible_fields(), serializer.fields
+    return [
+        field
+        for field in lookups
+        if field in declaration.list.search and column_of(field, columns, visible)
+    ]
+
+
 class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
     one: tuple[str, str] | None = None  # the search being applied, when there are several
 
@@ -105,14 +117,7 @@ class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
         return list(search_smart_split(cast(Any, self.one[1])))
 
     def get_search_fields(self, view: Any, request: Request) -> list[str]:
-        declaration = declarations()[view.ui_model]
-        serializer = declaration.list_serializer(context={"request": request})
-        visible, columns = serializer.visible_fields(), serializer.fields
-        fields = [
-            field
-            for field in (super().get_search_fields(view, request) or [])
-            if field in declaration.list.search and column_of(field, columns, visible)
-        ]
+        fields = sent_fields(view, request, super().get_search_fields(view, request) or [])
         key = self.one[0] or None if self.one else request.query_params.get("search_field")
         if key is not None:
             if key not in fields:
