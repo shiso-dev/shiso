@@ -58,11 +58,11 @@ func TestShareLeavesOut(t *testing.T) {
 	os.MkdirAll(code, 0o755)
 	os.WriteFile(conf, nil, 0o600)
 	os.Symlink(folder+"/real", folder+"/link")
-	if err := share(folder+"/link/code", 41, []string{conf}); err == nil || !strings.Contains(err.Error(), "goes through a link") {
+	if err := share(folder+"/link/code", 41, []string{conf}, stored); err == nil || !strings.Contains(err.Error(), "goes through a link") {
 		t.Errorf("a folder above is a link: %v", err)
 	}
 	// A closed file gets no entry, on a disk without access lists too.
-	if err := share(code, 41, []string{conf}); err != nil {
+	if err := share(code, 41, []string{conf}, stored); err != nil {
 		t.Error(err)
 	}
 	if info, _ := os.Stat(conf); info.Mode().Perm() != 0o600 { // an entry shows as a right of the group

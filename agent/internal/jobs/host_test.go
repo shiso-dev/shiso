@@ -213,6 +213,9 @@ func command(answer string, args ...string) (string, error) {
 	if len(args) > 2 && args[1] == "allow" && args[2] == "deploy" {
 		return jobs.AllowDeploy(answer, args[3:]...)
 	}
+	if len(args) > 2 && args[1] == "allow" && args[2] == "restoretest" {
+		return jobs.AllowRestoreTest(strings.NewReader(answer+"\n"), args[3:]...)
+	}
 	cmd := exec.Command("/usr/local/bin/shiso-agent", args...)
 	cmd.Stdin = strings.NewReader(answer + "\n")
 	b, err := cmd.CombinedOutput()
