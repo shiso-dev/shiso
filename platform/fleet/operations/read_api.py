@@ -369,12 +369,18 @@ class OperationDetailSerializer(OperationSerializer):
 
     @cached_property
     def log_contexts(self) -> tuple[AuthorityContext, AuthorityContext]:
-        user = self.context["request"].user
-        full = AuthorityContext.for_user(
-            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned"})
+        request = self.context["request"]
+        full = authority_of(
+            request,
+            permission_keys.VIEW_LOGS,
+            frozenset({"all", "assigned"}),
+            fresh_in_writes=True,
         )
-        sanitized = AuthorityContext.for_user(
-            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned", "sanitized"})
+        sanitized = authority_of(
+            request,
+            permission_keys.VIEW_LOGS,
+            frozenset({"all", "assigned", "sanitized"}),
+            fresh_in_writes=True,
         )
         return full, sanitized
 
