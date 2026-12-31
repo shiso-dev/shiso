@@ -86,6 +86,12 @@
    "backup",
    "database"
   ],
+  "backup.store_closed": [
+   "destination",
+   "environment",
+   "number",
+   "reason"
+  ],
   "client.created": "<time>",
   "client.deactivated": [],
   "client.deleted": [],
