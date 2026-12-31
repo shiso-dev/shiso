@@ -1,10 +1,13 @@
 import { reportError } from "../../lib/error-routing";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { readJSON, writeJSON } from "../../api/client";
+import { readJSON, writeJSON, WriteError } from "../../api/client";
 import { useServices } from "../../lib/services";
 import { notify } from "../Toasts";
 import { undoable } from "../../lib/undo";
+import { commitUndos } from "../../lib/notifications";
+import { formErrors } from "../../lib/form-errors";
+import { FieldHelp } from "../ui/FieldHelp";
 import { ListPager } from "./ListPager";
 import { failedBefore, RequestState } from "./RequestState";
 import styles from "./Views.module.css";
@@ -22,6 +25,8 @@ interface Saved {
   group_by: string;
   notice: string;
 }
+// A deleted favourite is sent when its undo ends; only then is its name free again.
+const removals = new Set<Promise<boolean>>();
 export default function SavedFilters({
   model,
   params,
@@ -41,6 +46,7 @@ export default function SavedFilters({
   const [share, setShare] = useState(false);
   const [pending, setPending] = useState(false);
   const [address, setAddress] = useState("");
+  const [refused, setRefused] = useState("");
   const [start, setStart] = useState(0);
   const page = useQuery({
     queryKey: ["saved-filters", model, address],
@@ -59,7 +65,9 @@ export default function SavedFilters({
   // undo toast to end (lib/undo.ts).
   async function remove(item: Saved) {
     const key = ["saved-filters", model, address];
-    const sent = await undoable<{ count: number; results: Saved[] }, unknown>(
+    // its button goes now: the keyboard goes back to the search box
+    document.getElementById("list-search")?.focus();
+    const removal = undoable<{ count: number; results: Saved[] }, unknown>(
       queryClient,
       key,
       {
@@ -77,14 +85,13 @@ export default function SavedFilters({
           ),
       },
     );
+    removals.add(removal);
+    const sent = await removal;
+    removals.delete(removal);
     if (sent)
       await queryClient.invalidateQueries({
         queryKey: ["saved-filters", model],
       });
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body)
-        document.getElementById(`${id}-save`)?.focus();
-    });
   }
   async function write(method: "POST" | "PATCH", target?: Saved) {
     if (pending) return;
@@ -93,7 +100,12 @@ export default function SavedFilters({
       return;
     }
     setPending(true);
+    setRefused("");
     try {
+      if (removals.size) {
+        commitUndos();
+        await Promise.all(removals);
+      }
       await writeJSON(
         `/api/v1/models/accounts.savedfilter/${target ? target.id : ""}`,
         method,
@@ -126,7 +138,14 @@ export default function SavedFilters({
       });
       notify(target ? "Favourite renamed." : "Search saved.");
     } catch (error) {
-      reportError(error);
+      if (
+        reportError(error, { fields: true }) === "fields" &&
+        error instanceof WriteError
+      ) {
+        const { fields, alert } = formErrors(error.detail, new Set(["name"]));
+        setRefused([...(fields.name ?? []), ...alert].join(" "));
+        document.getElementById(id)?.focus();
+      }
     } finally {
       setPending(false);
     }
@@ -184,6 +203,7 @@ export default function SavedFilters({
                           onClick={() => {
                             if (!pending) {
                               setEditing(item);
+                              setRefused("");
                               setName(item.name);
                               setSaving(true);
                               requestAnimationFrame(() =>
@@ -236,6 +256,7 @@ export default function SavedFilters({
         className={styles.panelItem}
         onClick={() => {
           setSaving(!saving);
+          setRefused("");
           setEditing(undefined);
           setName("");
           // opening: the keyboard is for the name
@@ -259,11 +280,21 @@ export default function SavedFilters({
             id={id}
             className={styles.toolInput}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setRefused("");
+            }}
+            aria-invalid={Boolean(refused) || undefined}
+            aria-describedby={refused ? `${id}-error` : undefined}
             maxLength={MAX_FILTER_NAME}
             readOnly={pending}
             required
           />
+          {refused && (
+            <FieldHelp tone="error" id={`${id}-error`} role="alert">
+              {refused}
+            </FieldHelp>
+          )}
           {!editing && shared && (
             <label className={styles.checkLabel}>
               <input
