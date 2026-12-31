@@ -887,6 +887,54 @@ expect "the server was connected in between: without --replace the second one st
 rm -f /root/second
 replace=--replace
 
+# --- 11. the yes for the whole server -------------------------------------------------------------
+# `job allow server` is the real one (the stub agent hands `job` to the updater's build).
+url=http://127.0.0.1:8000
+server_yes=/etc/shiso-agent/server.json
+approval=$(head -c 32 /dev/urandom | base64)
+another=$(head -c 32 /dev/urandom | base64)
+typed() { # typed <answer>: on a terminal, with the token and then this typed; sets rc, out
+  offer 1.2.0
+  rm -f /root/keys /root/typescript
+  mkfifo /root/keys
+  script -qfec "sh /root/install.sh --url $url --release-key $key --approval-key $approval --replace" /root/typescript </root/keys >/dev/null &
+  local pid=$!
+  exec 7>/root/keys
+  wait_for 30 grep -q "Enrolment token" /root/typescript
+  sleep 1
+  printf '%s\r' "$(cat /root/token)" >&7
+  wait_for 60 grep -q "Type yes to go on" /root/typescript
+  printf '%b' "$1" >&7
+  wait "$pid"; rc=$?
+  exec 7>&-
+  out=$(tr -d '\r' </root/typescript)
+}
+
+old 1.0.0
+rm -f "$server_yes"
+run 1.2.0 --approval-key "$approval"
+expect "a key and a token file: installed, only watched, the line to type" \
+  "$rc $(ls "$server_yes" 2>/dev/null) $(has "job allow server --approval-key $approval") $(active)" "0  yes active active "
+
+for answer in '\r' 'y\r' 'YES \r' '\003'; do
+  typed "$answer"
+  expect "asked, answered '$answer': installed, only watched, the line to type" \
+    "$rc $(ls "$server_yes" 2>/dev/null) $(has "later: sudo shiso-agent job allow server") $(active)" "0  yes active active "
+done
+
+typed 'yes\r'
+expect "asked, answered yes: allowed" "$rc $(grep -cF "\"$approval\"" "$server_yes")" "0 1"
+
+yes_before=$(cat "$server_yes")
+run 1.2.0 --approval-key "$approval"
+expect "installed again with the same key: the yes stays, nothing is asked" \
+  "$rc $([ "$(cat "$server_yes")" = "$yes_before" ] && echo same) $(has "stays") $(has "Type yes")" "0 same yes no"
+
+run 1.2.0 --approval-key "$another" --allow-jobs
+expect "the same address with another key: said, the old yes set aside, the new one written" \
+  "$rc $(has "set aside: $server_yes") $(grep -cF "\"$another\"" "$server_yes") $(grep -cF "\"$approval\"" "$server_yes")" "0 yes 1 0"
+rm -f "$server_yes"
+
 expect "the token was in no argument list, no environment and no output" "$(cat /var/tmp/seen/leaks 2>/dev/null)" ""
 echo "$os: $fails failed"
 [ "$fails" -eq 0 ]
