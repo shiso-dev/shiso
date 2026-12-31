@@ -887,6 +887,7 @@
        "type": "resource"
       }
      ],
+     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -1188,6 +1189,7 @@
        "type": "resource"
       }
      ],
+     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -2057,6 +2059,7 @@
        "type": "resource"
       }
      ],
+     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -2495,6 +2498,7 @@
        "type": "resource"
       }
      ],
+     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -2992,6 +2996,7 @@
        "type": "resource"
       }
      ],
+     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
