@@ -27,6 +27,9 @@ pytestmark = pytest.mark.django_db
 __all__ = ["world"]
 
 
+ALLOW = "Open the server and choose Allow operations…"
+
+
 def said(world: World, keys: list[str]) -> None:
     agent = Agent.objects.select_related("host").get(pk=world.agent.pk)
     beat = {**HEARTBEAT, "machine_id": agent.host.machine_id, "server": {"approval_keys": keys}}
@@ -110,7 +113,7 @@ def test_a_refused_look_says_refused_until_something_is_set_up(allowed: World) -
 
 def test_how_much_else_is_reached_is_a_count_and_no_name(allowed: World) -> None:
     looked(allowed, {"result": "ready", "text": [NEIGHBOUR], "others": 2})
-    assert state(allowed) == "Not set up · its code can also reach 2 things of others"
+    assert state(allowed) == "Not set up. This Odoo's code can also reach 2 things of others."
     assert NEIGHBOUR not in str(page(allowed))
 
 
@@ -136,7 +139,7 @@ def test_without_an_adopted_odoo_there_is_no_button(allowed: World) -> None:
 @pytest.mark.parametrize(
     ("change", "word"),
     [
-        ({"unit": "odoo17.service"}, "another Odoo service"),
+        ({"unit": "odoo17.service"}, "for another Odoo service"),
         ({"environment_kind": "development"}, "another kind"),
     ],
 )
@@ -149,11 +152,11 @@ def test_outdated_says_what_changed(allowed: World, change: Any, word: str) -> N
 def test_an_outdated_key_and_a_yes_taken_back(allowed: World) -> None:
     applied(allowed, {"result": "done"})
     said(allowed, ["A" * 43 + "="])
-    assert state(allowed) == "Outdated: the server has an old key of SHISO"
+    assert state(allowed) == f"Outdated: the server has an old key of SHISO. {ALLOW}"
     said(allowed, [])
     # kept: a held agent may say so while the jobs stand, and "Take away" needs the record
     assert EnvironmentSetup.objects.exists()
-    assert state(allowed) == "Outdated: the server allows no operations from SHISO"
+    assert state(allowed) == f"Outdated: the server allows no operations from SHISO. {ALLOW}"
 
 
 def test_what_the_dialog_is_given(allowed: World) -> None:

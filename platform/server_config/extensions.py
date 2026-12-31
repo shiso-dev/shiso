@@ -137,9 +137,13 @@ class EnvironmentServerSetup(Extends):
         """Whether the jobs for the environment are installed on its server."""
         rows = list(EnvironmentSetup.objects.filter(environment__in=records))
         waiting = _waiting(records, request)
+        ctx = authority_of(request)
         return {
             env.pk: state.words(
-                env, [r for r in rows if r.environment_id == env.pk], waiting=env.pk in waiting
+                env,
+                [r for r in rows if r.environment_id == env.pk],
+                ctx,
+                waiting=env.pk in waiting,
             )
             for env in records
         }
@@ -200,6 +204,8 @@ def _not_done(operation: Operation) -> bool:
 
 class SetupAnswer(Extends):
     _inherit = "operations.Operation"
+
+    status_look = {"status": {setup.REFUSED: ("warning", "warning")}}
 
     @computed(schema={"type": "string", "nullable": True}, detail_only=True)
     def server_answer(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:

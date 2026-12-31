@@ -91,7 +91,7 @@ def test_a_removal_is_named_as_that(allowed: World) -> None:
 def test_ready_says_what_else_is_allowed_and_counts_things(allowed: World) -> None:
     looked(allowed, {"result": "ready", "text": [], "others": 2}, control=True)
     applied(allowed, {"result": "done"})
-    assert state(allowed).endswith("its code can also reach 2 things of others")
+    assert state(allowed).endswith(". This Odoo's code can also reach 2 things of others.")
     assert state(allowed).startswith("Ready: backups")
 
 
@@ -131,11 +131,14 @@ def test_the_choices_say_that_a_setup_is_outdated(allowed: World) -> None:
 def test_ready_only_for_what_was_seen_since_the_server_said_yes_again(allowed: World) -> None:
     applied(allowed, {"result": "done"})
     said(allowed, [])  # `job remove server` removes every job
-    assert state(allowed) == "Outdated: the server allows no operations from SHISO"
+    assert state(allowed) == (
+        "Outdated: the server allows no operations from SHISO. "
+        "Open the server and choose Allow operations…"
+    )
     said(allowed, [server_config.public_key()])
     assert state(allowed) == (
         "Outdated: the server was allowed again since the last check. "
-        "Set it up again in the gear menu."
+        "Choose Server setup… in the gear menu."
     )
     change = url(allowed, "change_server_setup")
     assert api_as(allowed.admin).post(change).json()["outdated"] is True

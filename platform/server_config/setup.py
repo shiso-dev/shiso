@@ -36,6 +36,7 @@ JOB_UNIT = "shiso-job-setup-server.service"
 # The limits of the text and of a reason (docs/protocol/agent-v1.md): more is refused, never cut.
 MAX_LINES, MAX_LINE, MAX_TEXT = 1024, 8192, 60 * 1024
 MAX_VALUE = 8 * 1024  # of one job secret (fleet.agents.job_secrets)
+REFUSED = "Refused"  # said of an environment, and of a check or set-up that the server said no to
 LOOK_RESULTS = frozenset({"ready", "nothing", "refused"})
 APPLY_RESULTS = frozenset({"done", "nothing", "changed", "busy", "refused", "failed"})
 
@@ -400,8 +401,16 @@ def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
     answer = read_answer(output, LOOK_RESULTS)
     if answer is not None:
         _remember(task, answer)
-    others = None if answer is None or answer["result"] == "refused" else answer["others"]
+    if answer and answer["result"] == "refused":
+        return {"result": "refused"}  # no reason and no count: all who see the logs read this
+    others = None if answer is None else answer["others"]
     return {"result": "answered", **({} if others is None else {"others": others})}
+
+
+def said_no(operation: Operation) -> str:
+    """`Action.verdict`: from what the operation keeps, which outlives the server's words."""
+    kept = (operation.result or {}).get("output") or {}
+    return REFUSED if kept.get("result") == "refused" else ""
 
 
 def keep_apply(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
@@ -504,6 +513,7 @@ ACTIONS = {
         plan=plan_look,
         requires_approval=False,
         keep_result=keep_look,
+        verdict=said_no,
         rows=lambda effects, viewer: [
             _row("Look at the server; nothing changes", _planned(e["about"])) for e in effects
         ],
@@ -516,6 +526,7 @@ ACTIONS = {
         requires_approval=True,
         non_production_exempt=True,
         keep_result=keep_apply,
+        verdict=said_no,
         secrets=order_values,
         final_reasons=FINAL,
         rows=lambda effects, viewer: [_apply_row(e) for e in effects],
