@@ -1027,6 +1027,7 @@ def test_shisos_own_modules_ask_for_their_permissions_and_the_chatter_on_people(
     assert rest == {
         ("mail", "changes how Users work"),
         ("mail", "changes how Roles work"),
+        ("mail", "changes how Service accounts work"),
         ("discovery", "changes who can use Projects (1 access row)"),  # whoever adopts databases
     }
 
