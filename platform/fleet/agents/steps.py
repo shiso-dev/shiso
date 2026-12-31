@@ -214,9 +214,12 @@ def ensure_task(
             if task_type not in OBSERVATION_TYPES:
                 # one that holds the leases of all its steps already gets the same generation back
                 # and keeps them for the whole of this step, however late it starts
+                # a job's turn too: it lasts as long, and one somebody else has by now is a conflict
                 own = [e for e in planned(operation) if e["step_id"] == step_id]
                 ttl_of_step = lease_ttl(1) + watching_ttl(own)
-                generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
+                watched = any("watch" in e for e in own)
+                wanted = {resource} | (turns(operation) if watched else set())
+                generation = leases.acquire(operation, wanted, ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
                 args=_with_memory(operation, step_id, args), resource=resource,
