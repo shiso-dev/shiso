@@ -1,6 +1,6 @@
 """Whoever could acknowledge through a changed value of Receive alerts keeps it: that value is
-copied, once, to Take over incidents. For operations and administrators it counts also where it
-is lower, so nobody gains the right; for the others only where it gives more.
+copied, once, to Take over incidents. For every role but developer it counts also where it is
+lower, so nobody gains the right; for developers, who get a default, only where it gives more.
 
 Going back leaves the new rows: the old code does not read them."""
 
@@ -11,7 +11,7 @@ from django.db import migrations
 OLD, NEW = "receive_alerts", "take_over_incidents"
 ORDER = {"none": 0, "assigned": 1, "all": 2}
 # The roles that could acknowledge through Receive alerts: their value counts both ways.
-BOTH_WAYS = ("operations", "administrator")
+BOTH_WAYS = ("operations", "administrator", "functional_consultant")
 # What the new permission's data file gives the others.
 DEFAULTS = {"developer": "assigned"}
 NOTE = "Copied from Receive alerts"

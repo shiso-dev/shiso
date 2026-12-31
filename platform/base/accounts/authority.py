@@ -254,10 +254,10 @@ def may_add_clients(user: User) -> bool:
     return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
 
 
-def gives_adding(user: User, grant: Grant) -> bool:
-    """True if this one access line of `user` lets them add."""
+def line_context(user: User, grant: Grant) -> AuthorityContext:
+    """What this one access line of `user` gives by itself."""
     reading = Reading([user.pk], services.active_grants(user).filter(pk=grant.pk))
-    return reading.context(user.pk).holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
+    return reading.context(user.pk)
 
 
 def visible_clients(ctx: AuthorityContext) -> QuerySet[Client]:
