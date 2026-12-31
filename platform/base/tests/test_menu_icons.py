@@ -50,6 +50,7 @@ def test_the_pages_of_settings_bring_an_icon_for_the_list_on_the_left(world):
         "Security": "lock",
         "Backups": "database",
         "Code": "code-xml",
+        "Deployments": "layers",
         "Modules": "package",
         "Outgoing mail": "mail",
         "Alert rules": "siren",

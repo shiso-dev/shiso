@@ -28,6 +28,15 @@ func Job(ctx context.Context, args []string, getenv func(string) string, out io.
 	if len(args) > 1 && args[0] == "run" && args[1] == "fetch" {
 		return jobs.RunFetch(args[2:], out)
 	}
+	if len(args) > 1 && args[0] == "run" && args[1] == "pending" {
+		return jobs.RunPending(args[2:], out)
+	}
+	if len(args) > 1 && args[0] == "run" && args[1] == "place" {
+		return jobs.RunPlace(args[2:], out)
+	}
+	if len(args) > 1 && args[0] == "run" && args[1] == "try" {
+		return jobs.RunTry(args[2:], out)
+	}
 	if len(args) == 2 && args[0] == "run" && args[1] == "setup" {
 		return jobs.RunSetup(out)
 	}

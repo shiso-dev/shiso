@@ -1,0 +1,8 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_deployment_ticks_changed" model="audit.AuditEventType">
+      <field name="action">deployment.ticks_changed</field>
+      <field name="detail_keys" eval="['ticks']"/>
+    </record>
+  </data>
+</odoo>

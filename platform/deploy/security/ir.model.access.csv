@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_deployment_everyone,Deployments: everyone signed in reads and acts in their scope; each action checks its own right,deploy.model_deploy_deployment,,,1,1,1,0

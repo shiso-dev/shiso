@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
+	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/release"
 	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 // StateFile lies in the environment's folder below /var/lib/shiso-deploy.
@@ -24,8 +27,14 @@ type State struct {
 	Change     *Change          `json:"change"`      // a change of the link, or of it and odoo.conf, that is not finished; null: none
 	Current    *releases.Record `json:"current"`     // the release that runs, and the one to go back to while Change is there; null: none yet
 	LastNumber int64            `json:"last_number"` // of the last order that was accepted; 0: none yet
-	Version    int              `json:"version"`
+	// The numbers of other orders that were accepted here, ascending. A number that lies far ahead of the clock is
+	// left out of the comparison, and each of these still never counts again.
+	Used    []int64 `json:"used,omitempty"`
+	Version int     `json:"version"`
 }
+
+// remembered is how many of them stay, the highest ones. With that many, every lower number counts as used too.
+const remembered = 64
 
 // Change is written before the link moves and taken away when all of it is done, so that a start after a power cut
 // knows what to put back.
@@ -47,10 +56,59 @@ func (s State) Text() string {
 	return string(b) + "\n"
 }
 
+// Floor is the number that an order has to be above: the highest one recorded here that is not further ahead of the
+// clock than any order could be.
+func (s State) Floor(now time.Time) (floor int64) {
+	for _, number := range append([]int64{s.LastNumber}, s.Used...) {
+		if number > floor && !statement.NumberAhead(number, now) {
+			floor = number
+		}
+	}
+	return floor
+}
+
+// Spent says whether an order with this number was accepted here.
+func (s State) Spent(number int64) bool {
+	return number == s.LastNumber || slices.Contains(s.Used, number) || len(s.Used) >= remembered && number < s.Used[0]
+}
+
+// remember is the state with a number among those of the other accepted orders.
+func (s State) remember(number int64) State {
+	if at, found := slices.BinarySearch(s.Used, number); number > 0 && !found {
+		s.Used = slices.Insert(slices.Clone(s.Used), at, number)
+		s.Used = s.Used[max(0, len(s.Used)-remembered):]
+	}
+	return s
+}
+
+// Use is the state with the number of an order used up: whoever writes the number of an order comes here, under the lock
+// of the records. Without a clock no number is left out.
+func (s State) Use(number int64, now time.Time) (State, error) {
+	if number <= s.Floor(now) || s.Spent(number) {
+		return s, statement.ErrOldNumber
+	}
+	s = s.remember(s.LastNumber)
+	s.LastNumber = number
+	return s, nil
+}
+
+// listed: the other numbers are as remember keeps them.
+func (s State) listed() bool {
+	lowest := int64(1)
+	for _, number := range s.Used {
+		if number < lowest {
+			return false
+		}
+		lowest = number + 1
+	}
+	return len(s.Used) <= remembered
+}
+
 // ParseState reads exactly what Text writes.
 func ParseState(raw []byte) (State, error) {
 	var s State
 	if json.Unmarshal(raw, &s) != nil || !bytes.Equal([]byte(s.Text()), raw) || s.Version != 1 || s.LastNumber < 0 ||
+		!s.listed() ||
 		s.Current != nil && !s.Current.Valid() || s.Change != nil && (!s.Change.New.Valid() || s.Change.Phase != phaseLink && s.Change.Phase != phaseConf) {
 		return State{}, errors.New("it does not have the form that this version of the agent writes")
 	}

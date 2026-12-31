@@ -161,6 +161,25 @@ func (s server) foldersElsewhere(p properties, lines [][]string, running []proce
 			return fmt.Errorf("the add-ons folders are set in the start command of %s: move them to addons_path in odoo.conf, then check again", unit)
 		}
 	}
+	return s.foldersInVariable(p, running)
+}
+
+// variableSetsFolders is foldersInVariable for the service of the list.
+func (s server) variableSetsFolders(ctx context.Context, l List) error {
+	units, err := s.units(ctx, l.systemd())
+	if err != nil {
+		return err
+	}
+	running, err := s.running(units[0])
+	if err != nil {
+		return err
+	}
+	return s.foldersInVariable(units[0], running)
+}
+
+// foldersInVariable is an error when the service says its folders in ODOO_ADDONS_PATH, which counts over odoo.conf.
+func (s server) foldersInVariable(p properties, running []process) error {
+	unit := p.one("Id")
 	variable := func(where string) error {
 		return fmt.Errorf("the add-ons folders are set by the variable ODOO_ADDONS_PATH in %s: move them to addons_path in odoo.conf, then check again", where)
 	}

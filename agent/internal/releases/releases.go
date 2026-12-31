@@ -8,6 +8,7 @@ package releases
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -65,29 +66,32 @@ func Find(env *os.Root, name string, uid int) (Record, error) {
 	return r, err
 }
 
-// Check is Find, and calculates the numbers of the files again.
-func Check(env *os.Root, name string, uid int) (Record, error) {
+// Check is Find, and calculates the numbers of the files again. It ends with ctx, also inside a large file.
+func Check(ctx context.Context, env *os.Root, name string, uid int) (Record, error) {
+	if err := ctx.Err(); err != nil {
+		return Record{}, err
+	}
 	folder, r, err := find(env, name, uid)
 	if err != nil {
 		return Record{}, err
 	}
 	defer folder.Close()
-	if err := numbered(folder, "code", &r.ContentNumber, uid); err != nil {
+	if err := numbered(ctx, folder, "code", &r.ContentNumber, uid); err != nil {
 		return Record{}, err
 	}
-	return r, numbered(folder, "python", r.PythonNumber, uid)
+	return r, numbered(ctx, folder, "python", r.PythonNumber, uid)
 }
 
 func find(env *os.Root, name string, uid int) (*os.Root, Record, error) {
 	if !statement.ValidName(name) {
 		return nil, Record{}, refuse("%q is not the name of one", name)
 	}
-	all, err := below(env, "releases", uid)
+	all, err := Below(env, "releases", uid)
 	if err != nil {
 		return nil, Record{}, err
 	}
 	defer all.Close()
-	folder, err := below(all, name, uid)
+	folder, err := Below(all, name, uid)
 	if err != nil {
 		return nil, Record{}, err
 	}
@@ -111,7 +115,7 @@ func readRecord(folder *os.Root, uid int) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, refuse("release.json is not a file")
 	}
-	f, err := open(folder, "release.json", info, uid)
+	f, err := Open(folder, "release.json", info, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -123,8 +127,8 @@ func readRecord(folder *os.Root, uid int) ([]byte, error) {
 	return raw, nil
 }
 
-func numbered(folder *os.Root, part string, want *string, uid int) error {
-	dir, err := below(folder, part, uid)
+func numbered(ctx context.Context, folder *os.Root, part string, want *string, uid int) error {
+	dir, err := Below(folder, part, uid)
 	if err != nil {
 		return err
 	}
@@ -135,7 +139,7 @@ func numbered(folder *os.Root, part string, want *string, uid int) error {
 		}
 		return nil
 	}
-	files, err := Read(dir, uid)
+	files, err := read(ctx, dir, "", uid, nil)
 	if err != nil {
 		return err
 	}
@@ -148,9 +152,11 @@ func numbered(folder *os.Root, part string, want *string, uid int) error {
 // Read lists all files below a folder as the content number wants them. What the number cannot see it refuses:
 // another owner, somebody else who may write, setuid and the like, a file with a second name, an empty folder and
 // everything that is no file, folder or link.
-func Read(dir *os.Root, uid int) ([]statement.File, error) { return read(dir, "", uid, nil) }
+func Read(dir *os.Root, uid int) ([]statement.File, error) {
+	return read(context.Background(), dir, "", uid, nil)
+}
 
-func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement.File, error) {
+func read(ctx context.Context, dir *os.Root, at string, uid int, files []statement.File) ([]statement.File, error) {
 	entries, err := list(dir)
 	if err != nil {
 		return nil, refuse("%q: %v", at, err)
@@ -159,6 +165,9 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		return nil, refuse("the folder %q is empty", at)
 	}
 	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		name := e.Name()
 		full := path.Join(at, name)
 		info, err := dir.Lstat(name)
@@ -168,11 +177,11 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		file := statement.File{Path: full, Type: "file"}
 		switch info.Mode().Type() {
 		case os.ModeDir:
-			sub, err := below(dir, name, uid)
+			sub, err := Below(dir, name, uid)
 			if err != nil {
 				return nil, err
 			}
-			files, err = read(sub, full, uid, files)
+			files, err = read(ctx, sub, full, uid, files)
 			sub.Close()
 			if err != nil {
 				return nil, err
@@ -181,7 +190,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		case os.ModeSymlink:
 			file.Type = "link"
 			target, err := dir.Readlink(name)
-			if err != nil || !owned(info, uid) {
+			if err != nil || !Owned(info, uid) {
 				return nil, refuse("the link %q", full)
 			}
 			sum := sha256.Sum256([]byte(target))
@@ -190,7 +199,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 			if info.Mode()&0o100 != 0 {
 				file.Type = "program"
 			}
-			if file.SHA256, err = hash(dir, name, info, uid); err != nil {
+			if file.SHA256, err = hash(ctx, dir, name, info, uid); err != nil {
 				return nil, err
 			}
 		default:
@@ -210,35 +219,53 @@ func list(dir *os.Root) ([]os.DirEntry, error) {
 	return f.ReadDir(-1)
 }
 
-func hash(dir *os.Root, name string, info os.FileInfo, uid int) (string, error) {
-	f, err := open(dir, name, info, uid)
+func hash(ctx context.Context, dir *os.Root, name string, info os.FileInfo, uid int) (string, error) {
+	f, err := Open(dir, name, info, uid)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
 	sum := sha256.New()
-	if _, err := io.Copy(sum, f); err != nil {
+	if _, err := io.Copy(sum, Until(ctx, f)); err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		return "", refuse("%q: %v", name, err)
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-// open gives a file through the handle that was looked at.
-func open(dir *os.Root, name string, info os.FileInfo, uid int) (*os.File, error) {
+// Until reads from r as long as ctx has not ended. It hides what r could copy by itself, past that look.
+func Until(ctx context.Context, r io.Reader) io.Reader { return until{ctx, r} }
+
+type until struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (u until) Read(p []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return u.r.Read(p)
+}
+
+// Open gives a file of uid's, with one name, through the handle that was looked at.
+func Open(dir *os.Root, name string, info os.FileInfo, uid int) (*os.File, error) {
 	f, err := dir.OpenFile(name, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, refuse("%v", err)
 	}
 	now, err := f.Stat()
-	if err != nil || !os.SameFile(info, now) || !now.Mode().IsRegular() || !owned(now, uid) {
+	if err != nil || !os.SameFile(info, now) || !now.Mode().IsRegular() || !Owned(now, uid) {
 		f.Close()
 		return nil, refuse("%q belongs to somebody else, others can write it, or it has a second name", name)
 	}
 	return f, nil
 }
 
-// below opens a folder below another one; a link is not followed.
-func below(dir *os.Root, name string, uid int) (*os.Root, error) {
+// Below opens a folder of uid's below another one; a link is not followed.
+func Below(dir *os.Root, name string, uid int) (*os.Root, error) {
 	info, err := dir.Lstat(name)
 	if err != nil {
 		return nil, refuse("%v", err)
@@ -251,14 +278,14 @@ func below(dir *os.Root, name string, uid int) (*os.Root, error) {
 		return nil, refuse("%v", err)
 	}
 	now, err := sub.Stat(".")
-	if err != nil || !os.SameFile(info, now) || !owned(now, uid) {
+	if err != nil || !os.SameFile(info, now) || !Owned(now, uid) {
 		return nil, errors.Join(refuse("the folder %q belongs to somebody else, or others can write there", name), sub.Close())
 	}
 	return sub, nil
 }
 
-// owned: only uid can change it. A folder has more than one name by nature, and the mode of a link says nothing.
-func owned(info os.FileInfo, uid int) bool {
+// Owned: only uid can change it. A folder has more than one name by nature, and the mode of a link says nothing.
+func Owned(info os.FileInfo, uid int) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || int(st.Uid) != uid || !info.IsDir() && st.Nlink != 1 {
 		return false
