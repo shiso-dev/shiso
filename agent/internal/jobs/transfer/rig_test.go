@@ -62,6 +62,9 @@ func (s *storage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("x-amz-version-id", "v1")
 		}
 	case "GET", "HEAD":
+		if r.Method == "HEAD" && at == "/backups/" { // the bucket is there
+			return
+		}
 		body, ok := s.objects[at]
 		if !ok {
 			w.WriteHeader(404)

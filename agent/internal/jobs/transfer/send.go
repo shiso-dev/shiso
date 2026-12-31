@@ -14,6 +14,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"net/http"
 	"os"
 	"os/exec"
 	"path"
@@ -277,18 +278,19 @@ func (j Job) mayCopyTo(q Request) error {
 // open finds the store, or makes it when SHISO says that nothing was ever in it, and removes the locks that a run which
 // is no more left behind; restic leaves the lock of a run that still goes.
 func (r repository) open(ctx context.Context, isNew bool) error {
+	// Before restic runs: it may try a missing bucket for minutes, or make it, and does not say that it is missing.
+	// Whatever else the storage answers, restic meets it too.
+	if r.s3 != nil {
+		if found, err := r.s3.ask(ctx, "HEAD", "", "", nil, nil); err == nil && found.status == http.StatusNotFound {
+			return &failure{word: storageSaid, code: "no_bucket"}
+		}
+	}
 	// First: every later command wants a lock of its own. What is wrong with the store, cat config says.
 	r.command(ctx, "unlock").Run()
 	switch code(r.command(ctx, "cat", "config").Run()) {
 	case 0:
 		return nil
 	case noStore:
-		// restic makes a missing bucket with a new store, and tells a missing one from a missing store to nobody.
-		if r.s3 != nil {
-			if _, err := r.s3.tryOut(ctx); err != nil {
-				return err
-			}
-		}
 		if !isNew {
 			return &failure{word: storeGone}
 		}
