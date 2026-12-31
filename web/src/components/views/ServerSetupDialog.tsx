@@ -188,11 +188,12 @@ export default function ServerSetupDialog({
 }) {
   const { data, queryClient, startData } = useServices();
   const choices = useAskedOnce(() =>
-    writeJSON<{ services: Service[]; gone?: Gone[]; outdated?: boolean }>(
-      recordPath(endpoint, record.id, verb),
-      "POST",
-      startData.csrf_token,
-    ),
+    writeJSON<{
+      services: Service[];
+      gone?: Gone[];
+      outdated?: boolean;
+      waiting?: string | null;
+    }>(recordPath(endpoint, record.id, verb), "POST", startData.csrf_token),
   );
   const keptKey = ["server-setup-look", record.id];
   const [kept] = useState(() => queryClient.getQueryData<Kept>(keptKey));
@@ -336,6 +337,15 @@ export default function ServerSetupDialog({
                 {refusal}
               </p>
             )}
+            {choices.data!.waiting && (
+              <p className={styles.notice}>
+                A set-up waits for approval.{" "}
+                <RecordLink
+                  to={`/operations/${choices.data!.waiting}`}
+                  label="Open it"
+                />
+              </p>
+            )}
             {options.length > 0 && (
               <p>
                 {options[chosen].part === "backup" &&
@@ -390,25 +400,32 @@ export default function ServerSetupDialog({
                   }
                 >
                   {options.length > 1 || unavailable.length ? (
-                    <select
-                      id="server-setup-choice"
-                      value={chosen}
-                      onChange={(event) => {
-                        setChosen(Number(event.target.value));
-                        setTicked(null);
-                      }}
-                    >
-                      {options.map((option, index) => (
-                        <option key={option.label} value={index}>
-                          {option.label}
-                        </option>
-                      ))}
-                      {unavailable.map((part) => (
-                        <option key={part.key} disabled>
-                          {part.label}: {part.reason}
-                        </option>
-                      ))}
-                    </select>
+                    <>
+                      <select
+                        id="server-setup-choice"
+                        value={chosen}
+                        onChange={(event) => {
+                          setChosen(Number(event.target.value));
+                          setTicked(null);
+                        }}
+                      >
+                        {options.map((option, index) => (
+                          <option key={option.label} value={index}>
+                            {option.label}
+                          </option>
+                        ))}
+                        {unavailable.map((part) => (
+                          <option key={part.key} disabled>
+                            {part.label}: {part.reason}
+                          </option>
+                        ))}
+                      </select>
+                      {options[chosen]?.action === "remove" && (
+                        <p className={styles.narrowOnly}>
+                          {options[chosen].label}
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <span>
                       {options[0]?.label ??

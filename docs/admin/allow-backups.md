@@ -53,4 +53,6 @@ Attention also says when databases have the same Odoo ID, as after a copy, whate
 
 ## See it and take it back
 
+A server's messages tell at most one change of its yes each hour; the field **Agent permissions** on its page always says how it is now.
+
 `sudo shiso-agent job list` shows what is set up. `sudo shiso-agent job remove backup --name e41-d7` takes it back on the server; the backups stay in their folder. In SHISO, the same window offers "Take away".

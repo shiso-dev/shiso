@@ -6,6 +6,8 @@ import styles from "./Views.module.css";
 
 /** The command that a server's words name when it has lines to type. */
 const SEE_LAST = "sudo shiso-agent job last";
+// the server's sentence that names it, which SHISO says in its own words under the box
+const ITS_SENTENCE = new RegExp(`\\s*[^.\\n]*: ${SEE_LAST}\\.?`, "g");
 
 export interface ServerWords {
   result: string;
@@ -75,12 +77,13 @@ export function SaidBox({
         Said by the server {server} about {service}
       </figcaption>
       <pre dir="ltr" tabIndex={0}>
-        {children}
+        {children.replace(ITS_SENTENCE, "") || children}
       </pre>
       <p>Never paste anything from this box into a server.</p>
       {children.includes(SEE_LAST) && (
         <p>
-          The lines to type are on the server: <code>{SEE_LAST}</code>
+          Type <code>{SEE_LAST}</code> on {server}: it shows the lines that
+          repair this. Then check again.
         </p>
       )}
     </figure>

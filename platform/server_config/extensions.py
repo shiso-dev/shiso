@@ -101,7 +101,8 @@ def _offered(ready: bool) -> ModelAction:
         return state.check(ctx, environment, ready=ready)
 
     def run(request: Request, environment: Any, data: dict[str, Any]) -> dict[str, Any]:
-        return state.choices(environment)
+        waiting = _waiting([environment], request).get(environment.pk)
+        return {**state.choices(environment), "waiting": waiting}
 
     key = "change_server_setup" if ready else "set_up_server"
     return ModelAction(key=key, check=check, run=run, operation="read", shows_reason=True)

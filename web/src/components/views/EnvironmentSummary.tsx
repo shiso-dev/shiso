@@ -64,10 +64,11 @@ function EnvironmentSummary({ value }: FieldProps) {
           </dd>
         </>
       )}
-      <dt>Latest operation</dt>
-      <dd>
-        {operation.id ? (
-          <>
+      {/* none, or none that this person may open: the two cannot be told apart, so neither is said */}
+      {Boolean(operation.id) && (
+        <>
+          <dt>Latest operation</dt>
+          <dd>
             <RecordLink
               to={`/operations/${text(operation.id)}`}
               label={text(operation.summary)}
@@ -76,11 +77,9 @@ function EnvironmentSummary({ value }: FieldProps) {
               value={operation.status}
               look={operation.status_look as Look | undefined}
             />
-          </>
-        ) : (
-          "No operations yet"
-        )}
-      </dd>
+          </dd>
+        </>
+      )}
     </dl>
   );
 }

@@ -3060,6 +3060,17 @@ span + .frame:has(> .lineTable) {
   padding-inline: 0;
 }
 
+/* what a phone needs said again: a closed list cuts it off */
+.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 45rem) {
+  .narrowOnly {
+    display: block;
+  }
+}
+
 /* root's words, as they came: plain, fixed width, scrolled inside the window */
 .said {
   margin: 0;
