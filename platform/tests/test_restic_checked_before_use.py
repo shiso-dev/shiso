@@ -3,11 +3,13 @@ sum compared, not only its size."""
 
 from typing import Any
 
+import pytest
 from django.core.cache import cache
 
 from fleet.agents import tools
 from tests.test_restic_fetch import publisher
 
+pytestmark = pytest.mark.django_db
 __all__ = ["publisher"]  # fixture
 
 
@@ -21,7 +23,7 @@ def kept_then_changed() -> Any:
     return path, good
 
 
-def test_a_changed_restic_is_deleted_and_not_given_out(publisher: Any, db: None) -> None:
+def test_a_changed_restic_is_deleted_and_not_given_out(publisher: Any) -> None:
     path, good = kept_then_changed()
     assert tools.path_of("restic") is None
     assert not path.exists()
@@ -30,7 +32,7 @@ def test_a_changed_restic_is_deleted_and_not_given_out(publisher: Any, db: None)
 
 
 def test_the_download_looks_at_the_sum_before_it_asks_what_is_missing(
-    publisher: Any, db: None
+    publisher: Any,
 ) -> None:
     path, good = kept_then_changed()
     assert tools.fetch() == ""
