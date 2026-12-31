@@ -106,10 +106,15 @@ def _queue_emails(rows: list[Notification], author: int | None) -> None:
 
 def withdraw(messages: Iterable[int]) -> None:
     """These messages are about to be deleted, their notifications with them, and every email of
-    theirs that has not left yet."""
+    theirs that no worker has taken yet. A taken one may be on its way, so it stays and counts
+    against its author's limit; its next attempt finds no message and stops."""
     told = Notification.objects.filter(message__in=messages)
     unread = told.filter(read_at=None)
     live.wake(unread.values_list("person_id", flat=True).distinct())
-    OutgoingMail.objects.filter(
-        pk__in=told.exclude(mail=None).values("mail_id"), state__in=OutgoingMail.WAITING
-    ).delete()
+    # locked first, so that a worker cannot take one between the look and the delete
+    untried = OutgoingMail.objects.select_for_update().filter(
+        pk__in=told.exclude(mail=None).values("mail_id"),
+        state__in=OutgoingMail.WAITING,
+        attempts=0,
+    )
+    OutgoingMail.objects.filter(pk__in=list(untried.values_list("pk", flat=True))).delete()

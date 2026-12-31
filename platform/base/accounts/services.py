@@ -264,7 +264,10 @@ def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
             "changed": ", ".join(changed),
         },
     )
-    if old_email and old_email.casefold() != person.email.casefold():
+    # only plain letters are "the same but for the case": `casefold` also reads look-alikes as them
+    if old_email and (
+        old_email.casefold() != person.email.casefold() or not (old_email + person.email).isascii()
+    ):
         queue.add(old_email, source=address_notice.SOURCE, source_id=event.pk, priority=queue.ALERT)
     return person
 

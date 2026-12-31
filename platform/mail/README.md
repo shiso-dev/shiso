@@ -18,7 +18,7 @@ An open page waits on `/api/v1/bus`, which the async process answers (`mail/live
 
 ## Emails
 
-A person who chose **By email** in Preferences (`PersonSettings`, `preferences_api.py`) gets no notification in the bell: `routing.notify` queues one email for it in the posting transaction (`base.mail_server.queue`, source `mail.notification`), and counts the notification as read. The queue keeps no text. `outgoing/compose.py` writes the email at each attempt from the message as it is then, after asking again whether the person can still read the record. Deleting the message or the record, or Clear history, removes the emails that have not left. Without an active mail server a notification goes to the bell, and so does one whose email is given up or has no address left. Replies are not read.
+A person who chose **By email** in Preferences (`PersonSettings`, `preferences_api.py`) gets no notification in the bell: `routing.notify` queues one email for it in the posting transaction (`base.mail_server.queue`, source `mail.notification`), and counts the notification as read. The queue keeps no text. `outgoing/compose.py` writes the email at each attempt from the message as it is then, after asking again whether the person can still read the record. Deleting the message or the record, or Clear history, removes the emails that no sending has been tried for; a tried one is skipped at its next attempt. Without an active mail server a notification goes to the bell, and so does one whose email is given up or has no address left. Replies are not read.
 
 A person whose email address somebody else changes is told in the bell. This is the one row of their own account they see without the right to read it (`inbox_api.new_address_of`).
 
