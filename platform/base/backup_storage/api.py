@@ -184,6 +184,7 @@ class DestinationSerializer(ActionSerializer[Destination]):
             instance = Destination.objects.select_for_update().get(pk=instance.pk)
             if instance.place() != before:
                 raise Conflict(CHANGED)  # `validate` has judged another place
+            self._may_move(instance, validated_data)
             for name, value in validated_data.items():
                 setattr(instance, name, value)
             moved = instance.place() != before or bool(secret)
@@ -195,6 +196,12 @@ class DestinationSerializer(ActionSerializer[Destination]):
         if moved:
             self._test_later(instance)
         return instance
+
+    @staticmethod
+    def _may_move(locked: Destination, values: dict[str, Any]) -> None:
+        moved = [n for n in Destination.STAYS if n in values and values[n] != getattr(locked, n)]
+        if moved and (why := locked.stays_because()):
+            raise serializers.ValidationError(dict.fromkeys(moved, why))
 
     def _test_later(self, destination: Destination) -> None:
         """Once the save is certain: no storage server holds a transaction open, or undoes it."""

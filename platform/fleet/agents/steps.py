@@ -9,6 +9,7 @@ task instead of making another. The verdict reads `AgentTask.status`, never `sta
 fence or an interrupted mutation can never present as success (agent-v1.md section 11).
 """
 
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -40,6 +41,18 @@ LEASE_GRACE = timedelta(minutes=5)
 # After `expires_at` the agent cannot start the task any more; this much longer is allowed for a
 # late report before the platform stops waiting.
 RESULT_GRACE = timedelta(seconds=30)
+NOT_THE_PLANNED_STEP = (
+    "SHISO did not send a step to the server, because it does not match this operation's plan."
+)
+
+
+class StepRefused(ValidationError):
+    """A task was asked for that is no step of the operation. `differs` names what does not match
+    ("step" when there is no such step), never the values: arguments may hold paths."""
+
+    def __init__(self, differs: list[str]) -> None:
+        super().__init__(NOT_THE_PLANNED_STEP)
+        self.differs = differs
 
 
 def task_ttl() -> timedelta:
@@ -48,9 +61,32 @@ def task_ttl() -> timedelta:
 
 def planned(operation: Operation) -> list[dict[str, Any]]:
     """The agent's steps in the operation's plan."""
-    revision = operation.plan_revisions.order_by("-number").first()
+    return _agent_effects(operation.plan_revisions.order_by("-number").first())
+
+
+def _agent_effects(revision: PlanRevision | None) -> list[dict[str, Any]]:
     effects = revision.content.get("effects", []) if revision else []
     return [e for e in effects if e["effect"] == "agent_task"]
+
+
+def _checked_step(
+    operation: Operation, step_id: str, task: AgentTask | None, given: dict[str, Any]
+) -> dict[str, Any]:
+    """The step as the database has it; `StepRefused` when there is none or `given` differs from
+    it. For a task that is there, the approved plan counts, also when there is a newer one that
+    nobody approved. Else the newest, which is the only one an approval can hold for."""
+    action = ACTIONS.get(operation.action_type)
+    if action is not None and action.steps is not None:
+        found = action.steps(operation)
+    else:
+        approval = operation.approvals.order_by("-approved_at", "-pk").first() if task else None
+        found = _agent_effects(approval.plan_revision) if approval else planned(operation)
+    step = next((e for e in found if e["step_id"] == step_id), None)
+    if step is None:
+        raise StepRefused(["step"])
+    if differs := [name for name, value in given.items() if step[name] != value]:
+        raise StepRefused(differs)
+    return step
 
 
 def watch_of(operation: Operation, step_id: str) -> dict[str, Any] | None:
@@ -74,10 +110,10 @@ def turns(operation: Operation) -> set[str]:
     return {f"{leases.TURN}{e['host_id']}" for e in planned(operation) if "watch" in e}
 
 
-def _blocked(operation: Operation) -> bool:
+def _blocked(operation: Operation, own: AbstractSet[str] = frozenset()) -> bool:
     """Whether a free turn would not help: it holds something already, or what its steps work on is
-    taken or waits for a person."""
-    wanted = [e["resource"] for e in planned(operation)]
+    taken or waits for a person. `own`: the turns among those, which it waits for."""
+    wanted = [e["resource"] for e in planned(operation) if e["resource"] not in own]
     held = ResourceLease.objects.filter(released_at=None)
     return (
         held.filter(operation=operation).exists()
@@ -119,10 +155,14 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     """For a person: the step that waits until another operation's job on its server is over. Until
     the operation has all it needs it has nothing. While somebody holds its service it does not wait
     but fails soon."""
-    if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
+    if operation.state != Operation.State.RUNNING:
         return None
     effects = planned(operation)
-    if AgentTask.objects.filter(operation=operation).exists() or _blocked(operation):
+    # A turn can be a step's own resource, as a send's is.
+    own = {e["resource"] for e in effects if e["resource"].startswith(leases.TURN)}
+    if not (names := turns(operation) | own):
+        return None
+    if AgentTask.objects.filter(operation=operation).exists() or _blocked(operation, own):
         return None
     held = ResourceLease.objects.filter(released_at=None, resource__in=names)
     busy = set(held.values_list("resource", flat=True)) | turns_ahead(operation)
@@ -139,11 +179,13 @@ def ended(operation: Operation) -> set[str]:
 
 def running_jobs(operation: Operation) -> set[str]:
     """The resources beside which a job of this operation may still run: its start reached the agent
-    and did not fail, and SHISO never heard the end. Nobody may take them for free."""
+    and did not fail, and SHISO never heard the end. Nobody may take them for free. A start that
+    found another run on started none of this operation, unless its word came too late to count."""
     open_steps = {e["step_id"] for e in planned(operation) if "watch" in e} - ended(operation)
     starts = AgentTask.objects.filter(
         operation=operation, step_id__in=open_steps, last_offered_at__isnull=False
     ).exclude(state__in=(AgentTask.State.FAILED, AgentTask.State.REJECTED), needs_attention=False)
+    starts = starts.exclude(needs_attention=False, results__output__result="already_running")
     return set(starts.values_list("resource", flat=True))
 
 
@@ -159,6 +201,13 @@ def _with_memory(operation: Operation, step_id: str, args: dict[str, Any]) -> di
     if has_refused_memory(operation, step_id):
         return args
     return {**args, "memory_mb": action.job_memory(operation)}
+
+
+def _with_start_args(operation: Operation, step_id: str, args: dict[str, Any]) -> dict[str, Any]:
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.start_args is None or watch_of(operation, step_id) is None:
+        return args
+    return {**args, **action.start_args(operation)}
 
 
 def has_refused_memory(operation: Operation, step_id: str) -> bool:
@@ -189,12 +238,17 @@ def ensure_task(
 ) -> AgentTask:
     """The step's task, created on the first call: lease the resource, bind to the host's active
     agent, issue the task with the lease generation. Repeating the call returns the same task.
-    Raises `leases.LeaseConflict` while another operation holds the resource, ValidationError
-    when the host has no active agent or the operation has no approval that still holds, and
-    PermissionDenied when no approval is needed and the requester has lost the right."""
+    What the caller says of the step must be what the operation's plan says, else `StepRefused`; the
+    task is made from the plan's values. Raises `leases.LeaseConflict` while another operation holds
+    the resource, ValidationError when the host has no active agent or the operation has no approval
+    that still holds, and PermissionDenied when no approval is needed and the requester has lost
+    the right."""
     existing = AgentTask.objects.filter(operation=operation, step_id=step_id).first()
+    given = {"task_type": task_type, "args": args, "resource": resource, "host_id": host_id}
+    step = _checked_step(operation, step_id, existing, given)
     if existing is not None:
         return existing
+    task_type, args, resource, host_id = (step[name] for name in given)
     host = Host.objects.get(pk=host_id)
     agent = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
     if agent is None:
@@ -222,7 +276,8 @@ def ensure_task(
         with transaction.atomic():
             # `finish` holds the same lock: no task appears after the operation ended
             state = Operation.objects.select_for_update().get(pk=operation.pk).state
-            if state in services.TERMINAL:
+            # one that needs attention waits for a person: no new step runs beside what they look at
+            if state in services.TERMINAL or state == Operation.State.NEEDS_ATTENTION:
                 raise ValidationError(f"The operation is {state}.")
             # An observation changes nothing, so it takes no lease and is not fenced (generation 0):
             # a lost scan then cannot block its host (agent-v1.md section 11).
@@ -231,14 +286,14 @@ def ensure_task(
                 # one that holds the leases of all its steps already gets the same generation back
                 # and keeps them for the whole of this step, however late it starts
                 # a job's turn too: it lasts as long, and one somebody else has by now is a conflict
-                own = [e for e in planned(operation) if e["step_id"] == step_id]
-                ttl_of_step = lease_ttl(1) + watching_ttl(own)
-                watched = any("watch" in e for e in own)
+                ttl_of_step = lease_ttl(1) + watching_ttl([step])
+                watched = "watch" in step
                 wanted = {resource} | (turns(operation) if watched else set())
                 generation = leases.acquire(operation, wanted, ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
-                args=_with_memory(operation, step_id, args), resource=resource,
+                args=_with_start_args(operation, step_id, _with_memory(operation, step_id, args)),
+                resource=resource,
                 fencing_generation=generation, authority_ref=authority_ref, ttl=ttl,
             )  # fmt: skip
     except IntegrityError:  # two attempts raced; the constraint kept the first

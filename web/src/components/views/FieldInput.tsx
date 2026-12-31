@@ -7,11 +7,9 @@ import { Select } from "../ui/Select";
 import { HelpTip } from "../ui/Tooltip";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
-import { kept, later } from "../../lib/error-routing";
+import { later } from "../../lib/error-routing";
+import { loadLines, loadPicker } from "./record-form-code";
 
-/** The parts a form draws that load on demand: it waits for them, so it comes in one step. */
-export const loadPicker = kept(() => import("./ReferencePicker"));
-export const loadLines = kept(() => import("./LineTable"));
 const ReferencePicker = lazy(later(loadPicker));
 const LineTable = lazy(later(loadLines));
 
@@ -100,6 +98,8 @@ export function FieldInput({
     <div
       className={styles.fieldInput}
       data-title={title || undefined}
+      // a field of the record itself, which Edit may give the cursor to; a line table is a list
+      data-field={(!readOnly && spec.type !== "lines") || undefined}
       data-state={error ? "error" : issue ? "issue" : undefined}
     >
       <div className={styles.fieldControl}>
@@ -185,15 +185,14 @@ export function FieldInput({
             }
           />
         )}
-        {(error || issue) &&
-          (readOnly || !["select", "lines"].includes(spec.type)) && (
-            <span
-              className={styles.fieldEnd}
-              data-tone={error ? "error" : "issue"}
-            >
-              <Icon name={error ? "circle-x" : "triangle-alert"} />
-            </span>
-          )}
+        {(error || issue) && (readOnly || spec.type !== "lines") && (
+          <span
+            className={styles.fieldEnd}
+            data-tone={error ? "error" : "issue"}
+          >
+            <Icon name={error ? "circle-x" : "triangle-alert"} />
+          </span>
+        )}
       </div>
       {spec.help_text && (
         <FieldHelp id={`${id}-hint`}>{spec.help_text}</FieldHelp>

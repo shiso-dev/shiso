@@ -1,4 +1,4 @@
-import { usePageLocation } from "../../lib/use-page-location";
+import { useLeaving, usePageLocation } from "../../lib/use-page-location";
 import { reportError, later } from "../../lib/error-routing";
 import {
   lazy,
@@ -29,9 +29,10 @@ import type {
 } from "../../lib/view-types";
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
+import { loadRecordForm } from "./record-form-code";
 import { RecordActions } from "./RecordActions";
 import { RecordNew } from "./CreateButton";
-import { FieldGroup, FieldRow, loadLines, loadPicker } from "./FieldInput";
+import { FieldGroup, FieldRow } from "./FieldInput";
 import { FieldValue, text, views } from "./Fields";
 import { ErrorNotice } from "./ErrorNotice";
 import { refused, RequestState, useToldFailure } from "./RequestState";
@@ -57,13 +58,7 @@ import {
 /** The record says that an operation on it (Verify, Fetch now) or its reading is not over yet. */
 const atWork = (record?: RecordData) =>
   Boolean(record?.verifying || record?.fetching || record?.reading);
-const RecordFormHost = lazy(
-  later(() =>
-    Promise.all([import("./RecordForm"), loadPicker(), loadLines()]).then(
-      ([module]) => ({ default: module.RecordFormHost }),
-    ),
-  ),
-);
+const RecordFormHost = lazy(later(loadRecordForm));
 const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
 const AdoptDialog = lazy(later(() => import("./AdoptDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
@@ -146,6 +141,7 @@ export function RecordPage({
 }) {
   const services = useServices();
   const location = usePageLocation();
+  const leaving = useLeaving();
   const router = useRouter();
   const navigate = useNavigate();
   const openCreate = useOpenCreate();
@@ -313,9 +309,19 @@ export function RecordPage({
     }
     if (!data || !data.actions?.[verb]?.allowed || pending.current) return;
     if (verb === "edit") {
-      // a transition: the sheet stays while the form's code is on its way
+      // the click that leaves the page wins: no form opens on the one being left
+      if (leaving) return;
       holdPage();
-      startTransition(() => setEditing(true));
+      // With the form's code in (it comes with the page) the form is drawn now, before the next
+      // key (`kept` answers `then` at once). Else a transition: the sheet stays meanwhile.
+      let ready = false;
+      // A load that fails is left to `later`, which draws the form and asks again.
+      void loadRecordForm().then(
+        () => (ready = true),
+        () => {},
+      );
+      if (ready) setEditing(true);
+      else startTransition(() => setEditing(true));
       return;
     }
     if (verb === "send_invitation" || verb === "send_invitation_again") {

@@ -68,6 +68,12 @@
   ],
   [
    "administrator",
+   "manage_connections",
+   "all",
+   "Administrator by default; an administrator can raise it (decision 0121)"
+  ],
+  [
+   "administrator",
    "manage_servers",
    "all",
    "Administrator by default; an administrator can raise it (decision 0117)"
@@ -197,6 +203,12 @@
    "mail_clear_history",
    "none",
    "Administrators only by default; an administrator can change it"
+  ],
+  [
+   "developer",
+   "manage_connections",
+   "none",
+   "Administrator by default; an administrator can raise it (decision 0121)"
   ],
   [
    "developer",
@@ -332,6 +344,12 @@
   ],
   [
    "functional_consultant",
+   "manage_connections",
+   "none",
+   "Administrator by default; an administrator can raise it (decision 0121)"
+  ],
+  [
+   "functional_consultant",
    "manage_servers",
    "none",
    "Administrator by default; an administrator can raise it (decision 0117)"
@@ -461,6 +479,12 @@
    "mail_clear_history",
    "none",
    "Administrators only by default; an administrator can change it"
+  ],
+  [
+   "operations",
+   "manage_connections",
+   "none",
+   "Administrator by default; an administrator can raise it (decision 0121)"
   ],
   [
    "operations",

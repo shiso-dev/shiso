@@ -42,6 +42,10 @@
       "mutation": false
     },
     {
+      "name": "core.transfer.status",
+      "mutation": false
+    },
+    {
       "name": "core.service.restart",
       "mutation": true
     },
@@ -71,6 +75,18 @@
     },
     {
       "name": "core.fetch.start",
+      "mutation": true
+    },
+    {
+      "name": "core.transfer.test",
+      "mutation": true
+    },
+    {
+      "name": "core.transfer.send",
+      "mutation": true
+    },
+    {
+      "name": "core.transfer.cancel",
       "mutation": true
     }
   ],

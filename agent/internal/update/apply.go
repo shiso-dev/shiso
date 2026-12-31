@@ -162,6 +162,10 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 		return Result{Outcome: OutcomeNone}, nil
 	}
 	defer a.consume(root)
+	staged := stagedDir + "/" + release.BinaryFiles(a.GOOS, a.GOARCH)[0]
+	if _, err := root.Lstat(staged); errors.Is(err, os.ErrNotExist) && a.Layout.Tool != "" {
+		return a.tool(ctx, root) // nothing of the agent's own was staged
+	}
 	return a.apply(ctx, root)
 }
 

@@ -26,7 +26,7 @@ from django.db.models.signals import post_delete, pre_delete
 from base.accounts.models import ExternalId
 from base.audit.redaction import scrub_text
 from base.inheritance import Extends
-from mail import clear_history, followers, routing
+from mail import access, clear_history, followers, routing
 from mail.models import Follower, Message, Subtype, TrackingValue
 
 log = logging.getLogger("mail")
@@ -54,6 +54,8 @@ class Open:
             followers.follow(_label(apps.get_model(self.label)), str(self.pk), actor)
         for message in Message.objects.filter(pk__in=self.ids, subtype__isnull=False):
             routing.notify(message)
+        if not self.adding and _label(apps.get_model(self.label)) == access.ACCOUNT:
+            routing.tell_new_address(self.ids, actor)
 
     def settle(self) -> None:
         if not self.claimed:

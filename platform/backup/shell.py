@@ -8,11 +8,21 @@ from typing import Any
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from rest_framework.request import Request
 
-from backup import enterprise
+from backup import enterprise, texts
 from backup.api import BackupViewSet
-from backup.models import Backup
+from backup.models import Backup, BackupCopy
+from base.accounts.models import ADMINISTRATOR
 from base.shell import environment_address
-from base.shell_parts import SOON, URGENT, AttentionKind, AttentionSource, attention_item
+from base.shell_parts import (
+    SOON,
+    URGENT,
+    AttentionKind,
+    AttentionSource,
+    attention_item,
+    no_clients,
+)
+from fleet.agents import tools
+from fleet.agents.api import HostViewSet, latest_agent
 from fleet.permission_keys import DISCOVER_HOSTS
 
 
@@ -58,7 +68,36 @@ def _items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _outdated(request: Request, view: Any) -> list[dict[str, Any]]:
+    """Servers where a send found no restic and whose agent cannot get it: it takes it only at
+    the version SHISO serves."""
+    if not (release := tools.release_version()):
+        return []
+    copies = BackupCopy.objects.filter(error="restic_missing")
+    hosts = view.get_queryset().filter(pk__in=copies.values("backup__database__host_id"))
+    return [
+        attention_item(
+            "agent_update_needed",
+            host,
+            host.name,
+            agent.last_seen or host.created_at,
+            f"/hosts/{host.pk}",
+            set(),
+            detail=texts.AGENT_UPDATE_NEEDED,
+        )
+        for host in hosts
+        if (agent := latest_agent(host)) and agent.agent_version != release
+    ]
+
+
 ATTENTION = [
+    AttentionSource(
+        _outdated,
+        (AttentionKind("agent_update_needed", "Update the agent", URGENT, "danger", "cross"),),
+        viewset=HostViewSet,
+        permission=ADMINISTRATOR,
+        clients=no_clients,
+    ),
     AttentionSource(
         _items,
         (

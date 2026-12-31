@@ -803,15 +803,15 @@ def _permissions(module: Any, known: Sequence[Any]) -> Iterator[Change]:
 
 # Names the browser code owns for sign-in and the session; patching one is a security change.
 SECURITY_PATCH_TARGETS = ("signIn", "SessionClock")
-BUILT = Path(settings.BASE_DIR).parent / "web" / "dist" / "browser-changes.json"
 WIDGET_KINDS = {"fields": "field", "view_widgets": "view"}
 
 
 def _built() -> dict[str, Any]:
-    """`web/dist/browser-changes.json`: what each module's browser files add and patch, written by
-    the web build (`web/scripts/widgets.mjs` reads the files as text; nothing runs here).
+    """The bundle's `browser-changes.json`: what each module's browser files add and patch,
+    written by the web build (`web/scripts/widgets.mjs` reads the files as text; nothing runs here).
     `SHISO_BROWSER_CHANGES_FILE` names another file first (tests use it)."""
-    file = Path(getattr(settings, "SHISO_BROWSER_CHANGES_FILE", None) or BUILT)
+    named = getattr(settings, "SHISO_BROWSER_CHANGES_FILE", None)
+    file = Path(named) if named else settings.SHISO_WEB_DIST / "browser-changes.json"
     return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
 
 

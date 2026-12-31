@@ -1472,6 +1472,14 @@ section + section > .detailTitle {
   font-size: var(--text-16);
   margin-block: 0 var(--space-3);
 }
+.headingWithHelp {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-3);
+}
+.sheet .headingWithHelp h2 {
+  margin-block-end: 0;
+}
 .smart {
   display: flex;
   flex-wrap: wrap;
@@ -2107,6 +2115,7 @@ section + section > .detailTitle {
   font-size: var(--text-12);
 }
 .fieldHelp svg {
+  flex: none;
   inline-size: var(--text-13);
   block-size: var(--text-13);
 }
@@ -2459,12 +2468,21 @@ span + .frame:has(> .lineTable) {
   gap: var(--space-2) var(--space-6);
   margin-block-end: var(--space-4);
 }
+/* two lines: the longest sentence on a wide card */
+.choiceNote {
+  font-size: var(--text-12);
+  min-block-size: 2lh;
+}
 .choiceItem {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-block-size: var(--control-height);
   cursor: pointer;
+}
+.choiceItem[data-disabled] {
+  color: var(--text-faint);
+  cursor: default;
 }
 .radio {
   display: inline-block;
@@ -2520,6 +2538,13 @@ span + .frame:has(> .lineTable) {
 }
 .fieldEnd[data-tone="error"] {
   color: var(--status-danger-text);
+}
+/* a choice has its caret at the end: the icon stands before it */
+.fieldControl:has(> .select) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] .selectValue {
+  padding-inline-end: var(--space-6);
 }
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
@@ -2892,7 +2917,9 @@ span + .frame:has(> .lineTable) {
   border-block-end-color: var(--accent);
 }
 /* A field that is wrong stays marked while the cursor is in it. */
-:is(.sheet, .dialogBody) .fieldInput input[aria-invalid="true"]:focus {
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(input, textarea, .selectButton)[aria-invalid="true"]:focus {
   background: var(--status-danger-bg);
   border-block-end-color: var(--status-danger-text);
 }
@@ -2978,6 +3005,12 @@ span + .frame:has(> .lineTable) {
   visibility: hidden;
 }
 :is(.sheet, .dialogBody) .fieldInput:focus-within > [id$="-hint"] {
+  visibility: visible;
+}
+/* Beside an error or an issue the hint takes its place too: the row grows and nothing is covered. */
+:is(.sheet, .dialogBody) .fieldInput[data-state] > [id$="-hint"] {
+  position: static;
+  padding-block: 0;
   visibility: visible;
 }
 

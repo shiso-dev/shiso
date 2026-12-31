@@ -567,7 +567,7 @@
    "label": "Operation",
    "permission": "",
    "title": "title",
-   "title_context": "",
+   "title_context": "project_name",
    "title_placeholder": "",
    "visible": null
   },
@@ -579,7 +579,7 @@
     {
      "_type": "Field",
      "block": false,
-     "context": "",
+     "context": "project_name",
      "display_field": "",
      "field": "summary",
      "help": "",
@@ -738,7 +738,9 @@
      "label_field": "",
      "labels": {
       "agent.noop_marker": "Agent test",
+      "backup.backup.send": "Send backup",
       "backup.backup.take": "Backup",
+      "backup.destination.test": "Destination test",
       "core.service.restart": "Restart service",
       "core.service.start": "Start service",
       "core.service.stop": "Stop service",

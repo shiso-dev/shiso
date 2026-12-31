@@ -1,6 +1,8 @@
 """What fleet brings to the shell (`base/shell_parts.py`): servers and operations."""
 
 from collections.abc import Iterable
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any, cast
 
 from django.db.models import Q, QuerySet
@@ -8,6 +10,7 @@ from rest_framework.request import Request
 from rest_framework.serializers import ListSerializer
 
 from base.accounts.authority import visible_environments
+from base.accounts.models import ADMINISTRATOR
 from base.accounts.scoping import authority_of
 from base.shell_parts import (
     SOON,
@@ -21,6 +24,7 @@ from base.shell_parts import (
 )
 from base.view_engine.looks import look
 from fleet.agents import services as agent_services
+from fleet.agents import tools
 from fleet.agents.api import HostViewSet, latest_agent
 from fleet.controllers import agent_views
 from fleet.operations import decisions, record_filters
@@ -124,7 +128,30 @@ def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _tool_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    """SHISO's own health: it could not get a program that servers need."""
+    return [
+        attention_item(
+            "tool_missing",
+            SimpleNamespace(pk=program),
+            program,
+            datetime.fromtimestamp(tools.failed_at(), UTC),
+            "/servers",
+            set(),
+            detail=tools.problem(program),
+        )
+        for program in tools.PROGRAMS
+        if tools.failure(program)
+    ]
+
+
 ATTENTION = [
+    AttentionSource(
+        _tool_items,
+        (AttentionKind("tool_missing", "Not downloaded", URGENT, "danger", "cross"),),
+        permission=ADMINISTRATOR,
+        clients=no_clients,
+    ),
     AttentionSource(
         _operation_items,
         (

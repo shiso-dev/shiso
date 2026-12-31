@@ -12,6 +12,7 @@ from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
 from base.audit import services as audit
+from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_error_text
 from base.mail_server import services
 from base.mail_server.models import MailServer
@@ -135,7 +136,10 @@ def _remove_password(request: Request, server: MailServer, data: dict[str, Any])
 def run_send_test(request: Request, server: MailServer, data: dict[str, Any]) -> dict[str, Any]:
     user = cast(User, request.user)
     result = services.send_test(server, user.email)
-    audit.record(user, "mailserver.test_email_sent", server, detail={"ok": result.ok})
+    outcome = AuditEvent.Outcome.SUCCESS if result.ok else AuditEvent.Outcome.FAILED
+    audit.record(
+        user, "mailserver.test_email_sent", server, outcome=outcome, detail={"ok": result.ok}
+    )
     return {"ok": result.ok, "error": scrub_error_text(result.error), "to": user.email}
 
 

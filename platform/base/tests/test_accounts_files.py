@@ -53,10 +53,11 @@ ROLE_COLUMNS = (
     ("approve_prod_change_label", "Approve production"),
     ("view_logs_label", "View logs"),
     ("add_servers_label", "Add servers"),
-    ("manage_servers_label", "Manage servers"),
     ("discover_hosts_label", "Run scans"),
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
+    ("manage_servers_label", "Manage servers"),
+    ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
 ROLE_COLUMNS_HIDDEN = (
@@ -65,6 +66,7 @@ ROLE_COLUMNS_HIDDEN = (
     "manage_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
+    "manage_connections_label",
     "mail_clear_history_label",
 )
 
@@ -143,6 +145,16 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "A server needs the level All.",
             )
             children.insert(keys.index("add_servers") + 1, clear)
+            # `manage_connections` is new with the test of a destination from a server (0121).
+            connections = dict(
+                clear,
+                field="manage_connections",
+                key="manage_connections",
+                label="Manage connections and secrets",
+                help="Test a backup destination from a server, which gives that server the login "
+                "of the storage.",
+            )
+            children.insert(keys.index("discover_hosts"), connections)
     # `manage_servers` is new with the server setup; it stands after `add_servers`.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]

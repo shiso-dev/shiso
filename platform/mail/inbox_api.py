@@ -12,6 +12,7 @@ from django.apps import apps
 from django.db.models import (
     Case,
     CharField,
+    Exists,
     F,
     OuterRef,
     Q,
@@ -40,6 +41,9 @@ from mail.rendering import Renderer
 LINE = 140  # characters of the text shown in a row
 ALREADY = "You have read this."
 WHICH = "Say which to mark: `ids`, or `up_to` (with `model` and `record_id` for one record)."
+# read after the author's name
+NEW_ADDRESS = "Changed your email address. If it is wrong, ask an administrator."
+OWN_ACCOUNT = {"name": "Your account", "href": "/preferences"}
 
 
 def together(*paths: str) -> Concat:
@@ -51,7 +55,7 @@ def together(*paths: str) -> Concat:
 def words_of(api: Any) -> Subquery | None:
     """What the search looks in for the record of a row: its own texts that its list searches (not
     those of a linked record, nor a name its list computes), and the project shown beside an
-    environment.
+    environment or an incident.
     shortcut: an operation's heading is not in the database, so it is not found; store it there
     if people miss it."""
     model = apps.get_model(api.model)
@@ -59,11 +63,31 @@ def words_of(api: Any) -> Subquery | None:
     shown = api.list_serializer().fields.get(form.title_context)
     own = {f.name for f in model._meta.concrete_fields if isinstance(f, (CharField, TextField))}
     paths = [path for path in api.search_fields if path in own]
-    paths += [shown.source.replace(".", "__")] if shown else []
+    if shown and shown.source != "*":  # "*": computed, so not a column to search
+        paths.append(shown.source.replace(".", "__"))
     if not paths:
         return None
     key = Cast(OuterRef("message__record_id"), model._meta.pk)
     return Subquery(model._base_manager.filter(pk=key).values(_words=together(*paths)))
+
+
+def new_address_of(person: int) -> Q:
+    """The one row of a person's own account they see without the right to read it: somebody
+    changed their email address (`routing.tell_new_address`)."""
+    changed = TrackingValue.objects.filter(message=OuterRef("message"), field="email")
+    return Q(
+        Exists(changed),
+        message__model=access.ACCOUNT,
+        message__record_id=str(person),
+        message__kind=Message.Kind.TRACKING,
+    )
+
+
+def about_own_account(row: Notification) -> bool:
+    """Of a person's own account only `new_address_of` writes a tracked change to their bell."""
+    message = row.message
+    own = message.model == access.ACCOUNT and message.record_id == str(row.person_id)
+    return own and message.kind == Message.Kind.TRACKING
 
 
 def readable_now(
@@ -84,6 +108,8 @@ def readable_now(
             shown |= Q(message__model=label, message__record_id__in=seen)
             if words := words_of(api):
                 names.append(When(message__model=label, then=words))
+    if user:
+        shown |= new_address_of(user.pk)
     state = Case(When(read_at=None, then=Value("unread")), default=Value("read"))
     # The search asks for the columns by their names, so the query has them too.
     person = [f"message__author__{name}" for name in ("first_name", "last_name", "username")]
@@ -162,6 +188,8 @@ class NotificationSerializer(ActionSerializer[Notification]):
         return Page(list(rows), self.context["request"])
 
     def _target(self, row: Notification) -> dict[str, str]:
+        if about_own_account(row):
+            return OWN_ACCOUNT
         return self.page.records.get((row.message.model, row.message.record_id), {})
 
     def get_record(self, row: Notification) -> str:
@@ -171,17 +199,17 @@ class NotificationSerializer(ActionSerializer[Notification]):
         return self._target(row).get("context", "")
 
     def get_record_type(self, row: Notification) -> str:
-        return type_label(row.message.model)
+        # none for one's own account: "Person" would read as a record about somebody
+        return "" if about_own_account(row) else type_label(row.message.model)
 
     def get_href(self, row: Notification) -> str:
         return self._target(row).get("href", "")
 
     def get_author(self, row: Notification) -> str:
-        author = row.message.author
-        return access.person_name(author) if author else "System"
+        return access.author_name(row.message.author)
 
     def get_text(self, row: Notification) -> str:
-        return self.page.text(row.message)
+        return NEW_ADDRESS if about_own_account(row) else self.page.text(row.message)
 
     def get_actions(self, row: Notification) -> dict[str, dict[str, Any]]:
         return actions(read=check_unread(self.authority, row))

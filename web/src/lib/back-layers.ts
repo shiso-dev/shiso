@@ -13,6 +13,7 @@ import type { RouterHistory } from "@tanstack/history";
  * (`router.history.push`) first pops the spare entries, so it never sits above one and Back
  * from it never lands on a dead entry. A load of a whole page (sign-out, sign-in) does the same:
  * a pop that is still under way would cancel it, and the person would stay where they were.
+ * An entry's mark is its depth among the spare ones, so a pop can tell Back from Forward.
  */
 type Layer = { back: () => void };
 const layers: Layer[] = [];
@@ -27,10 +28,12 @@ let router: RouterHistory | undefined;
 function sync() {
   queued = false;
   if (pending || leaving) return;
+  // The router writes its pushes a moment later: a spare entry goes above them, never below.
+  router?.flush();
   for (; entries < layers.length; entries++)
     proto.pushState.call(
       history,
-      { ...history.state, __layer: true },
+      { ...history.state, __layer: entries + 1 },
       "",
       location.href,
     );
@@ -66,15 +69,23 @@ function onPop(event: PopStateEvent) {
   )
     return;
   event.stopImmediatePropagation();
+  const depth = Number(history.state?.__layer ?? 0);
   if (pending) {
     entries -= pending;
     pending = 0;
-  } else if (entries) {
+  } else if (depth > entries)
+    entries = depth; // Forward onto a closed layer's entry: sync pops it
+  else if (entries) {
     entries -= 1;
     layers.at(-1)?.back();
-  } else if (history.state?.__layer) entries = 1; // Forward onto a closed layer's entry, or one left by a reload: sync pops it
-  // else: Back from a layer entry left by a reload onto the page's own entry. Nothing to close.
+  }
   resync();
+  // Another layer's entry is still there: what waits for the pop needs that one gone too.
+  if (afterPop.length && entries) {
+    pending = entries;
+    history.go(-pending);
+    return;
+  }
   const run = afterPop;
   afterPop = [];
   run.forEach((task) => task());

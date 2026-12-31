@@ -6,6 +6,7 @@ also for a message or a file they wrote themselves."""
 from collections.abc import Callable
 from typing import Any, cast
 
+from django.contrib.auth.views import redirect_to_login
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import Max
@@ -15,7 +16,7 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, NotAuthenticated, ValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -470,6 +471,13 @@ class AttachmentsView(RecordView):
 
 class FileView(RecordView):
     inline = False  # True: the preview route, for images only
+
+    def handle_exception(self, exc: Exception) -> Any:
+        """A link in an email opens in a browser: whoever is signed out there signs in first."""
+        wants_page = "text/html" in self.request.META.get("HTTP_ACCEPT", "")
+        if isinstance(exc, NotAuthenticated) and wants_page:
+            return redirect_to_login(self.request.get_full_path())
+        return super().handle_exception(exc)
 
     @extend_schema(responses={(200, "application/octet-stream"): OpenApiTypes.BINARY, 404: None})
     def get(self, request: Request, pk: int) -> FileResponse:

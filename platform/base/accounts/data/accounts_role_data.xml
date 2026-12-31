@@ -381,5 +381,29 @@
       <field name="level">none</field>
       <field name="note">No</field>
     </record>
+    <record id="accounts_rolecapability_administrator_manage_connections" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">manage_connections</field>
+      <field name="level">all</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0121)</field>
+    </record>
+    <record id="accounts_rolecapability_developer_manage_connections" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">manage_connections</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0121)</field>
+    </record>
+    <record id="accounts_rolecapability_operations_manage_connections" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">manage_connections</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0121)</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_manage_connections" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">manage_connections</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0121)</field>
+    </record>
   </data>
 </odoo>

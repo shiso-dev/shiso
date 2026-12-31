@@ -9,12 +9,40 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from backup import services, texts
-from backup.models import Backup
+from backup.models import Backup, BackupCopy
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
 from base.view_engine.model_api import ModelAPI, model_viewset
 from fleet.operations.models import Operation
+
+
+class CopySerializer(serializers.ModelSerializer[BackupCopy]):
+    """One backup on one destination. It says nothing of the store."""
+
+    destination_name = serializers.CharField(source="destination.name", read_only=True)
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+    text = serializers.SerializerMethodField()
+
+    def get_text(self, obj: BackupCopy) -> str:
+        if obj.state == BackupCopy.State.FAILED:
+            sentence = texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"])
+            return texts.CODES.get(obj.code, sentence)
+        if obj.state == BackupCopy.State.WAITING and obj.error:
+            return texts.COPY_RETRY
+        return {
+            BackupCopy.State.WAITING: texts.COPY_WAITING,
+            BackupCopy.State.SENDING: texts.COPY_SENDING,
+            BackupCopy.State.STORED: texts.STORED,
+        }.get(BackupCopy.State(obj.state), texts.COPY_UNHEARD)
+
+    class Meta:
+        model = BackupCopy
+        fields = [
+            "destination", "destination_name", "state", "state_label", "text", "checked_at",
+            "operation",
+        ]  # fmt: skip
+        read_only_fields = fields
 
 
 class BackupSerializer(ActionSerializer[Backup]):
@@ -27,6 +55,17 @@ class BackupSerializer(ActionSerializer[Backup]):
     )
     text = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
+
+    copies = serializers.SerializerMethodField()
+    server_copy_removable = serializers.SerializerMethodField()
+
+    @extend_schema_field(CopySerializer(many=True))
+    def get_copies(self, obj: Backup) -> list[dict[str, Any]]:
+        return list(CopySerializer(obj.copies.all(), many=True).data)
+
+    def get_server_copy_removable(self, obj: Backup) -> bool:
+        """Only when a copy elsewhere was read back. SHISO removes nothing by this."""
+        return any(copy.state == BackupCopy.State.STORED for copy in obj.copies.all())
 
     def get_text(self, obj: Backup) -> str:
         """What this backup is worth, or why there is none."""
@@ -65,7 +104,8 @@ class BackupSerializer(ActionSerializer[Backup]):
             "client_name", "database_name", "odoo_version", "release", "type", "state",
             "state_label", "complete", "files", "bytes", "missing", "damaged", "left_out", "name",
             "manifest_sha256", "error", "text", "notes", "data_as_of", "received_at",
-            "created_at", "started_at", "expires_at", "operation", "actions",
+            "created_at", "started_at", "expires_at", "operation", "actions", "copies",
+            "server_copy_removable",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -80,8 +120,10 @@ class BackupDetailSerializer(BackupSerializer):
 
 
 def _prepare(rows: QuerySet[Backup], ctx: AuthorityContext, action: str | None) -> QuerySet[Backup]:
-    return rows.select_related("environment", "database__host", "operation").order_by(
-        "-created_at", "-id"
+    return (
+        rows.select_related("environment", "database__host", "operation")
+        .prefetch_related("copies__destination")
+        .order_by("-created_at", "-id")
     )
 
 

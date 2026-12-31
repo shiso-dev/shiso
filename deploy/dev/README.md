@@ -23,6 +23,8 @@ The scripts connect over TCP with the standard libpq variables: `PGHOST`, `PGPOR
 
 A database made before `shiso_prune` existed: add `SHISO_PRUNE_DB_PASSWORD` (any long random value) to `.env`, `up -d` again, then run the role script above once more. It is safe to repeat.
 
+The prune worker also needs `SHISO_RECOVERY_KEY` in `.env`, because it makes the passwords of the backup stores: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` makes one. Without it no old record is removed. Keep it for as long as a backup made with it is kept.
+
 `PUBLIC` has no `CONNECT` on `shiso_app` and no `CREATE` on its `public` schema. No managed Odoo database is created or configured here.
 
 ## Fixture hosts

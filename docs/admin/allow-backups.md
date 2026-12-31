@@ -51,6 +51,22 @@ Attention also says when databases have the same Odoo ID, as after a copy, whate
 - SHISO only reads. It never changes the date, the reason or the code of the subscription, and never reads the code. The date, the reason, the time of the check and a hash of the ID leave the server.
 - To change the 30 days for everybody, send `PATCH /api/v1/settings/backups` with `{"backup__enterprise_notice_days": "45"}`; for one client, send the same to `/api/v1/models/tenancy.client/<id>`. This version has no page for it.
 
+## The program restic
+
+restic is the program that encrypts a backup and sends it to storage. You install nothing. SHISO downloads it once from GitHub. Your server gets it from SHISO after the command above, and never from anywhere else. It goes again when the last backup of this server is taken away.
+
+The SHISO server needs https to `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for this. While SHISO does not have restic, a backup stays on its server and is sent later, and Attention says why.
+
+On a SHISO without internet, the SHISO administrator carries the file over. Download `restic_0.20.0_linux_amd64.bz2` and `restic_0.20.0_linux_arm64.bz2` from the releases page of restic. Add both: SHISO sends no backup while one is missing. Run on the SHISO server, once for each file:
+
+```sh
+uv run python platform/manage.py get_programs --file restic_0.20.0_linux_amd64.bz2
+```
+
+A backup that reaches its server before restic does is sent again by itself. If automatic updates of the agent are off (`auto_update = "off"`) and SHISO is newer, the server cannot get restic: Attention then says what to do.
+
+SHISO takes only the file whose checksum it knows. Every process of SHISO needs the same files folder, the one named by `SHISO_FILESTORE_DIR`.
+
 ## See it and take it back
 
 A server's messages tell at most one change of its yes each hour, and what was held back when the hour is over; the field **Agent permissions** on its page always says how it is now.

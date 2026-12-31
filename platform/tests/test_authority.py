@@ -34,6 +34,7 @@ from base.view_engine.api import ViewsView
 from base.view_engine.csv_export import CsvExportView
 from base.view_engine.preferences import ColumnPreferencesView
 from base.view_engine.saved_filters import SavedFilterViewSet
+from mail.preferences_api import NotificationPreferenceView
 from mail.thread_api import (
     AttachmentsView,
     FileView,
@@ -340,6 +341,10 @@ def test_admin_sees_all_and_can_create_update_and_delete(users, world):
 
 # Views that expose no client-owned data. Each entry needs a reason.
 ALLOWLIST = {
+    NotificationPreferenceView: (
+        "own choice only: the address names no person, other fields are ignored "
+        "(test_notification_choice)"
+    ),
     SavedFilterViewSet: (
         "own personal or shared rows, model list gate; audited admin shared writes "
         "(test_u4c_preferences)"

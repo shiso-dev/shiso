@@ -62,6 +62,7 @@ class OperationSerializer(ActionSerializer[Operation]):
     summary = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
     requester = serializers.SerializerMethodField()
+    project_name = serializers.SerializerMethodField()
     status_look = serializers.SerializerMethodField()
     environment = serializers.SerializerMethodField()
 
@@ -145,6 +146,28 @@ class OperationSerializer(ActionSerializer[Operation]):
             if (action := ACTIONS.get(key)) and action.subjects
             for pk, name in action.subjects(operations, self.authority).items()
         }
+
+    def get_project_name(self, obj: Operation) -> str:
+        """The projects of the environments it acts on that its title does not name already."""
+        acted: set[int] = set()
+        named = {target["id"] for target in obj.targets if target["type"] == "project"}
+        for target in obj.targets:
+            if target["type"] != "environment":
+                continue
+            project = self.environment_projects.get(target["id"])
+            if project not in self.project_names:
+                continue
+            acted.add(project)
+            name = self.target_names[("environment", target["id"])]
+            if name.startswith(f"{self.project_names[project]} / "):
+                named.add(project)
+        return ", ".join(sorted(self.project_names[project] for project in acted - named))
+
+    @cached_property
+    def project_names(self) -> dict[int, str]:
+        ctx = authority_of(self.context["request"])
+        ids = self.environment_projects.values()
+        return dict(visible_projects(ctx).filter(pk__in=ids).values_list("pk", "name"))
 
     def get_summary(self, obj: Operation) -> str:
         return self.get_title(obj)
@@ -271,7 +294,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             "id", "state", "action_type", "action_version", "targets", "plan_revision",
             "status_url", "actions",
             "created_at", "updated_at", "requester", "title", "summary", "status_look",
-            "environment",
+            "environment", "project_name",
         ]  # fmt: skip
 
     def get_status_url(self, obj: Operation) -> str:

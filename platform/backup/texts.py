@@ -132,6 +132,71 @@ MEMORY_LIMIT = (
     "stopped."
 )
 
+# What a copy on a destination says.
+COPY_RETRY = "The server does not have restic yet. SHISO tries again by itself."
+COPY_WAITING = "Waiting to be sent."
+COPY_SENDING = "Being sent. It counts once it was read back and compared."
+STORED = "Stored: sent, read back from the storage and compared with the backup."
+COPY_UNHEARD = (
+    "SHISO has not heard how sending ended, so it does not count. An administrator has to look at "
+    "its operation."
+)
+_AGAIN = " Sending can be tried again."
+_JOB = "The job that sends backups on this server "
+# Each word the transfer job, its agent or SHISO itself can give for a copy that failed.
+SEND_ERRORS: dict[str, str] = {
+    "changed": "The backup on the server is no longer as it was made, so nothing of it counts.",
+    "store_gone": "The store on the destination is gone, although backups were sent to it.",
+    "wrong_key": "The key does not fit the store on the destination.",
+    "store_locked": "The store on the destination was locked by another run." + _AGAIN,
+    "upload_failed": "Sending failed, and the storage did not say why." + _AGAIN,
+    "read_back": "What the storage gave back is not what was sent, so it does not count." + _AGAIN,
+    "cancelled": "Somebody cancelled sending.",
+    "storage": "The storage refused." + _AGAIN,
+    "not_found": "The storage's name cannot be found from this server." + _AGAIN,
+    "address_refused": "The storage's address leads to this server or its network link.",
+    "private_address": "The storage has a private address, which its destination does not allow.",
+    "unreachable": "The storage cannot be reached from this server." + _AGAIN,
+    "redirect": "The storage sends requests elsewhere, which SHISO does not follow.",
+    "answer_too_long": "The storage answered with far more than was asked." + _AGAIN,
+    "other_content": "The storage gave back another file than the one written." + _AGAIN,
+    "not_removed": "The storage did not remove a test file of SHISO.",
+    "not_allowed_folder": "This folder is not agreed for copies on this server.",
+    "folder_unsafe": (
+        "The folder for copies is not safe to use, or the job's setup on this server is from "
+        "before the folder was agreed. Allow the backup again."
+    ),
+    "cannot_write": "The job cannot write in the folder for copies." + _AGAIN,
+    "restic_missing": "restic is not installed on this server.",
+    "restic_failed": "restic cannot reach the storage from this server." + _AGAIN,
+    "bad_request": _JOB + "did not understand the request. Update the agent.",
+    "other_environment": _JOB + "belongs to another environment.",
+    "no_secrets": _JOB + "was not given what it needs." + _AGAIN,
+    "time_limit": "Sending took longer than 12 hours and was stopped." + _AGAIN,
+    "memory_limit": "Sending needed more memory than its job may use and was stopped.",
+    "ended_without_result": "Sending ended without a word, as after a restart." + _AGAIN,
+    "stopped": "Sending was stopped on the server." + _AGAIN,
+    "failed": "Sending failed on the server." + _AGAIN,
+    # SHISO's own, and the agent's about a start
+    "job_not_allowed": _JOB + "is not set up. Allow the backup again.",
+    "busy": _JOB + "was doing something else." + _AGAIN,
+    "agent_too_old": "The agent on this server is too old to send backups. Update it first.",
+    "not_started": "Sending did not start." + _AGAIN,
+    "no_end": "SHISO never heard how sending ended, so it does not count." + _AGAIN,
+}
+# With `storage`: what the storage's own answer meant.
+CODES = {
+    "full": "The storage is full.",
+    "login_refused": "The storage refused the login.",
+    "no_bucket": "The storage has no such bucket.",
+    "clock": "The storage says the server's clock is wrong.",
+}
+
+NOT_READY = "The store on this destination has no password yet. Try again in a few minutes."
+ALREADY = "This backup is stored there already."
+UNDER_WAY = "A backup is being sent to this destination already."
+NOT_SENDABLE = "This environment has no such finished backup."
+
 NO_DATABASE = "This environment has no adopted database, so there is nothing to back up."
 NO_SERVICE = "No adopted Odoo service uses the database of this environment."
 NOT_SYSTEMD = "Only an Odoo that runs as a service of systemd can be backed up yet."
@@ -145,3 +210,8 @@ SHARED = (
     "backup holds the service, so one client's work would stop the other's."
 )
 REFUSAL = "Your role does not allow a backup of these environments."
+
+AGENT_UPDATE_NEEDED = (
+    'This server needs the agent\'s update for backups to run: set auto_update = "on" in '
+    "/etc/shiso-agent/agent.toml, then run sudo systemctl restart shiso-agent."
+)

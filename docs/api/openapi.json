@@ -524,6 +524,69 @@
                 }
             }
         },
+        "/api/v1/mail/preferences": {
+            "get": {
+                "operationId": "mail_preferences_retrieve",
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "mail_preferences_partial_update",
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificationChoiceRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
             "get": {
                 "operationId": "mail_threads_attachments_list",
@@ -11273,7 +11336,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -11402,7 +11467,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -12465,6 +12532,7 @@
             "AttentionKindEnum": {
                 "enum": [
                     "scheduled_work",
+                    "tool_missing",
                     "waiting_for_approval",
                     "failed_operation",
                     "operation_needs_attention",
@@ -12479,6 +12547,7 @@
                     "same_project_not_approved",
                     "open_incident",
                     "silent_repository",
+                    "agent_update_needed",
                     "foreign_backup",
                     "enterprise_ended",
                     "enterprise_ends_soon",
@@ -12486,7 +12555,7 @@
                     "same_odoo_id"
                 ],
                 "type": "string",
-                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
+                "description": "* `scheduled_work` - scheduled_work\n* `tool_missing` - tool_missing\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `agent_update_needed` - agent_update_needed\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
             },
             "AttentionPage": {
                 "type": "object",
@@ -12860,6 +12929,18 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -12868,6 +12949,7 @@
                     "client",
                     "client_name",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -12889,6 +12971,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -13095,6 +13178,18 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -13103,6 +13198,7 @@
                     "client",
                     "client_name",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -13124,6 +13220,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -13779,13 +13876,20 @@
                         "nullable": true,
                         "maxLength": 500
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "inherited_settings": {
                         "type": "object",
                         "additionalProperties": {
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -13911,6 +14015,11 @@
                         }
                     },
                     "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "backup__upload_limit": {
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
@@ -14404,6 +14513,68 @@
                 ],
                 "type": "string",
                 "description": "* `gt` - above\n* `ge` - at or above\n* `lt` - below\n* `le` - at or below"
+            },
+            "Copy": {
+                "type": "object",
+                "description": "One backup on one destination. It says nothing of the store.",
+                "properties": {
+                    "destination": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "destination_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CopyStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "checked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "operation": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "checked_at",
+                    "destination",
+                    "destination_name",
+                    "operation",
+                    "state",
+                    "state_label",
+                    "text"
+                ]
+            },
+            "CopyStateEnum": {
+                "enum": [
+                    "waiting",
+                    "sending",
+                    "stored",
+                    "failed",
+                    "unheard"
+                ],
+                "type": "string",
+                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard"
             },
             "Delivery": {
                 "type": "object",
@@ -15812,6 +15983,50 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -15830,6 +16045,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "logs",
                     "name",
@@ -16044,6 +16260,50 @@
                         "type": "integer",
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -16054,6 +16314,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "name",
                     "observation",
@@ -16078,6 +16339,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -17267,6 +17533,50 @@
                     "logs": {
                         "type": "object",
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17285,6 +17595,7 @@
                     "enrolled_at",
                     "health",
                     "id",
+                    "inherited_settings",
                     "last_heartbeat",
                     "logs",
                     "machine_id",
@@ -17519,6 +17830,11 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "What is wrong and where. The page shows the project before it, so a place that already\nstarts with the project's name gives that start up.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17545,7 +17861,8 @@
                     "severity",
                     "severity_look",
                     "state",
-                    "subject"
+                    "subject",
+                    "title"
                 ]
             },
             "IncidentListResponse": {
@@ -18917,6 +19234,40 @@
                     "text"
                 ]
             },
+            "NotificationChoice": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
+                    },
+                    "has_email": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_send": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "note": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "can_send",
+                    "has_email",
+                    "note",
+                    "notification"
+                ]
+            },
+            "NotificationEnum": {
+                "enum": [
+                    "bell",
+                    "email"
+                ],
+                "type": "string",
+                "description": "* `bell` - bell\n* `email` - email"
+            },
             "Observation": {
                 "type": "object",
                 "properties": {
@@ -19062,6 +19413,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19079,6 +19435,7 @@
                     "environment",
                     "id",
                     "plan_revision",
+                    "project_name",
                     "status",
                     "status_look",
                     "status_url",
@@ -19285,6 +19642,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "approvals": {
                         "type": "array",
                         "items": {
@@ -19425,6 +19787,7 @@
                     "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
+                    "project_name",
                     "rejection_reason",
                     "repository_status",
                     "run_seconds",
@@ -20950,6 +21313,11 @@
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21051,6 +21419,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21070,6 +21443,11 @@
                     "provider": {
                         "type": "string",
                         "maxLength": 120
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -21171,6 +21549,14 @@
                     }
                 }
             },
+            "PatchedNotificationChoiceRequest": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
+                    }
+                }
+            },
             "PatchedPersonRequest": {
                 "type": "object",
                 "description": "One person and their access: the record page of People and access.",
@@ -21210,6 +21596,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     },
                     "source__largest_repository_gb": {
                         "type": "string",
@@ -21311,6 +21702,9 @@
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "configure_access": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_connections": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "discover_hosts": {
@@ -22146,6 +22540,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -22162,7 +22561,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -22221,6 +22622,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     },
                     "source__largest_repository_gb": {
                         "type": "string",
@@ -23738,6 +24144,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "manage_connections": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_connections_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "discover_hosts": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
@@ -23789,6 +24202,7 @@
                     "initiate_prod_deploy_label",
                     "key",
                     "mail_clear_history_label",
+                    "manage_connections_label",
                     "manage_servers_label",
                     "manage_source_label",
                     "name",

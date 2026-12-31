@@ -3,7 +3,7 @@ operation, so nothing in the operations has to know about backups."""
 
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.db.models import Model
@@ -66,10 +66,33 @@ class ResourceBackup(Extends):
         return with_the_same_id(records, request)  # type: ignore[arg-type]
 
 
+class DestinationBackup(Extends):
+    _inherit = "backup_storage.Destination"
+
+    def stays_because(self) -> str:
+        """A store's password and path belong to one client and one place."""
+        from backup.models import Repository
+        from backup.stores import HOLDS_BACKUPS
+
+        held = Repository.objects.filter(destination=self.pk).exists()
+        return super().stays_because() or (HOLDS_BACKUPS if held else "")  # type: ignore[misc]
+
+
+class EnvironmentBackup(Extends):
+    _inherit = "tenancy.Environment"
+
+    @classmethod
+    def setting_servers(cls) -> dict[str, Callable[[Any], Any]]:
+        from backup.send import LIMIT, server_of
+
+        return {**super().setting_servers(), LIMIT: server_of}  # type: ignore[misc]
+
+
 class OperationBackup(Extends):
     _inherit = "operations.Operation"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        from backup import send
         from backup.actions import TAKE
         from backup.services import follow
 
@@ -77,12 +100,15 @@ class OperationBackup(Extends):
         super().save(*args, **kwargs)
         if self.action_type == TAKE and not new:  # type: ignore[attr-defined]
             follow(self)  # type: ignore[arg-type]
+        if self.action_type == send.SEND and not new:  # type: ignore[attr-defined]
+            send.follow(self)  # type: ignore[arg-type]
 
     @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
         """A backup lets go of its operation and stays."""
-        from backup.models import Backup
+        from backup.models import Backup, BackupCopy
 
+        BackupCopy.objects.filter(operation__in=ids).update(operation=None)
         Backup.objects.filter(operation__in=ids).update(operation=None)
         return super().delete_children(ids)  # type: ignore[misc,no-any-return]
 
@@ -97,6 +123,10 @@ class AgentTaskBackup(Extends):
             from backup.services import start_given
 
             start_given(self)  # type: ignore[arg-type]
+        if new and self.type == "core.transfer.send":  # type: ignore[attr-defined]
+            from backup import send
+
+            send.start_given(self)  # type: ignore[arg-type]
 
 
 class AgentTaskResultBackup(Extends):

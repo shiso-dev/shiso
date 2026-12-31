@@ -1,2 +1,4 @@
 id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
 access_backup_reader,Backups: whoever sees projects reads what their scope reaches,backup.model_backup_backup,view_inventory,assigned,1,0,0,0
+access_repository_reader,Backup stores: whoever sees projects reads what their scope reaches,backup.model_backup_repository,view_inventory,assigned,1,0,0,0
+access_backupcopy_reader,Copies of backups: whoever sees projects reads what their scope reaches,backup.model_backup_backupcopy,view_inventory,assigned,1,0,0,0
