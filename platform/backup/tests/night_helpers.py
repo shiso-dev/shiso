@@ -24,6 +24,7 @@ def age() -> None:
     """A day goes by: everything that says when SHISO last looked is a day older."""
     if has_looked_at():
         Repository.objects.update(**{"looked_at": F("looked_at") - DAY})
+        Repository.objects.update(no_store_since=F("no_store_since") - DAY)
     BackupCopy.objects.update(seen_at=F("seen_at") - DAY, look_tried_at=F("look_tried_at") - DAY)
 
 
