@@ -15,8 +15,10 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext, visible_environments
+from base.accounts.idempotency import idempotent
 from base.accounts.models import User
 from base.accounts.permission_keys import DEPLOY_NONPROD
 from base.accounts.scoping import Conflict, authority_of
@@ -32,6 +34,8 @@ from source.models import Commit, Repository
 
 BUSY = "A check of this deployment is under way."
 NO_PLAN = "There is no plan yet. Check first."
+FAILED_CHECK = "The last check failed. Check again first."
+DENIED = "operation.create_denied"
 
 
 def _targets(environment_id: int) -> list[dict[str, Any]]:
@@ -121,6 +125,7 @@ class DeploymentDetailSerializer(DeploymentSerializer):
         return {**planning.present(obj.plan, obj.ticks), "shared": shared}
 
 
+@idempotent()
 def create_deployment(self: Any, request: Request, **kwargs: Any) -> Response:
     data = NewDeploymentSerializer(data=request.data)
     data.is_valid(raise_exception=True)
@@ -149,7 +154,7 @@ def _right(ctx: AuthorityContext, deployment: Deployment) -> str | None:
     may = operations.holds_capability(
         ctx.user(), DEPLOY_NONPROD, CHECK, _targets(deployment.environment_id)
     )
-    return None if may else ACTION.refusal
+    return None if may else reasons.NotAllowed(ACTION.refusal)
 
 
 def _check_again(request: Request, deployment: Deployment, data: dict[str, Any]) -> dict[str, Any]:
@@ -161,8 +166,8 @@ def _tick(request: Request, deployment: Deployment, data: dict[str, Any]) -> dic
     deployment = Deployment.objects.select_for_update().get(pk=deployment.pk)
     if deployment.state == Deployment.State.CHECKING:
         raise Conflict(BUSY)
-    if not deployment.plan_version:
-        raise Conflict(NO_PLAN)
+    if deployment.state != Deployment.State.READY:
+        raise Conflict(FAILED_CHECK if deployment.plan_version else NO_PLAN)
     plan = deployment.plan
     known = {
         "modules": {row["name"] for row in plan["modules"]},
@@ -191,6 +196,12 @@ def _tick(request: Request, deployment: Deployment, data: dict[str, Any]) -> dic
     return {"id": deployment.pk}
 
 
+def _rows(queryset: Any, ctx: AuthorityContext, action: str | None) -> Any:
+    queryset = queryset.select_related("environment", "requested_by")
+    # A list shows no plan, and a plan can be large.
+    return queryset.defer("plan", "ticks") if action == "list" else queryset
+
+
 DEPLOYMENT_API = ModelAPI(
     model="deploy.Deployment",
     declared=False,
@@ -198,9 +209,10 @@ DEPLOYMENT_API = ModelAPI(
     list_serializer=DeploymentSerializer,
     detail_serializer=DeploymentDetailSerializer,
     append_only="A deployment is history.",
+    prepare=_rows,
     actions=(
-        ModelAction(key="check", check=_right, run=_check_again, atomic=False),
-        ModelAction(key="tick", check=_right, run=_tick, arguments=TickSerializer),
+        ModelAction(key="check", check=_right, run=_check_again, atomic=False, denial=DENIED),
+        ModelAction(key="tick", check=_right, run=_tick, arguments=TickSerializer, denial=DENIED),
     ),
     filter_params={"environment": "environment_id", "project": "environment__project_id"},
     ordering=("-created_at", "-id"),

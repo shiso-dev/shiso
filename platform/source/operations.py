@@ -5,9 +5,7 @@ repository by number alone: the address and the key are read when they run."""
 from dataclasses import replace
 from typing import Any
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection
 from django.db.models import BigIntegerField, Exists, F, OuterRef, QuerySet, TextField
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import Cast
@@ -19,7 +17,7 @@ from base.configuration.values import settings_value
 from base.tenancy.models import Project
 from fleet.operations.actions import Action
 from fleet.operations.models import Operation, PlanRevision
-from fleet.operations.services import TERMINAL
+from fleet.operations.services import TERMINAL, hold_place
 from source.models import Repository
 from source.permission_keys import MANAGE_SOURCE
 
@@ -31,14 +29,6 @@ MOST_OPEN = 3  # checks of one project: a host that never answers holds up its o
 TOO_MANY = (
     f"SHISO is running {MOST_OPEN} checks for this project already. Wait until one of them has "
     "ended, then try again."
-)
-CLIENT_TAKEN = (
-    "SHISO is running as many checks for this client as it can at one time. Wait until one of "
-    "them has ended, then try again."
-)
-ALL_TAKEN = (
-    "SHISO is running as many checks for all projects together as it can at one time. Wait a "
-    "moment, then try again."
 )
 OVER = TERMINAL | {Operation.State.NEEDS_ATTENTION}
 
@@ -89,28 +79,22 @@ def _subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, s
 
 
 def _plan(targets: list[dict[str, Any]], arguments: dict[str, Any]) -> Repository:
-    """One at a time, so two requests cannot both take the last place, whichever way they come."""
+    """The repository, when a check of it can start now."""
     named = _named(targets, arguments)
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtext('source.verify.open'))")
     if named.select_for_update().first() is None:
         raise ValidationError({"arguments": ["The project has no such repository."]})
     repository = with_open_check(named).get()
     if reason := busy(repository):
         raise Conflict(reason)
-    # Counted by operation, this new one included: a repository that was deleted frees no place.
-    started = Operation.objects.filter(action_type__in=(VERIFY, FETCH)).exclude(state__in=OVER)
-    if started.filter(target_rows__target_project=targets[0]["id"]).count() > MOST_OPEN:
-        raise Conflict(TOO_MANY)
-    # Half of the main worker stays free for everything else that people start.
-    places = max(1, settings.SHISO_WORKER_ACTIVITY_SLOTS // 2)
-    # On a small worker too, one client leaves a place for the others.
-    most = max(1, min(int(settings_value("source.fetches_per_client")), places - 1))
-    if started.count() > places:
-        raise Conflict(ALL_TAKEN)
-    client = Project.objects.filter(pk=targets[0]["id"]).values("client")
-    if started.filter(target_rows__client__in=client).count() > most:
-        raise Conflict(CLIENT_TAKEN)
+    # Counted by operation: a repository that was deleted frees no place.
+    hold_place(
+        (VERIFY, FETCH),
+        {"target_rows__target_project": targets[0]["id"]},
+        MOST_OPEN,
+        TOO_MANY,
+        Project.objects.filter(pk=targets[0]["id"]).values("client"),
+        int(settings_value("source.fetches_per_client")),
+    )
     return repository
 
 
@@ -139,6 +123,7 @@ ACTION = Action(
     workflow="SourceVerifyWorkflow",
     capability=MANAGE_SOURCE,
     subjects=_subjects,
+    holds_place=True,
 )
 FETCH_ACTION = replace(
     ACTION, title="Fetch repository", plan=_plan_fetch, workflow="SourceFetchWorkflow"

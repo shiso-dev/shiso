@@ -42,6 +42,8 @@ class Action:
     # The level "Can request" is enough, as for a step that only looks. Never for an action that
     # waits for an approval, which would then be asked for by who may only request it.
     request_is_enough: bool = False
+    # Its workflow holds a place of the main worker while it waits for a server: `hold_place`.
+    holds_place: bool = False
     # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
     # Decided per operation from its targets by `needs_approval`, never by the caller.
     non_production_exempt: bool = False

@@ -2,9 +2,11 @@
 No database and no server here. `build` makes the plan that is stored, `present` what a person
 reads; both take only values."""
 
+import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -17,7 +19,10 @@ from source.compare import Module as Change
 DATABASE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}", re.ASCII)
 MODULE = re.compile(r"[A-Za-z0-9_]{1,128}", re.ASCII)
 VERSION = re.compile(r"([0-9A-Za-z][0-9A-Za-z.+~-]{0,63})?", re.ASCII)
-FOLDER = re.compile(r"\d{0,3}", re.ASCII)
+FOLDER = re.compile(r"\d{0,4}", re.ASCII)  # the agent names up to 1,024
+PAGE_FROM = re.compile(r"[A-Za-z0-9_./-]{0,200}", re.ASCII)  # where a next page begins
+# A large Odoo has 1,500 modules, a plan of 0.55 MB; ten times that (4.6 MB) still passes.
+MOST_PLAN = 8 * 1024**2
 STATES = ("installed", "to install", "to upgrade", "to remove", "uninstallable")
 PENDING = ("to install", "to upgrade", "to remove")
 UNUSED = ("tests", "static", "doc")  # changes in these alone need no update
@@ -35,6 +40,11 @@ DEPENDENCIES = (
     "that Odoo installs or updates with these."
 )
 NO_DISK = "The free disk of the database server is not known. Check it before the deploy."
+LOST = "The installed module {} is not in the new code."
+TOO_LARGE = (
+    f"This Odoo has more modules than SHISO plans a deploy for: its plan would be over "
+    f"{MOST_PLAN // 1024**2} MB."
+)
 DISK = (
     "{:,} MB of disk are free on the database server. SHISO does not know the size of the "
     "database, so check that a copy of it fits."
@@ -108,7 +118,7 @@ def read_names(names: Sequence[str]) -> set[str]:
 def _number(version: str, series: str) -> tuple[int, ...]:
     """As Odoo compares them: a version without the series in front gets it."""
     full = version if version.startswith(f"{series}.") else f"{series}.{version}"
-    return tuple(int(part) if part.isdigit() else 0 for part in full.split("."))
+    return tuple(int(part) if part.isascii() and part.isdigit() else 0 for part in full.split("."))
 
 
 def _used(files: Iterable[str]) -> bool:
@@ -116,12 +126,14 @@ def _used(files: Iterable[str]) -> bool:
     return any(path[0] not in UNUSED and not path[-1].startswith("README") for path in paths)
 
 
-def _row(found: Found, name: str, changed: Mapping[str, Change]) -> dict[str, Any]:
+def _row(
+    found: Found, name: str, copies: Sequence[Installed], changed: Mapping[str, Change]
+) -> dict[str, Any]:
     """An installed module that the commit has: whether it is ticked, and why."""
     match = SERIES.match(found.odoo_version)
     series = match[0] if match else found.odoo_version
     old = max(
-        (one.version for one in found.installed if one.name == name),
+        (one.version for one in copies),
         key=lambda version: _number(version, series),
     )
     new = found.repo[name].version
@@ -138,37 +150,54 @@ def _row(found: Found, name: str, changed: Mapping[str, Change]) -> dict[str, An
     else:
         ticked = found.mode == "changed"
         why = FILES if ticked else NOT_UPDATED
-    databases = sorted({one.database for one in found.installed if one.name == name})
+    databases = sorted({one.database for one in copies})
     return {
         "name": name, "installed_version": old, "new_version": new, "ticked": ticked, "why": why,
         "databases": databases,
     }  # fmt: skip
 
 
+def _release(environment_id: int) -> str:
+    """The folder whose releases a deploy replaces."""
+    return f"/opt/shiso/envs/{environment_id}/"
+
+
 def _linked(path: str, release: str) -> str:
-    """The folder as the link names it: Odoo can say the release that `current` leads to."""
-    return re.sub(rf"^{re.escape(release)}releases/[^/]+/", f"{release}current/", path)
+    """The folder in one form: no "//", "." or closing "/", and a release as the link names it
+    (Odoo can say the release that `current` leads to). ".." stays: behind a link it leads
+    elsewhere."""
+    plain = str(PurePosixPath("/" + path.lstrip("/")))
+    return re.sub(rf"^{re.escape(release)}releases/[^/]+(?=/|$)", f"{release}current", plain)
+
+
+def _replaced(folder: str, release: str) -> bool:
+    return folder.startswith(release) and ".." not in folder.split("/")
 
 
 def _folders(found: Found) -> list[dict[str, Any]]:
-    """The folders of `addons_path` now. Old releases are replaced, Odoo and Enterprise stay, and a
-    person ticks which other ones go."""
-    release = f"/opt/shiso/envs/{found.environment_id}/"
-    keep = {one.folder for one in found.installed if one.name in KEPT_FOR}
+    """The folders of `addons_path` now, each once. Old releases are replaced, Odoo and Enterprise
+    stay, and a person ticks which other ones go. A folder that Odoo itself does not name, a link
+    for one, cannot go: SHISO cannot tell which modules it brings."""
+    release = _release(found.environment_id)
+    inside: dict[str, set[str]] = {}
+    keep = set()
+    for one in found.installed:
+        folder = _linked(one.folder, release)
+        inside.setdefault(folder, set()).add(one.name)
+        if one.name in KEPT_FOR:
+            keep.add(folder)
+    known = {_linked(path, release) for path in found.folders}
+    paths: dict[str, str] = {}
+    for path in found.server["addons_path"]:
+        paths.setdefault(_linked(path, release), path)
     return [
         {
             "path": path,
-            "replaced": path.startswith(release),
-            "can_remove": not path.startswith(release) and path not in keep,
-            "modules": sorted(
-                {
-                    one.name
-                    for one in found.installed
-                    if _linked(one.folder, release) == _linked(path, release)
-                }
-            ),
+            "replaced": _replaced(folder, release),
+            "can_remove": not _replaced(folder, release) and folder in known - keep,
+            "modules": sorted(inside.get(folder, ())),
         }
-        for path in found.server["addons_path"]
+        for folder, path in paths.items()
     ]
 
 
@@ -187,6 +216,9 @@ def _stops(found: Found) -> list[str]:
             f"The module {name} has a copy in the data folder, which Odoo reads before the new "
             "code. Remove that copy."
         )
+    release = _release(found.environment_id)
+    old = {one.name for one in found.installed if _replaced(_linked(one.folder, release), release)}
+    stops += [LOST.format(name) for name in sorted(old - found.repo.keys() - found.own)]
     return stops
 
 
@@ -205,11 +237,14 @@ def build(found: Found) -> dict[str, Any]:
     changed = {module.name: module for module in found.comparison.changed}
     installed = {one.name for one in found.installed if one.state != "uninstallable"}
     of_commit = sorted(installed & found.repo.keys() - found.own)
-    current = f"/opt/shiso/envs/{found.environment_id}/current/code"
-    return {
+    current = f"{_release(found.environment_id)}current/code"
+    copies: dict[str, list[Installed]] = {}
+    for one in found.installed:
+        copies.setdefault(one.name, []).append(one)
+    plan = {
         "environment_id": found.environment_id,
         "odoo_version": found.odoo_version,
-        "modules": [_row(found, name, changed) for name in of_commit],
+        "modules": [_row(found, name, copies[name], changed) for name in of_commit],
         "installed": sorted(installed),
         "own": sorted(found.own),
         "repo": {name: module.depends for name, module in sorted(found.repo.items())},
@@ -224,6 +259,9 @@ def build(found: Found) -> dict[str, Any]:
         "stops": _stops(found),
         "remarks": _remarks(found),
     }
+    if len(json.dumps(plan)) > MOST_PLAN:
+        raise Refused(TOO_LARGE)
+    return plan
 
 
 def _reaching(start: set[str], next_of: Mapping[str, Sequence[str]]) -> set[str]:
@@ -271,22 +309,24 @@ def _changes(plan: Mapping[str, Any], removed: set[str]) -> list[dict[str, Any]]
 
 
 def _missing(plan: Mapping[str, Any], removed: set[str]) -> list[str]:
-    """Installed modules whose folder goes, and that nothing else brings."""
+    """Installed modules whose folder a person ticked away, and that nothing else brings."""
     have = plan["repo"].keys() | set(plan["own"])
     lost = {
         name
         for folder in plan["folders"]
-        if folder["replaced"] or folder["path"] in removed
+        if folder["path"] in removed
         for name in folder["modules"]
         if name not in have
     }
-    return [f"The installed module {name} is not in the new code." for name in sorted(lost)]
+    return [LOST.format(name) for name in sorted(lost)]
 
 
 def present(plan: Mapping[str, Any], ticks: Mapping[str, Any]) -> dict[str, Any]:
     """The plan with a person's ticks: every word that the deployment's page shows."""
     chosen = ticks.get("modules", {})
-    removed = {path for path, keep in ticks.get("folders", {}).items() if not keep}
+    folders = ticks.get("folders", {})
+    removable = {f["path"] for f in plan["folders"] if f["can_remove"]}
+    removed = {path for path, keep in folders.items() if not keep} & removable
     modules = [
         {**row, "ticked": chosen[row["name"]], "why": CHOSEN} if row["name"] in chosen else row
         for row in plan["modules"]
@@ -319,5 +359,8 @@ def present(plan: Mapping[str, Any], ticks: Mapping[str, Any]) -> dict[str, Any]
         "packages": plan["packages"],
         "stops": stops,
         "remarks": plan["remarks"],
-        "lost_ticks": sorted(chosen.keys() - {row["name"] for row in plan["modules"]}),
+        "lost_ticks": sorted(
+            (chosen.keys() - {row["name"] for row in plan["modules"]})
+            | (folders.keys() - removable)
+        ),
     }

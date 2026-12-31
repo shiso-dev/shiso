@@ -186,7 +186,16 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         for a in settings.INSTALLED_APPS
         if a.startswith(ours)
         or a
-        in ("mail", "discovery", "monitoring", "server_config", "workflows", "source", "backup", "deploy")
+        in (
+            "mail",
+            "discovery",
+            "monitoring",
+            "server_config",
+            "workflows",
+            "source",
+            "backup",
+            "deploy",
+        )
     ]
     assert shiso == [
         "base.tenancy",

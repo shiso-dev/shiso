@@ -7,13 +7,20 @@ from django.core.exceptions import ValidationError
 
 from base.accounts.models import User
 from base.accounts.permission_keys import DEPLOY_NONPROD, INITIATE_PROD_DEPLOY
+from base.configuration.values import settings_value
 from base.tenancy.models import Environment
 from deploy.models import Deployment
 from fleet.operations.actions import Action
+from fleet.operations.services import hold_place
 from server_config import services as server_config
 from source.models import Repository
 
 CHECK = "deploy.deployment.check"
+MOST_OPEN = 3  # checks of one environment: an agent that is offline holds up its own only
+TOO_MANY = (
+    f"SHISO is running {MOST_OPEN} checks of this environment already. Wait until one of them has "
+    "ended, then try again."
+)
 NOT_THIS = "This deployment is not one of this environment."
 SERVES_OTHERS = (
     "This Odoo service also serves a database of another environment, or one that is in no "
@@ -59,6 +66,14 @@ def _plan(
     _checkable(environment, viewer)
     wanted = {"release": deployment.commit_number, "addons_path": None}
     step = server_config.check_step(environment, wanted)
+    hold_place(
+        (CHECK,),
+        {"target_rows__target_environment": environment.pk},
+        MOST_OPEN,
+        TOO_MANY,
+        [environment.client_id],
+        int(settings_value("source.fetches_per_client")),
+    )
     return [{"effect": "agent_task", **step}]
 
 
@@ -73,6 +88,7 @@ ACTION = Action(
     capability=DEPLOY_NONPROD,
     production_capability=INITIATE_PROD_DEPLOY,
     request_is_enough=True,
+    holds_place=True,
     keep_result=server_config.keep_check_result,
     refusal="You do not have permission to deploy to this environment.",
     rows=lambda effects, viewer: [

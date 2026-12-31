@@ -24,11 +24,18 @@ from source.git_client import GitServiceError
 FACTS = "core.deploy.facts"
 MODULES, OWN = "modules", "own_modules"
 MOST_RESTARTS, MOST_QUESTIONS = 3, 500
+# Every question full: a page of the facts job holds 40 KiB of entries.
+MOST_READ = MOST_QUESTIONS * 40 * 1024
 
 DID_NOT_END = "The check did not finish. Check again."
 SET_UP_AGAIN = "The server's set-up cannot answer this yet: set it up again."
 NOT_ANSWERED = "The server could not read what its Odoo has. Check again."
 BUSY = "Another job works on this environment now. Check again when it has ended."
+REFUSED = (
+    "The server refused to read what its Odoo has. If its database server has another address now, "
+    "run sudo shiso-agent job allow databases --environment {} there and set the environment up "
+    "again. It also refuses a module or folder that SHISO cannot use."
+)
 UNSTABLE = "The list of modules changed while SHISO read it. Check again."
 TOO_LONG = "The server's list of modules is longer than SHISO reads."
 NO_CODE = "SHISO cannot read the code now. Check again."
@@ -50,6 +57,7 @@ class Answers:
     may_copy: bool = False
     modules: list[str] = field(default_factory=list)
     own: list[str] = field(default_factory=list)
+    read: int = 0  # characters of the entries of all pages
 
 
 def _texts(value: Any) -> list[str]:
@@ -69,6 +77,8 @@ def _page(task: AgentTask, environment_id: int) -> dict[str, Any]:
     output: dict[str, Any] = result.output
     if output.get("result") == "busy":
         raise Failed(BUSY)
+    if output.get("result") == "refused":  # its reason is Odoo's user's word
+        raise Failed(REFUSED.format(environment_id))
     texts = ("environment", "version", "fingerprint")
     if output.get("result") != "facts" or not all(isinstance(output.get(k), str) for k in texts):
         raise Failed(NOT_ANSWERED)
@@ -79,10 +89,17 @@ def _page(task: AgentTask, environment_id: int) -> dict[str, Any]:
 
 def _take(answers: Answers, page: dict[str, Any]) -> None:
     names = _texts(page.get("modules"))
-    version = _texts([page["version"]])[0]
+    version = page["version"]
+    if not (version and planning.VERSION.fullmatch(version)):
+        raise Failed(NOT_ANSWERED)
+    answers.read += sum(map(len, names))
+    if answers.read > MOST_READ:
+        raise Failed(TOO_LONG)
     if answers.question == MODULES:
         if not answers.after:
             answers.folders = _texts(page.get("folders"))
+            if not all(folder.startswith("/") for folder in answers.folders):
+                raise Failed(NOT_ANSWERED)
             answers.may_copy = page.get("may_copy") == "yes"
         answers.version = version
         answers.modules += names
@@ -90,9 +107,20 @@ def _take(answers: Answers, page: dict[str, Any]) -> None:
         answers.own += names
 
 
-def read(tasks: list[AgentTask], environment_id: int, known: dict[str, list[str]]) -> Answers:
-    """The questions' answers in their order. `known`: by Odoo's version text the names of its own
-    modules, which are asked only once for each."""
+def _following(page: dict[str, Any], after: str) -> str:
+    """Where the next page begins, "" at the end: in the server's own form, and always further."""
+    following = page.get("next", "")
+    if following == "":
+        return ""
+    if not (
+        isinstance(following, str) and planning.PAGE_FROM.fullmatch(following) and following > after
+    ):
+        raise Failed(NOT_ANSWERED)
+    return following
+
+
+def read(tasks: list[AgentTask], environment_id: int) -> Answers:
+    """The questions' answers in their order."""
     answers, fingerprint, restarts = Answers(), "", 0
     for task in tasks:
         page = _page(task, environment_id)
@@ -103,12 +131,10 @@ def read(tasks: list[AgentTask], environment_id: int, known: dict[str, list[str]
                 raise Failed(UNSTABLE)
             continue
         _take(answers, page)
-        fingerprint, answers.after = page["fingerprint"], str(page.get("next") or "")
+        fingerprint, answers.after = page["fingerprint"], _following(page, answers.after)
         if not answers.after:
             fingerprint = ""
             answers.question = OWN if answers.question == MODULES else ""
-        if answers.question == OWN and answers.version in known:
-            answers.question, answers.own = "", known[answers.version]
     if answers.question and len(tasks) >= MOST_QUESTIONS:
         raise Failed(TOO_LONG)
     return answers
@@ -118,6 +144,7 @@ def deployment_of(operation: Operation) -> Deployment | None:
     """The deployment that waits for this check; None when a later one was asked for."""
     return (
         Deployment.objects.select_related("environment__project", "commit__repository")
+        .defer("plan", "ticks")  # large, and no step of a check reads them
         .filter(operation=operation)
         .first()
     )
@@ -139,11 +166,6 @@ def _questions(operation: Operation) -> list[AgentTask]:
     return sorted(tasks, key=lambda task: int(task.step_id.rpartition("-")[2]))
 
 
-def _known(deployment: Deployment) -> dict[str, list[str]]:
-    earlier = Deployment.objects.filter(environment=deployment.environment_id, plan_version__gt=0)
-    return {d.plan["odoo_version"]: d.plan["own"] for d in earlier.order_by("checked_at")}
-
-
 def next_step(operation: Operation) -> dict[str, Any]:
     """{"step": the next question}, {"failed": why} or {} when everything is known."""
     deployment = deployment_of(operation)
@@ -152,7 +174,7 @@ def next_step(operation: Operation) -> dict[str, Any]:
     try:
         _checked(operation)
         tasks = _questions(operation)
-        answers = read(tasks, deployment.environment_id, _known(deployment))
+        answers = read(tasks, deployment.environment_id)
     except Failed as error:
         return {"failed": str(error)}
     if not answers.question:
@@ -223,7 +245,7 @@ def close(operation: Operation) -> str:
         return ""
     try:
         kept = _checked(operation)
-        answers = read(_questions(operation), deployment.environment_id, _known(deployment))
+        answers = read(_questions(operation), deployment.environment_id)
         if answers.question:
             raise Failed(DID_NOT_END)
         plan = planning.build(_found(deployment, kept, answers))
@@ -242,15 +264,14 @@ def close(operation: Operation) -> str:
         plan_version=deployment.plan_version + (digest != deployment.plan_digest),
         conf_fingerprint=mark,
         content_number=deployment.content_number,
+        checked_at=timezone.now(),  # of this plan; a failed check leaves the last one's
     )
     return ""
 
 
 def _store(operation: Operation, deployment: Deployment, **values: Any) -> None:
     """Only while this check is still the one asked for last."""
-    Deployment.objects.filter(pk=deployment.pk, operation=operation).update(
-        checked_at=timezone.now(), **values
-    )
+    Deployment.objects.filter(pk=deployment.pk, operation=operation).update(**values)
 
 
 def follow(operation: Operation) -> None:

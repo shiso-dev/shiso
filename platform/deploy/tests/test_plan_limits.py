@@ -39,17 +39,13 @@ def test_a_folder_written_another_way_keeps_its_modules(path: str) -> None:
 
 @pytest.mark.parametrize("path", [f"{ENTERPRISE}/", f"/{ENTERPRISE}"])
 def test_enterprise_written_another_way_stays(path: str) -> None:
-    view = shown(
-        [BASE, entry("web_enterprise", folder=2)], server=server(ODOO, path, CUSTOM)
-    )
+    view = shown([BASE, entry("web_enterprise", folder=2)], server=server(ODOO, path, CUSTOM))
     assert removable(view) == [CUSTOM]
 
 
 @pytest.mark.parametrize("path", ["/srv/link", "/opt/acme/enterprise/../custom"])
 def test_a_folder_that_odoo_does_not_name_cannot_be_removed(path: str) -> None:
-    view = shown(
-        [BASE, SHOP, entry("crm")], {"folders": {path: False}}, server=server(ODOO, path)
-    )
+    view = shown([BASE, SHOP, entry("crm")], {"folders": {path: False}}, server=server(ODOO, path))
     assert removable(view) == [] and view["folders"][1]["kept"] is True
     assert view["stops"] == [] and view["lost_ticks"] == [path]
 
@@ -76,7 +72,9 @@ def large(modules: int, length: int) -> Any:
     names = [f"m{n:06}".ljust(length, "x") for n in range(modules)]
     folders = [f"/srv/addons/{n}" for n in range(1024)]
     entries = [entry(name, folder=n % 1024) for n, name in enumerate(names)]
-    repo = {name: planning.RepoModule("1.0", names[max(n - 3, 0) : n]) for n, name in enumerate(names)}
+    repo = {
+        name: planning.RepoModule("1.0", names[max(n - 3, 0) : n]) for n, name in enumerate(names)
+    }
     return found(
         [],
         installed=planning.read_installed(entries, folders),
@@ -98,4 +96,3 @@ def test_a_plan_beyond_that_is_refused_with_a_sentence() -> None:
     with pytest.raises(planning.Refused) as error:
         planning.build(large(MANY, 128))
     assert "plan" in str(error.value) and str(error.value).endswith(".")
-

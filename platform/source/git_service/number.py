@@ -174,7 +174,9 @@ def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[Fil
     for folder, inside in parts:
         while inside:
             path, kind, digest = inside.pop()
-            found.append((folder + b"/" + path, kind, digest))
+            if not _can_lie(whole := folder + b"/" + path):
+                raise Refused("odd_entry")
+            found.append((whole, kind, digest))
     return found
 
 

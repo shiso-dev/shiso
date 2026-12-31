@@ -25,6 +25,7 @@ TEXTS = ("environment", "environment_kind", "service", "release")
 LISTS = ("changed", "shared", "shared_text", "addons_path", "addons_path_ignored")
 FREE = re.compile(r"\d{1,15}")  # MB free for a copy of the database; left out when unknown
 MARK = re.compile(r"[0-9a-f]{64}")
+RELEASE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]{0,199})?", re.ASCII)  # as the signed order
 DATABASE = re.compile(r"[A-Za-z0-9_.-]{1,63}")
 
 GENERAL = "The server refused. An administrator can read why under the environment's readiness."
@@ -161,6 +162,7 @@ def _read_checked(output: dict[str, Any]) -> dict[str, Any] | None:
         "reason" not in output
         and all(_is_text(output.get(k)) for k in (*TEXTS, extra))
         and all(_is_list(output.get(k)) for k in LISTS)
+        and RELEASE.fullmatch(output["release"])
         and len(output["shared"]) == len(output["shared_text"])
         # a reason says something, a mark has its form
         and bool(

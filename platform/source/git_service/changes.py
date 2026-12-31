@@ -25,7 +25,7 @@ from source.git_service.tree import LINK, MOST_LINKS, Deeper, Entry, Outside, Tr
 # What the modules of one commit reach, counted through every link, and the bytes of those names.
 MOST_REACHED = 2 * MOST_FILES
 MOST_NAMED_BYTES = 16 * 1024**2
-AT_ONCE = 2  # commits or pairs of commits whose files are in memory, each below 130 MB
+AT_ONCE = 2  # commits or pairs of commits whose files are in memory, each below 270 MB
 
 
 class Turns:
