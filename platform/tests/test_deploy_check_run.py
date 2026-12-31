@@ -17,7 +17,8 @@ from fleet.agents import steps
 from fleet.operations.models import Operation
 from source.compare import Comparison
 from source.models import Commit, CommitModule, Repository
-from tests.deploy_check_helpers import (
+
+from .deploy_check_helpers import (
     BEFORE,
     MARK,
     NOT_SET_UP,
@@ -27,7 +28,7 @@ from tests.deploy_check_helpers import (
 )
 
 pytestmark = pytest.mark.django_db
-URL = "/api/v1/models/deploy.deployment/"
+URL = "/api/v1/models/deploy.deployment"
 VERSION = "18.0+e-20260924"
 ODOO, CUSTOM = BEFORE[1], BEFORE[2]
 
@@ -163,12 +164,12 @@ class Deploys(World):
         return Deployment.objects.get(pk=deployment).operation
 
     def read(self, deployment: int, user: User | None = None) -> dict[str, Any]:
-        response = api_as(user or self.admin).get(f"{URL}{deployment}/")
+        response = api_as(user or self.admin).get(f"{URL}/{deployment}")
         assert response.status_code == 200, response.content
         return response.json()
 
     def act(self, deployment: int, action: str, user: User | None = None, **body: Any) -> Any:
-        url = f"{URL}{deployment}/actions/{action}"
+        url = f"{URL}/{deployment}/actions/{action}"
         return api_as(user or self.admin).post(url, body, format="json")
 
 
@@ -282,7 +283,7 @@ def test_another_clients_records_are_not_there(world: Deploys) -> None:
     assert rows() == before
     deployment = world.checked()["id"]
     stranger = world.person("developer", world.c.b)
-    assert api_as(stranger).get(f"{URL}{deployment}/").status_code == 404
+    assert api_as(stranger).get(f"{URL}/{deployment}").status_code == 404
     assert world.act(deployment, "check", stranger).status_code == 404
     assert world.act(deployment, "tick", stranger, modules={"shop": False}).status_code == 404
 
@@ -325,9 +326,11 @@ def test_a_second_check_makes_a_new_version_only_when_something_differs(
 ) -> None:
     deployment = world.checked()["id"]
     world.act(deployment, "tick", modules={"shop": False})
+    assert world.read(deployment)["plan_version"] == 2  # a deploy runs exactly what was shown
+    world.act(deployment, "tick", modules={"shop": False})
     for expected, answers in (
-        (1, None),
-        (2, [world.facts(["acme_prod/base,installed,18.0.1.3,0"]), world.own()]),
+        (2, None),
+        (3, [world.facts(["acme_prod/base,installed,18.0.1.3,0"]), world.own()]),
     ):
         assert world.act(deployment, "check").status_code == 200
         world.run(world.operation(deployment), answers)

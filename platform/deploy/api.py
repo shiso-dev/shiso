@@ -176,8 +176,10 @@ def _tick(request: Request, deployment: Deployment, data: dict[str, Any]) -> dic
         ticks[kind] = {**ticks.get(kind, {}), **chosen}
     if "all_modules" in data:
         ticks["all_modules"] = data["all_modules"]
+    if ticks != deployment.ticks:  # another plan is shown, and a deploy runs what was shown
+        deployment.plan_version += 1
     deployment.ticks = ticks
-    deployment.save(update_fields=["ticks"])
+    deployment.save(update_fields=["ticks", "plan_version"])
     audit.record(
         request.user,  # type: ignore[arg-type]
         "deployment.ticks_changed",
