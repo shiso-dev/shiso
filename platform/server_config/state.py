@@ -32,6 +32,7 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     number = (order.get(part) or {}).get("database_number", 0)
     if did and removes and part != "service":
         rows.filter(part=part, database_number=number).delete()
+        rows.update(control=order["control"], logs=order["logs"])  # of what stays
         return
     ticks = {"control": order["control"], "logs": order["logs"]}
     if part == "service":

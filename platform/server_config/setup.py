@@ -384,7 +384,8 @@ def _tell(operation: Operation) -> None:
     environment = Environment.objects.get(pk=about["environment"])
     approval = operation.approvals.filter(invalidated_at=None).order_by("-approved_at").first()
     approver = approval.approver if approval else None
-    removed = order["action"] == "remove"
+    ticks = about["part"] == "service"  # nothing of the environment comes or goes with them
+    removed = order["action"] == "remove" and not ticks
     audit.record(
         operation.principal,
         f"server_config.environment_{'removed' if removed else 'set_up'}",
@@ -397,13 +398,18 @@ def _tell(operation: Operation) -> None:
             "approved_by": approver.get_username() if approver else "",
         },
     )
-    what = " ".join([about["part"], *about["databases"]])
+    if ticks:
+        control, logs = ("allowed" if order[k] else "not allowed" for k in ("control", "logs"))
+        said = f"Changed on the server: start and stop {control}, logs {logs}."
+    else:
+        what = " ".join([about["part"], *about["databases"]])
+        said = f"{'Removed from' if removed else 'Set up on'} the server: {what}."
     Message.objects.create(
         model=environment._meta.label_lower,
         record_id=str(environment.pk),
         kind=Message.Kind.TRACKING,
         author=approver,
-        body=f"{'Removed from' if removed else 'Set up on'} the server: {what}.",
+        body=said,
     )
 
 

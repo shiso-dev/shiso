@@ -1,0 +1,111 @@
+"""The two ticks in SHISO's own record and words, and that nobody can approve a set-up whose text
+they cannot read."""
+
+from typing import Any
+
+import pytest
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+
+from base.accounts.models import Grant, PersonCapability, Role, User
+from base.accounts.services import create_service_account
+from base.audit.models import AuditEvent
+from base.tests.invitations_grants_helpers import api_as, make_user
+from base.tests.mfa_helpers import add_totp
+from fleet.operations.models import Operation
+from mail.models import Message
+from server_config import setup, state
+from server_config.models import EnvironmentSetup
+from tests.test_server_setup import (
+    NEIGHBOUR,
+    applied,
+    approve,
+    create,
+    developer,
+    end,
+    look,
+    looked,
+    read,
+    start,
+    world,
+)
+
+pytestmark = pytest.mark.django_db
+__all__ = ["world"]
+
+
+def test_taking_one_part_away_records_the_ticks_of_what_stays(world: Any) -> None:
+    applied(world, {"result": "done"})
+    EnvironmentSetup.objects.update(control=True, logs=True)
+    EnvironmentSetup.objects.create(
+        environment=world.env, host=world.c.host, part="restoretest", set_up=True,
+        control=True, logs=True,
+    )  # fmt: skip
+    order = {
+        "part": "restoretest", "action": "remove", "control": True, "logs": False,
+        "unit": "odoo18.service",
+    }  # fmt: skip
+    step = {"args": {"environment": world.env.pk}, "order": order, "host_id": world.c.host.pk}
+    state.remember(step, {"result": "done", "others": None})
+    left = EnvironmentSetup.objects.get()
+    assert (left.part, left.control, left.logs) == ("backup", True, False)
+
+
+@pytest.mark.parametrize("action", ["allow", "remove"])
+def test_changing_the_ticks_is_told_as_that(world: Any, action: str) -> None:
+    control = action == "allow"
+    operation = looked(world, part="service", action=action, control=control, database=None)
+    apply = create(world, setup.APPLY, {"look": str(operation.pk)})
+    approve(world, apply)
+    end(apply, *start(apply), {"result": "done"})
+    said = "allowed" if control else "not allowed"
+    body = Message.objects.get(kind=Message.Kind.TRACKING, record_id=str(world.env.pk)).body
+    assert body == f"Changed on the server: start and stop {said}, logs not allowed."
+    event = AuditEvent.objects.get(action="server_config.environment_set_up")
+    assert event.detail["part"] == "service"
+
+
+def approves(world: Any, operation: Operation, user: User) -> bool:
+    """Whether the real approval goes through for this person; nothing of it is kept."""
+    with transaction.atomic():
+        try:
+            approve(world, operation, user)
+        except PermissionDenied:
+            return False
+        finally:
+            transaction.set_rollback(True)
+    return True
+
+
+def test_who_may_approve_reads_the_text_and_who_cannot_gets_nothing(world: Any) -> None:
+    looking = look(world)
+    looking = end(looking, *start(looking), {"result": "ready", "text": [NEIGHBOUR]})
+    apply = create(world, setup.APPLY, {"look": str(looking.pk)})
+    # one with a client's grant alone, and one who also holds the permission over all servers
+    managing = make_user("manager")
+    Grant.objects.create(user=managing, role=Role.objects.get(key="developer"), client=world.c.a)
+    PersonCapability.objects.create(user=managing, capability="manage_servers", level="all")
+    add_totp(managing)
+    people = [
+        world.admin,
+        developer(world),
+        managing,
+        create_service_account(world.admin, world.admin, "bot"),
+    ]
+    found = {}
+    for user in people:
+        may, response = approves(world, apply, user), read(apply, user)
+        found[user.pk] = (may, response.status_code == 200)
+        assert not may or response.status_code == 200, user
+    assert found[world.admin.pk] == (True, True)
+    approve(world, apply)
+    apply = end(apply, *start(apply), {"result": "refused", "reason": f"role of {NEIGHBOUR}"})
+    for user in people:
+        if found[user.pk][1]:
+            continue
+        for operation in (looking, apply):
+            assert read(operation, user).status_code == 404
+            detail = api_as(user).get(f"/api/v1/models/operations.operation/{operation.pk}")
+            assert NEIGHBOUR not in detail.content.decode()
+        page = api_as(user).get(f"/api/v1/models/tenancy.environment/{world.env.pk}")
+        assert NEIGHBOUR not in page.content.decode()
