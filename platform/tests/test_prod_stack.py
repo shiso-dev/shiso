@@ -203,6 +203,18 @@ def test_a_workers_health_check_is_its_own_check(name):
     assert service["restart"] == "unless-stopped"
 
 
+def test_a_stop_leaves_time_to_finish():
+    grace = {n: s.get("stop_grace_period") for n, s in services().items() if n in WORKERS}
+    assert set(grace.values()) == {"30s"}  # the workers finish for 15 s
+    assert services()["web"]["stop_grace_period"] == "60s"  # a request may take 50 s
+    assert services()["postgres"]["stop_grace_period"] == "60s"
+
+
+def test_the_bundle_folder_is_of_one_version():
+    [mount] = [m for m in mounts(services()["web"]) if m["target"] == "/var/lib/shiso/web"]
+    assert mount["source"] == "/var/lib/shiso/web/${SHISO_VERSION:?set SHISO_VERSION}"
+
+
 def test_postgresql_keeps_checksums_and_reaps():
     postgres = services()["postgres"]
     assert postgres["environment"]["POSTGRES_INITDB_ARGS"] == "--data-checksums"
