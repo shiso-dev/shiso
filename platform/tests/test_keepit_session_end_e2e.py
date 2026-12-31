@@ -158,15 +158,22 @@ def test_a_password_change_in_another_window_keeps_the_half_written_message(
     message_half_written(page, live_server, request)
     address = page.url
     page.wait_for_timeout(1500)
-    with page.expect_popup() as opened:
-        page.evaluate("() => void window.open('/accounts/password/change/')")
-    other = opened.value
-    other.locator('[name="oldpassword"]').fill(PASSWORD)
-    for name in ("password1", "password2"):
-        other.locator(f'[name="{name}"]').fill(PASSWORD + " again")
-    other.locator('[name="password2"]').press("Enter")
-    other.wait_for_load_state("networkidle")
-    page.bring_to_front()
+    # not in a second tab: a page at the back lets its poll go, and this one is to hold it
+    change = f"{live_server.url}/accounts/password/change/"
+    page.request.get(change)
+    token = next(c["value"] for c in page.context.cookies() if c["name"] == "csrftoken")
+    new = PASSWORD + " again"
+    page.request.post(
+        change,
+        form={
+            "csrfmiddlewaretoken": token,
+            "oldpassword": PASSWORD,
+            "password1": new,
+            "password2": new,
+        },
+    )
+    world.admin.refresh_from_db()
+    assert world.admin.check_password(new)
     with page.expect_response(lambda answer: "/api/v1/bus" in answer.url) as ended:
         live.wake([world.admin.pk])  # the held poll looks with its old cookie
     assert ended.value.status == 401
