@@ -10,7 +10,7 @@
       <data>
         <xpath expr="//group[@name='state']" position="inside">
           <field name="server_setup" readonly="1" string="Server setup"
-                 help="Whether the jobs for this environment are installed on its server. Set it up with Set up on server; change it later in the gear menu. Needs the agent permission."/>
+                 help="Whether its jobs are installed on the server; set up with Set up on server, later in the gear menu; needs the agent permission."/>
         </xpath>
         <xpath expr="//button[@name='delete']" position="before">
           <button name="set_up_server" string="Set up on server" dialog="server_setup"/>
