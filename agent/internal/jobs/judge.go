@@ -552,11 +552,47 @@ func (s server) reachedAsOdoo(l List, odoos []anOdoo) string {
 			return "still loads the packages of this environment: restart it"
 		case o.unknown != "":
 			return "is an Odoo, and nobody can say with which database role: " + o.unknown
-		case o.Role == l.Role && s.oneServer(l, o.odooSettings):
-			return "logs in to PostgreSQL as the same role " + l.Role
+		case s.logsInAs(l, o):
+			return sameRole + l.Role
 		}
 	}
 	return ""
+}
+
+const sameRole = "logs in to PostgreSQL as the same role "
+
+// logsInAs: this Odoo is let in to the PostgreSQL of l as its role.
+func (s server) logsInAs(l List, o anOdoo) bool {
+	return o.unknown == "" && o.Role == l.Role && s.oneServer(l, o.odooSettings)
+}
+
+// sameRoleElsewhere names the Odoos of other users that log in as the role of set, "" when none is seen. One that cannot
+// be read is not seen: the lines for a login keep their warning.
+func (s server) sameRoleElsewhere(ctx context.Context, service string, who accountOf, set odooSettings) (string, error) {
+	names, err := s.everyService(ctx)
+	if err != nil {
+		return "", err
+	}
+	all, err := s.units(ctx, names...)
+	if err != nil {
+		return "", err
+	}
+	var found strings.Builder
+	l := List{Role: set.Role, Socket: set.Socket, Port: set.Port}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
+	for _, p := range all {
+		unit, other := p.one("Id"), s.accountOfUnit(ctx, p, accounts)
+		running, _ := s.running(p)
+		if unit == service || p.one("LoadState") != "loaded" && len(running) == 0 || other.uid == who.uid {
+			continue
+		}
+		// A unit of root's can run this user's processes beside another's: only his own are left out.
+		running = slices.DeleteFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) })
+		if slices.ContainsFunc(s.odoosOf(ctx, p, running, other.name), func(o anOdoo) bool { return s.logsInAs(l, o) }) {
+			fmt.Fprintf(&found, "  %s %s%s\n", unit, sameRole, set.Role)
+		}
+	}
+	return found.String(), nil
 }
 
 // oneServer: two database servers can be the same one. Another name of this server, or another way to its socket, is

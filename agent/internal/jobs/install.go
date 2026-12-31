@@ -352,6 +352,9 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 	if u.noLogin, err = s.databaseOfOdoo(ctx, *u, set, who); err != nil {
 		return who, err
 	}
+	if u.shared, err = s.sameRoleElsewhere(ctx, u.Service, who, set); err != nil {
+		return who, err
+	}
 	u.FilesRoot = s.filesRoot(store)
 	u.Filestore, err = filepath.Rel(u.FilesRoot, store)
 	return who, err
@@ -671,6 +674,12 @@ runs as %[1]s then gets everything that role can reach.
 `, u.User, u.Role, u.Database, u.Name)
 }
 
+func (u backupUnit) sayShared(out io.Writer) {
+	if u.shared != "" {
+		fmt.Fprintf(out, "\nSHARED: the database role of this backup is not this Odoo's alone, so no lines for pg_ident.conf and pg_hba.conf are given:\n%s", u.shared)
+	}
+}
+
 // allowBackup is `job allow backup`, and the part "backup" of a setup.
 func (s server) allowBackup(ctx context.Context, u backupUnit, environment, agent string, in io.Reader, out io.Writer) error {
 	if !environmentID.MatchString(environment) {
@@ -717,6 +726,7 @@ func (s server) allowBackup(ctx context.Context, u backupUnit, environment, agen
 	text := u.render()
 	if !ticks.changes() && s.backupIsThere(ctx, u, gid, who, agentUser) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
+		u.sayShared(out)
 		return nil
 	}
 	fmt.Fprintf(out, `SHISO may start this backup, and nothing else about it:
@@ -732,7 +742,9 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Service, u.User, u.Database, u.Socket, u.Port, u.Role, filepath.Join(u.FilesRoot, u.Filestore, u.Database), u.Folder, transfer, u.User,
 		transfer, u.Folder, RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	if u.noLogin {
+	u.sayShared(out)
+	// Never for a role that another user's Odoo uses: the lines would let this user in as it.
+	if u.noLogin && u.shared == "" {
 		paste(out, linesFor([]reached{{lines: u.loginHint()}}))
 	}
 	ticks.say(out)
