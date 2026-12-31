@@ -492,6 +492,8 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
                     allowed |= {204}  # It only ends the caller's own trusted browsers (0138).
                 if route.name == "api-interface-preferences" and method == "patch":
                     allowed |= {400}  # A foreign project is not one of the caller's pins.
+                if route.name == "api-mail-preferences" and method == "patch":
+                    allowed |= {400}  # Only the caller's own choice; the attack body has none.
                 where = f"{who}: {method.upper()} {url} -> {response.status_code}"
                 if response.status_code not in allowed:
                     bad.append(f"{where} (allowed {sorted(allowed)})")

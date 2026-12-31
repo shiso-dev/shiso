@@ -12,6 +12,7 @@ import yaml
 
 from base.modules import changes
 from base.view_engine import widgets
+from fleet.agents import tools
 from fleet.controllers.agent_views import DIST_FILES
 
 REPO = Path(__file__).resolve().parents[2]
@@ -153,8 +154,9 @@ def test_of_the_agents_folder_only_the_named_files_go_in():
         words = line.split()
         if words[:2] == ["COPY", "--from=agent-dist"]:
             named.update(words[2:-1])
-    # the last is there only in a build with its own key; written as a pattern it may be missing
-    assert named == {*DIST_FILES, "release-key.pu[b]"}
+    # The key is there only in a build with its own; written as a pattern it may be missing.
+    # SHISO downloads and checks the other programs itself: the manifest only names them.
+    assert named == {*DIST_FILES, "release-key.pu[b]"} - set(tools.files())
 
 
 def test_no_program_keeps_a_set_user_or_set_group_bit():
