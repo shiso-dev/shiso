@@ -12,6 +12,7 @@ import yaml
 
 from base.modules import changes
 from base.view_engine import widgets
+from fleet.controllers.agent_views import DIST_FILES
 
 REPO = Path(__file__).resolve().parents[2]
 LET_IN = [
@@ -73,6 +74,13 @@ def test_what_goes_into_the_build_is_a_list_of_what_may():
         "platform/conftest.py",
         "platform/base/__pycache__/x.pyc",
         "web/node_modules/vite/index.js",
+        "platform/.mypy_cache/x.json",
+        "platform/.ruff_cache/x",
+        "platform/.pytest_cache/README.md",
+        "platform/.import_linter_cache/x",
+        "platform/.coverage",
+        "platform/.coverage.host.123",
+        "platform/htmlcov/index.html",
         "web/dist/index.html",
         "web/.shiso/assets.json",
         "agent/cmd/main.go",
@@ -121,6 +129,42 @@ def test_every_image_and_download_is_pinned():
                 "signed-by=" in line
             ), line
         assert not re.search(r"\b(curl|wget|pip install)\b", line), line
+
+
+def test_no_python_image_lacks_the_updates_of_3_12_16():
+    """3.12.15 was 23 Debian security updates behind."""
+    image = r"python:([0-9.]+)-slim-bookworm"
+    places = {
+        "deploy/prod/Dockerfile": image,
+        ".devcontainer/Dockerfile": image,
+        "scripts/acceptance/git_service/Dockerfile": image,
+        ".github/workflows/ci.yml": image,
+        "THIRD_PARTY.md": r"\| Python \(`python` image, slim-bookworm\) \| ([0-9.]+) ",
+    }
+    for path, pattern in places.items():
+        found = re.findall(pattern, read(path))
+        assert found and all(tuple(map(int, v.split("."))) >= (3, 12, 16) for v in found), path
+
+
+def test_of_the_agents_folder_only_the_named_files_go_in():
+    """The folder is its own build context, so .dockerignore does not apply to it."""
+    named = set()
+    for line in dockerfile():
+        words = line.split()
+        if words[:2] == ["COPY", "--from=agent-dist"]:
+            named.update(words[2:-1])
+    # the last is there only in a build with its own key; written as a pattern it may be missing
+    assert named == {*DIST_FILES, "release-key.pu[b]"}
+
+
+def test_no_program_keeps_a_set_user_or_set_group_bit():
+    assert "-perm /6000 -exec chmod a-s {} +" in "\n".join(dockerfile())
+
+
+def test_the_modes_of_a_checkout_do_not_make_the_code_writable():
+    text = "\n".join(dockerfile())
+    assert "find /opt ! -type l -perm /022 -exec chmod go-w {} +" in text
+    assert "chmod 755 /var/tmp /run/lock" in text
 
 
 def test_the_node_of_the_image_is_the_node_of_the_dev_container():
