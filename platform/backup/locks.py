@@ -24,6 +24,7 @@ from base.backup_storage.models import Destination
 from base.backup_storage.rclone import Storage
 
 LOCK_SECONDS = 10 * 60  # for one store; a run that ends early goes on where it was
+FIRST_SECONDS = 5 * 60  # of a run, before it looks at copies
 MOST_FROM_STORAGE = 256 * 1024**2
 THREADS = 8
 # A file can show up after a newer one, while it is being sent: those this young are asked again.
@@ -213,7 +214,9 @@ def _look(store: Repository, last: float) -> bool:
     except (connection.StorageError, InvalidToken) as error:
         why = str(error) or "its login cannot be read"
         logger.warning("The locks of store %s could not be looked at: %s", store.pk, why)
-        waiting = seen.exclude(pk__in=BackupCopy.objects.filter(BackupCopy.counting()))
+        waiting = seen.exclude(pk__in=BackupCopy.objects.filter(BackupCopy.counting())).exclude(
+            unseen_why__in=(Repository.NOT_LOCKED, Repository.LOCK_SHORT)
+        )
         waiting.filter(unseen_since=None).update(unseen_since=timezone.now())
         waiting.update(unseen_why=NO_ANSWER)
         return False

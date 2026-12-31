@@ -117,7 +117,10 @@ def look_at_copies() -> int:
     """One look at each copy not seen yet, the one whose last try is longest ago first, then at the
     locks of the stores that need it. Returns how many copies; after all, raises when one broke."""
     end = time.monotonic() + RUN_SECONDS
-    looked, broken, away = 0, [], set()
+    looked, away = 0, set[int]()
+    # The stores that waited since the last run first: the copies below may use up the whole time.
+    first = time.monotonic() + min(RUN_SECONDS, locks.FIRST_SECONDS)
+    broken = locks.look_at_locks(away, first)
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
     rows = list(waiting.select_related("backup", "destination", "repository"))
     for at, copy in enumerate(rows, 1):

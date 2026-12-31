@@ -300,8 +300,12 @@ def _fail(copy: BackupCopy, error: str, code: str = "") -> None:
 
 def _ended(copy: BackupCopy, error: str, code: str) -> None:
     """A server without restic gets it by itself, and what the storage does not hold is sent once
-    more: such a copy waits and is sent by a new operation."""
-    if error not in SENT_AGAIN or copy.retries >= len(RETRY_PAUSES):
+    more: such a copy waits and is sent by a new operation. So is one whose store was closed before
+    its job asked for the password: the next operation takes the next store."""
+    closed = error == "no_secrets" and bool(
+        Repository.objects.filter(pk__in=[copy.repository_id], closed_at__isnull=False)
+    )
+    if not (error in SENT_AGAIN or closed) or copy.retries >= len(RETRY_PAUSES):
         _fail(copy, error, code)
         return
     copy.state, copy.error, copy.code, copy.operation = S.WAITING, error, code, None
