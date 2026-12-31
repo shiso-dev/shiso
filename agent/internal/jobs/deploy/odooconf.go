@@ -161,7 +161,8 @@ func (c *odooConf) folders() ([]string, error) {
 		case !fromTheTop.MatchString(f): // it can be a password on a line of its own, so it is not shown
 			return refused("does not begin with /: write the full path")
 		case strings.ContainsAny(f, `'"\`):
-			return refused(fmt.Sprintf("is %.200q: rename the folder, a quote or a backslash cannot be in a deploy", f))
+			// Without the entry: it is a client's, and the reason goes to SHISO.
+			return refused("has a quote or a backslash, which cannot be in a deploy: rename the folder")
 		case strings.ContainsFunc(f, func(r rune) bool { return !unicode.IsPrint(r) }):
 			return refused("has a character that is not seen: type it again")
 		}

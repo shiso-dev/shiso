@@ -181,6 +181,7 @@ func StartBackup(ctx context.Context, h MemoryHost, unit, service, folder, remov
 			given["memory_mb"], given["memory_limit_mb"] = set, limit
 		}
 	}
+<<<<<<< refs/heads/bk2c
 	// A transfer that was cut off left its mark, which would keep that backup for ever.
 	if m := environmentOfBackup.FindStringSubmatch(unit); m != nil {
 		n, _ := strconv.ParseInt(m[1], 10, 64)
@@ -188,6 +189,8 @@ func StartBackup(ctx context.Context, h MemoryHost, unit, service, folder, remov
 			return refused(err), err
 		}
 	}
+=======
+>>>>>>> refs/remotes/public/development
 	if err := request(folder, "remove-", remove); err != nil {
 		return nil, err
 	}

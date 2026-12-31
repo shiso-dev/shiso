@@ -69,6 +69,7 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     """For a person: the step that waits until another operation's job on its server is over. Until
     the operation has all it needs it has nothing. While somebody holds its service it does not wait
     but fails soon."""
+<<<<<<< refs/heads/bk2c
     if operation.state != Operation.State.RUNNING:
         return None
     effects = planned(operation)
@@ -77,6 +78,12 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     if not (names := turns(operation) | own):
         return None
     wanted = [e["resource"] for e in effects if e["resource"] not in own]
+=======
+    if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
+        return None
+    effects = planned(operation)
+    wanted = [e["resource"] for e in effects]
+>>>>>>> refs/remotes/public/development
     held = ResourceLease.objects.filter(released_at=None)
     if (
         AgentTask.objects.filter(operation=operation).exists()
@@ -121,6 +128,7 @@ def _with_memory(operation: Operation, step_id: str, args: dict[str, Any]) -> di
     return {**args, "memory_mb": action.job_memory(operation)}
 
 
+<<<<<<< refs/heads/bk2c
 def _with_start_args(operation: Operation, step_id: str, args: dict[str, Any]) -> dict[str, Any]:
     action = ACTIONS.get(operation.action_type)
     if action is None or action.start_args is None or watch_of(operation, step_id) is None:
@@ -128,6 +136,8 @@ def _with_start_args(operation: Operation, step_id: str, args: dict[str, Any]) -
     return {**args, **action.start_args(operation)}
 
 
+=======
+>>>>>>> refs/remotes/public/development
 def has_refused_memory(operation: Operation, step_id: str) -> bool:
     aside = f"{step_id}.{REFUSED_START}-1"
     return AgentTask.objects.filter(operation=operation, step_id=aside).exists()
@@ -136,8 +146,15 @@ def has_refused_memory(operation: Operation, step_id: str) -> bool:
 def refused_memory(task: AgentTask) -> bool:
     """An agent from before `memory_mb` refuses a start that has it, and has changed nothing: put
     that task aside, so that `ensure_task` makes the same start once more without it."""
+<<<<<<< refs/heads/bk2c
     refused = task.results.filter(state=AgentTask.State.REJECTED, error_code="args_invalid")
     if "memory_mb" not in task.args or not refused.exists():
+=======
+    if "memory_mb" not in task.args:
+        return False
+    refused = task.results.filter(state=AgentTask.State.REJECTED, error_code="args_invalid")
+    if not refused.exists():
+>>>>>>> refs/remotes/public/development
         return False
     AgentTask.objects.filter(pk=task.pk).update(step_id=f"{task.step_id}.{REFUSED_START}-1")
     return True
@@ -200,8 +217,12 @@ def ensure_task(
                 generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
+<<<<<<< refs/heads/bk2c
                 args=_with_start_args(operation, step_id, _with_memory(operation, step_id, args)),
                 resource=resource,
+=======
+                args=_with_memory(operation, step_id, args), resource=resource,
+>>>>>>> refs/remotes/public/development
                 fencing_generation=generation, authority_ref=authority_ref, ttl=ttl,
             )  # fmt: skip
     except IntegrityError:  # two attempts raced; the constraint kept the first

@@ -1,0 +1,3 @@
+.kept:has([data-pending]) {
+  min-block-size: var(--held);
+}

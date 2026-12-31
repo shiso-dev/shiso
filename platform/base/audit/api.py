@@ -11,7 +11,7 @@ from rest_framework import serializers
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
 from base.audit.models import AuditEvent
-from base.audit.redaction import scrub_document
+from base.audit.redaction import scrub_audit_detail
 from base.audit.targets import describe, type_label
 from base.view_engine.model_api import ModelAPI, model_viewset
 
@@ -71,7 +71,7 @@ class AuditEventSerializer(AuditEventListSerializer):
     @extend_schema_field(serializers.JSONField())
     def get_detail(self, obj: AuditEvent) -> Any:
         # Scrubbed again on read, so a row written before a key was kept stays safe to show.
-        return scrub_document(obj.detail)
+        return scrub_audit_detail(obj.detail)
 
 
 def prepare_events(

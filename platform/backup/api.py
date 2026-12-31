@@ -9,7 +9,11 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from backup import actions, services, texts
+<<<<<<< refs/heads/bk2c
 from backup.models import Backup, BackupCopy
+=======
+from backup.models import Backup
+>>>>>>> refs/remotes/public/development
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY

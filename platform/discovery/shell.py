@@ -101,7 +101,7 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
         for resource in view.get_queryset().filter(
             kind="database", state="candidate", environment__isnull=True, adoption_visible=True
         ):
-            label = f"{resource.name}, a database on a host"
+            label = f"Database {resource.name} on a host"
             route = _resource_route(view.authority, resource)
             items.append(
                 attention_item(
@@ -141,7 +141,9 @@ def _separation_label(resource: Resource, visible: list[str]) -> str:
         who = f"used by {mine}"
     else:
         who = "shared with other environments" + (f", including {mine}" if mine else "")
-    return f"{resource.name} ({kind}) is {who}."
+    database = resource.kind == "database"
+    named = f"{kind} {resource.name}" if database else f"{resource.name} ({kind})"
+    return f"{named} is {who}"
 
 
 def _resource_route(ctx: Any, resource: Any) -> str:

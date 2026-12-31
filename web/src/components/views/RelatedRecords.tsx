@@ -16,6 +16,7 @@ import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
 import { failedBefore } from "./RequestState";
 import { RecordLink } from "./RecordLink";
+import { Pending } from "./KeptHeight";
 import styles from "./Views.module.css";
 
 const nothing = () => {};
@@ -51,7 +52,7 @@ function RelatedRecords({ node, record }: FieldProps) {
   useEffect(() => {
     if (table) Promise.resolve(loadList()).catch(() => undefined);
   }, [table]);
-  if (related.isPending && !asking) return null;
+  if (related.isPending && !asking) return <Pending />;
   const name = label.toLowerCase();
   // The last data stays on show through a failed refresh; with none, a lost connection waits
   // quietly for the shell's banner and any other failure offers a retry.
@@ -113,7 +114,7 @@ function RelatedRecords({ node, record }: FieldProps) {
   );
   return (
     // The buttons under a table wait for it, so nothing moves when it arrives.
-    <Suspense fallback={null}>
+    <Suspense fallback={<Pending />}>
       <>
         {create && node.help && rows.length === 0 ? (
           <EmptyState>{node.help}</EmptyState>

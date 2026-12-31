@@ -12,7 +12,7 @@ from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
 from mail.extensions import with_chatter
 from mail.thread import MailThread
-from source.models import Repository
+from source.models import Commit, Repository
 
 LINKS = {
     "type": "array",
@@ -36,6 +36,14 @@ BRANCH_CHOICE = {
         "can_choose": {"type": "boolean"},
     },
     "required": ["id", "branch", "name", "gone", "repository", "has_branches", "can_choose"],
+}
+
+
+# In place of the number of modules in the row "To deploy", which stands below the commit's status.
+NOT_READ = "Known once SHISO has read it"
+CANNOT_SAY = {
+    "problems": "This commit cannot be deployed",
+    "waiting": "Known once the submodule is there",
 }
 
 
@@ -72,7 +80,7 @@ class EnvironmentCode(Extends):
     one; nobody else has the tab."""
 
     _inherit = "tenancy.Environment"
-    status_look = {"code_state": Repository.STATES}
+    status_look = {"code_state": Repository.STATES, "newest_commit_state": Commit.STATES}
 
     @computed(schema=LINKS, detail_only=True)
     def code_repository(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
@@ -113,16 +121,22 @@ class EnvironmentCode(Extends):
     def newest_commit(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """The newest commit of that branch."""
         from source.branch_api import commit_link
-        from source.models import Commit
 
         found: dict[Any, Any] = {}
         for env in records:
-            chosen = cls._chosen(env) if cls._repository(env, request) else None
-            commit = chosen and Commit.objects.filter(
-                repository=chosen.repository_id, number=chosen.branch.commit
-            ).first()  # fmt: skip
+            commit = cls._newest(env, request)
             found[env.pk] = commit and commit_link(commit.pk, commit.title, commit.number)
         return found
+
+    @computed(schema={"type": "string", "nullable": True}, detail_only=True)
+    def newest_commit_state(
+        cls, records: Sequence[Environment], request: Request
+    ) -> dict[Any, Any]:
+        """What SHISO found in it."""
+        from source.reading import shown_state
+
+        newest = {env.pk: cls._newest(env, request) for env in records}
+        return {pk: commit and shown_state(commit) for pk, commit in newest.items()}
 
     @computed(schema={"type": "string", "nullable": True}, detail_only=True)
     def code_state(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
@@ -141,6 +155,30 @@ class EnvironmentCode(Extends):
             env.pk: "Not known" if cls._repository(env, request) and cls._chosen(env) else None
             for env in records
         }
+
+    @computed(schema=LINKS, detail_only=True)
+    def code_to_deploy(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """What a deploy would bring. SHISO knows no running commit yet, so that is every module of
+        the newest one, or why it cannot say."""
+        found: dict[Any, Any] = {}
+        for env in records:
+            chosen = cls._chosen(env) if cls._repository(env, request) else None
+            found[env.pk] = chosen and [cls._to_deploy(cls._newest(env, request), chosen)]
+        return found
+
+    @staticmethod
+    def _to_deploy(commit: Any, chosen: Any) -> dict[str, str]:
+        from source.reading import shown_state
+
+        if commit is None:
+            return {"name": NOT_READ, "href": f"/repositories/{chosen.repository_id}"}
+        state = shown_state(commit)
+        if state == "ready":
+            count = commit.modules.filter(hidden=False).count()
+            words = f"All {count} modules" if count > 1 else "1 module" if count else "No modules"
+        else:
+            words = CANNOT_SAY.get(state, NOT_READ)
+        return {"name": words, "href": f"/commits/{commit.pk}"}
 
     @computed(schema=LINKS, detail_only=True)
     def code_commits(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
@@ -171,6 +209,14 @@ class EnvironmentCode(Extends):
     def _broken(cls, env: Environment, request: Request, name: str) -> Any:
         repository = cls._repository(env, request)
         return getattr(repository, name) if repository and repository.state != "works" else None
+
+    @classmethod
+    def _newest(cls, env: Environment, request: Request) -> Any:
+        chosen = cls._chosen(env) if cls._repository(env, request) else None
+        if not chosen:
+            return None
+        commits = Commit.objects.select_related("repository")
+        return commits.filter(repository=chosen.repository_id, number=chosen.branch.commit).first()
 
     @staticmethod
     def _chosen(env: Environment) -> Any:

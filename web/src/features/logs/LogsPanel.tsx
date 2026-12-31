@@ -1,3 +1,4 @@
+import { Pending } from "../../components/views/KeptHeight";
 import {
   useCallback,
   useEffect,
@@ -160,7 +161,9 @@ function LogsPanel({ value }: FieldProps) {
       type: "list",
       key: "logs",
       label: "Logs",
-      search_options: [{ key: "regex", label: "Regular expression" }],
+      search_options: [
+        { key: "regex", label: "Regular expression", in_box: true },
+      ],
       filter_options: [
         filterField(
           "source",
@@ -358,6 +361,7 @@ function LogsPanel({ value }: FieldProps) {
       {failure && !searchError && (
         <ErrorNotice error={failure.error} retry={failure.retry} />
       )}
+      {!answer && !failure && <Pending />}
       {answer?.state === "setup_needed" && (
         <p role="alert">Setup needed. {answer.setup}</p>
       )}

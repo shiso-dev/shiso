@@ -6,14 +6,15 @@
 #   - not put an older agent over a newer one unless told to;
 #   - give what it runs as the agent's user neither the terminal nor root's environment;
 #   - replace the agent of an enrolled server only when told to, with a new key and nothing of the old one;
-#   - change nothing while another installer is at work.
+#   - change nothing while another installer is at work;
+#   - let SHISO work on the server only after the administrator said yes.
 #
 #     bash scripts/acceptance/install_again.sh [debian] [ubuntu]
 #
-# One throwaway container at a time, no network, no platform. The updater is the real one, built in the
-# dev container; the rest of the agent and the helper are small shell scripts, and `curl` is a stub
-# that serves them, signed with a key of the run. Everything else is the real thing.
-# Build the images first: docker compose -f deploy/dev/compose.yaml --profile hosts build
+# One throwaway container at a time, no network, no platform. The updater is the real one, built with
+# the Go on the PATH, or else in the dev container; the rest of the agent and the helper are small shell
+# scripts, and `curl` is a stub that serves them, signed with a key of the run. Everything else is the
+# real thing. Needs Docker; the containers are privileged, which systemd needs.
 set -u
 versions="0.9.0 1.0.0 1.1.0 1.2.0"
 
@@ -24,27 +25,38 @@ if [ "${1:-}" != inside ]; then
   work=$(mktemp -d) || exit 1
   trap 'rm -rf "${work:?}"; [ -z "$box" ] || docker rm -f "$box" >/dev/null 2>&1' EXIT
   # The key of this run, and the updater of each version with that key in it.
-  tar -c agent | docker compose -f deploy/dev/compose.yaml exec -T dev bash -c '
+  build='
     set -eu
     d=$(mktemp -d); trap "rm -rf ${d:?}" EXIT; cd "$d"; tar -x; mkdir opt
     openssl genpkey -algorithm ed25519 -out opt/key.pem
     key=$(openssl pkey -in opt/key.pem -pubout -outform DER | tail -c 32 | base64)
     cd agent
     for v in '"$versions"'; do
-      CGO_ENABLED=0 /usr/local/go/bin/go build -trimpath -buildvcs=false -o "../opt/updater-$v" \
+      CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -o "../opt/updater-$v" \
         -ldflags "-X main.version=$v -X github.com/shiso-dev/shiso/agent/internal/release.PublicKey=$key" ./cmd/shiso-agent
     done
-    tar -c -C .. opt' >"$work/opt.tar" || { echo "cannot build the updater"; exit 1; }
+    tar -c --owner=0 --group=0 -C .. opt'
+  if command -v go >/dev/null; then
+    builder=(bash -c "$build")
+  else
+    builder=(docker compose -f deploy/dev/compose.yaml exec -T dev bash -c "PATH=\$PATH:/usr/local/go/bin; $build")
+  fi
+  tar -c agent | "${builder[@]}" >"$work/opt.tar" || { echo "cannot build the updater"; exit 1; }
   failed=0
   for os in ${*:-debian ubuntu}; do
-    name=${BOX:-shiso-test}-again-$os-$$
-    docker run -d --name "$name" --privileged --network none --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+    case $os in debian) base=debian:12-slim ;; ubuntu) base=ubuntu:24.04 ;; *) echo "unknown system: $os"; exit 2 ;; esac
+    docker build -q --build-arg "BASE_IMAGE=$base" -t "shiso-host-$os:local" deploy/dev/hosts >/dev/null || exit 1
+    box=${BOX:-shiso-test}-again-$os-$$
+    docker run -d --name "$box" --privileged --network none --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
       --stop-signal SIGRTMIN+3 "shiso-host-$os:local" >/dev/null || exit 1
-    box=$name
     docker exec -i "$box" tar -x -C / <"$work/opt.tar"
     docker exec -i "$box" sh -c 'cat >/root/install.sh' <platform/fleet/agents/scripts/install.sh
     docker exec -i "$box" sh -c 'cat >/root/inside.sh' <scripts/acceptance/install_again.sh
-    docker exec -w /root "$box" bash /root/inside.sh inside "$os" || failed=1
+    # shortcut: one limit for all of one system, so that a wait that never ends is a red run with its output.
+    docker exec -w /root "$box" timeout 900 bash /root/inside.sh inside "$os" || {
+      failed=1
+      echo "FAIL  $os: a check failed, or the run did not end in 15 minutes"
+    }
     docker rm -f "$box" >/dev/null
   done
   exit "$failed"
@@ -53,12 +65,16 @@ fi
 # --- inside the container, as root ----------------------------------------------------------------
 os=$2
 fails=0
+failures=
 bin=/usr/local/bin/shiso-agent
 conf=/etc/shiso-agent/agent.toml
 update=/var/lib/shiso-agent/update
 pending=/var/lib/shiso-agent-update/pending.json
 expect() { # expect "description" <actual> <expected>
-  if [ "$2" = "$3" ]; then echo "PASS  $os: $1"; else fails=$((fails + 1)); echo "FAIL  $os: $1 (got '$2', wanted '$3')"; fi
+  if [ "$2" = "$3" ]; then echo "PASS  $os: $1"; return; fi
+  fails=$((fails + 1)) failures+="FAIL  $os: $1"$'\n'
+  echo "FAIL  $os: $1 (got '$2', wanted '$3')"
+  tail -n 20 <<<"${out:-}" | sed 's/^/      | /' # what the installer said last
 }
 has() { case $out in *"$1"*) echo yes ;; *) echo no ;; esac; }
 wait_for() { # wait_for SECONDS <command...>
@@ -936,5 +952,6 @@ expect "the same address with another key: said, the old yes set aside, the new 
 rm -f "$server_yes"
 
 expect "the token was in no argument list, no environment and no output" "$(cat /var/tmp/seen/leaks 2>/dev/null)" ""
-echo "$os: $fails failed"
+printf '%s' "$failures" # all of them again, at the end of the log
+echo "$os: $fails failed, $SECONDS s"
 [ "$fails" -eq 0 ]
