@@ -16,7 +16,8 @@ afterEach(() => vi.restoreAllMocks());
 
 function open(given: Record<string, unknown> = {}) {
   const writes: { arguments: Record<string, unknown> }[] = [];
-  vi.spyOn(client, "writeJSON").mockResolvedValue({
+  const service = {
+    id: 11,
     host: 7,
     server: "db-1",
     unit: "odoo.service",
@@ -26,12 +27,15 @@ function open(given: Record<string, unknown> = {}) {
       {
         key: "backup",
         label: "Backups of a database",
+        reason: "",
         databases: [{ id: 3, name: "acme" }],
       },
     ],
     ready: [],
+    reason: "",
     ...given,
-  });
+  };
+  vi.spyOn(client, "writeJSON").mockResolvedValue({ services: [service] });
   const data = {
     read: async (path: string) =>
       path.includes("server-setup")

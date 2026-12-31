@@ -9,7 +9,8 @@ vi.mock("./RecordLink", () => ({
   RecordLink: ({ label }: { label: string }) => <a>{label}</a>,
 }));
 
-const choices = {
+const service = {
+  id: 11,
   host: 7,
   server: "db-1",
   unit: "odoo.service",
@@ -19,11 +20,14 @@ const choices = {
     {
       key: "backup",
       label: "Backups of a database",
+      reason: "",
       databases: [{ id: 3, name: "acme" }],
     },
   ],
   ready: [],
+  reason: "",
 };
+const choices = { services: [service] };
 const said = {
   result: "ready",
   lines: ["SHISO may back up this Odoo:", "  <b>root</b> http://x"],
@@ -114,6 +118,7 @@ it("checks with the database and the recorded ticks, then shows root's text plai
       control: true,
       logs: false,
       database: 3,
+      service: 11,
     },
   });
   const box = document.querySelector("pre")!;
