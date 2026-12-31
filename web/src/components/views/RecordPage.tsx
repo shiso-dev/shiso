@@ -40,7 +40,7 @@ import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
 // with this page, not later: a reset sign-in must never stand without a window over it
-import InviteDialog from "./InviteDialog";
+import InviteDialog, { type Link } from "./InviteDialog";
 import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
@@ -151,7 +151,7 @@ export function RecordPage({
   const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
   // a link shown once: never in the query cache
-  const [signInLink, setSignInLink] = useState("");
+  const [signInLink, setSignInLink] = useState<Link | null>(null);
   // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
   const opened = useRef(false);
   useEffect(() => {
@@ -354,12 +354,12 @@ export function RecordPage({
     const handler = actions.get(verb);
     if (handler) await handler(record, services, config.endpoint);
     else {
-      const answer = await writeJSON<{ activation_url?: string } | undefined>(
+      const answer = await writeJSON<Partial<Link> | undefined>(
         recordPath(config.endpoint, record.id, verb),
         "POST",
         services.startData.csrf_token,
       );
-      if (answer?.activation_url) setSignInLink(answer.activation_url);
+      if (answer?.activation_url) setSignInLink(answer as Link);
     }
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
@@ -570,7 +570,7 @@ export function RecordPage({
           record={data}
           again={false}
           newSignIn={signInLink}
-          close={() => setSignInLink("")}
+          close={() => setSignInLink(null)}
         />
       )}
       {dialog === "module" && (
