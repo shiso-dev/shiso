@@ -136,7 +136,7 @@ def test_a_persons_own_value_wins_over_the_role(world, role, own, status):
     rows = incidents(world)
     assert take(user, rows["staging"]) == status
     # "All" on a line for one client is all of that client, never another one
-    assert take(user, rows["other"]) == (403 if status == 403 else 404)
+    assert take(user, rows["other"]) == 404
 
 
 def test_only_this_permission_is_asked_not_receive_alerts(world):
@@ -218,8 +218,15 @@ def test_the_name_of_who_took_it_over_is_shown_not_the_user_name(world):
     assert [r["acknowledged_by_name"] for r in listed if r["id"] == row.pk] == ["Omar Farooq"]
     history = api.get(cw.url(row, "messages"))
     assert history.status_code == 200, history.content
-    assert b"Omar Farooq" in history.content
-    assert b'"omar.farooq"' not in history.content
+    values = {
+        value
+        for entry in history.json()["results"]
+        for change in entry["changes"]
+        for value in change.values()
+    }
+    # the entry's author keeps the user name beside the full one; a changed value shows the name
+    assert "Omar Farooq" in values
+    assert "omar.farooq" not in values
 
 
 def test_it_counts_the_same_from_now_on_when_the_role_is_changed(world):

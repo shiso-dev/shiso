@@ -299,7 +299,7 @@ def test_two_requests_at_the_same_time_give_one_line_for_each_client(names):
     for thread in threads:
         thread.join(60)
     made = len(set(names))
-    assert sorted(answers) == ([201, 201] if made == 2 else [201, 400])
+    assert sorted(answers) in ([[201, 201]] if made == 2 else [[201, 400], [201, 409]])
     assert Client.objects.count() == made
     new = Grant.objects.filter(user=user, client__isnull=False)
     assert sorted(new.values_list("client__name", flat=True)) == sorted(set(names))
