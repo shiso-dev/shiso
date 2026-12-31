@@ -1,5 +1,6 @@
 """The settings of one section, together: administrators read them and save them all at once."""
 
+from collections.abc import Iterable
 from functools import cached_property
 from typing import Any, cast
 
@@ -15,15 +16,49 @@ from base.accounts.models import User
 from base.accounts.session_api import AdministratorOr404
 from base.configurable import configurable_models
 from base.configuration import services, values
+from base.configuration.api import value_input, words
 from base.configuration.models import Setting, SettingValue
-from base.configuration.record_settings import INHERITED, Name, SettingFields, field_names
+from base.configuration.record_settings import (
+    INHERITED,
+    Name,
+    SettingFields,
+    field_name,
+    field_names,
+)
 from base.view_engine.model_api import reject_undeclared
 
 VALUE = {"type": "string", "nullable": True}
+FIELD = {
+    "type": "object",
+    "properties": {
+        **{
+            name: {"type": "string"}
+            for name in (
+                *("name", "label", "help", "default", "default_text"),
+                *("warning", "warning_level", "other_warning"),
+            )
+        },
+        "value_input": {"type": "object", "additionalProperties": True},
+        **{name: {"type": "integer", "nullable": True} for name in ("minimum", "maximum")},
+    },
+    "required": [
+        *("name", "label", "help", "value_input", "default", "default_text"),
+        *("minimum", "maximum", "warning", "warning_level", "other_warning"),
+    ],
+}
+FORM = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"heading": {"type": "string"}, "fields": {"type": "array", "items": FIELD}},
+        "required": ["heading", "fields"],
+    },
+}
 SHOWN = {
     "type": "object",
     "properties": {
         "inherited_settings": INHERITED,
+        "form": FORM,
         "different_for": {
             "type": "array",
             "items": {
@@ -36,7 +71,7 @@ SHOWN = {
             },
         },
     },
-    "required": ["inherited_settings", "different_for"],
+    "required": ["inherited_settings", "different_for", "form"],
     "additionalProperties": VALUE,
 }
 
@@ -90,6 +125,36 @@ def different_for(fields: dict[str, Name]) -> list[dict[str, Any]]:
     ]
 
 
+def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
+    """What the page draws one field from. The warning is there also while the stored value is
+    inside the range: the page shows it while somebody types."""
+    level = setting.range_level
+    default = setting.start(environment_type)
+    return {
+        "name": field_name(setting.key, environment_type),
+        "label": setting.label,
+        "help": setting.help,
+        "value_input": value_input(setting),
+        "default": default,
+        "default_text": words(setting, default),
+        "minimum": setting.minimum,
+        "maximum": setting.maximum,
+        "warning": setting.warning_text if level else "",
+        "warning_level": level,
+        "other_warning": services.other_warning(setting),
+    }
+
+
+def form_of(rows: Iterable[Setting], fields: dict[str, Name]) -> list[dict[str, Any]]:
+    """The fields under their headings, both in the order of `rows`."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        groups.setdefault(row.heading, []).extend(
+            shown_field(row, kind) for key, kind in fields.values() if key == row.key
+        )
+    return [{"heading": heading, "fields": shown} for heading, shown in groups.items()]
+
+
 class SectionView(APIView):
     """A section nobody declares, and the settings without one (Configuration has those), are a
     404, as the whole address is for anybody but an administrator."""
@@ -106,8 +171,15 @@ class SectionView(APIView):
     def shown(self, section: str) -> Response:
         part = self.part(section)
         keys = {key for key, _ in part.names.values()}
-        part.instance = {row.key: row for row in Setting.objects.filter(key__in=keys)}
-        return Response({**part.data, "different_for": different_for(part.names)})
+        rows = list(Setting.objects.filter(key__in=keys).order_by("sequence", "key"))
+        part.instance = {row.key: row for row in rows}
+        return Response(
+            {
+                **part.data,
+                "different_for": different_for(part.names),
+                "form": form_of(rows, part.names),
+            }
+        )
 
     @extend_schema(responses={200: SHOWN})
     def get(self, request: Request, section: str) -> Response:

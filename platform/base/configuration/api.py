@@ -27,6 +27,18 @@ def words(setting: Setting, raw: str) -> str:
     return dict(setting.choices).get(raw, raw) if setting.type == CHOICE else raw
 
 
+def value_input(setting: Setting) -> dict[str, Any]:
+    """What the input of a value differs in by the setting's type; the value stays text."""
+    choices = [{"value": value, "label": label} for value, label in setting.choices]
+    inputs: dict[str, dict[str, Any]] = {
+        BOOL: {"type": "checkbox", "required": False},
+        INT: {"type": "text", "inputmode": "numeric"},
+        CHOICE: {"type": "select", "choices": choices},
+        TIME: {"type": "time"},
+    }
+    return inputs.get(setting.type, {})
+
+
 class SettingListSerializer(ActionSerializer[Setting]):
     class Meta:
         model = Setting
@@ -72,15 +84,7 @@ class SettingSerializer(SettingListSerializer):
         return words(obj, obj.default)
 
     def get_value_input(self, obj: Setting) -> dict[str, Any]:
-        """What the input of `value` differs in by the setting's type; the value stays text."""
-        choices = [{"value": value, "label": label} for value, label in obj.choices]
-        inputs: dict[str, dict[str, Any]] = {
-            BOOL: {"type": "checkbox", "required": False},
-            INT: {"type": "text", "inputmode": "numeric"},
-            CHOICE: {"type": "select", "choices": choices},
-            TIME: {"type": "time"},
-        }
-        return inputs.get(obj.type, {})
+        return value_input(obj)
 
     def to_representation(self, instance: Setting) -> dict[str, Any]:
         # The form shows the value in use; the stored column is empty until somebody changes it.

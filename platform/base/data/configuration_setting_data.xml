@@ -14,6 +14,7 @@
       <field name="maximum">120</field>
       <field name="ceiling">52560000</field>
       <field name="sensitive" eval="True"/>
+      <field name="section">security</field>
     </record>
     <record id="configuration_setting_session_max_hours" model="configuration.Setting">
       <field name="key">base.session_max_hours</field>
@@ -25,6 +26,7 @@
       <field name="maximum">24</field>
       <field name="ceiling">876000</field>
       <field name="sensitive" eval="True"/>
+      <field name="section">security</field>
     </record>
     <record id="configuration_setting_mfa_trust_enabled" model="configuration.Setting">
       <field name="key">base.mfa_trust_enabled</field>

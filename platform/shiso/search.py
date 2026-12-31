@@ -76,7 +76,7 @@ class SearchView(APIView):
             view = search.viewset(request=request, kwargs={}, action="list")
             if not may_read(request, search.viewset):
                 continue
-            qs = view.get_queryset()
+            qs = search.rows() if search.rows else view.get_queryset()
             if search.openable:  # a hit must open: the list may hold rows without a page
                 qs = search.openable(authority_of(request), qs)
             if search.related:

@@ -39,7 +39,12 @@ def register_overruled(key: str, by: str) -> None:
 def warning(setting: Setting) -> str:
     """What the screen says about the stored value: outside the suggested range, overruled, or
     what its module says."""
-    texts = [setting.warning, WARNINGS.get(setting.key, lambda: "")()]
+    return " ".join(text for text in (setting.warning, other_warning(setting)) if text)
+
+
+def other_warning(setting: Setting) -> str:
+    """`warning` without the suggested range: what another setting, or the module, says."""
+    texts = [WARNINGS.get(setting.key, lambda: "")()]
     for key, by in OVERRULED:
         if setting.key not in (key, by):
             continue
@@ -48,7 +53,7 @@ def warning(setting: Setting) -> str:
             continue
         other = Setting.objects.get(key=by if setting.key == key else key).label
         texts.append(
-            f'Longer than "{other}" ({limit}), so that one counts. '
+            f'Longer than "{other}" ({limit}), so the other one counts. '
             "Shorten this one or lengthen the other."
             if setting.key == key
             else f'Shorter than "{other}" ({value}), so this one counts for both.'

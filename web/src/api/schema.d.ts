@@ -5735,7 +5735,6 @@ export interface components {
             };
             readonly default: string;
             readonly default_text: string;
-            /** @description What the input of `value` differs in by the setting's type; the value stays text. */
             readonly value_input: {
                 [key: string]: unknown;
             };
@@ -11549,6 +11548,24 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;
@@ -11598,6 +11615,24 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;

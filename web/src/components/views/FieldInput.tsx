@@ -166,7 +166,7 @@ export function FieldInput({
                 <Badge value={value} node={node} record={{} as RecordData} />
               )
             }
-            placeholder={`Choose ${node.label.toLowerCase()}`}
+            placeholder={placeholder ?? `Choose ${node.label.toLowerCase()}`}
             invalid={Boolean(error)}
             required={spec.required}
             disabled={form.pending}

@@ -1632,6 +1632,16 @@ section + section > .detailTitle {
 .kv [data-unseen] {
   visibility: hidden;
 }
+/* A setting's field keeps the place of the line under it (amber, refused, default): typing moves
+   no row. */
+.settingField {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-block-size: calc(
+    var(--control-height) + var(--space-1) + var(--text-12) * var(--line-height)
+  );
+}
 /* one line each; the first one level with the label */
 .affects {
   list-style: none;

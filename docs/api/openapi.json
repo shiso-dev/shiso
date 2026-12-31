@@ -11326,6 +11326,78 @@
                                                 ]
                                             }
                                         },
+                                        "form": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "heading": {
+                                                        "type": "string"
+                                                    },
+                                                    "fields": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "help": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default_text": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning_level": {
+                                                                    "type": "string"
+                                                                },
+                                                                "other_warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "value_input": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": true
+                                                                },
+                                                                "minimum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                },
+                                                                "maximum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "name",
+                                                                "label",
+                                                                "help",
+                                                                "value_input",
+                                                                "default",
+                                                                "default_text",
+                                                                "minimum",
+                                                                "maximum",
+                                                                "warning",
+                                                                "warning_level",
+                                                                "other_warning"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "heading",
+                                                    "fields"
+                                                ]
+                                            }
+                                        },
                                         "different_for": {
                                             "type": "array",
                                             "items": {
@@ -11362,7 +11434,8 @@
                                     },
                                     "required": [
                                         "inherited_settings",
-                                        "different_for"
+                                        "different_for",
+                                        "form"
                                     ],
                                     "additionalProperties": {
                                         "type": "string",
@@ -11457,6 +11530,78 @@
                                                 ]
                                             }
                                         },
+                                        "form": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "heading": {
+                                                        "type": "string"
+                                                    },
+                                                    "fields": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "help": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default_text": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning_level": {
+                                                                    "type": "string"
+                                                                },
+                                                                "other_warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "value_input": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": true
+                                                                },
+                                                                "minimum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                },
+                                                                "maximum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "name",
+                                                                "label",
+                                                                "help",
+                                                                "value_input",
+                                                                "default",
+                                                                "default_text",
+                                                                "minimum",
+                                                                "maximum",
+                                                                "warning",
+                                                                "warning_level",
+                                                                "other_warning"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "heading",
+                                                    "fields"
+                                                ]
+                                            }
+                                        },
                                         "different_for": {
                                             "type": "array",
                                             "items": {
@@ -11493,7 +11638,8 @@
                                     },
                                     "required": [
                                         "inherited_settings",
-                                        "different_for"
+                                        "different_for",
+                                        "form"
                                     ],
                                     "additionalProperties": {
                                         "type": "string",
@@ -24833,7 +24979,6 @@
                     "value_input": {
                         "type": "object",
                         "additionalProperties": {},
-                        "description": "What the input of `value` differs in by the setting's type; the value stays text.",
                         "readOnly": true
                     },
                     "minimum": {

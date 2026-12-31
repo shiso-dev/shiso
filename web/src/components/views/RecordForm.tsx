@@ -14,6 +14,13 @@ import { useRecordFrameHost } from "../PageFrame";
 import { notify } from "../Toasts";
 import { ShortcutButton } from "../ui/ShortcutButton";
 import { useShortcut } from "../../lib/shortcuts";
+import { Button } from "../ui/Button";
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogShell,
+} from "./DialogFrame";
 import { GROUP_RECORD, usePageCommands } from "../../lib/commands";
 import styles from "./Views.module.css";
 import { ErrorSummary, useFocusProblems } from "./FormErrors";
@@ -32,6 +39,28 @@ function ownedByWidget(event: KeyboardEvent) {
   );
 }
 
+type Answer = "save" | "stay" | "discard";
+
+/** Asked on leaving a form that does not save by itself. */
+function LeaveQuestion({ answer }: { answer: (answer: Answer) => void }) {
+  const stay = () => answer("stay");
+  return (
+    <DialogShell close={stay} layered={false}>
+      <DialogHeader title="Unsaved changes" close={stay} />
+      <DialogBody>
+        <p>These values count for everybody. Save them before you leave?</p>
+      </DialogBody>
+      <DialogFooter>
+        <Button kind="primary" onPress={() => answer("save")}>
+          Save
+        </Button>
+        <Button onPress={stay}>Stay</Button>
+        <Button onPress={() => answer("discard")}>Discard</Button>
+      </DialogFooter>
+    </DialogShell>
+  );
+}
+
 /** The record's own form made editable in place (decision 0122). It owns the values, the Save and
  * Discard icons, auto save on leaving inside the app and the prompt on closing the tab. The
  * declared form draws the fields through `children`. */
@@ -45,6 +74,7 @@ export function RecordFormHost({
   discard,
   startOver,
   emptied,
+  stays = false,
   children,
 }: {
   config: ModelConfig;
@@ -58,6 +88,9 @@ export function RecordFormHost({
   startOver?: { current: () => void };
   /** What was typed is saved: an empty new record takes its place. */
   emptied?: () => void;
+  /** The page of values that count for everybody, which stays open: Save and Discard work on it,
+   * and leaving with changes asks in place of saving by itself. */
+  stays?: boolean;
   children: (form: RecordForm) => ReactNode;
 }) {
   const state = useRecordForm({ config, metadata, record, defaults });
@@ -74,15 +107,35 @@ export function RecordFormHost({
   /** That click waits for the save and then goes there, so the save does not go anywhere itself. */
   const going = useRef(false);
   async function commit() {
-    if (form.busy.current) return;
+    if (form.busy.current || (stays && !form.latest.current.dirty)) return;
     const result = await form.save();
+    if (result && stays) form.show(result);
     if (result && !record) setMade(true);
     if (result && !going.current) saved(result);
   }
   function leave() {
     if (form.busy.current || made) return;
+    if (stays) return form.show(record!);
     form.finish();
     discard();
+  }
+  const [asking, setAsking] = useState(false);
+  const answer = useRef<((answer: Answer) => void) | null>(null);
+  /** True keeps the person on the page. */
+  async function ask() {
+    if (answer.current) return true; // the question is already there
+    if (!form.busy.current && !form.latest.current.dirty) return false;
+    const chosen = await new Promise<Answer>((resolve) => {
+      answer.current = resolve;
+      setAsking(true);
+    });
+    answer.current = null;
+    setAsking(false);
+    if (chosen === "discard") form.show(record!);
+    if (chosen !== "save") return chosen === "stay";
+    const result = await form.save();
+    if (result) form.show(result);
+    return !result;
   }
   // Auto save: leaving a changed record inside the app saves it first and continues only when
   // the server accepts it; the record stays on screen, with its messages, otherwise.
@@ -99,6 +152,7 @@ export function RecordFormHost({
     )
       return false;
     if (released?.current) return false;
+    if (stays) return ask();
     const click = ++clicks.current;
     if (!form.busy.current && !form.latest.current.dirty) return false;
     going.current = true;
@@ -165,7 +219,7 @@ export function RecordFormHost({
       }),
     [form.waiting, form.busy],
   );
-  useFocusProblems(root, form, creating || "unless typing");
+  useFocusProblems(root, form, !stays && (creating || "unless typing"));
   // Save and Discard stand where Edit stood (decisions 0122, 0223).
   const buttons = (
     <div className={styles.actions}>
@@ -185,7 +239,7 @@ export function RecordFormHost({
           type="button"
           className={styles.button}
           aria-label="Discard changes"
-          aria-disabled={form.pending}
+          aria-disabled={stays ? !savable : form.pending}
           onClick={leave}
         >
           Discard
@@ -216,8 +270,11 @@ export function RecordFormHost({
           </button>
         </div>
       )}
-      <ErrorSummary form={form} />
+      <ErrorSummary form={form} alertOnly={stays} />
       {children(form)}
+      {asking && (
+        <LeaveQuestion answer={(chosen) => answer.current?.(chosen)} />
+      )}
     </form>
   );
 }

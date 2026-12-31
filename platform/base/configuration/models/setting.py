@@ -91,9 +91,9 @@ class Setting(models.Model):
         except ValueError:
             raise ValueError("must be a whole number") from None
         if number < self.floor:
-            raise ValueError(f"must be at least {self.floor}")
+            raise ValueError(f"must be at least {self.floor:,}")
         if self.ceiling is not None and number > self.ceiling:
-            raise ValueError(f"must be at most {self.ceiling}")
+            raise ValueError(f"must be at most {self.ceiling:,}")
         return number
 
     @classmethod
@@ -221,8 +221,14 @@ class Setting(models.Model):
 
     @property
     def warning_level(self) -> str:
-        """ "" inside the suggested range, else "range", or "security" for a sensitive setting."""
-        if not self.outside_range(self.current):
+        """ "" inside the suggested range, else how strongly to warn."""
+        return self.range_level if self.outside_range(self.current) else ""
+
+    @property
+    def range_level(self) -> str:
+        """How strongly a value outside the suggested range is warned about: "" without a range,
+        else "range", or "security" for a sensitive setting."""
+        if self.type != INT or (self.minimum is None and self.maximum is None):
             return ""
         return "security" if self.sensitive else "range"
 
