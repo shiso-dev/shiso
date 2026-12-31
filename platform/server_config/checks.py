@@ -297,8 +297,6 @@ def keep_check_result(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]
         kept["addons_path_reason"] = said_to_others(reason, runtime, environment.pk)
     else:
         kept["odoo_conf_fingerprint"] = answer["odoo_conf_fingerprint"]
-    if "free_mb" in answer:
-        kept["free_mb"] = answer["free_mb"]
     return {
         **kept,
         "shared": shared,

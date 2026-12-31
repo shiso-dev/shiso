@@ -9,6 +9,7 @@ from base.accounts.models import User
 from base.accounts.permission_keys import DEPLOY_NONPROD, INITIATE_PROD_DEPLOY
 from base.configuration.values import settings_value
 from base.tenancy.models import Environment
+from deploy import checking
 from deploy.models import Deployment
 from fleet.operations.actions import Action
 from fleet.operations.services import hold_place
@@ -89,6 +90,7 @@ ACTION = Action(
     production_capability=INITIATE_PROD_DEPLOY,
     request_is_enough=True,
     holds_place=True,
+    steps=checking.steps_of,
     keep_result=server_config.keep_check_result,
     refusal="You do not have permission to deploy to this environment.",
     rows=lambda effects, viewer: [

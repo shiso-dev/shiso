@@ -51,6 +51,9 @@ class Action:
     # still gives the same ones. A step may start a job that runs for hours (`watch`, see
     # fleet.agents.steps.watch_of).
     runs_plan: bool = False
+    # Which steps an operation has where its plan does not list them (None: the plan's agent
+    # steps). An agent only gets a task made from one of these (`fleet.agents.steps.ensure_task`).
+    steps: Callable[[Any], list[dict[str, Any]]] | None = None  # (Operation)
     # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
     # operation cannot be cancelled while it runs.
     cancel_task: str = ""

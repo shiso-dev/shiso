@@ -22,6 +22,7 @@ from server_config.checks import check_step as check_step
 from server_config.checks import keep_check_result as keep_check_result
 from server_config.checks import no_answer as no_answer
 from server_config.checks import odoo_of as odoo_of
+from server_config.checks import read as read
 from server_config.checks import readiness as readiness
 from server_config.checks import request_check as request_check
 from server_config.effects import plan_effects as plan_effects

@@ -163,16 +163,41 @@ def _checked(operation: Operation) -> dict[str, Any]:
         raise Failed(str(reason))
     if task is None or task.state != AgentTask.State.SUCCEEDED:
         raise Failed(server_config.no_answer(task) or DID_NOT_END)
-    return dict(kept)
+    # The free disk is for the plan only, so the operation does not keep it.
+    said = server_config.read(task.results.get(state="succeeded").output) or {}
+    return {**kept, **{k: v for k, v in said.items() if k == "free_mb"}}
 
 
 def _questions(operation: Operation) -> list[AgentTask]:
-    tasks = AgentTask.objects.filter(operation=operation, type=FACTS)
+    tasks = AgentTask.objects.select_related("agent").filter(operation=operation, type=FACTS)
     return sorted(tasks, key=lambda task: int(task.step_id.rpartition("-")[2]))
 
 
 def _too_old(operation: Operation) -> bool:
     return timezone.now() - operation.created_at > LONGEST_CHECK
+
+
+def _question_after(
+    operation: Operation, environment_id: int, tasks: list[AgentTask]
+) -> dict[str, Any] | None:
+    """The step that asks what these answers leave open; None when everything is known."""
+    _checked(operation)
+    answers = read(tasks, environment_id)
+    if not answers.question:
+        return None
+    args = {
+        "unit": f"shiso-job-facts-e{environment_id}.service",
+        "question": answers.question,
+        **({"from": answers.after} if answers.after else {}),
+    }
+    first = steps.planned(operation)[0]
+    return {
+        "step_id": f"facts-{len(tasks) + 1}",
+        "task_type": FACTS,
+        "args": args,
+        "resource": first["resource"],
+        "host_id": first["host_id"],
+    }
 
 
 def next_step(operation: Operation) -> dict[str, Any]:
@@ -181,29 +206,35 @@ def next_step(operation: Operation) -> dict[str, Any]:
     if deployment is None:
         return {}
     try:
-        _checked(operation)
-        tasks = _questions(operation)
-        answers = read(tasks, deployment.environment_id)
+        step = _question_after(operation, deployment.environment_id, _questions(operation))
     except Failed as error:
         return {"failed": str(error)}
-    if not answers.question:
+    if step is None:
         return {}
     if _too_old(operation):
         return {"failed": TOO_OLD}
-    args = {
-        "unit": f"shiso-job-facts-e{deployment.environment_id}.service",
-        "question": answers.question,
-        **({"from": answers.after} if answers.after else {}),
-    }
-    first = steps.planned(operation)[0]
-    step = {
-        "step_id": f"facts-{len(tasks) + 1}",
-        "task_type": FACTS,
-        "args": args,
-        "resource": first["resource"],
-        "host_id": first["host_id"],
-    }
     return {"step": step}
+
+
+def steps_of(operation: Operation) -> list[dict[str, Any]]:
+    """`Action.steps`: the plan's check of the server, the questions already asked and the one the
+    answers lead to. Not by the deployment or the age: a step just decided stays one."""
+    tasks = _questions(operation)
+    asked = [
+        {
+            "step_id": task.step_id,
+            "task_type": task.type,
+            "args": task.args,
+            "resource": task.resource,
+            "host_id": task.agent.host_id,
+        }
+        for task in tasks
+    ]
+    try:
+        following = _question_after(operation, int(operation.targets[0]["id"]), tasks)
+    except Failed:
+        following = None
+    return [*steps.planned(operation), *asked, *([following] if following else [])]
 
 
 def _found(deployment: Deployment, kept: dict[str, Any], answers: Answers) -> planning.Found:
