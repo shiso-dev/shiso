@@ -11,6 +11,7 @@ from allauth.mfa.totp.views import ActivateTOTPView, DeactivateTOTPView
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.urls import reverse
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -45,6 +46,8 @@ class SetUpTwoStepView(ActivateTOTPView):  # type: ignore[misc]
         # A sign-in being accepted holds the same lock (AccountAdapter.login), so its session is
         # either ended here or sees the app.
         person = User.objects.select_for_update(no_key=True).get(pk=self.request.user.pk)
+        if services.has_totp(person):  # a second click on Activate, or another browser was first
+            return HttpResponseRedirect(reverse("mfa_view_recovery_codes"))
         response: HttpResponse = super().form_valid(form)
         services.end_sessions(person, keep=self.request.session.session_key or "")
         trusted_browsers.clear(person)
