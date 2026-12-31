@@ -16,7 +16,7 @@ from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
 from discovery.models import Scan
 from fleet.operations import services
-from fleet.operations.models import Operation
+from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_host, make_operation
 
 pytestmark = pytest.mark.django_db
@@ -154,17 +154,28 @@ def test_a_search_says_nothing_about_a_name_the_person_may_not_see(world) -> Non
         admin,
         action_type="noop.echo",
         action_version=1,
-        targets=[{"type": "environment", "id": world.envs[k].pk} for k in ("A1-stg", "B1-stg")],
+        targets=[{"type": "environment", "id": world.envs["A1-stg"].pk}],
         arguments={"message": "search"},
-        idempotency_key="both",
+        idempotency_key="hidden-host",
     )
-    person = principal(world, "functional_consultant")
-    api = api_as(person)
-    seen = {r["id"] for r in _rows(api, "operations.operation", "")}
-    hidden = world.envs["B1-stg"].project.client.name
-    for query in (f"search={hidden}", f"search={hidden}&search_field=targets"):
-        assert _rows(api, "operations.operation", query) == []
-    assert str(operation.pk) not in seen or _rows(api, "tenancy.project", f"search={hidden}") == []
+    # a second target whose name a person without the right to discover hosts is never shown
+    OperationTarget.objects.create(operation=operation, target_host=make_host("secretbox"))
+    query = "search=secretbox&search_field=targets"
+    seen = _rows(api_as(admin), "operations.operation", query)
+    assert [row["id"] for row in seen] == [str(operation.pk)]
+    api = api_as(principal(world, "functional_consultant"))
+    assert _rows(api, "operations.operation", query) == []
+
+
+def test_every_offered_search_runs() -> None:
+    api = api_as(make_admin("search-every"))
+    for model, views in sorted(declarations().items()):
+        if views.list is None or model.startswith("sample_extension"):
+            continue
+        offered = [key for key in views.list.search if key in views.view().search_fields]
+        for query in ("search=zz", *(f"search=zz&search_field={key}" for key in offered)):
+            response = api.get(f"/api/v1/models/{model.lower()}/?{query}")
+            assert response.status_code == 200, (model, query, response.status_code)
 
 
 @pytest.mark.parametrize(

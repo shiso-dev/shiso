@@ -108,8 +108,9 @@ def test_a_tag_stays_in_a_saved_filter(page: Page, live_server, ui_world):
     page.goto(live_server.url + "/environments")
     page.get_by_role("button", name="Search options").click()
     page.get_by_role("button", name="Beta production", exact=True).click()
-    expect(chip(page, "Client: beta")).to_be_visible()
-    expect(chip(page, "Name: production")).to_be_visible()
+    # one tag for all of it, as Odoo shows a favourite
+    expect(page.get_by_role("button", name="Remove Beta production")).to_be_visible()
+    expect(chip(page, "Client: beta")).to_have_count(0)
     expect(box).to_have_value("")
     expect(page.locator("main table tbody tr")).to_have_count(1)
 
@@ -427,6 +428,10 @@ def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, u
         for index, middle in enumerate(lines):
             top = box["top"] + space + index * (tag + space)
             assert abs(middle - (top + tag / 2)) <= 1, (number, "line", index, at)
+        if width == 375 and number > 3:
+            # a phone shows three lines of tags, the rest scrolls inside the box
+            assert box["height"] <= space + 4 * (tag + space) + 1, (number, at)
+            continue
         assert abs(box["height"] - (space + len(lines) * (tag + space))) <= 1, (number, at)
         assert at["field"]["right"] <= at["arrow"]["left"] + 1, (number, at)
         last = tags[-1]
@@ -499,7 +504,7 @@ def test_a_search_of_all_fields_stays_in_a_saved_filter(page: Page, live_server,
     page.goto(live_server.url + "/environments")
     page.get_by_role("button", name="Search options").click()
     page.get_by_role("button", name="Beta", exact=True).click()
-    expect(chip(page, f"{ALL}beta")).to_be_visible()
+    expect(page.get_by_role("button", name="Remove Beta", exact=True)).to_be_visible()
     expect(box).to_have_value("")
     expect(page.locator("main table tbody tr")).to_have_count(1)
 
