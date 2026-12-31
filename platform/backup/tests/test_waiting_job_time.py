@@ -9,7 +9,7 @@ from fleet.operations import decisions
 from fleet.operations.models import Operation
 from workflows import activities
 
-from .backup_helpers import begin, end, finished, take
+from .backup_helpers import begin, end, finished, start, take
 from .test_backup_in_turn import (
     WAIT,
     ask,
@@ -18,7 +18,6 @@ from .test_backup_in_turn import (
     one_connection,
     server,
     shown,
-    start,
     world,
 )  # fmt: skip
 

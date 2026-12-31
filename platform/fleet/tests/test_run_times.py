@@ -7,11 +7,15 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from base.accounts.models import User
+from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.operations_helpers import env_target
 from fleet.operations import services
 from fleet.operations.models import Operation
 
 from .agents_helpers import make_operation
+from .operations_helpers import create, set_state
 
 pytestmark = pytest.mark.django_db
 S = Operation.State
@@ -28,8 +32,10 @@ def walk(*states: str) -> Operation:
 RUN = (S.PLANNING, S.QUEUED, S.RUNNING)
 
 
-def page(operation: Operation) -> dict[str, Any]:
-    data: dict[str, Any] = api_as(make_admin()).get(f"{URL}{operation.pk}").json()
+def page(operation: Operation, reader: Any = None) -> dict[str, Any]:
+    known = User.objects.filter(username="timekeeper")
+    reader = reader or known.first() or make_admin("timekeeper")
+    data: dict[str, Any] = api_as(reader).get(f"{URL}{operation.pk}").json()
     return data
 
 
@@ -49,7 +55,8 @@ def test_a_job_keeps_when_it_began_and_ended(end):
     for state in end:
         operation = services.transition(operation, state)
     operation.refresh_from_db()
-    assert operation.started_at == began and operation.finished_at >= began
+    assert operation.started_at == began
+    assert operation.finished_at and operation.finished_at >= began
 
 
 def test_a_job_cancelled_before_it_ran_says_nothing():
@@ -104,8 +111,9 @@ def test_the_list_has_no_run_time():
     assert not {"run_time", "started_at", "finished_at"} & set(row)
 
 
-def test_a_late_reject_names_the_reject_and_the_state():
-    operation = walk(S.PLANNING, S.WAITING_FOR_APPROVAL, S.REJECTED)
-    Operation.objects.filter(pk=operation.pk).update(targets=[])
-    said = page(operation)["actions"]["reject"]["reason"]
+def test_a_late_reject_names_the_reject_and_the_state(world):
+    admin = make_admin()
+    operation = create(admin, [env_target(world.envs["A1-prod"])], "late")
+    set_state(Operation.objects.filter(pk=operation.pk), S.REJECTED)
+    said = page(operation, admin)["actions"]["reject"]["reason"]
     assert said == "This operation cannot be rejected. Its status is now: Rejected."

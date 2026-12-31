@@ -57,6 +57,10 @@ class Operation(models.Model):
     state = models.CharField(max_length=24, choices=State.choices, default=State.REQUESTED)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # When the current run began and when it ended (`services.transition`); empty where nobody
+    # knows. Waiting, for an approval or for a turn on its server, is not running.
+    started_at = models.DateTimeField(null=True, blank=True, editable=False)
+    finished_at = models.DateTimeField(null=True, blank=True, editable=False)
     idempotency_key = models.CharField(max_length=200)
     request_hash = models.CharField(max_length=64)  # SHA-256 hex of the canonical request
     targets = models.JSONField()  # canonical list of {"type", "id"}, sorted and deduplicated

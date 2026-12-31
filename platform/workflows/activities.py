@@ -177,8 +177,10 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
         if operation.state == S.RUNNING:
             wanted = {step["resource"] for step in now} | steps.turns(operation)
             leases.acquire(operation, wanted, ttl)
+            services.job_runs(operation)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
+            services.job_waits(operation)
             return None
         raise ApplicationError(str(exc)) from exc
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
