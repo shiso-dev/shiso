@@ -1,9 +1,6 @@
-import { usePageLocation } from "../../lib/use-page-location";
-import { Fragment, Suspense, useState } from "react";
+import { Fragment, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
-import { KeptHeight } from "./KeptHeight";
-import { useNavigate } from "@tanstack/react-router";
+import { HashTabs, useHashTabs } from "./HashTabs";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
 import type {
@@ -223,8 +220,6 @@ export function FormView({
   /** The record's model, which its chatter is read by. */
   model?: string;
 }) {
-  const location = usePageLocation();
-  const navigate = useNavigate();
   const children = (node.children ?? []).filter((child) =>
     present(child, record, form),
   );
@@ -305,16 +300,10 @@ export function FormView({
   const inHeader = trackerHost
     ? headerStatus.filter((child) => child.type !== "statusbar")
     : headerStatus;
-  const asked = new URLSearchParams(location.hash.replace(/^#/, "")).get("tab");
-  // The open tab stays open while the page does, also when another one comes before it.
-  const [opened, setOpened] = useState({ id: record.id, tab: "" });
-  const selected = [
-    asked,
-    opened.id === record.id ? opened.tab : "",
-    tabs[0]?.key,
-  ].find((key) => tabs.some((tab) => tab.key === key));
-  if (selected && (selected !== opened.tab || record.id !== opened.id))
-    setOpened({ id: record.id, tab: selected });
+  const selected = useHashTabs(
+    tabs.map((tab) => tab.key),
+    record.id,
+  );
   // By role and declaration, never by state: the row keeps its height between records and on Edit.
   const bare =
     !(form || creating) &&
@@ -516,46 +505,23 @@ export function FormView({
           </section>
         )}
         {(tabs.length > 1 || lone) && (
-          <KeptHeight>
-            <Tabs
-              selectedKey={selected!}
-              onSelectionChange={(key) => {
-                void navigate({
-                  to: location.pathname,
-                  // keep the query: in a workspace it names the chosen child
-                  search: true,
-                  hash: `tab=${key}`,
-                  replace: true,
-                  state: (previous) => ({
-                    ...previous,
-                    navigationKind: "context",
-                  }),
-                });
-              }}
-            >
-              <TabList
-                aria-label={`${node.label} sections`}
-                className={styles.tabs}
-              >
-                {tabs.map((tab) => (
-                  <Tab key={tab.key} id={tab.key} className={styles.tab}>
-                    {tab.label}
-                  </Tab>
-                ))}
-              </TabList>
-              {tabs.map((tab) => (
-                <TabPanel key={tab.key} id={tab.key}>
-                  <GroupFields
-                    addLine={addLine}
-                    node={tab}
-                    record={record}
-                    form={form}
-                    creating={creating}
-                  />
-                </TabPanel>
-              ))}
-            </Tabs>
-          </KeptHeight>
+          <HashTabs
+            label={`${node.label} sections`}
+            selected={selected!}
+            tabs={tabs.map((tab) => ({
+              key: tab.key,
+              label: tab.label!,
+              content: (
+                <GroupFields
+                  addLine={addLine}
+                  node={tab}
+                  record={record}
+                  form={form}
+                  creating={creating}
+                />
+              ),
+            }))}
+          />
         )}
       </div>
       {Chatter && (
