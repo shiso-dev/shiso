@@ -34,7 +34,7 @@ are pulled at build/run time.
 | uvicorn | 0.58.0 | BSD-3-Clause | https://pypi.org/project/uvicorn/0.58.0/ | ASGI server for the async process that holds agents' long polls (runtime); pulls h11 0.16.0 (MIT) |
 | temporalio (Temporal Python SDK) | 1.34.0 | MIT | https://github.com/temporalio/sdk-python | Temporal client for the readiness check; workflows from M02 (runtime) |
 | djangorestframework | 3.18.3 | BSD-3-Clause | https://www.django-rest-framework.org/ | JSON API for invitations and grants (runtime) |
-| django-allauth (`django-allauth[mfa]`) | 65.20.1 | MIT | https://allauth.org/ | Login by username, TOTP and recovery codes (`allauth.account`, `allauth.mfa`); no social accounts or OIDC yet (M16). The `mfa` extra adds the three rows below |
+| django-allauth (`django-allauth[mfa]`) | 65.23.3 | MIT | https://allauth.org/ | Login by username, TOTP and recovery codes (`allauth.account`, `allauth.mfa`); no social accounts or OIDC yet (M16). The `mfa` extra adds the three rows below |
 | qrcode | 8.2 | BSD-3-Clause | https://github.com/lincolnloop/python-qrcode | QR code for TOTP enrolment (runtime, via allauth `mfa` extra) |
 | fido2 | 2.2.1 | BSD-2-Clause (also Apache-2.0 / MPL-2.0) | https://github.com/Yubico/python-fido2 | WebAuthn support imported by `allauth.mfa`; WebAuthn is not enabled (runtime, via allauth `mfa` extra) |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography | Dependency of fido2 (runtime, via allauth `mfa` extra); allauth does not use it to encrypt TOTP secrets by default |
