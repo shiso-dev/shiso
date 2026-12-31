@@ -171,7 +171,7 @@ def test_a_search_says_nothing_about_a_name_the_person_may_not_see(world) -> Non
     assert _rows(api, "operations.operation", query) == []
 
 
-def _global(api: Any, word: str, kind: str = "operation") -> list[str]:
+def _global(api: Any, word: str, kind: str = "operation") -> list[Any]:
     response = api.get("/api/v1/search", {"q": word})
     assert response.status_code == 200, response.content
     return [hit["id"] for hit in response.json()["results"] if hit["kind"] == kind]
