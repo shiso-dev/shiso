@@ -64,6 +64,8 @@ function Files({ files }: { files: readonly Attached[] }) {
 
 function Changes({ entry }: { entry: Entry }) {
   if (entry.created) return <p>Created</p>;
+  // A line in the server's words, such as access given: it changed no field of the record.
+  if (entry.body) return <p className={styles.body}>{entry.body}</p>;
   // Every changed field is one this person may not see.
   if (!entry.changes.length)
     return <p className={views.muted}>A change you cannot see.</p>;
