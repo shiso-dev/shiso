@@ -6,6 +6,7 @@ import pytest
 from django.test import Client
 
 from base.accounts.models import Grant, Role, User
+from base.tests.mfa_helpers import add_totp
 from base.tracking import track
 from shiso.middleware import CSP
 
@@ -27,6 +28,7 @@ def test_anonymous_deep_link_requires_sign_in(client):
 
 def test_shell_has_escaped_start_data_authority_csrf_and_is_not_stored(signed_in):
     client, user = signed_in
+    add_totp(user)  # everyone has two-step sign-in, or only the set-up answers
     user.first_name = '</script><script>alert("x")</script>&'
     user.save()
     track(user, None)
@@ -59,6 +61,7 @@ def test_missing_build_is_a_useful_plain_text_503(signed_in, settings):
     settings.TEMPLATES = [
         {"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [], "APP_DIRS": True}
     ]
+    add_totp(signed_in[1])
     response = signed_in[0].get("/")
     assert response.status_code == 503
     assert response["Content-Type"].startswith("text/plain")
