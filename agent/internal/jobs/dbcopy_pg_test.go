@@ -230,6 +230,8 @@ type copyServer struct {
 	s    server
 	l    List
 	shim string
+	// marked are the databases whose order says that root saw them back.
+	marked []string
 }
 
 func newCopyServer(t *testing.T, databases ...string) *copyServer {
@@ -261,7 +263,7 @@ func newCopyServer(t *testing.T, databases ...string) *copyServer {
 	if _, err := w.s.readList(l.Name); err != nil {
 		t.Fatal(err)
 	}
-	return &copyServer{p, w.s, l, shim}
+	return &copyServer{pgServer: p, s: w.s, l: l, shim: shim}
 }
 
 func (c *copyServer) copyName(i int) string { return "shiso-copy-e41-" + strconv.Itoa(i) }
@@ -281,6 +283,11 @@ func (c *copyServer) body(verb string) func() ran {
 		job.Databases = append(job.Databases, copyNames{name, c.copyName(i), c.oldName(i)})
 	}
 	text, _ := json.Marshal(job)
+	for i, name := range c.l.Databases {
+		if old := `"old":"` + c.oldName(i) + `"`; slices.Contains(c.marked, name) {
+			text = bytes.Replace(text, []byte(old), []byte(old+`,"back":true`), 1)
+		}
+	}
 	folder := c.t.TempDir()
 	if err := os.WriteFile(folder+"/job", append(text, '\n'), 0o400); err != nil {
 		c.t.Fatal(err)
@@ -346,6 +353,15 @@ func (c *copyServer) neverOpen() {
 	if open := c.notes("open"); len(open) > 0 {
 		c.t.Errorf("a copy or old database took connections: %q", open)
 	}
+}
+
+// olds are the names of the old databases of these places, as ours lists them.
+func (c *copyServer) olds(places ...int) string {
+	var all []string
+	for _, i := range places {
+		all = append(all, c.oldName(i))
+	}
+	return strings.Join(all, " ")
 }
 
 func (c *copyServer) state() string {
@@ -417,12 +433,21 @@ func TestCopyPGACopyIsClosedAndEqualAndPutsBackWhatWas(t *testing.T) {
 	if after := c.state(); after != before {
 		t.Errorf("put back:\n%s\nwas\n%s", after, before)
 	}
+	if left := c.ours(); left != c.olds(0, 1, 2, 3, 4) {
+		t.Errorf("left: %s", left)
+	}
+	c.marked = c.l.Databases
+	c.done("drop")
 	if left := c.ours(); left != "" {
 		t.Errorf("left: %s", left)
 	}
 	c.done("put_back")
 	if after := c.state(); after != before {
 		t.Errorf("a second time:\n%s", after)
+	}
+	c.marked = nil // alone and without its mark, a database has lost its copy
+	if r := c.does("put_back"); r.word != "database_unclear" {
+		t.Errorf("%q\n%s", r.word, r.said)
 	}
 	c.neverOpen()
 }
@@ -493,7 +518,7 @@ func TestCopyPGPuttingBackGoesByWhatIsThere(t *testing.T) {
 		"database and copy": {true, true, false, "copy"},
 		"copy and old":      {false, true, true, "copy"},
 		"database and old":  {true, false, true, "new"},
-		"database alone":    {true, false, false, "new"},
+		"database alone":    {true, false, false, ""},
 		"copy alone":        {false, true, false, ""},
 		"old alone":         {false, false, true, ""},
 		"nothing":           {false, false, false, ""},
@@ -514,6 +539,7 @@ func TestCopyPGPuttingBackGoesByWhatIsThere(t *testing.T) {
 				}
 			}
 			before := c.ours() + " " + c.marker("prod")
+			c.marked = []string{"crm"} // the other database has neither copy nor old one
 			r := c.does("put_back")
 			if row.want == "" {
 				if r.word != "database_unclear" || r.database != "prod" || c.ours()+" "+c.marker("prod") != before {
@@ -521,12 +547,22 @@ func TestCopyPGPuttingBackGoesByWhatIsThere(t *testing.T) {
 				}
 				return
 			}
-			if r.word != "done" || c.marker("prod") != row.want || c.ours() != "" {
+			left := ""
+			if row.copy || row.old {
+				left = c.olds(1)
+			}
+			if r.word != "done" || c.marker("prod") != row.want || c.ours() != left {
 				t.Errorf("%q: prod holds %q, left %q\n%s", r.word, c.marker("prod"), c.ours(), r.said)
 			}
 			if c.sql("postgres", "SELECT datallowconn FROM pg_database WHERE datname = 'prod'") != "t" {
 				t.Error("prod takes no connections")
 			}
+			c.marked = c.l.Databases
+			c.done("drop")
+			if c.ours() != "" || c.marker("prod") != row.want {
+				t.Errorf("after the drop: prod holds %q, left %q", c.marker("prod"), c.ours())
+			}
+			c.done("put_back")
 			c.neverOpen()
 		})
 	}
@@ -553,6 +589,8 @@ func TestCopyPGDroppingTakesCopiesAndOldOnesAndTriesEach(t *testing.T) {
 	c := newCopyServer(t, "crm", "prod")
 	c.done("copy")
 	c.make(c.oldName(0), "postgres", "old") // the role cannot drop this one
+	c.sql("postgres", "ALTER DATABASE "+quoted(c.oldName(0))+" ALLOW_CONNECTIONS false")
+	c.marked = []string{"crm"}
 	r := c.does("drop")
 	if r.word == "done" || r.word == "no answer" || r.database != "crm" {
 		t.Errorf("%q %q\n%s", r.word, r.database, r.said)
@@ -561,6 +599,16 @@ func TestCopyPGDroppingTakesCopiesAndOldOnesAndTriesEach(t *testing.T) {
 		t.Error("one that cannot be dropped keeps the other database's copy")
 	}
 	c.sql("postgres", "ALTER DATABASE "+quoted(c.oldName(0))+" OWNER TO client")
+	c.marked = nil
+	if r := c.does("drop"); r.word != "database_unclear" || !c.exists(c.oldName(0)) {
+		t.Errorf("an old one without the mark: %q\n%s", r.word, r.said)
+	}
+	c.marked = []string{"crm"}
+	c.sql("postgres", "ALTER DATABASE "+quoted(c.oldName(0))+" ALLOW_CONNECTIONS true")
+	if r := c.does("drop"); r.word != "not_dropped" || !c.exists(c.oldName(0)) {
+		t.Errorf("an open old one: %q\n%s", r.word, r.said)
+	}
+	c.sql("postgres", "ALTER DATABASE "+quoted(c.oldName(0))+" ALLOW_CONNECTIONS false")
 	c.done("drop")
 	c.done("drop")
 	if left := c.ours(); left != "" || c.marker("crm") != "crm" || c.marker("prod") != "prod" {
@@ -617,14 +665,20 @@ func TestCopyPGACutAnywhereInPuttingBackEndsWell(t *testing.T) {
 	for _, when := range []string{"before", "after"} {
 		k := 1
 		for ; k < 100; k++ {
+			c.marked = nil
 			c.done("copy")
 			for _, name := range c.l.Databases {
 				c.sql(name, "UPDATE marker SET v = 'updated'")
 			}
 			cut := c.cutAt("put_back", when, k)
 			c.done("put_back")
-			if after := c.state(); after != before || c.ours() != "" {
+			if after := c.state(); after != before || c.ours() != c.olds(0, 1) {
 				t.Fatalf("cut %s %d:\n%s\nwas\n%s\nleft %q", when, k, after, before, c.ours())
+			}
+			c.marked = c.l.Databases
+			c.done("drop")
+			if left := c.ours(); left != "" {
+				t.Fatalf("cut %s %d: left %s", when, k, left)
 			}
 			if !cut {
 				break

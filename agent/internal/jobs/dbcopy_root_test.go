@@ -115,9 +115,9 @@ func (c *copying) does(job copyJob) string {
 			c.there[d.Copy] = aDatabase{c.there[d.Name].owner, false}
 		case "put_back":
 			if copied, ok := c.there[d.Copy]; ok {
+				c.there[d.Old] = aDatabase{c.there[d.Name].owner, false}
 				c.there[d.Name] = aDatabase{copied.owner, true}
 				delete(c.there, d.Copy)
-				delete(c.there, d.Old)
 			}
 		case "drop":
 			delete(c.there, d.Copy)
@@ -183,7 +183,15 @@ func (c *copying) record() (r struct {
 func TestTheCopiesAreWrittenDownBeforeTheUnitStarts(t *testing.T) {
 	c := newCopying(t)
 	seen := ""
-	c.started = func() { seen = c.read(copies41) }
+	modes := func() {
+		for path, never := range map[string]os.FileMode{copies41: 0o022, copyOrder41: 0o077} {
+			info, err := os.Lstat(c.s.at(path))
+			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&never != 0 {
+				t.Errorf("%s: %v %v", path, err, info)
+			}
+		}
+	}
+	c.started = func() { seen = c.read(copies41); modes() }
 	if word, database := c.copy(context.Background()); word != "" || database != "" {
 		t.Fatalf("%q %q", word, database)
 	}
@@ -198,12 +206,6 @@ func TestTheCopiesAreWrittenDownBeforeTheUnitStarts(t *testing.T) {
 	}
 	if j := c.ran[0]; j.Version != 1 || j.Order != orderHash || j.Verb != "copy" || j.Minutes != 7 || !slices.Equal(j.Databases, c.wantNames()) {
 		t.Errorf("update.json: %+v", j)
-	}
-	for path, never := range map[string]os.FileMode{copies41: 0o022, copyOrder41: 0o077} {
-		info, err := os.Lstat(c.s.at(path))
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&never != 0 {
-			t.Errorf("%s: %v %v", path, err, info)
-		}
 	}
 }
 
