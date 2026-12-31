@@ -32,7 +32,9 @@ MEASURE = """() => {
       word: word.offsetWidth > 1 ? box({ getBoundingClientRect: () =>
         range.getBoundingClientRect() }).right : null,
       line: line && [box(line).left, box(line).right],
-      time: time && box(time).right };
+      time: time && box(time).right,
+      timeStart: time && (() => { const r = document.createRange(); r.selectNodeContents(time);
+        return r.getBoundingClientRect().left; })() };
   });
   return { steps, card: box(document.querySelector('[data-record-sheet] section')).right };
 }"""
@@ -85,6 +87,19 @@ def test_the_time_of_the_last_step_ends_with_the_card(
     found = page.evaluate(MEASURE)
     last = found["steps"][-1]
     assert last["time"] <= found["card"] + 0.5, (words, found)
+
+
+@pytest.mark.parametrize("width", [1800, 1440, 1280])
+def test_a_short_last_time_begins_at_its_ring(page, live_server, width):  # noqa: F811
+    ensure_roles()
+    operation = make_operation()
+    ended = timezone.now()
+    began = ended - timedelta(minutes=12)
+    times(operation, S.SUCCEEDED, started_at=began, finished_at=ended)
+    open_operation(page, live_server, operation, width)
+    expect(page.get_by_text("Took 12 min")).to_be_visible(timeout=SLOW)
+    last = page.evaluate(MEASURE)["steps"][-1]
+    assert abs(last["timeStart"] - last["ring"][0]) <= 1, last
 
 
 def test_the_open_tab_stays_open_when_the_steps_come(page, live_server):  # noqa: F811
