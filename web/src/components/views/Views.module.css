@@ -2592,6 +2592,10 @@ span + .frame:has(> .lineTable) {
   max-inline-size: 100%;
   resize: vertical;
 }
+/* Chromium draws a date or time box a pixel higher than the line it is read on. */
+.fieldInput input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  block-size: var(--control-height);
+}
 /* A number field is typed, like .pageEnd: no browser spin arrows. */
 .fieldInput input[type="number"]::-webkit-inner-spin-button,
 .fieldInput input[type="number"]::-webkit-outer-spin-button {

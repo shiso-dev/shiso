@@ -5,16 +5,19 @@ that nobody can fill in there, the same head with any name, nothing typed lost b
 import base64
 import json
 import re
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import Page, Route, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tests.outbox_helpers import committed
 from base.view_engine.registry import declarations
+from monitoring.models import MaintenanceWindow
 
 from .screen_rules import places
 from .test_u4a_e2e import authenticate
@@ -484,3 +487,19 @@ def test_the_title_does_not_move_on_edit_in_any_form(signed_in, live_server, ui_
             page.unroute(mock)
     assert walked > 10, walked
     assert not faults, f"top, bottom and left of the letters at {width}\n" + "\n".join(faults)
+
+
+def test_a_date_and_time_row_is_as_high_in_edit_as_read(signed_in, live_server, ui_world):
+    window = MaintenanceWindow.objects.create(
+        environment=ui_world["envs"][0],
+        reason="Upgrade",
+        starts_at=timezone.now(),
+        ends_at=timezone.now() + timedelta(hours=1),
+    )
+    route = declarations()["monitoring.MaintenanceWindow"].route
+    go(page := signed_in, live_server, f"{route}/{window.pk}?view=form")
+    cells = page.locator("main article dd")
+    heights = "cells => cells.map(cell => cell.getBoundingClientRect().height)"
+    reading = cells.evaluate_all(heights)
+    edit(page)
+    assert cells.evaluate_all(heights) == reading

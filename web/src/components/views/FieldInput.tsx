@@ -84,10 +84,12 @@ export function FieldInput({
     value && BADGES.has(node.widget ?? "")
       ? fields.get(node.widget!)
       : undefined;
+  // the view's help, behind the label's mark, stands for the field's own (as in Odoo)
+  const hint = node.help ? undefined : spec.help_text;
   const describedBy =
     [
       node.help && `${id}-help`,
-      spec.help_text && `${id}-hint`,
+      hint && `${id}-hint`,
       error && `${id}-error`,
       issue && `${id}-issue`,
     ]
@@ -234,9 +236,7 @@ export function FieldInput({
           {node.help}
         </span>
       )}
-      {spec.help_text && (
-        <FieldHelp id={`${id}-hint`}>{spec.help_text}</FieldHelp>
-      )}
+      {hint && <FieldHelp id={`${id}-hint`}>{hint}</FieldHelp>}
       {issue && !error && (
         <FieldHelp id={`${id}-issue`} tone="issue">
           {issue}
