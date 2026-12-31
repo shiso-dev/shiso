@@ -278,6 +278,8 @@ STEP_TITLES = {
     "core.backup.start": "Start backup",
     "core.fetch.start": "Fetch code",
     "core.fetch.status": "Follow code fetch",
+    "core.place.start": "Put code in place",
+    "core.place.status": "Follow code placement",
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
