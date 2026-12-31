@@ -3,15 +3,19 @@ signed later, so every byte of a repository is hostile here."""
 
 import hashlib
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
 
 from source import git_client
+from source.compare import NUMBER_SECONDS
 from source.git_client import GitServiceError, Remote
 from source.git_service import number
 from source.git_service.content_number import content_number
 from source.git_service.rules import Refused
+from source.tests import git_host
 from source.tests.git_host import add_commit, git, make_repository
 from source.tests.test_git_service import (  # noqa: F401
     HERE,
@@ -43,8 +47,9 @@ class Repo:
 
     def fetch(self) -> None:
         remote = Remote(self.url, HERE, project=self.project)
+        # The limit of the product, so that a slow PC does not decide what these tests say.
         git_client.fetch(
-            self.service.url, self.number, self.mark, remote, ["main"], [], 30, 50 * MB
+            self.service.url, self.number, self.mark, remote, ["main"], [], NUMBER_SECONDS, 50 * MB
         )
 
     def commit(self, *cached: str) -> str:
@@ -62,7 +67,9 @@ class Repo:
         (self.work / "blob").unlink()
         return found
 
-    def number_of(self, commit: str, *parts: tuple[str, "Repo"], seconds: int = 30) -> str:
+    def number_of(
+        self, commit: str, *parts: tuple[str, "Repo"], seconds: int = NUMBER_SECONDS
+    ) -> str:
         wanted = [(folder, one.number, one.mark) for folder, one in parts]
         return git_client.number(
             self.service.url, self.number, self.mark, self.project, commit, wanted, seconds
@@ -216,29 +223,35 @@ def test_two_names_that_are_one_path_in_two_parts_are_refused() -> None:
 # --- while something else happens to the copy ------------------------------------------------
 
 
-def test_a_number_asked_while_fetches_run_is_the_same(repo: Any) -> None:
+def test_a_number_asked_while_fetches_run_is_the_same(
+    repo: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The host answers the fetch only once the number is asked, so the number is asked while the
+    fetch is under way, and takes its turn with it for the copy."""
     main, sub, commit, _ = with_sub(repo)
     expected = main.number_of(commit, ("oca/web", sub))
-    stop, failed = threading.Event(), []
+    add_commit(sub.folder, "more", b"more\n")  # new objects for the fetch to bring
+    reached, go_on = threading.Event(), threading.Event()
+    answer = git_host.Handler._backend
 
-    def fetching() -> None:
+    def held(self: Any, *args: Any) -> None:
+        reached.set()
+        go_on.wait()
+        answer(self, *args)
+
+    monkeypatch.setattr(git_host.Handler, "_backend", held)
+    with ThreadPoolExecutor(2) as pool:
         try:
-            for n in range(1000):
-                if stop.is_set():
-                    return
-                add_commit(sub.folder, f"f{n}", b"more\n", branch=f"b{n}")
-                sub.fetch()
-        except Exception as error:  # read by the test below
-            failed.append(error)
-
-    thread = threading.Thread(target=fetching)
-    thread.start()
-    try:
-        found = {main.number_of(commit, ("oca/web", sub)) for _ in range(5)}
-    finally:
-        stop.set()
-        thread.join()
-    assert found == {expected} and not failed
+            fetch = pool.submit(sub.fetch)
+            assert reached.wait(NUMBER_SECONDS)
+            number_now = pool.submit(main.number_of, commit, ("oca/web", sub))
+            time.sleep(1)  # for the question to arrive; it cannot end before the fetch has
+            assert not number_now.done()
+        finally:
+            go_on.set()
+        fetch.result()
+        assert number_now.result() == expected
+    assert main.number_of(commit, ("oca/web", sub)) == expected
 
 
 def test_a_number_after_the_packs_were_joined_is_the_same(repo: Any) -> None:
