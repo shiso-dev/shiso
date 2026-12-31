@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from backup.models import Repository
+from backup.models import BackupCopy, Repository
 from base.backup_storage import keys
 from base.backup_storage.models import Destination
 from base.backup_storage.services import destinations_for
@@ -107,13 +107,19 @@ def _make_password(pk: int) -> bool:
     return True
 
 
+@transaction.atomic
 def _expire_unused(now: datetime) -> None:
-    """Stores that no server was ever given and no new backup goes to. One that a server had can
+    """Stores that no server was ever given, no new backup goes to and no copy is on its way to. One that a server had can
     hold backups: only whoever removes the last of them may say that it is over."""
     key = keys.key_for_new_store()
     past = ~Q(period=keys.ALWAYS) & Q(period__lt=f"{now:%Y-%m}")
     replaced = ~Q(key=key.fingerprint) if key else Q()
-    unused = Repository.objects.filter(past | replaced, given_at=None, expires_at=None)
+    held = BackupCopy.objects.exclude(state=BackupCopy.State.FAILED).exclude(repository=None)
+    unused = Repository.objects.filter(past | replaced, given_at=None, expires_at=None).exclude(
+        pk__in=held.values("repository")
+    )
+    # a failed copy lets go, so that the prune can remove its store
+    BackupCopy.objects.filter(repository__in=unused).update(repository=None)
     unused.update(expires_at=timezone.now())
 
 
