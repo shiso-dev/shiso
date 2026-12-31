@@ -513,6 +513,24 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 			return who, unclosable(path)
 		}
 	}
+	// The process says what it likes about itself. The start line is root's: what it names stays closed too.
+	for _, argv := range startLines(p) {
+		path := configPath(argv)
+		if !startsOdoo(argv) || path == "" {
+			continue
+		}
+		paths := []string{path}
+		if text, _, err := s.readSmall(path, 0); err == nil && isOdooConf(text) {
+			if set, err := readSettings(argv, text, who.name, s.dataDefault(who)); err == nil && filepath.IsAbs(set.DataDir) {
+				paths = append(paths, set.DataDir, set.DataDir+"/filestore")
+			}
+		}
+		for i, path := range paths {
+			if err := closed(path, i == 0); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return who, unclosable(path)
+			}
+		}
+	}
 	others, data, unseen, err := s.otherOdoos(ctx, u.Service, who)
 	u.unseen = unseen
 	if err != nil {
