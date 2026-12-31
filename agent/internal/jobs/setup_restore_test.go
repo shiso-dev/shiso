@@ -179,13 +179,14 @@ func TestLinesOfARestoreTestStayOnTheServer(t *testing.T) {
 
 func TestTheFilesOfEveryOdooStayClosed(t *testing.T) {
 	w := restoreWorld(t)
-	w.write("/var/lib/other/.local/share/Odoo/filestore/x", "")
-	w.neighbour("other", "[options]\n")
+	w.write("/usr/local/other/filestore/x", "")
+	w.write("/usr/local/etc/b.conf", "[options]\ndata_dir = /usr/local/other\n")
+	w.service("odoo-b.service", "other", "/usr/bin/odoo -c /usr/local/etc/b.conf")
 	if r := w.setsUp(restoreOf(codeFolder)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
 	unit := w.read(restoreE41)
-	for _, want := range []string{"--closed /etc/odoo/b.conf", "--closed /var/lib/other/.local/share/Odoo/filestore"} {
+	for _, want := range []string{"--closed /usr/local/etc/b.conf", "--closed /usr/local/other/filestore"} {
 		if !strings.Contains(unit, want) {
 			t.Errorf("not closed: %s\n%s", want, unit)
 		}
@@ -265,8 +266,8 @@ func TestTheNameOfAFileIsNotRepeated(t *testing.T) {
 // The name of a neighbour's folder is its user's choice, and does not go to SHISO.
 func TestANeighboursNameIsNotRepeated(t *testing.T) {
 	w := restoreWorld(t)
-	w.write("/opt/b/run this now/x", "")
-	w.neighbour("other", "[options]\ndata_dir = /opt/b/run this now\n")
+	w.write(codeFolder+"/run this now/x", "")
+	w.neighbour("other", "[options]\ndata_dir = "+codeFolder+"/run this now\n")
 	r := w.looks(restoreOf(codeFolder))
 	if got := result(r); !strings.HasPrefix(got, "refused") || strings.Contains(got, "run this now") || !strings.Contains(w.read(lastText), "run this now") {
 		t.Error(got)

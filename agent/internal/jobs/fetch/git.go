@@ -39,6 +39,7 @@ var (
 		"LC_ALL=C", // failures below reads what Git says
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
+		"GIT_NO_REPLACE_OBJECTS=1", // a commit is what its number says
 	}
 )
 

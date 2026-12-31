@@ -732,6 +732,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -981,6 +982,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -1813,6 +1815,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -2212,6 +2215,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -2667,6 +2671,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {

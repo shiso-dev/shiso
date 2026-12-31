@@ -26,7 +26,6 @@ from base.tests.invitations_grants_helpers import make_admin
 from base.vault import services as vault
 from base.vault.models import Secret
 from fleet.agents import protocol
-from fleet.agents.content_number import content_number
 from fleet.agents.models import Host
 from server_config import services
 from server_config.models import LastNumber
@@ -138,16 +137,6 @@ def test_the_public_key_checks_the_signature_and_the_prefix_is_part_of_it(ready)
     key.verify(signature, (VECTORS["prefix"] + signed.text).encode())
     with pytest.raises(InvalidSignature):
         key.verify(signature, signed.text.encode())
-
-
-@pytest.mark.parametrize("case", VECTORS["content_numbers"], ids=lambda case: case["id"])
-def test_content_numbers(case):
-    files = [(bytes.fromhex(e["path_hex"]), e["type"], e["sha256"]) for e in case["entries"]]
-    if case["content_number"] is None:
-        with pytest.raises(ValueError):
-            content_number(files)
-    else:
-        assert content_number(iter(files)) == case["content_number"]
 
 
 # --- only a complete order -------------------------------------------------------------------

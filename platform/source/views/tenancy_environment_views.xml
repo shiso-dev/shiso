@@ -19,6 +19,8 @@
           <field name="code_reached_at" readonly="1" string="Last reached" widget="time"/>
           <field name="running_commit" readonly="1" string="Running commit"
                  help="SHISO knows it once it has deployed this environment itself."/>
+          <field name="code_to_deploy" readonly="1" string="To deploy" widget="reference"
+                 help="What a deploy would bring to this environment. Until SHISO knows the running commit, every module of the newest commit counts as new."/>
           <field name="code_commits" readonly="1" string="Commits" widget="reference"/>
         </page>
       </xpath>

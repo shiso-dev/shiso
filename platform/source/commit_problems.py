@@ -13,9 +13,11 @@ from base.accounts.authority import visible_environments
 from base.accounts.scoping import authority_of
 from base.inheritance import compute
 from base.tenancy.models import Environment
-from source.git_service.contents import ABOUT_FILES, MOST_MODULES, MOST_SYMLINKS
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
-from source.git_service.rules import MOST_SUBMODULES, REASONS
+from source.git_service.contents import MOST_MODULES, MOST_SYMLINKS
+from source.git_service.number import MOST_FILES, MOST_PARTS
+from source.git_service.rules import LONGEST_NAME, MOST_SUBMODULES, REASONS
+from source.git_service.tree import LONGEST_LINK
 from source.models import BranchCommit, Commit, CommitProblem, Repository
 from source.submodules import is_enterprise
 
@@ -31,6 +33,7 @@ RAISE_LIMIT = (
     "That counts from the next commit."
 )
 ONLY_DATA = "Write the manifest as one plain dictionary, without code."
+LEAVE_OUT = "Remove what is not needed."
 TO_SUBMODULE = "Add it to the project as a repository with the use Submodule."
 
 # By kind: whether it stops a deploy, the text and what to do. A text can name its details.
@@ -54,6 +57,40 @@ KINDS: dict[str, tuple[bool, str, str]] = {
         True,
         "This link leads out of the repository, or in a circle.",
         "Remove it, or let it lead to something in this repository.",
+    ),
+    "long_link": (
+        True,
+        f"The target of this link is {LONGEST_LINK:,} bytes or longer, more than a server takes.",
+        "Make the target shorter.",
+    ),
+    "deep_path": (
+        True,
+        f"SHISO cannot place this path on a server: more than {MOST_PARTS} folders deep, "
+        f"{LONGEST_NAME:,} bytes or longer, there twice, or named .git.",
+        "Rename or remove it.",
+    ),
+    "no_files": (True, "It holds no file.", "Add a file and push."),
+    "many_files": (
+        True, "It holds {value} files, more than the {limit} that SHISO can deploy.", LEAVE_OUT,
+    ),
+    "much_room": (
+        True,
+        "Its files take {value} MB on a disk, more than the {limit} MB that a server takes.",
+        LEAVE_OUT,
+    ),
+    "long_names": (
+        True,
+        "The names of its files take {value} MB, more than the {limit} MB that SHISO can deploy.",
+        LEAVE_OUT,
+    ),
+    "many_links": (
+        True, "It holds {value} links, more than the {limit} that a server takes.", LEAVE_OUT,
+    ),
+    "long_links": (
+        True,
+        "The paths and targets of its links take {value} MB, more than the {limit} MB that a "
+        "server takes.",
+        LEAVE_OUT,
     ),
     "link_nested": (
         True,
@@ -166,13 +203,27 @@ def problem(kind: str, file: str, words: str = "", **details: Any) -> CommitProb
     )  # fmt: skip
 
 
+# By what `number.excess` names: the kind of problem, and whether it is counted in MB.
+TOO_LARGE = {
+    "files": ("many_files", False), "room": ("much_room", True), "names": ("long_names", True),
+    "answers": ("long_names", True), "links": ("many_links", False),
+    "link_bytes": ("long_links", True),
+}  # fmt: skip
+
+
+def too_much(what: str, value: int, limit: int) -> CommitProblem:
+    kind, in_mb = TOO_LARGE[what]
+    unit = 1024**2 if in_mb else 1  # rounded up, so that the value never looks like the limit
+    return problem(kind, "", value=f"{-(-value // unit):,}", limit=f"{limit // unit:,}")
+
+
 # Why a commit cannot be read, and what to do; of other reasons `REASONS` says why.
 PUSH = "Push a new commit."
 TOO_MUCH = (
     "It holds more files or modules than SHISO can read.",
     f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules, "
     f"{MOST_REQUIREMENTS:,} lines of requirements.txt, {MOST_SUBMODULES} submodules, "
-    f"{MOST_SYMLINKS:,} symbolic links, about {ABOUT_FILES:,} files, and "
+    f"{MOST_SYMLINKS:,} symbolic links, {MOST_FILES:,} files, and "
     "folders of modules with paths of up to 1,000 characters and 2,000 bytes.",
 )
 UNREADABLE = {

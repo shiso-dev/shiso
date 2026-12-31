@@ -26,12 +26,20 @@ from base.configuration.values import settings_value
 from source import git_client
 from source import submodules as nesting
 from source.addresses import AddressRefused
-from source.commit_problems import MOST_NAMED, few, problem, repositories, unreadable
+from source.commit_problems import (
+    MOST_NAMED,
+    few,
+    problem,
+    repositories,
+    too_much,
+    unreadable,
+)
 from source.git_client import Contents, GitServiceError, Link, Module, Requirement, Submodule
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
 from source.git_service.contents import MOST_MODULES
 from source.git_service.manifests import MOST_LINES
-from source.git_service.rules import LARGEST_MESSAGE
+from source.git_service.number import excess
+from source.git_service.rules import LARGEST_LIST, LARGEST_MESSAGE
 from source.git_service.tree import MOST_LINKS, above, in_module
 from source.models import Branch, Commit, CommitModule, CommitProblem, Repository
 
@@ -62,7 +70,7 @@ def ask(commits: Any) -> None:
     for it."""
     now = timezone.now()
     repositories = list(commits.values_list("repository", flat=True).distinct())
-    if commits.update(state="reading", asked_at=now):
+    if commits.update(state="reading", asked_at=now, content_number=""):
         Repository.objects.filter(pk__in=repositories, failures=0).update(next_look_at=now)
 
 
@@ -232,6 +240,9 @@ class _Whole:
         self.lines = MOST_REQUIREMENTS
         self.words = LARGEST_MESSAGE  # bytes of the texts of all problems together
         self.answers: dict[tuple[Any, ...], Contents | str] = {}
+        # What the number of the commit counts, and the longest answer of one repository.
+        self.used: list[int] = []
+        self.longest = 0
         self.main = self._ask(self.repository, commit.number)
         self._count(self.main)
         self.addresses = {one.path: one.address for one in self.main.submodules}
@@ -251,6 +262,21 @@ class _Whole:
         self.lines -= len(contents.requirements)
         if min(self.bytes, self.modules, self.lines) < 0:
             raise GitServiceError("contents")
+        if contents.used:
+            total = self.used or [0] * len(contents.used)
+            self.used = [before + more for before, more in zip(total, contents.used, strict=True)]
+            self.longest = max(self.longest, contents.used[-1])
+
+    def _too_much(self) -> None:
+        """What the number would refuse, or a server: the commit is not "Ready" then."""
+        if not self.used:
+            return
+        if not self.used[0]:
+            self._add(problem("no_files", ""))
+        # Each repository's list comes in an answer of its own, with a limit of its own.
+        lone = [("answers", self.longest, LARGEST_LIST)] if self.longest > LARGEST_LIST else []
+        for what, value, limit in [*excess(self.used), *lone][:1]:
+            self._add(too_much(what, value, limit))
 
     def _add(self, one: CommitProblem) -> None:
         self._clock()
@@ -352,6 +378,7 @@ class _Whole:
         self._into_modules()
         self._lines(requirements)
         self._unnamed([one for one in modules if not one.hidden], requirements)
+        self._too_much()
         return modules, [asdict(one) for one in requirements], self.problems
 
     def _loaded(self) -> Iterator[_Copy]:
