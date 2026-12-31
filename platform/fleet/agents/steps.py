@@ -40,6 +40,18 @@ LEASE_GRACE = timedelta(minutes=5)
 # After `expires_at` the agent cannot start the task any more; this much longer is allowed for a
 # late report before the platform stops waiting.
 RESULT_GRACE = timedelta(seconds=30)
+NOT_THE_PLANNED_STEP = (
+    "SHISO did not send a step to the server, because it does not match this operation's plan."
+)
+
+
+class StepRefused(ValidationError):
+    """A task was asked for that is no step of the operation. `differs` names what does not match
+    ("step" when there is no such step), never the values: arguments may hold paths."""
+
+    def __init__(self, differs: list[str]) -> None:
+        super().__init__(NOT_THE_PLANNED_STEP)
+        self.differs = differs
 
 
 def task_ttl() -> timedelta:
@@ -48,9 +60,26 @@ def task_ttl() -> timedelta:
 
 def planned(operation: Operation) -> list[dict[str, Any]]:
     """The agent's steps in the operation's plan."""
-    revision = operation.plan_revisions.order_by("-number").first()
+    return _agent_effects(operation.plan_revisions.order_by("-number").first())
+
+
+def _agent_effects(revision: PlanRevision | None) -> list[dict[str, Any]]:
     effects = revision.content.get("effects", []) if revision else []
     return [e for e in effects if e["effect"] == "agent_task"]
+
+
+def _step(operation: Operation, step_id: str, task: AgentTask | None) -> dict[str, Any] | None:
+    """The step as the database has it. For a task that is there, the plan revision whose approval
+    it was made under counts, also when there is a newer one; else the newest, which is the only one
+    an approval can hold for."""
+    action = ACTIONS.get(operation.action_type)
+    if action is not None and action.steps is not None:
+        found = action.steps(operation)
+    else:
+        kind, _, pk = (task.authority_ref if task else "").partition(":")
+        approved = operation.approvals.get(pk=pk).plan_revision if kind == "approval" else None
+        found = _agent_effects(approved) if approved else planned(operation)
+    return next((e for e in found if e["step_id"] == step_id), None)
 
 
 def watch_of(operation: Operation, step_id: str) -> dict[str, Any] | None:
@@ -189,12 +218,21 @@ def ensure_task(
 ) -> AgentTask:
     """The step's task, created on the first call: lease the resource, bind to the host's active
     agent, issue the task with the lease generation. Repeating the call returns the same task.
-    Raises `leases.LeaseConflict` while another operation holds the resource, ValidationError
-    when the host has no active agent or the operation has no approval that still holds, and
-    PermissionDenied when no approval is needed and the requester has lost the right."""
+    What the caller says of the step must be what the operation's plan says, else `StepRefused`; the
+    task is made from the plan's values. Raises `leases.LeaseConflict` while another operation holds
+    the resource, ValidationError when the host has no active agent or the operation has no approval
+    that still holds, and PermissionDenied
+    when no approval is needed and the requester has lost the right."""
     existing = AgentTask.objects.filter(operation=operation, step_id=step_id).first()
+    step = _step(operation, step_id, existing)
+    if step is None:
+        raise StepRefused(["step"])
+    given = {"task_type": task_type, "args": args, "resource": resource, "host_id": host_id}
+    if differs := [name for name, value in given.items() if step[name] != value]:
+        raise StepRefused(differs)
     if existing is not None:
         return existing
+    task_type, args, resource, host_id = (step[name] for name in given)
     host = Host.objects.get(pk=host_id)
     agent = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
     if agent is None:
@@ -231,9 +269,8 @@ def ensure_task(
                 # one that holds the leases of all its steps already gets the same generation back
                 # and keeps them for the whole of this step, however late it starts
                 # a job's turn too: it lasts as long, and one somebody else has by now is a conflict
-                own = [e for e in planned(operation) if e["step_id"] == step_id]
-                ttl_of_step = lease_ttl(1) + watching_ttl(own)
-                watched = any("watch" in e for e in own)
+                ttl_of_step = lease_ttl(1) + watching_ttl([step])
+                watched = "watch" in step
                 wanted = {resource} | (turns(operation) if watched else set())
                 generation = leases.acquire(operation, wanted, ttl_of_step)[resource]
             return issue_task(

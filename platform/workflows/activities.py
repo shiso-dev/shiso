@@ -280,7 +280,7 @@ def run_action(operation_id: str) -> dict[str, Any] | None:
         return None
 
 
-def _needs_attention(operation: Operation, reason: str) -> None:
+def _needs_attention(operation: Operation, reason: str, **detail: Any) -> None:
     """Running -> needs_attention, audited; call inside the transaction that locked it."""
     if operation.state == S.NEEDS_ATTENTION:
         return
@@ -294,6 +294,7 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         outcome=AuditEvent.Outcome.FAILED,
         detail={
             "reason": scrub_error_text(reason)[:MAX_REASON],
+            **detail,
             **steps.service_results(operation),
         },
     )
@@ -466,10 +467,16 @@ def run_agent_task(
         raise _non_retryable(f"operation is {operation.state}, not running")
     if _is_called_off(operation, step_id):
         return {"outcome": "canceled", "reason": ""}
-    task, verdict = _answered(
-        operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
-        resource=resource,
-    )  # fmt: skip
+    try:
+        task, verdict = _answered(
+            operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
+            resource=resource,
+        )  # fmt: skip
+    except steps.StepRefused as refused:
+        with transaction.atomic():
+            operation = _lock(operation_id)
+            _needs_attention(operation, steps.NOT_THE_PLANNED_STEP, differs=refused.differs)
+        return {"outcome": "needs_attention", "reason": steps.NOT_THE_PLANNED_STEP}
     watched = steps.watch_of(operation, step_id) is not None
     if watched:
         verdict = job_watch.judge_start(task, verdict)

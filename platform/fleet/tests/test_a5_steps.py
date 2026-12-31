@@ -15,18 +15,17 @@ from base.tests.outbox_helpers import admin_and_client
 from fleet.agents import steps
 from fleet.agents.models import AgentTask, AgentTaskResult
 from fleet.agents.tasks import record_result
-from fleet.operations import leases
+from fleet.operations import leases, services
 from fleet.operations.actions import ACTIONS, agent_step
 from fleet.operations.models import Operation, ResourceFence, ResourceLease
 
-from .a5_steps_helpers import approved_operation, body
-from .agents_helpers import make_agent, make_host, make_task
-from .outbox_helpers import make_operation as make_approved_operation
+from .a5_steps_helpers import body
+from .agents_helpers import make_agent, make_task
+from .u6b1_retry_helpers import agent_operation
 
 pytestmark = pytest.mark.django_db
 admin_and_client = admin_and_client  # the fixture, imported for pytest to find
 
-R = "host:7"
 
 
 def report(task: AgentTask, *states: str, **kw: Any) -> None:
@@ -40,14 +39,16 @@ def report(task: AgentTask, *states: str, **kw: Any) -> None:
         )  # fmt: skip
 
 
-def step_task(admin: Any, target: Any, **kw: Any) -> tuple[AgentTask, Operation]:
-    agent, _ = make_agent()
-    operation = approved_operation(admin, target)
-    task = steps.ensure_task(
-        operation, step_id="step-1", host_id=agent.host_id, task_type="noop.marker",
-        args={"name": "m"}, resource=kw.get("resource", R),
-    )  # fmt: skip
-    return task, operation
+def marker(admin: Any, agent: Any = None) -> tuple[Operation, dict[str, Any]]:
+    """An approved operation on an agent's host, and the one step of its plan."""
+    agent = agent or make_agent()[0]
+    operation = agent_operation(admin, agent.host)
+    return operation, agent_step(operation.targets, {"name": "m1"})
+
+
+def step_task(admin: Any) -> tuple[AgentTask, Operation]:
+    operation, step = marker(admin)
+    return steps.ensure_task(operation, **step), operation
 
 
 # --- the action ---
@@ -91,15 +92,13 @@ def test_the_step_names_the_host_as_the_resource():
 
 
 def test_the_task_is_bound_to_the_hosts_active_agent_with_the_lease_generation(admin_and_client):
-    admin, target = admin_and_client
+    admin, _ = admin_and_client
     agent, _ = make_agent()
-    operation = approved_operation(admin, target)
-    task = steps.ensure_task(
-        operation, step_id="step-1", host_id=agent.host_id, task_type="noop.marker",
-        args={"name": "m"}, resource=R,
-    )  # fmt: skip
-    lease = ResourceLease.objects.get(resource=R, released_at=None)
-    assert (task.agent_id, task.operation_id, task.resource) == (agent.pk, operation.pk, R)
+    operation, step = marker(admin, agent)
+    task = steps.ensure_task(operation, **step)
+    lease = ResourceLease.objects.get(resource=step["resource"], released_at=None)
+    assert (task.agent_id, task.operation_id) == (agent.pk, operation.pk)
+    assert task.resource == f"host:{agent.host_id}"
     assert task.fencing_generation == lease.generation == 1
     assert task.authority_ref == f"approval:{operation.approvals.get().pk}"
     assert lease.expires_at - timezone.now() > steps.task_ttl()  # outlives the task and its report
@@ -107,53 +106,45 @@ def test_the_task_is_bound_to_the_hosts_active_agent_with_the_lease_generation(a
 
 
 def test_ensuring_twice_finds_the_same_task_and_does_not_lease_again(admin_and_client):
-    admin, target = admin_and_client
-    agent, _ = make_agent()
-    operation = approved_operation(admin, target)
-    kw: dict[str, Any] = {"step_id": "step-1", "host_id": agent.host_id, "task_type": "noop.marker",
-                          "args": {"name": "m"}, "resource": R}  # fmt: skip
-    first = steps.ensure_task(operation, **kw)
-    again = steps.ensure_task(operation, **kw)
+    operation, step = marker(admin_and_client[0])
+    first = steps.ensure_task(operation, **step)
+    again = steps.ensure_task(operation, **step)
     assert first.pk == again.pk and AgentTask.objects.count() == 1
-    assert ResourceLease.objects.filter(resource=R).count() == 1
+    assert ResourceLease.objects.filter(resource=step["resource"]).count() == 1
 
 
 def test_the_database_allows_one_task_per_step(admin_and_client):
-    admin, target = admin_and_client
-    task, operation = step_task(admin, target)
+    task, operation = step_task(admin_and_client[0])
     with pytest.raises(IntegrityError), transaction.atomic():
         make_task(task.agent, type="noop.marker", generation=1, operation=operation)  # step-1 again
 
 
 def test_a_resource_held_by_another_operation_is_a_conflict_not_a_second_task(admin_and_client):
-    admin, target = admin_and_client
-    _, _ = step_task(admin, target)
+    admin, _ = admin_and_client
     agent, _ = make_agent()
-    other = approved_operation(admin, target)
+    first, step = marker(admin, agent)
+    steps.ensure_task(first, **step)
+    other, step = marker(admin, agent)
     with pytest.raises(leases.LeaseConflict):
-        steps.ensure_task(
-            other, step_id="step-1", host_id=agent.host_id, task_type="noop.marker",
-            args={"name": "m"}, resource=R,
-        )  # fmt: skip
+        steps.ensure_task(other, **step)
     assert AgentTask.objects.count() == 1
 
 
 def test_a_host_without_an_active_agent_and_an_unapproved_operation_are_refused(admin_and_client):
-    admin, target = admin_and_client
-    operation = approved_operation(admin, target)
-    kw: dict[str, Any] = {"step_id": "step-1", "task_type": "noop.marker", "args": {"name": "m"},
-                          "resource": R}  # fmt: skip
-    with pytest.raises(ValidationError, match="no active agent"):
-        steps.ensure_task(operation, host_id=make_host().pk, **kw)
+    admin, _ = admin_and_client
     agent, _ = make_agent()
+    operation, step = marker(admin, agent)
     agent.revoked_at = timezone.now()
     agent.save()
     with pytest.raises(ValidationError, match="no active agent"):
-        steps.ensure_task(operation, host_id=agent.host_id, **kw)
+        steps.ensure_task(operation, **step)
     live, _ = make_agent()
-    plain = make_approved_operation(admin, target)  # never approved
+    plain, _ = services.create_operation(
+        admin, action_type="agent.noop_marker", action_version=1, arguments={"name": "m1"},
+        targets=[{"type": "host", "id": live.host_id}], idempotency_key="never-approved",
+    )  # fmt: skip
     with pytest.raises(ValidationError, match="approval"):
-        steps.ensure_task(plain, host_id=live.host_id, **kw)
+        steps.ensure_task(plain, **agent_step(plain.targets, {"name": "m1"}))
     assert not ResourceLease.objects.exists()  # nothing was leased for any refusal
 
 
@@ -161,20 +152,20 @@ def test_a_host_without_an_active_agent_and_an_unapproved_operation_are_refused(
 
 
 def test_a_current_result_is_a_success_and_releases_the_lease(admin_and_client):
-    task, operation = step_task(*admin_and_client)
+    task, operation = step_task(admin_and_client[0])
     assert steps.verdict(task).outcome == "waiting"
     report(task, "accepted", "started", "succeeded")
     assert set(task.results.values_list("fence", flat=True)) == {"current"}
     v = steps.verdict(task)
     assert (v.outcome, v.output) == ("succeeded", {"ok": 1})
     steps.release_if_clean(task, v)
-    assert not ResourceLease.objects.filter(resource=R, released_at=None).exists()
+    assert not ResourceLease.objects.filter(resource=task.resource, released_at=None).exists()
 
 
 def test_a_stale_result_is_stored_flagged_and_never_a_success(admin_and_client):
-    task, operation = step_task(*admin_and_client)
+    task, operation = step_task(admin_and_client[0])
     report(task, "accepted", "started")
-    ResourceLease.objects.filter(resource=R).update(
+    ResourceLease.objects.filter(resource=task.resource).update(
         expires_at=timezone.now() - timedelta(seconds=1)
     )
     assert leases.expire_leases() == 1
@@ -190,13 +181,13 @@ def test_a_stale_result_is_stored_flagged_and_never_a_success(admin_and_client):
     steps.release_if_clean(task, v)
     assert AuditEvent.objects.filter(action="agent_task.needs_attention").count() == 1
     # the lease stayed expired and the resource is flagged: a person reconciles it
-    assert ResourceFence.objects.get(resource=R).needs_reconciliation
+    assert ResourceFence.objects.get(resource=task.resource).needs_reconciliation
 
 
 def test_a_repeated_result_is_a_duplicate_and_keeps_its_first_fence(admin_and_client):
-    task, _ = step_task(*admin_and_client)
+    task, _ = step_task(admin_and_client[0])
     first = record_result(task.agent, str(task.pk), body(task, "accepted", 1))
-    ResourceLease.objects.filter(resource=R).update(
+    ResourceLease.objects.filter(resource=task.resource).update(
         expires_at=timezone.now() - timedelta(seconds=1)
     )
     again = record_result(task.agent, str(task.pk), body(task, "accepted", 1))
@@ -205,28 +196,29 @@ def test_a_repeated_result_is_a_duplicate_and_keeps_its_first_fence(admin_and_cl
 
 
 def test_interrupted_and_a_host_side_stale_rejection_are_needs_attention(admin_and_client):
-    interrupted, _ = step_task(*admin_and_client, resource="host:1")
+    interrupted, _ = step_task(admin_and_client[0])
     report(interrupted, "accepted", "started", "failed", error_code="interrupted")
     v = steps.verdict(interrupted)
     assert (v.outcome, v.reason) == ("needs_attention", "interrupted")
     steps.release_if_clean(interrupted, v)
-    assert ResourceLease.objects.filter(resource="host:1", released_at=None).exists()  # kept
+    kept = ResourceLease.objects.filter(resource=interrupted.resource, released_at=None)
+    assert kept.exists()
 
-    ahead, _ = step_task(*admin_and_client, resource="host:2")
+    ahead, _ = step_task(admin_and_client[0])
     report(ahead, "accepted", "rejected", error_code="stale_fence")
     v = steps.verdict(ahead)
     assert (v.outcome, v.reason) == ("needs_attention", "stale_fence")
 
 
 def test_clean_failures_and_rejections_are_failed_and_release_the_lease(admin_and_client):
-    failed, _ = step_task(*admin_and_client, resource="host:1")
+    failed, _ = step_task(admin_and_client[0])
     report(failed, "accepted", "started", "failed", error_code="execution_error")
     v = steps.verdict(failed)
     assert v.outcome == "failed" and "execution_error" in v.reason
     steps.release_if_clean(failed, v)
-    assert not ResourceLease.objects.filter(resource="host:1", released_at=None).exists()
+    assert not ResourceLease.objects.filter(resource=failed.resource, released_at=None).exists()
 
-    rejected, _ = step_task(*admin_and_client, resource="host:2")
+    rejected, _ = step_task(admin_and_client[0])
     report(rejected, "rejected", error_code="expired")
     assert steps.verdict(rejected).outcome == "failed"
 
@@ -234,11 +226,11 @@ def test_clean_failures_and_rejections_are_failed_and_release_the_lease(admin_an
 def test_past_the_deadline_a_task_nobody_asked_for_fails_and_one_that_was_offered_needs_attention(
     admin_and_client,
 ):
-    never, _ = step_task(*admin_and_client, resource="host:1")
+    never, _ = step_task(admin_and_client[0])
     after = timedelta(seconds=1) + steps.RESULT_GRACE
     assert steps.verdict(never, never.expires_at + after).outcome == "failed"
 
-    offered, _ = step_task(*admin_and_client, resource="host:2")
+    offered, _ = step_task(admin_and_client[0])
     AgentTask.objects.filter(pk=offered.pk).update(last_offered_at=timezone.now())
     assert steps.verdict(offered).outcome == "waiting"  # before the deadline: keep waiting
     v = steps.verdict(offered, offered.expires_at + after)
@@ -250,7 +242,7 @@ def test_past_the_deadline_a_task_nobody_asked_for_fails_and_one_that_was_offere
 def test_another_agent_cannot_report_a_task_it_was_not_given(admin_and_client):
     from base.tests.agents_helpers import error_of
 
-    task, _ = step_task(*admin_and_client)
+    task, _ = step_task(admin_and_client[0])
     _, intruder = make_agent()
     response = intruder.post(f"/agent/v1/tasks/{task.pk}/result", body(task, "accepted", 1))
     error_of(response, 404, "task_not_found")
