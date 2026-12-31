@@ -257,7 +257,7 @@ func newCopyServer(t *testing.T, databases ...string) *copyServer {
 		}
 	}
 	l := List{Version: 1, Name: "acme-prod", Environment: 41, Kind: "production", Service: "systemd:" + odoo, Conf: shim + "/odoo.conf",
-		Databases: databases, Socket: p.socket, Port: 5432, User: "odoo", Role: "client", Repository: "git@github.com:acme/addons.git",
+		Databases: databases, Socket: p.socket, Port: 5432, User: "odoo", Role: "client", Repository: "git@git.example.com:acme/addons.git",
 		Also: []string{}, Submodules: []string{}, HostKeys: []string{}}
 	w.write(listPath(l.Name), l.text())
 	if _, err := w.s.readList(l.Name); err != nil {
