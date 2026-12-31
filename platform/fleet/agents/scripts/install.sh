@@ -11,6 +11,11 @@
 # --token: a command line is readable by every local user (ps, /proc/*/cmdline) while it runs,
 # and whoever reads the token first can enrol their own key for this host.
 #
+# --approval-key <key> is the key of SHISO's orders. When the agent is installed and works, the installer asks, with
+# `shiso-agent job allow server`, whether SHISO may work on this server. Only "yes" counts; any other answer leaves a
+# server that is only watched. --allow-jobs says yes without the question, for an installation that nobody watches:
+# whoever takes over SHISO can then run his own code in every Odoo here.
+#
 # It checks its arguments and the system, downloads the agent, the root helper and their
 # manifest from the platform, refuses to go on unless the SHA-256 matches, then creates the
 # shiso-agent user, installs the binary, enrols the host (the key pair is generated on this host and
@@ -82,7 +87,7 @@ say() { # a terminal that is gone must not end the installer in the middle of th
 }
 
 usage() {
-    printf 'usage: curl -fsSL <platform>/agent/v1/install.sh | sudo sh -s -- --url <platform> --release-key <public key> [--token-file PATH] [--replace] [--with-helper | --without-helper] [--allow-older]\n' >&2
+    printf 'usage: curl -fsSL <platform>/agent/v1/install.sh | sudo sh -s -- --url <platform> --release-key <public key> [--token-file PATH] [--replace] [--with-helper | --without-helper] [--allow-older] [--approval-key KEY [--allow-jobs]]\n' >&2
     exit 2
 }
 
@@ -234,11 +239,26 @@ allowed_before() {
     return 1
 }
 
-# Whose server is this? Sets OLD_URL, and MOVE when it belongs to another platform. An address that cannot be
-# read counts as another platform, also when the agent was removed by hand and only its lists are left.
+# Does the yes on this server name the key of --approval-key?
+yes_has_key() {
+    sed -n 's/.*"approval_keys":\[\([^]]*\)\].*/\1/p' "$CONF_DIR/server.json" 2>/dev/null | grep -qF -e "\"$APPROVAL_KEY\""
+}
+
+# The same address, but a key that the yes does not name: a SHISO set up anew, whose environments are not the old ones.
+# The yes goes first in a move, so one that was cut off is known by the record of it, written before. That one goes on
+# without the option too: a list that was not set aside yet would count for the new SHISO.
+rekeyed() {
+    [ "$(lower "$OLD_URL")" = "$(lower "$URL")" ] && ! yes_has_key &&
+        { grep -qsxF -e "$OLD_URL" "$NEW_DIR/moved" || { [ -n "$APPROVAL_KEY" ] && [ -e "$CONF_DIR/server.json" ]; }; }
+}
+
+# Whose server is this? Sets OLD_URL, MOVE when it belongs to another platform, and REKEY when only the key says so.
+# An address that cannot be read counts as another platform, also when the agent was removed by hand and only its
+# lists are left.
 whose_server() {
     OLD_URL=
     MOVE=
+    REKEY=
     if [ -e "$CONF" ]; then
         OLD_URL=$(sed -n 's#^[[:space:]]*platform_url[[:space:]]*=[[:space:]]*"\(https\{0,1\}://[A-Za-z0-9.-]\{1,240\}\(:[0-9]\{1,5\}\)\{0,1\}\)/\{0,1\}".*$#\1#p' "$CONF" | tail -n 1)
     fi
@@ -246,6 +266,7 @@ whose_server() {
         die "This server is managed by ${OLD_URL:-another SHISO}. Run again with --replace to move it."
     fi
     if { [ -e "$CONF" ] || enrolled || allowed_before; } && [ "$(lower "$OLD_URL")" != "$(lower "$URL")" ]; then MOVE=1; fi
+    if rekeyed; then MOVE=1 REKEY=1; fi
     # These folders are renamed or removed when there is no way back, and a mount cannot be.
     mounted=$(cut -d ' ' -f 5 /proc/self/mountinfo | grep -E "^($STATE_DIR|$NEW_DIR|$OLD_DIR${MOVE:+|$DEPLOY_DIR})(/|\$)" | head -n 1)
     [ -z "$mounted" ] ||
@@ -342,18 +363,18 @@ set_aside() {
     done
     systemctl daemon-reload || true
     # A user with a running process cannot be renamed. Deploys are not stopped here: a change could be cut in half.
-    systemctl stop 'shiso-job-restoretest-*' 'shiso-job-transfer-*' >/dev/null 2>&1 || true
+    systemctl stop 'shiso-job-fetch-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' >/dev/null 2>&1 || true
     # The users and groups of the jobs keep their files and lose their names: an environment of the same number of the
     # new platform would take them, and their folders, for its own.
     getent passwd | while IFS=: read -r name _ id _; do
         case $name in
-            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+            shiso-fetch-[0-9]* | shiso-transfer-[0-9]* | shiso-test-[0-9]*)
                 usermod -l "shiso-old-$id" "$name" || say "NOT renamed: the user $name. Rename it before an environment is set up here: usermod -l shiso-old-$id $name" ;;
         esac
     done
     getent group | while IFS=: read -r name _ id _; do
         case $name in
-            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+            shiso-fetch-[0-9]* | shiso-transfer-[0-9]* | shiso-test-[0-9]*)
                 groupmod -n "shiso-old-$id" "$name" || say "NOT renamed: the group $name. Rename it before an environment is set up here: groupmod -n shiso-old-$id $name" ;;
         esac
     done
@@ -574,14 +595,44 @@ UPDATE_PATH_EOF
     PATH_STOPPED=
 }
 
+# The yes for the whole server, at the end. `job allow server` writes the text, asks, and judges the answer.
+ask_yes() {
+    [ -n "$APPROVAL_KEY" ] || return 0
+    if yes_has_key; then
+        say "the yes that was given on this server stays"
+        return 0
+    fi
+    exec 9>&- # a question that waits must not hold up another installer
+    later="sudo shiso-agent job allow server --approval-key $APPROVAL_KEY"
+    if [ -n "$ALLOW_JOBS" ]; then
+        printf 'yes\n' | "$BIN" job allow server --approval-key "$APPROVAL_KEY" && return 0
+        # The command writes the yes before the job that sets up environments, which can fail on its own.
+        yes_has_key && die "the agent is installed and runs and your yes is written, but not all is ready (see above). Run: $later"
+        die "the agent is installed and runs, but the server could not be allowed (see above). Then: $later"
+    fi
+    # An installation with a token file is one that nobody watches.
+    if [ -z "$TOKEN_FILE" ] && (exec </dev/tty) 2>/dev/null; then
+        trap : HUP INT QUIT TERM PIPE # Ctrl-C and a closed terminal end the question, not the installer
+        if "$BIN" job allow server --approval-key "$APPROVAL_KEY" </dev/tty >/dev/tty 2>&1; then return 0; fi
+    fi
+    if yes_has_key; then
+        say "your yes is written, but not all is ready (see above). Run: $later"
+    else
+        say "this server is only watched. To let SHISO work on it, later: $later"
+    fi
+}
+
 main() {
     URL=
     RELEASE_KEY=
     WITH_HELPER=1
     ALLOW_OLDER=0
     REPLACE=0
+    APPROVAL_KEY=
+    ALLOW_JOBS=
     MOVE=
     OLD_URL=
+    REKEY=
     ACCEPTED=
     TOKEN=
     TOKEN_FILE=
@@ -607,6 +658,9 @@ main() {
             --with-helper) WITH_HELPER=1; shift ;;
             --without-helper) WITH_HELPER=0; shift ;;
             --allow-older) ALLOW_OLDER=1; shift ;;
+            --approval-key) [ $# -ge 2 ] || usage; APPROVAL_KEY=$2; shift 2; [ -n "$APPROVAL_KEY" ] || die "--approval-key is empty" ;;
+            --approval-key=*) APPROVAL_KEY=${1#--approval-key=}; shift; [ -n "$APPROVAL_KEY" ] || die "--approval-key is empty" ;;
+            --allow-jobs) ALLOW_JOBS=1; shift ;;
             --replace) REPLACE=1; shift ;;
             -h | --help) usage ;;
             *) printf 'shiso-install: unknown option: %s\n' "$1" >&2; usage ;;
@@ -645,6 +699,14 @@ main() {
     for key in "$@"; do
         valid_key "$key" || die "--release-key is not a release key: expected the Base64 of 32 bytes, got $key"
     done
+    if [ -n "$APPROVAL_KEY" ]; then
+        # The agent takes a key in its one written form only, so another one would fail at the very end.
+        valid_key "$APPROVAL_KEY" && [ "$(printf '%s' "$APPROVAL_KEY" | base64 -d | base64)" = "$APPROVAL_KEY" ] ||
+            die "--approval-key is not a key of SHISO's: copy it from the install command again. Nothing was changed"
+        [ "$WITH_HELPER" -eq 1 ] || die "--approval-key needs the root helper: leave --without-helper out. Nothing was changed"
+    fi
+    [ -z "$ALLOW_JOBS" ] || [ -n "$APPROVAL_KEY" ] ||
+        die "--allow-jobs says yes to the key given with --approval-key, and none is given. Nothing was changed"
     trap cleanup EXIT
     trap 'exit 1' HUP INT QUIT TERM PIPE
     TMP=$(mktemp -d) || die "cannot create a temporary directory"
@@ -669,6 +731,11 @@ main() {
     whose_server
     if enrolled; then
         say "this replaces the agent of $(uname -n), which is managed by ${OLD_URL:-another SHISO}: it gets a new identity, and the old one stops working"
+    fi
+    if [ -n "$REKEY" ] && [ -z "$APPROVAL_KEY" ]; then
+        say "an installation with another --approval-key was cut off here and is finished now: what was allowed before is set aside"
+    elif [ -n "$REKEY" ]; then
+        say "the key of --approval-key is none that you said yes to for $URL, so what was allowed here is set aside, as on a move to another SHISO. If this is the same SHISO with a new key, stop here (Ctrl-C) and type: sudo shiso-agent job allow server --approval-key $APPROVAL_KEY"
     fi
 
     # The token: from the file, else typed on the terminal with echo off. It lives in a shell
@@ -897,6 +964,7 @@ EOF
     rm -rf "$NEW_DIR"
     ACCEPTED=
     say "done: shiso-agent.service is active (status: systemctl status shiso-agent)"
+    ask_yes
 }
 
 main "$@"

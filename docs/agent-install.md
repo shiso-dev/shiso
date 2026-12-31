@@ -72,9 +72,10 @@ The server stays the same server in SHISO, with its environments and its history
 
 **What was allowed on the server**
 
-- **The same SHISO:** your yes for the server (`server.json`), `helper.toml`, `probe-targets`, the jobs, and the lines `auto_update`, `shutdown_grace_seconds` and `probe_targets_path` of `agent.toml` stay as they are.
-- **Another SHISO:** nothing is taken over, because the yes and the lists name environments and keys of the old one. The yes goes first: wherever the installer is cut off, no order of the old SHISO counts. The installer moves them to `/var/lib/shiso-agent-old`, removes the jobs, and prints what it set aside and what `job remove` says about each job. Allow again what the new SHISO may do, and revoke the server in the old one: the installer names its address at the end, also when it was cut off and run again. Backups and the code that Odoo runs from stay where they are. The users and groups of the jobs, `shiso-transfer-<environment>` and `shiso-test-<environment>`, are renamed to `shiso-old-<number>` and keep their files, so an environment of the new SHISO with the same number does not get them. One that cannot be renamed is named in the output, with the line to type. A backup group that is in the way says how to rename it, also within one SHISO when you removed the backup job and allow it again with a new folder: name the old folder, or rename the group. The audit log of the new SHISO names the old address.
-  The installer knows another SHISO by its address. Two cases look like the same one: somebody wrote the new address into `agent.toml` by hand, or a SHISO was set up anew at the old address. There, run `job remove server`, empty the lists in `helper.toml`, and rename the users and groups `shiso-transfer-<environment>` and `shiso-test-<environment>` (`usermod -l`, `groupmod -n`) first: the new SHISO counts its environments from the beginning.
+- **The same SHISO:** your yes for the server (`server.json`), `helper.toml`, `probe-targets`, the jobs, and the lines `auto_update`, `shutdown_grace_seconds` and `probe_targets_path` of `agent.toml` stay as they are. With `--approval-key` of a key that the yes names, nothing is asked again.
+- **The same address, but another key:** with `--approval-key`, a key that your yes does not name is taken as a SHISO that was set up anew at that address. The server is treated as for another SHISO, below, and the question is asked. The installer says so before it asks for the token. If it is the same SHISO with a new key, stop there (Ctrl-C) and type `sudo shiso-agent job allow server --approval-key <the new key>`, which keeps everything. With `--token-file` there is nowhere to stop.
+- **Another SHISO:** nothing is taken over, because the yes and the lists name environments and keys of the old one. The yes goes first: wherever the installer is cut off, no order of the old SHISO counts. The installer moves them to `/var/lib/shiso-agent-old`, removes the jobs, and prints what it set aside and what `job remove` says about each job. Allow again what the new SHISO may do, and revoke the server in the old one: the installer names its address at the end, also when it was cut off and run again. Backups and the code that Odoo runs from stay where they are. The users and groups of the jobs, `shiso-fetch-<environment>`, `shiso-transfer-<environment>` and `shiso-test-<environment>`, are renamed to `shiso-old-<number>` and keep their files, so an environment of the new SHISO with the same number does not get them. One that cannot be renamed is named in the output, with the line to type. A backup group that is in the way says how to rename it, also within one SHISO when you removed the backup job and allow it again with a new folder: name the old folder, or rename the group. The audit log of the new SHISO names the old address.
+  The installer knows another SHISO by its address, and by the key of `--approval-key` where a yes is there to compare it with. Two cases can look like the same one: somebody wrote the new address into `agent.toml` by hand, or a SHISO was set up anew at the old address and the command has no `--approval-key`, or the server never had a yes. There, run `job remove server`, empty the lists in `helper.toml`, and rename the users and groups `shiso-fetch-<environment>`, `shiso-transfer-<environment>` and `shiso-test-<environment>` (`usermod -l`, `groupmod -n`) first: the new SHISO counts its environments from the beginning.
 - **The agent was removed by hand:** if a list, a job or `/var/lib/shiso-deploy` is still there and `agent.toml` is not, nobody can tell which SHISO it was for. The installer then treats it like another SHISO, also in a command without `--replace`.
 
 If somebody else had root on the server, `--replace` is not enough: rebuild the server first.
@@ -99,6 +100,8 @@ The installer needs OpenSSL 3.0 or newer to check the release signature. It does
 
 Other systems are not tested. `scripts/acceptance/install_openssl.sh` runs these checks on the distributions' own images; name an image to try another one.
 
+Before deploys can be set up, a server needs `git`, `openssh-client` and `ca-certificates`, with which the code is fetched: `apt-get install -y git openssh-client ca-certificates`. Without them the setup is refused, and `shiso-agent job last` on the server says what is missing.
+
 ### The service unit
 
 The unit sets these:
@@ -110,6 +113,18 @@ The unit sets these:
 - `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `LockPersonality`, `MemoryDenyWriteExecute`, `SystemCallArchitectures=native`, `UMask=0077`
 
 It also sets `Restart=on-failure` with `RestartPreventExitStatus=3 4`. Exit 3 (revoked) and exit 4 (wrong host) are final, so the unit stays `failed` instead of restarting in a loop. It does not wait for `network-online.target`. The agent retries with backoff until the platform answers.
+
+### May SHISO work on the server?
+
+An agent only watches. It takes orders on a server only after the administrator has said yes there, once, to the key of one SHISO. With `--approval-key <key>`, the key of your SHISO, the installer asks for that yes at its end, when the agent is installed and runs:
+
+```sh
+curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <public key> --approval-key <key of your SHISO>
+```
+
+The text and the question are those of `sudo shiso-agent job allow server --approval-key <key>` ([allow deploys](admin/allow-deploys.md)). Only `yes` counts. Every other answer, Ctrl-C and a closed terminal leave the server watching only: the installer still ends with success and prints the line to type later. It does not ask with `--token-file`, or without a terminal. The option needs the root helper, and a key that is not written exactly as SHISO shows it is refused before anything changes.
+
+`--allow-jobs`, only together with `--approval-key`, is a **yes without a question**, for installations that no person watches. No command that SHISO shows contains it. Read the text of the yes before you add it: whoever takes over SHISO can then do on this server all that the text lists, the server cannot tell his orders from real ones, and he can run his own code in every Odoo of it. If that does not work, or only in part, the installer ends with an error that says whether your yes is written; the agent is installed and runs.
 
 ## The root helper
 

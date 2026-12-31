@@ -45,3 +45,11 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
   );
 }
 view_widgets.add("problem_line", ProblemLine);
+
+/** What a person must know before going on: the coloured note, in place of a label and value. */
+view_widgets.add("notice", ({ node, record }) => (
+  <p className={styles.notice}>
+    <Icon name="triangle-alert" />
+    <span className={styles.sr}>Warning: </span> {String(record[node.field!])}
+  </p>
+));

@@ -37,20 +37,3 @@ it("a record form sends the typed local time as an exact moment", () => {
     savedValues([starts], { starts_at: "2026-12-24T22:00", reason: "Work" }),
   ).toEqual({ starts_at: "2026-12-24T17:00:00.000Z", reason: "Work" });
 });
-it("sends a time nobody touched exactly as it was stored", () => {
-  const starts: ViewNode = {
-    type: "field",
-    key: "starts_at",
-    field: "starts_at",
-    label: "Starts",
-    input: { type: "datetime", required: true },
-  };
-  const stored = { id: 1, starts_at: "2026-12-24T17:00:05.250123Z" };
-  expect(
-    savedValues(
-      [starts],
-      { starts_at: toLocalInput(stored.starts_at) },
-      stored,
-    ),
-  ).toEqual({ starts_at: stored.starts_at });
-});

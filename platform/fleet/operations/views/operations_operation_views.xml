@@ -75,12 +75,12 @@
                    invisible="[('approval_note', '!=', '')]"/>
           </page>
           <page name="technical" string="Technical details">
-            <field name="plan_identifiers" readonly="1" string="Plan identifiers" widget="detail_rows"/>
+            <field name="plan_identifiers" readonly="1" string="Plan identifiers" widget="detail_rows" block="1"/>
             <!-- the digest and the ids stand above, the targets as Applies to -->
-            <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows"
+            <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows" block="1"
                    hide="digest,id,targets,step_id,host_id,probe,resource"
                    help="The plan as SHISO stores it, for support."/>
-            <field name="result" readonly="1" string="Result" widget="detail_rows"/>
+            <field name="result" readonly="1" string="Result" widget="detail_rows" block="1"/>
           </page>
         </notebook>
         <chatter/>

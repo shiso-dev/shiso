@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
 	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
@@ -30,6 +31,8 @@ type server struct {
 	readOnly func(path string) bool
 	// taking: removeServer runs the other commands, after its own question and with the lock.
 	taking bool
+	// missing names the programs that the fetch job needs and this server lacks; nil in the tests.
+	missing func() []string
 	// approve answers in place of an administrator: the setup job has it. It has the lock of the server too.
 	approve func() error
 	// ticks are those of the order for deploys that the setup job obeys; nil: a command, which changes none.
@@ -38,6 +41,7 @@ type server struct {
 	beforeLock func()
 }
 
-var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second}
+var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second,
+	missing: func() []string { return fetch.Missing(fetch.SystemPrograms, fetch.SystemCertificates) }}
 
 func (s server) at(path string) string { return filepath.Join(s.root, path) }

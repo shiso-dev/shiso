@@ -46,18 +46,22 @@ func (s server) serverOf(set odooSettings) string {
 	return s.realFolder(set.Socket) + ":" + strconv.Itoa(set.Port)
 }
 
-func (s server) postgresUser(ctx context.Context) (accountOf, error) {
-	name := postgresDefault
+// postgresName is the user that PostgreSQL runs as here: the one that the yes for the server names.
+func (s server) postgresName() string {
 	if y, err := s.readYes(); err == nil {
-		name = y.Postgres
+		return y.Postgres
 	}
-	return s.account(ctx, name)
+	return postgresDefault
+}
+
+func (s server) postgresUser(ctx context.Context) (accountOf, error) {
+	return s.account(ctx, s.postgresName())
 }
 
 // aboutDB is what a database says about itself, from the catalog only: a question to a table could run its owner's code.
 type aboutDB struct {
 	Odoo    bool   // it has Odoo's table of modules, and the table is its owner's
-	Empty   bool   // nothing that somebody made is in it
+	Empty   bool   // nothing that somebody made is in it, and no role owns anything there
 	Foreign string // a foreign server for which it keeps a login
 }
 
@@ -66,7 +70,8 @@ const aboutQuery = `SELECT json_build_object(
   WHERE n.nspname = 'public' AND c.relname = 'ir_module_module' AND c.relkind = 'r' AND c.relowner = d.datdba),
  'empty', NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast')
   AND NOT EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema'))
-  AND NOT EXISTS (SELECT FROM pg_largeobject_metadata),
+  AND NOT EXISTS (SELECT FROM pg_largeobject_metadata)
+  AND NOT EXISTS (SELECT FROM pg_shdepend WHERE deptype = 'o' AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())),
  'foreign', coalesce((SELECT min(srvname) FROM pg_user_mappings), ''))`
 
 func (s server) about(ctx context.Context, owner int, set odooSettings, database string) (a aboutDB, err error) {
@@ -103,31 +108,44 @@ func (s server) outsideDatabase(ctx context.Context, pg cluster, set odooSetting
 	return []reached{r}
 }
 
-// A line of /proc/net/unix: six fields, the number of the inode padded with spaces, and the path, which can hold one.
-var socketLine = regexp.MustCompile(`^\S+ (?:\S+ ){5} *[0-9]+ (/.*)/\.s\.PGSQL\.([0-9]{1,5})$`)
+// A line of /proc/net/unix: six fields, the fourth one the flags, the number of the inode padded with spaces, and the
+// path, which can hold one.
+var socketLine = regexp.MustCompile(`^\S+ \S+ \S+ (\S+) \S+ \S+ *[0-9]+ (/.*)/\.s\.PGSQL\.([0-9]{1,5})$`)
 
-// sockets are those of every PostgreSQL that listens here, also one that no package knows of.
-func (s server) sockets() (all []odooSettings, err error) {
+const listening = "00010000" // the flags of a socket that takes connections; those that it took have its path too
+
+// sockets are those of every PostgreSQL that listens here, also one that no package knows of. twice: those on whose path
+// two listen, so that one of the two has no file here.
+func (s server) sockets() (all, twice []odooSettings, err error) {
 	text, err := os.ReadFile(s.at("/proc/net/unix"))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	listeners := map[string]int{}
 	for _, line := range strings.Split(string(text), "\n") {
 		if m := socketLine.FindStringSubmatch(line); m != nil {
-			port, _ := strconv.Atoi(m[2])
-			all = append(all, odooSettings{Socket: s.realFolder(m[1]), Port: port})
+			port, _ := strconv.Atoi(m[3])
+			set := odooSettings{Socket: s.realFolder(m[2]), Port: port}
+			all = append(all, set)
+			if m[1] == listening {
+				if listeners[set.String()]++; listeners[set.String()] == 2 {
+					twice = append(twice, set)
+				}
+			}
 		}
 	}
 	slices.SortFunc(all, func(a, b odooSettings) int { return strings.Compare(a.String(), b.String()) })
-	return slices.CompactFunc(all, func(a, b odooSettings) bool { return a.Socket == b.Socket && a.Port == b.Port }), nil
+	return slices.CompactFunc(all, sameSocket), twice, nil
 }
+
+func sameSocket(a, b odooSettings) bool { return a.Socket == b.Socket && a.Port == b.Port }
 
 // otherLogins is what this system user reaches as another role than that of the list, on every PostgreSQL of this server.
 func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found []reached) {
 	unclear := func(set odooSettings, role, why, text string) {
 		found = append(found, reached{what: "unknown", text: text, beyond: &finding{Server: s.serverOf(set), Role: role, Unclear: why}})
 	}
-	all, err := s.sockets()
+	all, twice, err := s.sockets()
 	if err != nil {
 		unclear(l.database(), "", "sockets", "nobody can say which PostgreSQL servers listen here: "+err.Error())
 		return found
@@ -194,29 +212,35 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 			found = append(found, s.loginsOn(ctx, cluster{owner: uid}, set, l, who, main)...)
 		}
 	}
-	found = append(found, s.stillListening(gone)...)
+	found = append(found, s.stillListening(gone, twice)...)
 	if !listed {
 		unclear(l.database(), "", "no-socket", fmt.Sprintf("the socket of the PostgreSQL at %s is not among those that listen, so nobody can say who else may log in there", s.serverOf(l.database())))
 	}
 	return found
 }
 
-// stillListening says of the sockets that were not found those that are listed all the same: a PostgreSQL in a
-// container on this network has its file in the container. They are one finding, and it refuses nothing.
-func (s server) stillListening(gone []odooSettings) []reached {
-	if len(gone) == 0 {
+// stillListening says of the sockets that were not found, and of those on whose path two listen, those that are listed
+// all the same: a PostgreSQL in a container on this network has its file in the container. They are one finding, and it
+// refuses nothing.
+func (s server) stillListening(gone, twice []odooSettings) []reached {
+	if len(gone)+len(twice) == 0 {
 		return nil
 	}
-	now, err := s.sockets()
+	now, nowTwice, err := s.sockets()
 	if err != nil {
-		now = gone
+		now, nowTwice = gone, twice
 	}
 	var ports []string
-	for _, set := range gone {
-		if port := strconv.Itoa(set.Port); slices.ContainsFunc(now, func(o odooSettings) bool { return o.Socket == set.Socket && o.Port == set.Port }) && !slices.Contains(ports, port) {
-			ports = append(ports, port)
+	add := func(sets, listed []odooSettings) {
+		for _, set := range sets {
+			port := strconv.Itoa(set.Port)
+			if slices.ContainsFunc(listed, func(o odooSettings) bool { return sameSocket(o, set) }) && !slices.Contains(ports, port) {
+				ports = append(ports, port)
+			}
 		}
 	}
+	add(gone, now)
+	add(twice, nowTwice)
 	if len(ports) == 0 {
 		return nil
 	}

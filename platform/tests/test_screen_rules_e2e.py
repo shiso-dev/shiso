@@ -22,11 +22,9 @@ from .walk_inventory import inventory
 pytestmark = [pytest.mark.e2e, committed]
 WIDTHS = (1280, 1440, 1800)
 
-MARGIN = "a checkbox keeps the 4 px margin of the browser"
 # Faults on today's pages, each with its reason. The walk fails when one of them is gone, so a
 # repair takes its line away.
 KNOWN = [
-    Known("edge", "monitoring.Channel:list", "Alert channels: Needs attention", MARGIN),
     Known(
         "same", "monitoring.AlertRecipient:form", "Environment", "empty groups give up their column"
     ),

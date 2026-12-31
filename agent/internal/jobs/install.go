@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"regexp"
@@ -94,6 +95,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return restoreCommand(ctx, args[2:], in, out)
 	case "transfer":
 		return transferCommand(ctx, args[2:], in, out)
+	case "fetch":
+		return fetchCommand(ctx, args[0], args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -139,6 +142,21 @@ func transferCommand(ctx context.Context, args []string, in io.Reader, out io.Wr
 		return err
 	}
 	return here.removeTransfer(ctx, environment, in, out)
+}
+
+var fetchListed = regexp.MustCompile(`^e([1-9][0-9]{0,15})$`)
+
+// fetchCommand is `job remove fetch --name eN`. The fetch job comes with the deploys, and goes with them; a move to
+// another SHISO removes each job by its own command, also one that its deploys did not take with them.
+func fetchCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
+	if verb != "remove" || len(args) != 2 || args[0] != "--name" || !fetchListed.MatchString(args[1]) {
+		return errors.New(usage)
+	}
+	if err := asRoot(); err != nil {
+		return err
+	}
+	environment, _ := strconv.ParseInt(fetchListed.FindStringSubmatch(args[1])[1], 10, 64) // at most 16 digits
+	return here.removeFetchAlone(ctx, environment, in, out)
 }
 
 // ready: root asks, the helper is there, and the job does not run now.
@@ -638,13 +656,26 @@ func (s server) ownFolder(path string, uid, gid string, mode uint32) error {
 	return unix.Fchmod(fd, mode)
 }
 
+// The program catches Ctrl-C and would read on (cmd/shiso-agent), so the question listens for it too: it is a no.
 func confirmed(in io.Reader, out io.Writer) error {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
 	fmt.Fprint(out, "\nType yes to go on: ")
-	line, _ := bufio.NewReader(in).ReadString('\n')
-	if strings.TrimSpace(line) != "yes" {
-		return errors.New("nothing was changed")
+	answer := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(in).ReadString('\n')
+		answer <- line
+	}()
+	select {
+	case line := <-answer:
+		if strings.TrimSpace(line) == "yes" {
+			return nil
+		}
+	case <-stop:
+		fmt.Fprintln(out)
 	}
-	return nil
+	return errors.New("nothing was changed")
 }
 
 // loginHint names one role. Without its quotes a role called all would mean every role, the superuser too.

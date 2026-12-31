@@ -3,9 +3,7 @@ package jobs
 import (
 	"io/fs"
 	"os"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -22,17 +20,6 @@ const (
 func backupWorld(t *testing.T) *world {
 	t.Helper()
 	w := readyWorld(t)
-	w.s.chown = func(path string, _, uid, gid int) error {
-		w.owned[path] = [2]string{strconv.Itoa(uid), strconv.Itoa(gid)}
-		return nil
-	}
-	w.s.owner = func(path string, info fs.FileInfo) (string, string) {
-		if o, ok := w.owned[path]; ok {
-			return o[0], o[1]
-		}
-		st := info.Sys().(*syscall.Stat_t)
-		return strconv.Itoa(int(st.Uid)), strconv.Itoa(int(st.Gid))
-	}
 	w.s.reach = func(accountOf, string) error { return nil }
 	w.write("/var/lib/odoo/.local/share/Odoo/filestore/prod/a", "")
 	return w
