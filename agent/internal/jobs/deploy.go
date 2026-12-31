@@ -433,11 +433,15 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		return w, err
 	}
 	confFolder, _ := s.confFolder(l) // without it a check says why
+	placeHidden, err := s.placeConfs(ctx, l)
+	if err != nil {
+		return w, err
+	}
 	// The state before the list: a list without its state would be a fault.
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + placing, placeText(l.Environment, w.group, s.placeConfs(ctx, l)...), 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + placing, placeText(l.Environment, w.group, placeHidden...), 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {

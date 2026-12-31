@@ -12,11 +12,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"text/template"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
 )
@@ -36,12 +39,33 @@ func RunPlace(args []string, out io.Writer) int {
 		return 2
 	}
 	if group >= 0 {
+		if err := serversView(); err != nil {
+			fmt.Fprintln(os.Stderr, "place:", err)
+			return 1
+		}
 		return here.closeFolder(List{Environment: environment}, group)
 	}
 	// An end from outside, as after the time limit, is noticed: what is half copied goes.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
 	return here.runPlace(ctx, environment, out)
+}
+
+// serversView has this goroutine see the folders as the server does, not as the unit does. systemd gives the step
+// before the job the unit's own folders too, its empty /opt/shiso/envs among them, so the way to the environment's
+// folder could not be looked at there. No program is started for it, as the unit lets only this one start.
+func serversView() error {
+	runtime.LockOSThread() // for good: the program ends on this thread
+	ns, err := os.Open("/proc/1/ns/mnt")
+	if err != nil {
+		return err
+	}
+	defer ns.Close()
+	// A thread can change its view only when it shares its working folder with no other.
+	if err := unix.Unshare(unix.CLONE_FS); err != nil {
+		return err
+	}
+	return unix.Setns(int(ns.Fd()), unix.CLONE_NEWNS)
 }
 
 // closeFolder runs before the job and outside its sandbox, which can write in releases/ alone: it closes a folder of
@@ -88,10 +112,15 @@ func (s server) runPlace(ctx context.Context, environment int64, out io.Writer) 
 var placeOutOfSight = []string{"/srv", "/mnt", "/media", "/etc", "/var", "/run", "/home", "/root", "/tmp", "/opt/shiso/envs"}
 
 // placeConfs are the odoo.conf that the place job could still read, that of its own Odoo among them.
-func (s server) placeConfs(ctx context.Context, l List) []string {
-	all := append(s.inSight(l.Conf, placeOutOfSight), s.otherConfs(ctx, l, placeOutOfSight)...)
+func (s server) placeConfs(ctx context.Context, l List) ([]string, error) {
+	own, err := s.inSight(l.Conf, placeOutOfSight)
+	if err != nil {
+		return nil, err
+	}
+	others, err := s.otherConfs(ctx, l, placeOutOfSight)
+	all := append(own, others...)
 	slices.Sort(all)
-	return slices.Compact(all)
+	return slices.Compact(all), err
 }
 
 func placeText(environment int64, group string, hidden ...string) string {

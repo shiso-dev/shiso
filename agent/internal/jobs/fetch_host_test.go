@@ -486,6 +486,29 @@ func TestFetch3TheWayWithALink(t *testing.T) {
 	}
 }
 
+// The same below envs, which the unit has a folder of its own for: who else can write there, or a link in the place of
+// the environment's folder, stops the unit, and the folder of another environment stays as it was.
+func TestFetch3TheWayBelowEnvs(t *testing.T) {
+	const envs, own, other = "/opt/shiso/envs", "/opt/shiso/envs/41", "/opt/shiso/envs/42"
+	sh(t, "mkdir -p "+other+"/releases && chown root:root "+other+" && chmod 0755 "+other)
+	refused := func(folder string) {
+		t.Helper()
+		defer try("systemctl", "reset-failed", placeUnit)
+		if _, err := try("systemctl", "start", "--wait", placeUnit); err == nil {
+			t.Error(folder + ": the job ran")
+		}
+		if got := sh(t, "stat -c '%U:%G %a' "+folder); got != "root:root 755" {
+			t.Errorf("%s: %s", folder, got)
+		}
+	}
+	defer sh(t, "chown root "+envs+" && chgrp odoo "+own+" && chmod 0750 "+own)
+	sh(t, "chgrp root "+own+" && chmod 0755 "+own+" && chown odoo "+envs)
+	refused(own)
+	sh(t, "chown root "+envs+" && mv "+own+" "+own+".real && ln -s 42 "+own)
+	defer sh(t, "rm "+own+" && mv "+own+".real "+own)
+	refused(other)
+}
+
 func TestFetch4Remove(t *testing.T) {
 	if out, err := command("yes", "job", "remove", "deploy", "--name", "acme"); err != nil {
 		t.Fatal(err, out)

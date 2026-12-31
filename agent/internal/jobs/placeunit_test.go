@@ -39,6 +39,20 @@ func TestThePlaceUnitHidesTheOdooConfsThatStayInSight(t *testing.T) {
 	}
 }
 
+// A unit cannot name every path. Such an odoo.conf is refused, never left readable without a word.
+func TestAnOdooConfThatAUnitCannotNameIsRefused(t *testing.T) {
+	w := readyWorld(t)
+	w.write("/opt/c%d/odoo.conf", "[options]\n")
+	w.service("odoo-c.service", "other", "/usr/bin/odoo -c /opt/c%d/odoo.conf")
+	if out, err := w.allow("yes", argsOf()); err == nil || !strings.Contains(err.Error()+out, "/opt/c%d/odoo.conf") {
+		t.Errorf("%v\n%s", err, out)
+	}
+	w.write("/opt/c d/odoo.conf", "[options]\n")
+	if _, err := w.s.placeConfs(t.Context(), List{Conf: "/opt/c d/odoo.conf"}); err == nil || !strings.Contains(err.Error(), "/opt/c d/odoo.conf") {
+		t.Errorf("a space: %v", err)
+	}
+}
+
 // The step before the job makes nothing when somebody other than root could have chosen where the way leads.
 func TestTheFolderIsNotClosedBehindALink(t *testing.T) {
 	s := server{root: t.TempDir(), uid: os.Getuid(), gid: os.Getgid()}

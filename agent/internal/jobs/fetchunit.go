@@ -114,7 +114,11 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		return f, nil, err
 	}
 	f = fetchJob{environment: l.Environment, unit: name + ".service", agentUID: agentUser.uid}
-	f.text = fetchText(l, agent, s.otherConfs(ctx, l, outOfSight)...)
+	confs, err := s.otherConfs(ctx, l, outOfSight)
+	if err != nil {
+		return f, nil, err
+	}
+	f.text = fetchText(l, agent, confs...)
 	who, there, err := s.fetchAccount(ctx, l.Environment)
 	if err != nil {
 		return f, nil, err
@@ -149,36 +153,45 @@ var outOfSight = []string{"/srv", "/mnt", "/media", "/opt", "/var", "/run", "/ho
 // otherConfs are the odoo.conf of the other Odoos here that a job could read which does not see the folders in hidden.
 // It is best effort: an Odoo whose files nobody can see, and one that comes later, are hidden by their permissions
 // alone, until the next setup.
-func (s server) otherConfs(ctx context.Context, l List, hidden []string) (all []string) {
+func (s server) otherConfs(ctx context.Context, l List, hidden []string) (all []string, err error) {
 	who, err := s.account(ctx, l.User)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	files, _, _ := s.otherOdoos(ctx, l.systemd(), who) // an Odoo that cannot be read is the restore test's to refuse
 	for _, n := range files {
-		if n.conf {
-			all = append(all, s.inSight(n.path, hidden)...)
+		if !n.conf {
+			continue
 		}
+		names, err := s.inSight(n.path, hidden)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, names...)
 	}
 	all = slices.DeleteFunc(all, func(name string) bool { return name == l.Conf }) // the unit names it itself
 	slices.Sort(all)
-	return slices.Compact(all)
+	return slices.Compact(all), nil
 }
 
 // inSight are the names of a file, its own and where it leads, that none of the folders hides: a link can lead out of
-// what is hidden.
-func (s server) inSight(path string, hidden []string) (names []string) {
+// what is hidden. A name that a unit cannot carry is refused: left out, the file would stay readable.
+func (s server) inSight(path string, hidden []string) (names []string, err error) {
 	real, err := s.real(path)
 	if err != nil {
-		return nil
+		return nil, nil // nobody can follow it, the job neither
 	}
 	for _, name := range []string{path, real} {
 		gone := slices.ContainsFunc(hidden, func(folder string) bool { return inside(name, folder) })
-		if !gone && checkPath("an odoo.conf", name) == nil {
-			names = append(names, name)
+		if gone {
+			continue
 		}
+		if err := checkPath("an odoo.conf", name); err != nil {
+			return nil, fmt.Errorf("SHISO's jobs cannot be kept from %q, so give it a path without such characters: %w", name, err)
+		}
+		names = append(names, name)
 	}
-	return names
+	return names, nil
 }
 
 // ownGroupOnly: the fetch job reads what its own user and group can, and nothing that a group more would add.
