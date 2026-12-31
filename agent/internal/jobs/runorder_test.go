@@ -235,7 +235,9 @@ func TestWhatARunRefusesBeforeOdooIsTouched(t *testing.T) {
 		"the check's unit is another":    {later: appends("/etc/systemd/system/shiso-job-try-e41.service"), want: "set_up_again"},
 		"the deploy's unit is another":   {later: appends(unit41), want: "set_up_again"},
 
-		"modules to update": {order: func(*deploying) alter { return ofDeploy("modules", []string{"sale_x"}) }, want: "not_supported"},
+		"modules to update": {order: func(*deploying) alter {
+			return func(_, dep map[string]any) { dep["modules"], dep["update_minutes"] = []string{"sale_x"}, 120 }
+		}, want: "not_supported"},
 		"keep":              {order: func(*deploying) alter { return ofDeploy("direction", "keep") }, want: "not_supported"},
 		"go back":           {order: func(*deploying) alter { return ofDeploy("direction", "go_back") }, want: "not_supported"},
 
@@ -257,7 +259,7 @@ func TestWhatARunRefusesBeforeOdooIsTouched(t *testing.T) {
 			later: func(d *deploying) {
 				d.write("/proc/"+d.units[odoo]["MainPID"]+"/environ", "ODOO_ADDONS_PATH=/srv/x\x00")
 			}, want: "conf_not_writable"},
-		"a folder that the release has not": {order: func(d *deploying) alter { return d.addonsPath([]string{env41 + "/current/code/none", odooFolder}) }, want: "conf_not_writable"},
+		"a folder that the release has not": {order: func(d *deploying) alter { return d.addonsPath([]string{env41 + "/current/code/none", odooFolder}) }, want: "folder_missing"},
 
 		"odoo.conf does not name current":       {change: func(d *deploying) { d.folders(odooFolder) }, want: "not_in_use"},
 		"odoo.conf names a release by its name": {change: func(d *deploying) { d.folders(odooFolder, currentCode, release2+"/code") }, want: "not_in_use"},
