@@ -420,16 +420,20 @@ def test_alerts_and_the_notice_are_not_limited(w, smtp):
     limit(2)
     post(w, w.admin)
     assert change(w.admin, w.ann, email="new@example.com") == 200
-    alert = make_channel("email", name="Ops")
-    mod("channels.contract").kinds()["email"]().send(
-        make_message(), alert, type("To", (), {"address": "ops@example.com"})()
-    )
+    channel = make_channel("email", name="Ops")
+
+    def alert() -> None:
+        to = type("To", (), {"address": "ops@example.com"})()
+        mod("channels.contract").kinds()["email"]().send(make_message(), channel, to)
+
+    alert()
     assert got(w, post(w, w.admin)) == Channel.EMAIL  # they took no room
     assert got(w, post(w, w.admin)) == Channel.BELL
     # over the limit, both still leave
     assert change(w.admin, w.ann, email="newer@example.com") == 200
+    alert()
     assert told_at() == ["ann@example.com", "new@example.com"]
-    assert mails().filter(address="ops@example.com").count() == 1
+    assert mails().filter(address="ops@example.com").count() == 2
     assert set(mails().exclude(source=CHATTER).values_list("caused_by", flat=True)) == {None}
 
 
