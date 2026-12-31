@@ -46,7 +46,8 @@ def _events() -> list[Event]:
         action_type__in=SERVICE_ACTIONS,
         finished_at__isnull=False,
     )
-    ran = Q(action_type__in=STARTS, started_at__isnull=False) & ~Q(state__in=services.RUNNING_STATES)
+    not_running = ~Q(state__in=services.RUNNING_STATES)
+    ran = Q(action_type__in=STARTS, started_at__isnull=False) & not_running
     found = Operation.objects.filter(done | ran)
     rows = list(found.values_list("pk", "action_type", "state", "started_at", "finished_at"))
     if not any(action == STOP for _, action, *_ in rows):
