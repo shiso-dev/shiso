@@ -82,7 +82,7 @@ def _listed(store: Repository, password: str) -> set[str]:
 
 @transaction.atomic
 def _gone(looked: BackupCopy) -> None:
-    rows = looking.still(looked).select_for_update(of=("self",))
+    rows = looking._still(looked).select_for_update(of=("self",))
     if (copy := rows.first()) is None:
         return
     copy.state, copy.unseen_since, copy.unseen_why = S.MISSING, None, ""
@@ -93,7 +93,7 @@ def _gone(looked: BackupCopy) -> None:
 
 @transaction.atomic
 def _back(looked: BackupCopy) -> None:
-    rows = looking.still(looked).select_for_update(of=("self",))
+    rows = looking._still(looked).select_for_update(of=("self",))
     if (copy := rows.first()) is None:
         return
     copy.state, copy.seen_at = S.STORED, timezone.now()
@@ -112,7 +112,7 @@ def _not_seen(copies: list[BackupCopy], why: str) -> None:
 def _look_again(copy: BackupCopy) -> None:
     """A missing copy that is listed again counts only after a whole look, as a new one."""
     try:
-        there = looking.held(copy)
+        there = looking._held(copy)
     except restic.CouldNotLook as error:
         _not_seen([copy], error.why)
         return

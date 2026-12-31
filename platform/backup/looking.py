@@ -44,7 +44,7 @@ def _unseen() -> QuerySet[BackupCopy]:
     )
 
 
-def still(looked: BackupCopy) -> QuerySet[BackupCopy]:
+def _still(looked: BackupCopy) -> QuerySet[BackupCopy]:
     """The copy, while it is what was looked for."""
     return BackupCopy.objects.filter(
         pk=looked.pk, state=looked.state, seen_at=looked.seen_at, snapshot=looked.snapshot,
@@ -75,7 +75,7 @@ def _folder(listed: Any, copy: BackupCopy) -> str | None:
     return None
 
 
-def held(copy: BackupCopy) -> bool:
+def _held(copy: BackupCopy) -> bool:
     """Whether the store holds the backup as it was made."""
     store = copy.repository
     assert store is not None  # `own_copies`
@@ -107,7 +107,7 @@ def held(copy: BackupCopy) -> bool:
 
 @transaction.atomic
 def _found(looked: BackupCopy, there: bool) -> None:
-    if (copy := still(looked).select_for_update(of=("self",)).first()) is None:
+    if (copy := _still(looked).select_for_update(of=("self",)).first()) is None:
         return
     copy.unseen_since, copy.unseen_why = None, ""
     copy.seen_at = timezone.now() if there else None
@@ -138,10 +138,10 @@ def _look(copy: BackupCopy) -> bool:
     """False when nothing more is to be asked of the destination in this run."""
     BackupCopy.objects.filter(pk=copy.pk).update(look_tried_at=timezone.now())
     try:
-        there = held(copy)
+        there = _held(copy)
     except restic.CouldNotLook as error:
-        still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
-        still(copy).update(unseen_why=error.why)
+        _still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
+        _still(copy).update(unseen_why=error.why)
         return not ends_destination(error)
     _found(copy, there)
     return True
