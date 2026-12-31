@@ -9,13 +9,15 @@ import pytest
 from django.apps import apps
 from django.utils import timezone
 
-from base.accounts.models import ApiToken, User
+from base.accounts import services
+from base.accounts.authority import AuthorityContext
+from base.accounts.models import ApiToken, Role, User
 from base.tenancy.models import Client
 from base.tracking import track
 from mail.models import Follower, Message
 from mail.thread import check_tracked
 
-from .invitations_grants_helpers import api_as, make_admin, make_user
+from .invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
 from .model_urls import TOKENS, tokens_of
 
 pytestmark = pytest.mark.django_db
@@ -142,7 +144,12 @@ def test_the_screens_say_what_it_is_and_hold_its_access(admin):
     fields = {n["field"]: n for n in walk(meta["form"]) if n.get("field")}
     assert fields["name"]["help"] == about
     assert fields["owner"]["help"] == (
-        "The account can never do more than its owner, and it stops when the owner is deactivated."
+        "The account can never do more than its owner, and it stops when the owner is "
+        "deactivated. It can do nothing while its owner still has to set up two-step sign-in."
+    )
+    assert fields["grants"]["help"] == (
+        "The account never gets more than its owner has: a role the owner lacks starts to work "
+        "when the owner gets it."
     )
     assert fields["grants"]["widget"] == "access"
     assert "permissions" not in fields
@@ -168,3 +175,48 @@ def test_messages_written_before_the_account_had_a_page_move_to_it(admin, owner)
         assert not table.objects.filter(model="accounts.user", record_id=account).exists()
         assert table.objects.filter(model="accounts.serviceaccount", record_id=account).exists()
         assert table.objects.filter(model="accounts.user", record_id=str(owner.pk)).exists()
+
+
+def make_client() -> Client:
+    client = Client.objects.create(name="Acme", slug="acme")
+    track(client, None)
+    return client
+
+
+def give(admin: User, user: User, role: str, client: Client) -> None:
+    services.create_grant(admin, user, Role.objects.get(key=role), client)
+
+
+def test_the_account_gets_exactly_the_owners_part_of_a_stronger_role(admin, owner):
+    client = make_client()
+    developer = make_user("developer")
+    give(admin, developer, "developer", client)
+    give(admin, owner, "functional_consultant", client)
+    account = User.objects.get(pk=create(admin, owner)["id"])
+    give(admin, account, "developer", client)
+    role = AuthorityContext.for_user(developer).ranks
+    mine = AuthorityContext.for_user(owner).ranks
+    part = {key: min(rank, mine[key]) for key, rank in role.items() if key in mine}
+    assert AuthorityContext.for_user(account).ranks == part != role
+    give(admin, owner, "developer", client)  # the role wakes when the owner gets it
+    assert AuthorityContext.for_user(account).ranks == role
+
+
+def test_a_grant_refused_for_the_owners_two_step_sign_in_says_so(admin, owner):
+    client = make_client()
+    give(admin, owner, "developer", client)
+    require_mfa_for("administrator", "developer")
+    account = create(admin, owner)["id"]
+    line = {"user": account, "role": "developer", "client": client.pk}
+    refused = api_as(admin).post(GRANTS, line, format="json")
+    assert refused.status_code == 400, refused.content
+    assert "has not set up two-step sign-in" in refused.content.decode()
+
+
+def test_no_token_is_issued_for_an_account_whose_owner_is_inactive(admin, owner):
+    account = create(admin, owner)["id"]
+    deactivate(owner.pk)
+    refused = api_as(admin).post(TOKENS, {"service_account": account}, format="json")
+    assert refused.status_code == 400, refused.content
+    assert "Reactivate the owner" in refused.content.decode()
+    assert not ApiToken.objects.filter(service_account=account).exists()

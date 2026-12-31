@@ -96,7 +96,14 @@ function IssueToken({
                   readOnly
                   value={secret}
                   onFocus={(event) => event.currentTarget.select()}
-                  onCopy={() => setCopied(true)}
+                  // a part of the token is not the token: the window still asks
+                  onCopy={({ currentTarget: field }) => {
+                    if (
+                      field.selectionStart === 0 &&
+                      field.selectionEnd === field.value.length
+                    )
+                      setCopied(true);
+                  }}
                 />
               </FieldRow>
             </FieldGroup>

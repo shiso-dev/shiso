@@ -190,6 +190,12 @@ function GrantDialog({
     }
   }
   const ready = role !== "" && (everything || (kind && target !== ""));
+  // a list that did not load says why, where its own errors stand
+  const unread: Record<string, string | undefined> = {
+    role: roles.error?.message,
+    ...(kind ? { [kind.value]: targets.error?.message } : {}),
+  };
+  const problem = (field: string) => errors[field]?.join(" ") ?? unread[field];
   const row = (
     id: string,
     label: string,
@@ -198,9 +204,9 @@ function GrantDialog({
   ) => (
     <FieldRow label={label} htmlFor={id}>
       {control}
-      {errors[field] && (
+      {problem(field) && (
         <FieldHelp id={`${id}-help`} tone="error">
-          {errors[field].join(" ")}
+          {problem(field)}
         </FieldHelp>
       )}
     </FieldRow>
@@ -227,6 +233,9 @@ function GrantDialog({
               }}
               options={options(roles.data, "key", "name")}
               invalid={Boolean(errors.role)}
+              busy={roles.isPending}
+              disabled={roles.isPending}
+              placeholder={roles.isPending ? "Loading…" : undefined}
             />,
             "role",
           )}
@@ -257,6 +266,9 @@ function GrantDialog({
                 onChange={setTarget}
                 options={options(targets.data, "id", "name")}
                 invalid={Boolean(errors[kind.value])}
+                busy={targets.isPending}
+                disabled={targets.isPending}
+                placeholder={targets.isPending ? "Loading…" : undefined}
               />,
               kind.value,
             )}

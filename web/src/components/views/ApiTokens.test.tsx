@@ -1,5 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
@@ -163,4 +169,20 @@ it("says that an account without access has none yet", async () => {
       "This account has no access yet. Give it a role under Access.",
     ),
   ).toBeTruthy();
+});
+
+it("still asks after only a part of the token was copied", async () => {
+  const { user } = mount([]);
+  const field = await issue(user);
+  field.setSelectionRange(0, 10);
+  fireEvent.copy(field);
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  const ask = await screen.findByRole("dialog", {
+    name: "Close without copying the token?",
+  });
+  await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+  field.setSelectionRange(0, field.value.length);
+  fireEvent.copy(field);
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

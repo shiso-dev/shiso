@@ -40,3 +40,39 @@ it("names a service account, which has no display name, in both windows", async 
   });
   expect(ask.textContent).toContain("svc-ci loses the Developer role for");
 });
+
+function open(answer: () => Promise<Response>) {
+  const services = createServices(startData);
+  vi.stubGlobal("fetch", vi.fn(answer));
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <AccessGrants
+          value={[]}
+          record={{ id: 9, name: "svc-ci" }}
+          node={{} as never}
+        />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  const user = userEvent.setup();
+  return user.click(screen.getByRole("button", { name: "Grant access" }));
+}
+const role = () => screen.findByRole("button", { name: /Role$/ });
+
+it("says that the roles are still being read, and does not open", async () => {
+  await open(() => new Promise<Response>(() => {}));
+  const list = (await role()) as HTMLButtonElement;
+  expect(list.textContent).toContain("Loading…");
+  expect(list.disabled).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it("says why the roles did not load, and stops saying Loading", async () => {
+  await open(async () => new Response("{}", { status: 404 }));
+  expect(
+    await screen.findByText(/We cannot find that/, {}, { timeout: 10_000 }),
+  ).toBeTruthy();
+  expect((await role()).textContent).not.toContain("Loading…");
+  vi.unstubAllGlobals();
+}, 15_000);

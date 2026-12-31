@@ -382,9 +382,13 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
         Environment: owner.environment_ids,
     }
     if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
-        raise ValidationError(
-            "A service account can only be given access where its owner has access."
-        )
+        message = "A service account can only be given access where its owner has access."
+        if mfa_enrolment_required(sa.service_account_owner):  # type: ignore[arg-type]
+            message = (
+                "The owner of this account has not set up two-step sign-in, so not all of their "
+                "access counts yet. Ask them to set it up, then give this access again."
+            )
+        raise ValidationError(message)
 
 
 @audit.audit_denial("service_account.created", "accounts.serviceaccount")
@@ -422,6 +426,11 @@ def issue_api_token(
     _require_administrator(actor)
     if not sa.is_service_account or not sa.is_active:
         raise ValidationError("Tokens can only be issued to an active service account.")
+    if sa.service_account_owner is None or not sa.service_account_owner.is_active:
+        raise ValidationError(
+            "The owner of this account is inactive. Reactivate the owner, or create a new account "
+            "with another owner."
+        )
     now = timezone.now()
     longest = token_lifetimes()[1]
     if expires_at is not None and not now < expires_at <= now + longest:
