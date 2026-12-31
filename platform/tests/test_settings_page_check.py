@@ -15,7 +15,7 @@ from base.view_engine import xml_views
 
 SETTING = """
 <record id="configuration_setting_memory_mb" model="configuration.Setting">
-  <field name="key">gadgets.memory_mb</field>
+  <field name="key">sample.memory_mb</field>
   <field name="label">Memory (MB)</field>
   <field name="help">How much memory it may use.</field>
   <field name="type">int</field>
@@ -64,20 +64,20 @@ def test_a_module_brings_its_page_with_its_data_files_alone(tmp_path):
     assert (item.tag, dict(item.parameters)) == ("settings_section", {"section": "widgets"})
 
 
-@pytest.mark.parametrize("pages", [(), ("widgets", "widgets_again")], ids=["none", "two"])
+@pytest.mark.parametrize("pages", [(), ("first", "second")], ids=["none", "two"])
 def test_a_subject_without_exactly_one_page_is_refused_by_name(tmp_path, pages):
     said = refusal(gadgets(tmp_path, *pages))
-    for name in ("gadgets.memory_mb", "widgets", "gadgets"):
+    for name in ("sample.memory_mb", "widgets", "gadgets"):
         assert name in said
 
 
 def test_a_page_cannot_show_a_value_that_differs_by_environment_type_yet(tmp_path):
     said = refusal(gadgets(tmp_path, "widgets", more=BY_TYPE))
-    for name in ("gadgets.memory_mb", "widgets", "gadgets", "environment type"):
+    for name in ("sample.memory_mb", "widgets", "gadgets", "environment type"):
         assert name in said
 
 
 def test_shiso_does_not_start_with_a_subject_that_has_no_page(tmp_path, settings):
     settings.SHISO_MODULES = gadgets(tmp_path)
-    with pytest.raises(ImproperlyConfigured, match="gadgets.memory_mb"):
+    with pytest.raises(ImproperlyConfigured, match="sample.memory_mb"):
         apps.get_app_config("configuration").ready()

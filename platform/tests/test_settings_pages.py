@@ -89,7 +89,6 @@ def test_an_administrator_opens_the_page_of_a_subject(admin, section, route):
         "tag": "settings_section",
         "parameters": {"section": section},
     }
-    assert browser(admin).get(route).status_code == 200
 
 
 def test_the_security_page_says_that_it_is_the_page_of_its_subject(admin):
@@ -105,8 +104,14 @@ def test_nobody_else_gets_the_menu_entry_or_the_page(admin, role):
     for _, route in PAGES:
         assert client_action(api_as(admin), route).status_code == 200  # the control
         assert client_action(api_as(user), route).status_code == 404
-        assert browser(admin).get(route).status_code == 200  # the control
-        assert browser(user).get(route).status_code == 404
+
+
+@pytest.mark.parametrize(("section", "route"), PAGES)
+def test_the_address_of_a_page_opens_for_administrators_only(admin, section, route):
+    """Needs the built web client, as every address of the app does."""
+    assert browser(admin).get(route).status_code == 200
+    for role in ("developer", "functional_consultant", "operations"):
+        assert browser(person(role)).get(route).status_code == 404
 
 
 # Who may read and save (holds what the address already does) -------------------------------------

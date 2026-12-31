@@ -73,7 +73,7 @@ def test_typing_and_a_refusal_move_nothing(code_page):
 
 def test_on_a_phone_the_fields_stand_in_one_column_and_save_stays_in_view(code_page):
     page = code_page(width=375, height=700)
-    fields = page.get_by_role("textbox")
+    fields = page.get_by_role("main").get_by_role("textbox")
     lefts = {place(fields.nth(i))[0] for i in range(fields.count())}
     assert len(lefts) == 1
     expect(box(page, LAST)).to_have_attribute("inputmode", "numeric")
@@ -90,3 +90,29 @@ def test_the_help_of_a_field_opens_and_closes_with_the_keyboard(code_page):
     expect(text.first).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.get_by_role("tooltip")).to_have_count(0)
+
+
+def test_the_browsers_back_with_changes_asks_and_stay_keeps_them(code_page, live_server):
+    page = code_page()
+    page.goto(f"{live_server.url}/security")
+    expect(page.get_by_label("Longest sign-in (hours)")).to_be_visible()
+    # inside the app, so that Back is the app's own to stop
+    page.get_by_role("link", name="Code", exact=True).click()
+    box(page, FIRST).fill("7")
+    page.go_back()
+    question = page.get_by_role("dialog")
+    for name in ("Save", "Stay", "Discard"):
+        expect(question.get_by_role("button", name=name, exact=True)).to_be_visible()
+    question.get_by_role("button", name="Stay", exact=True).click()
+    expect(question).to_have_count(0)
+    expect(page).to_have_url(f"{live_server.url}/settings/code")
+    expect(box(page, FIRST)).to_have_value("7")
+
+
+def test_tab_goes_from_field_to_field_in_the_order_one_reads(code_page):
+    page = code_page()
+    fields = page.get_by_role("main").get_by_role("textbox")
+    fields.first.focus()
+    for place_in_order in range(1, fields.count()):
+        page.keyboard.press("Tab")
+        expect(fields.nth(place_in_order)).to_be_focused()

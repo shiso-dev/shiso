@@ -125,6 +125,8 @@ async function open({
       hash: "settings",
       version: 2,
       apps: [
+        // the records under Different for are found through these
+        ...startData.navigation.apps,
         {
           key: "base.menu_settings",
           label: "Settings",
@@ -257,16 +259,20 @@ it("warns under a field while one types outside the suggested range, and saves a
   await waitFor(() => expect(saves).toEqual([{ widgets__memory: "5000" }]));
 });
 
-it("shows a refusal once, at its field, and puts the focus there", async () => {
-  const refused = "The value must be at most 10,000.";
+it("shows each refusal once, at its field, and puts the focus in the first", async () => {
+  const keep = "The value must be at most 10,000.";
+  const memory = "The value must be at least 1.";
   const { user, router } = await open({
-    refusal: { widgets__keep: [refused] },
+    // the server names them in another order than the page shows them
+    refusal: { widgets__keep: [keep], widgets__memory: [memory] },
   });
+  await user.type(input("Memory (MB)"), "0");
   await user.type(input("Copies kept"), "9999");
   await user.click(save());
-  await waitFor(() => expect(screen.getAllByText(refused)).toHaveLength(1));
+  await waitFor(() => expect(screen.getAllByText(keep)).toHaveLength(1));
+  expect(screen.getAllByText(memory)).toHaveLength(1);
   await waitFor(() =>
-    expect(document.activeElement).toBe(input("Copies kept")),
+    expect(document.activeElement).toBe(input("Memory (MB)")),
   );
   expect(input("Copies kept").value).toBe("99999");
   expect(router.state.location.pathname).toBe("/settings/widgets");
