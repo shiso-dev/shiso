@@ -262,7 +262,8 @@ export function Composer({
                 if (index === active)
                   item?.scrollIntoView?.({ block: "nearest" });
               }}
-              onMouseEnter={() => setActive(index)}
+              // not on enter: a list that opens under a resting pointer marks nothing
+              onPointerMove={() => setActive(index)}
               onClick={() => pick(person)}
             >
               {label(person)}
