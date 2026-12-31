@@ -359,7 +359,8 @@ PLACES_JS = r"""() => {
     const name = dt.textContent.trim().replace(/\s*\*$/, '');
     add(name, dt, px(at(dd).left - start));
     out.push([`height of ${name}`, px(at(words(dt)).top - top), px(at(dd).top + at(dd).height / 2 - top)]);
-    const badge = dd.querySelector('[data-tone]');
+    // not a field's hint: it shows while the field has the focus, over what is below, and moves no row
+    const badge = dd.querySelector('[data-tone]:not([data-tone=hint])');
     if (badge) out.push([`badge of ${name}`, px(at(badge).left - start), down(badge)]);
   }
   for (const head of columns?.querySelectorAll('h2') || []) add('heading ' + head.textContent.trim(), head, down(head));

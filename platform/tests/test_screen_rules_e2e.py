@@ -138,6 +138,7 @@ NOT_ON_NEW = (
     "table ",
     "column ",
     "badge ",
+    "corners of ",  # of the tables
 )
 
 
