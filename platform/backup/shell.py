@@ -22,8 +22,7 @@ from base.shell_parts import (
     no_clients,
 )
 from fleet.agents import tools
-from fleet.agents.api import latest_agent
-from fleet.agents.models import Host
+from fleet.agents.api import HostViewSet, latest_agent
 from fleet.permission_keys import DISCOVER_HOSTS
 
 
@@ -75,9 +74,7 @@ def _outdated(request: Request, view: Any) -> list[dict[str, Any]]:
     if not (release := tools.release_version()):
         return []
     copies = BackupCopy.objects.filter(error="restic_missing")
-    hosts = Host.objects.filter(pk__in=copies.values("backup__database__host_id")).prefetch_related(
-        "agents"
-    )
+    hosts = view.get_queryset().filter(pk__in=copies.values("backup__database__host_id"))
     return [
         attention_item(
             "agent_update_needed",
@@ -97,6 +94,7 @@ ATTENTION = [
     AttentionSource(
         _outdated,
         (AttentionKind("agent_update_needed", "Update the agent", URGENT, "danger", "cross"),),
+        viewset=HostViewSet,
         permission=ADMINISTRATOR,
         clients=no_clients,
     ),
