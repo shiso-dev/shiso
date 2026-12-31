@@ -209,6 +209,9 @@
    "row_count",
    "truncated"
   ],
+  "mail.email_limit_reached": [
+   "limit"
+  ],
   "mail.follower_changed": [
    "person"
   ],

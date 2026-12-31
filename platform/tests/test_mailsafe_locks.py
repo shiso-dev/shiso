@@ -14,6 +14,7 @@ from base.accounts.models import User
 from base.accounts.services import system_actor
 from base.tests.invitations_grants_helpers import api_as
 from mail import routing
+from mail.models import Channel, PersonSettings
 from tests import chatter_world as world
 from tests.test_mail_outgoing import follow, say, w  # noqa: F401  (a fixture)
 from tests.test_mail_queue import mail_server
@@ -38,8 +39,9 @@ def counted(w: Any, author: Any) -> list[list[str]]:
 def test_the_lock_is_taken_only_when_an_email_is_due(w: Any) -> None:
     assert counted(w, w.ann) == []  # no mail server
     mail_server(2525)
-    assert counted(w, w.ann) == []  # the receiver chose the bell
-    follow(w.amy, w.a.env)  # she chooses email
+    PersonSettings.objects.filter(person=w.amy).update(notification=Channel.BELL)
+    assert counted(w, w.ann) == []
+    PersonSettings.objects.filter(person=w.amy).update(notification=Channel.EMAIL)
     assert counted(w, None) == []
     assert counted(w, system_actor()) == []
     (lock,) = counted(w, w.ann)
