@@ -23,7 +23,10 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/secrets"
+	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 const (
@@ -227,6 +230,80 @@ func TestFetch2BAsTheAgent(t *testing.T) {
 	}
 }
 
+const (
+	placeUnit    = "shiso-job-place-e41.service"
+	placeRequest = "/var/lib/shiso-jobs/shiso-job-place-e41"
+	placedAt     = "/opt/shiso/envs/41/releases/"
+)
+
+func runPlace(t *testing.T, r place.Request) string {
+	t.Helper()
+	os.WriteFile(placeRequest+"/request.json", []byte(r.Text()), 0o644)
+	sh(t, "chown shiso-agent "+placeRequest+"/request.json")
+	since := sh(t, "date +%s.%N")
+	try("systemctl", "start", "--wait", placeUnit)
+	try("systemctl", "reset-failed", placeUnit)
+	return sh(t, "sleep 1; journalctl -u "+placeUnit+" -o cat --since @"+since)
+}
+
+func TestFetch3APlace(t *testing.T) {
+	code, err := os.OpenRoot(fetchStore + "/ready/" + fetched.commit + "/code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer code.Close()
+	info, err := code.Stat(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := releases.Read(code, int(info.Sys().(*syscall.Stat_t).Uid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := statement.ContentNumber(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := place.Request{ID: strings.Repeat("b", 32), Environment: 41, Release: fetched.commit, Commit: fetched.commit, ContentNumber: number, Keep: []string{}}
+
+	// The lock is that of the deploy job and of the command; held, nothing is written.
+	lock, err := os.Open("/var/lib/shiso-deploy/41/lock")
+	if err != nil {
+		t.Fatal("the setup made no lock:", err)
+	}
+	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	out := runPlace(t, r)
+	lock.Close()
+	if !strings.Contains(out, `"value":"locked"`) || sh(t, "ls -A "+placedAt) != "" {
+		t.Fatalf("locked: %s", out)
+	}
+
+	if out := runPlace(t, r); !strings.Contains(out, `"value":"placed"`) {
+		t.Fatalf("%s\n%s", out, sh(t, "journalctl -u "+placeUnit+" -n 40"))
+	}
+	release := placedAt + fetched.commit
+	got := sh(t, "stat -c '%U %a' "+release+" "+release+"/code "+release+"/code/m "+release+"/release.json")
+	if got != "root 555\nroot 555\nroot 444\nroot 600" {
+		t.Errorf("modes: %s", got)
+	}
+	for _, other := range []string{"shiso-agent", "odoo"} {
+		if can(other, "touch "+release+"/code/m") || !can(other, "cat "+release+"/code/m") {
+			t.Errorf("%s: wrong rights on the release", other)
+		}
+	}
+	if out := runPlace(t, r); !strings.Contains(out, `"value":"already_there"`) {
+		t.Errorf("again: %s", out)
+	}
+	show := sh(t, "systemctl show -p User,RuntimeMaxUSec,CapabilityBoundingSet,PrivateNetwork "+placeUnit)
+	for _, want := range []string{"User=\n", "RuntimeMaxUSec=20min", "CapabilityBoundingSet=cap_dac_read_search", "PrivateNetwork=yes"} {
+		if !strings.Contains(show+"\n", want) {
+			t.Errorf("%s is not so: %s", want, show)
+		}
+	}
+}
+
 func TestFetch3TheSandbox(t *testing.T) {
 	sh(t, "install -d -m 0700 -o nobody "+otherStore+" && echo theirs >"+otherStore+"/code")
 	dir := "/run/systemd/system/" + fetchUnit + ".d"
@@ -254,7 +331,7 @@ func TestFetch4Remove(t *testing.T) {
 	if _, err := user.Lookup(fetchUser); err == nil {
 		t.Error("the user is still there")
 	}
-	for _, path := range []string{fetchStore, fetchRequest, "/etc/systemd/system/" + fetchUnit} {
+	for _, path := range []string{fetchStore, fetchRequest, "/etc/systemd/system/" + fetchUnit, placeRequest, "/etc/systemd/system/" + placeUnit} {
 		if _, err := os.Lstat(path); err == nil {
 			t.Errorf("%s is still there", path)
 		}
