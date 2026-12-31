@@ -38,6 +38,7 @@ const (
 	badLink         = "bad_link"
 	tooManyLinks    = "too_many_links"
 	linksTooLong    = "links_too_long"
+	linksTooTangled = "links_too_tangled" // following them costs too much
 	moduleTooDeep   = "module_too_deep"
 	contentNumber   = "content_number"
 )
@@ -91,6 +92,9 @@ func (j Job) Run(ctx context.Context) int {
 	out.Start(r.ID)
 	result := deploy.Result{"result": {Refused}, "release": {r.Release}}
 	done, there, err := j.run(ctx, r)
+	if err != nil && ctx.Err() != nil {
+		return 1 // ended from outside: no answer of ours, so what systemd says of the end counts, as time_limit
+	}
 	if err == nil {
 		result["result"] = []string{done}
 	} else {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -25,7 +26,8 @@ const (
 	batch      = 256  // names of a folder that are read at once
 	mostHops   = 40   // links that one link may lead through, as Linux has it
 
-	// Nobody writes a release, and everybody reads its code: the Odoo of the environment runs from it.
+	// Nobody writes a release. Its files are open to read, and the environment's folder above them says to whom: root and
+	// the group of the Odoo service, which runs from it.
 	folderMode, fileMode, programMode = 0o555, 0o444, 0o555
 	// Add-ons lie at most two folders below code/: code/OCA/server-tools/<module>. The agent's scan reads no deeper.
 	moduleDepth = 3
@@ -274,10 +276,8 @@ func (c *copier) inModule(folder string) bool {
 }
 
 func (c *copier) writeLinks() error {
-	for name := range c.links {
-		if !inside(c.links, name) {
-			return &refusal{badLink, name}
-		}
+	if err := checkLinks(c.links); err != nil {
+		return err
 	}
 	for name, target := range c.links {
 		if err := c.out.Symlink(target, name); err != nil {
@@ -287,15 +287,39 @@ func (c *copier) writeLinks() error {
 	return nil
 }
 
+// mostSteps bounds what the check of all links of a version may cost together: a few links can lead through each other
+// so that each one costs seconds. 10,000 links of ten folders each cost a tenth of it.
+const mostSteps = 10_000_000
+
+var errTangled = &refusal{word: linksTooTangled}
+
+// checkLinks refuses a link that leads out of the version, and links that cost too much to follow.
+func checkLinks(links map[string]string) error {
+	steps := mostSteps
+	for _, name := range slices.Sorted(maps.Keys(links)) {
+		if !inside(links, name, &steps) {
+			if steps < 0 {
+				return errTangled
+			}
+			return &refusal{badLink, name}
+		}
+	}
+	return nil
+}
+
 // inside says whether a link leads to a place in the version, also through other links: "a/b/.." is not "a" when b is
-// a link. So each part is followed as the kernel follows it. A loop is refused.
-func inside(links map[string]string, name string) bool {
+// a link. So each part is followed as the kernel follows it. A loop is refused. Each part takes from steps as much as
+// the folders that lie above it, and there is no more to do when nothing is left.
+func inside(links map[string]string, name string, steps *int) bool {
 	var at []string // the folders that are gone into, none of them a link
 	if dir := path.Dir(name); dir != "." {
 		at = strings.Split(dir, "/")
 	}
 	todo, hops := []string{path.Base(name)}, 0
 	for len(todo) > 0 {
+		if *steps -= 1 + len(at); *steps < 0 {
+			return false
+		}
 		part := todo[0]
 		todo = todo[1:]
 		switch part {

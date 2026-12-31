@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 	"github.com/shiso-dev/shiso/agent/internal/releases"
@@ -508,5 +510,55 @@ func TestARequestThatIsNoRequest(t *testing.T) {
 	ok(t, os.Symlink("../secret", g.root+"/request/request.json"))
 	if a := g.run(); a.result != "" {
 		t.Fatal(a)
+	}
+}
+
+// The links of one version cost the check a bounded number of steps together: each of these sets is under the limits for
+// links, and without that budget it takes hours. Ordinary links, as many as may be, pass.
+func TestLinksThatCostTooMuchAreRefusedInSeconds(t *testing.T) {
+	chain := func(part string, hops int) map[string]string {
+		links := map[string]string{}
+		for i := range hops {
+			links[fmt.Sprintf("c%d", i)] = strings.Repeat(part, 4000/len(part)) + fmt.Sprintf("c%d", i+1)
+		}
+		for i := range releases.MostLinks - hops {
+			links[fmt.Sprintf("l%d", i)] = "c0"
+		}
+		return links
+	}
+	ordinary := map[string]string{}
+	for i := range releases.MostLinks {
+		ordinary[fmt.Sprintf("addons/group/module_%d/link", i)] = "../../../lib/python/shared/static/src/js/widgets/file.js"
+	}
+	for name, c := range map[string]struct {
+		links map[string]string
+		want  error
+	}{
+		"there and back": {chain(strings.Repeat("a/", 400)+strings.Repeat("../", 400), 38), errTangled},
+		"ever deeper":    {chain("a/", 38), errTangled},
+		"ordinary":       {ordinary, nil},
+	} {
+		start := time.Now()
+		err := checkLinks(c.links)
+		if took := time.Since(start); took > 10*time.Second {
+			t.Errorf("%s: %s", name, took)
+		}
+		if !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A run that is ended from outside takes its half copy away and says nothing: systemd then says why it ended.
+func TestAnEndFromOutsideLeavesNoAnswerAndNoHalfRelease(t *testing.T) {
+	g := newRig(t)
+	number := g.fetched(commit, plain)
+	ctx, stop := context.WithCancel(context.Background())
+	g.job.step = func(string) { stop() }
+	var out bytes.Buffer
+	g.job.Out = &out
+	g.write("request/request.json", request(commit, commit, number).Text())
+	if exit := g.job.Run(ctx); exit != 1 || strings.Contains(out.String(), Refused) || len(g.there()) != 0 {
+		t.Errorf("exit %d, %v, %s", exit, g.there(), out.String())
 	}
 }

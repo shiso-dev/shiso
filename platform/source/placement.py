@@ -152,6 +152,10 @@ PLACE_REASONS: dict[str, str] = {
     "links_too_long": (
         "The paths and targets of the commit's links take more than 8 MB, the most a server takes."
     ),
+    "links_too_tangled": (
+        "The commit's links lead through each other so often that checking them would take "
+        "too long."
+    ),
     "module_too_deep": (
         "The module {folder} lies too deep. A module may lie at most two folders below the top."
     ),
