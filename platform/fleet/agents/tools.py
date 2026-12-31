@@ -160,7 +160,7 @@ def problem(program: str) -> str:
 
 
 def pause(tries: int) -> int:
-    return min(60 * 2 ** min(tries, 16), LONGEST_PAUSE)
+    return min(60 << min(tries, 16), LONGEST_PAUSE)
 
 
 def wanted(*, pause: int | None = None) -> None:
