@@ -54,6 +54,9 @@ class Action:
     # Which steps an operation has where its plan does not list them (None: the plan's agent
     # steps). An agent only gets a task made from one of these (`fleet.agents.steps.ensure_task`).
     steps: Callable[[Any], list[dict[str, Any]]] | None = None  # (Operation)
+    # What must hold besides the plan's steps before SHISO says an operation succeeded, where its
+    # work goes beyond them (None: nothing).
+    complete: Callable[[Any], bool] | None = None  # (Operation)
     # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
     # operation cannot be cancelled while it runs.
     cancel_task: str = ""

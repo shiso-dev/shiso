@@ -1,10 +1,11 @@
 """A check as it runs: what the server is asked next, and the plan once it has answered. Each
 question is chosen from the answers that are stored, so asking twice gives the same."""
 
+import functools
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.db import transaction
@@ -15,7 +16,7 @@ from deploy import planning
 from deploy.models import Deployment
 from discovery.capabilities import effective_value
 from fleet.agents import steps
-from fleet.agents.models import AgentTask
+from fleet.agents.models import AgentTask, AgentTaskResult
 from fleet.operations import services as operations
 from fleet.operations.models import Operation
 from server_config import services as server_config
@@ -24,8 +25,9 @@ from source.git_client import GitServiceError
 
 FACTS = "core.deploy.facts"
 MODULES, OWN = "modules", "own_modules"
+PLAN_STORED = "plan_stored"  # in the operation's result
 MOST_RESTARTS, MOST_QUESTIONS = 3, 500
-# Every question full: a page of the facts job holds 40 KiB of entries.
+# Of whole pages; every question full, a page of the facts job holds 40 KiB of entries.
 MOST_READ = MOST_QUESTIONS * 40 * 1024
 # A server that answers each question just in time would hold its place for days.
 LONGEST_CHECK = timedelta(hours=1)
@@ -97,7 +99,8 @@ def _take(answers: Answers, page: dict[str, Any]) -> None:
     version = page["version"]
     if not (version and planning.VERSION.fullmatch(version)):
         raise Failed(NOT_ANSWERED)
-    answers.read += sum(map(len, names))
+    # all of it is decoded again for each question, also under keys that SHISO does not know
+    answers.read += len(json.dumps(page))
     if answers.read > MOST_READ:
         raise Failed(TOO_LONG)
     if answers.question == MODULES:
@@ -161,7 +164,8 @@ def _checked(operation: Operation) -> dict[str, Any]:
     kept = (operation.result or {}).get("output", {})
     if reason := kept.get("reason") or "; ".join(kept.get("problems", [])):
         raise Failed(str(reason))
-    if task is None or task.state != AgentTask.State.SUCCEEDED:
+    # nothing kept: the answer came after SHISO had given up on it
+    if task is None or not kept or task.state != AgentTask.State.SUCCEEDED:
         raise Failed(server_config.no_answer(task) or DID_NOT_END)
     # The free disk is for the plan only, so the operation does not keep it.
     said = server_config.read(task.results.get(state="succeeded").output) or {}
@@ -177,18 +181,27 @@ def _too_old(operation: Operation) -> bool:
     return timezone.now() - operation.created_at > LONGEST_CHECK
 
 
+@functools.lru_cache(maxsize=64)
+def _left_open(operation: Operation, last: Any, environment_id: int) -> tuple[str, str]:
+    """(the question, where its page begins) after the answers up to the task `last`. Kept, so
+    that the pages are read once for each question: a stored answer does not change."""
+    answers = read(_questions(operation), environment_id)
+    return answers.question, answers.after
+
+
 def _question_after(
     operation: Operation, environment_id: int, tasks: list[AgentTask]
 ) -> dict[str, Any] | None:
     """The step that asks what these answers leave open; None when everything is known."""
     _checked(operation)
-    answers = read(tasks, environment_id)
-    if not answers.question:
+    last = tasks[-1].pk if tasks else None
+    question, after = _left_open(operation, last, environment_id)
+    if not question:
         return None
     args = {
         "unit": f"shiso-job-facts-e{environment_id}.service",
-        "question": answers.question,
-        **({"from": answers.after} if answers.after else {}),
+        "question": question,
+        **({"from": after} if after else {}),
     }
     first = steps.planned(operation)[0]
     return {
@@ -282,6 +295,11 @@ def _digest(plan: dict[str, Any], mark: str) -> str:
     return hashlib.sha256(json.dumps([same, mark], sort_keys=True).encode()).hexdigest()
 
 
+def complete(operation: Operation) -> bool:
+    """`Action.complete`: the plan of this check is stored, so every question was answered."""
+    return bool((operation.result or {}).get(PLAN_STORED))
+
+
 def close(operation: Operation) -> str:
     """Store the plan; why not, when it cannot be made."""
     deployment = deployment_of(operation)
@@ -298,24 +316,37 @@ def close(operation: Operation) -> str:
         return str(error)
     mark = kept.get("odoo_conf_fingerprint", "")
     digest = _digest(plan, mark)
-    _store(
-        operation,
-        deployment,
-        state=Deployment.State.READY,
-        failure="",
-        plan=plan,
-        plan_digest=digest,
-        plan_version=deployment.plan_version + (digest != deployment.plan_digest),
-        conf_fingerprint=mark,
-        content_number=deployment.content_number,
-        checked_at=timezone.now(),  # of this plan; a failed check leaves the last one's
-    )
+    with transaction.atomic():
+        running = Operation.objects.select_for_update().get(pk=operation.pk)
+        stored = _store(
+            operation,
+            deployment,
+            state=Deployment.State.READY,
+            failure="",
+            plan=plan,
+            plan_digest=digest,
+            plan_version=deployment.plan_version + (digest != deployment.plan_digest),
+            conf_fingerprint=mark,
+            content_number=deployment.content_number,
+            checked_at=_answered_at(operation),  # of this plan; a failed check keeps the last one's
+        )
+        if not stored:
+            return REPLACED
+        running.result = {**(running.result or {}), PLAN_STORED: True}
+        running.save(update_fields=["result", "updated_at"])
     return ""
 
 
-def _store(operation: Operation, deployment: Deployment, **values: Any) -> None:
-    """Only while this check is still the one asked for last."""
-    Deployment.objects.filter(pk=deployment.pk, operation=operation).update(**values)
+def _answered_at(operation: Operation) -> datetime:
+    """When the server said what the plan is made of: its answer to the check, the first one."""
+    return AgentTaskResult.objects.get(
+        task__operation=operation, task__type=server_config.TASK, state="succeeded"
+    ).received_at
+
+
+def _store(operation: Operation, deployment: Deployment, **values: Any) -> int:
+    """Only while this check is still the one asked for last; how many rows it wrote."""
+    return Deployment.objects.filter(pk=deployment.pk, operation=operation).update(**values)
 
 
 def follow(operation: Operation) -> None:
