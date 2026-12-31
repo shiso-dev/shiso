@@ -32,8 +32,8 @@ def test_a_refusal_reads_refused_and_the_stored_status_stays(allowed: World, ref
     assert found["status_look"] == {"label": "Refused", "tone": "warning", "icon": "warning"}
     assert found["status"] == stored
     assert found["steps"][-1]["status_look"]["label"] == "Refused"
-    seen = page(allowed, developer(allowed))  # a person of the project: the word, no reason
-    assert seen["summary"]["latest_operation"]["status_look"]["label"] == "Refused"
+    seen = page(allowed, developer(allowed))  # sees no operation of a server, and no reason
+    assert seen["summary"]["latest_operation"] is None
     assert NO["reason"] not in str(seen)
 
 
