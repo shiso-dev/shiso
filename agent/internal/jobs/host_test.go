@@ -361,11 +361,11 @@ func TestHost1NothingRunsAsOdoosUser(t *testing.T) {
 	asks := func(args string) {
 		t.Helper()
 		for range 3 {
-			if got := watched(t, inTerminal("echo no | shiso-agent "+args+" | tee /tmp/allow.out")); got != "nothing\n" {
+			if got := watched(t, inTerminal("echo no | /usr/local/bin/shiso-agent "+args+" 2>&1 | tee /tmp/allow.out")); got != "nothing\n" {
 				t.Error(got)
 			}
 			if out := sh(t, "cat /tmp/allow.out"); !strings.Contains(out, "Type yes to go on") {
-				t.Fatalf("job %s did not get as far as its question: %s", args, out)
+				t.Fatalf("%s did not get as far as its question: %s", args, out)
 			}
 		}
 	}
