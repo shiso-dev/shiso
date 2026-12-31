@@ -15,6 +15,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from base.audit import services as audit
+from base.audit.redaction import scrub_error_text
 from base.backup_storage import rclone
 from base.backup_storage.connection import StorageError, forwarder
 from base.backup_storage.kinds import KINDS, Kind
@@ -243,7 +244,7 @@ def _unseen_too_long(asked: Destination, why: str) -> bool:
         if (row := now.first()) is None or row.place() != asked.place():
             return False
         reason = f"SHISO could not look at it for {days} days. {why}"
-        _protect(None, row, Protection.CHANGEABLE, reason[:300], looked=False)
+        _protect(None, row, Protection.CHANGEABLE, scrub_error_text(reason)[:300], looked=False)
     return True
 
 

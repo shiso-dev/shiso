@@ -32,6 +32,7 @@ from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 
 from base import scheduling
+from base.runner.errors import DATA_CONVERTER
 from base.runner.queues import (
     BACKGROUND_QUEUE,
     CONNECT_TIMEOUT,
@@ -164,7 +165,11 @@ async def _connect() -> Client:
     if isinstance(pool, dict):
         pool["max_size"] = max(pool["max_size"], settings.SHISO_WORKER_ACTIVITY_SLOTS + 1)
     return await asyncio.wait_for(
-        Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
+        Client.connect(
+            settings.TEMPORAL_ADDRESS,
+            namespace=settings.TEMPORAL_NAMESPACE,
+            data_converter=DATA_CONVERTER,
+        ),
         CONNECT_TIMEOUT,
     )
 
