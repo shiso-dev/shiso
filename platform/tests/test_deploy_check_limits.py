@@ -9,6 +9,7 @@ from django.test.utils import CaptureQueriesContext
 
 from base.audit.models import AuditEvent
 from base.tests.invitations_grants_helpers import api_as
+from discovery.models import Resource
 
 from .test_deploy_check_run import URL, Deploys, rows, world
 
@@ -140,3 +141,10 @@ def test_checks_leave_places_for_others(
     assert world.ask(world.admin).status_code == 201
     response = world.ask(world.admin)
     assert response.status_code == 409 and word in response.json()["detail"]
+
+
+def test_a_scan_that_says_a_sentence_for_a_version_is_not_repeated(world: Deploys) -> None:
+    runtime = Resource.objects.get(kind="runtime", name="odoo18.service")
+    world.change(attributes={**runtime.attributes, "version": {"value": SENTENCE + " 19"}})
+    found = world.checked()
+    assert SENTENCE not in found["failure"]

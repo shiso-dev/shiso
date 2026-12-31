@@ -202,7 +202,9 @@ def _found(deployment: Deployment, kept: dict[str, Any], answers: Answers) -> pl
         raise Failed(NO_CODE)
     runtime = server_config.odoo_of(environment).runtime
     seen = effective_value(runtime, "version") if runtime else "unknown"
-    if seen != "unknown" and seen.split(".")[0] != answers.version.split(".")[0]:
+    # A scan's version is the agent's word too: one without a version's form tells nothing.
+    known = seen != "unknown" and planning.VERSION.fullmatch(seen)
+    if known and seen.split(".")[0] != answers.version.split(".")[0]:
         raise Failed(NOT_THE_SCAN.format(answers.version, seen))
     try:
         # The running commit is not known before the first deploy.
