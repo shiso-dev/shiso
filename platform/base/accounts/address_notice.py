@@ -31,7 +31,7 @@ def _one_line(value: str) -> str:
 
 def compose(mail: OutgoingMail) -> queue.Content | queue.Skip:
     """`to` stays empty: the row holds the old address, the person's record the new one."""
-    event = AuditEvent.objects.select_related("actor").filter(pk=mail.source_id).first()
+    event = AuditEvent.objects.select_related("actor").filter(pk=mail.source_id or 0).first()
     if event is None:
         return queue.Skip(NO_EVENT)
     actor = event.actor
