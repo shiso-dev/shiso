@@ -53,6 +53,7 @@ ROLE_COLUMNS = (
     ("approve_prod_change_label", "Approve production"),
     ("view_logs_label", "View logs"),
     ("add_servers_label", "Add servers"),
+    ("manage_servers_label", "Manage servers"),
     ("discover_hosts_label", "Run scans"),
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
@@ -61,6 +62,7 @@ ROLE_COLUMNS = (
 ROLE_COLUMNS_HIDDEN = (
     "manage_source_label",
     "add_servers_label",
+    "manage_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
     "mail_clear_history_label",
