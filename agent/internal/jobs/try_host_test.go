@@ -25,6 +25,7 @@ if 'http-port' not in given:
     time.sleep(10**6)  # the service itself
 conf = open(sys.argv[sys.argv.index('-c') + 1]).read()
 data = dict(l.split(' = ', 1) for l in conf.splitlines() if ' = ' in l).get('data_dir', os.path.expanduser('~/.local/share/Odoo'))
+open('/dev/shm/try-left', 'w').close()
 def can(path):
     try:
         open(path, 'w').close()
@@ -98,6 +99,9 @@ func runTry(t *testing.T, want string) {
 
 func TestTry2Passes(t *testing.T) {
 	runTry(t, "passed")
+	if _, err := os.Lstat("/dev/shm/try-left"); err == nil {
+		t.Error("what the check wrote in shared memory stays")
+	}
 	said := sh(t, "cat $(find /var/lib/odoo /home -name try-said 2>/dev/null | head -1)")
 	uid, _ := strconv.Atoi(strings.Fields(said)[0])
 	// The user, the service's variable, the filestore (on Ubuntu behind a link), and nothing else.

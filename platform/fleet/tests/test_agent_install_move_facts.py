@@ -19,3 +19,5 @@ def test_a_facts_job_that_is_left_goes_without_a_command(server):  # noqa: F811
     assert (server / "asked").read_text() == "job remove fetch --name e41\n"
     assert not list(units.glob("shiso-job-*")), "a unit stays"
     assert (server / "old" / "etc" / "shiso-job-facts-e41.service").read_text() == "facts-e41"
+    # A check that runs has the old one's release and settings: it ends.
+    assert "shiso-job-try-*" in (server / "count.calls").read_text()

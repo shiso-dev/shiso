@@ -43,6 +43,45 @@ func TestTheCheckUnitCopiesTheServicesSettings(t *testing.T) {
 	lines(t, unit, true, "\nEnvironment=LANG=C \"TZ=Europe/Paris\"\nWorkingDirectory=/opt/odoo\nUMask=0027\nGroup=odoo\nEnvironment=PYTHONPATH="+ourPath+"\n")
 }
 
+// systemd reads the unit's own file first and then the drop-ins, whatever their paths sort like: the last line counts.
+func TestTheAdministratorsOverrideStaysLast(t *testing.T) {
+	w := readyWorld(t)
+	const packaged, override = "/usr/lib/systemd/system/" + odoo, "/etc/systemd/system/" + odoo + ".d/override.conf"
+	w.write(packaged, w.read(w.units[odoo]["FragmentPath"])+"Environment=MODE=live\nUMask=0022\n")
+	w.write(override, "[Service]\nEnvironment=\nEnvironment=MODE=test\nUMask=0077\n")
+	if err := os.Remove(w.s.at(w.units[odoo]["FragmentPath"])); err != nil {
+		t.Fatal(err)
+	}
+	w.units[odoo]["FragmentPath"], w.units[odoo]["DropInPaths"] = packaged, override
+	w.mustAllow(argsOf())
+	lines(t, w.read(tryFile41), true, "\nEnvironment=MODE=live\nUMask=0022\nEnvironment=\nEnvironment=MODE=test\nUMask=0077\n")
+}
+
+// systemd reads %% as one %, and a backslash as the start of another character: a password written so is found too.
+func TestAnEscapedPasswordIsFound(t *testing.T) {
+	for line, want := range map[string]string{
+		"Environment=PGPASSWORD=plan%%ted-secret\n": "password of odoo.conf",
+		"Environment=\"A=plan\\\"ted\"\n":           "backslash",
+		"Environment=A=plan\\\\ted\n":               "backslash",
+		"Environment=A=pl\\x61n%%ted-secret\n":      "backslash",
+	} {
+		w := readyWorld(t)
+		w.write("/etc/odoo/odoo.conf", w.read("/etc/odoo/odoo.conf")+"smtp_password = plan%ted-secret\n")
+		fragment := w.units[odoo]["FragmentPath"]
+		w.write(fragment, w.read(fragment)+line)
+		out, err := w.allow("yes", argsOf())
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error()+out, "ted-secret") {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+}
+
+// The trial is what the kernel ends first, and what it leaves in shared memory goes with it.
+func TestTheCheckUnitKeepsItsMemoryToItself(t *testing.T) {
+	unit := allowedWorld(t).read(tryFile41)
+	lines(t, unit, true, "\nOOMScoreAdjust=500\n", "\nTemporaryFileSystem=/dev/shm:mode=1777\n", "\nPrivateIPC=yes\n")
+}
+
 // Rule 5: a password of odoo.conf never gets into the unit, and a line that cannot be copied is named.
 func TestASettingThatCannotBeCopiedRefusesTheSetup(t *testing.T) {
 	for line, want := range map[string]string{
@@ -141,6 +180,8 @@ func TestTheTrialAnswersOneWord(t *testing.T) {
 		{started + `{"v":1,"event":"done","parts":0}`, nil, "failed"},
 		{"Traceback planted-secret\n" + started + `{"v":1,"event":"failed","error":"critical"}`, exit, "critical"},
 		{`{"v":1,"event":"failed","error":"planted secret"}`, exit, "failed"},
+		{`{"v":1,"event":"failed","error":"a_word_of_the_code"}`, exit, "failed"},
+		{`{"v":1,"event":"failed","error":"passed"}`, exit, "failed"},
 	} {
 		var asked []string
 		w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {

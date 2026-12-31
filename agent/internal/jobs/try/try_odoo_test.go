@@ -47,6 +47,27 @@ with open("`+said+`", "a") as f:
 `)
 	write("models.py", model)
 	addons := "--addons-path=" + release
+	// A server-wide add-on of the live odoo.conf, as queue_job is one: not installed, it writes a file when it is loaded.
+	const wide = "/tmp/shiso_try_wide"
+	for name, text := range map[string]string{
+		"__manifest__.py": `{"name": "SHISO wide", "version": "` + series + `.0.1.0", "depends": ["base"], "license": "LGPL-3", "installable": True}`,
+		"__init__.py":     `open("` + wide + `", "w").close()` + "\n",
+	} {
+		if err := os.MkdirAll(filepath.Join(release, "shiso_wide"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(release, "shiso_wide", name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	live, err := os.ReadFile(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf = filepath.Join(t.TempDir(), "odoo.conf")
+	if err := os.WriteFile(conf, append(live, "server_wide_modules = base,web,shiso_wide\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	install := exec.Command("python3", "/usr/bin/odoo", "-c", conf, addons, "--db_user=odoo", "--db_port=5432", "-d", "trying", "-i", "shiso_try",
 		"--without-demo=True", "--stop-after-init", "--logfile=", "--pidfile=")
 	if out, err := install.CombinedOutput(); err != nil {
@@ -66,7 +87,16 @@ with open("`+said+`", "a") as f:
 	if err := os.Remove(said); err != nil {
 		t.Fatal(err)
 	}
+	// The install has loaded it: the trap works. The trial must not, also when a variable names it.
+	if err := os.Remove(wide); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODOO_SERVER_WIDE_MODULES", "base,web,shiso_wide")
+	t.Setenv("ODOO_DEV", "all")
 	run("a whole release", "")
+	if _, err := os.Stat(wide); err == nil {
+		t.Error("the trial loaded the server-wide add-on of odoo.conf")
+	}
 	// The first to load the add-on is the server: no workers, no scheduled action, and not root.
 	if text, _ := os.ReadFile(said); !strings.HasPrefix(string(text), "0 0 ") || strings.HasPrefix(string(text), "0 0 0\n") {
 		t.Errorf("the server was told: %q", text)

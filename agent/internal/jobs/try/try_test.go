@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -34,6 +35,10 @@ func say(line string) {
 // fakeOdoo is the service's Python: asked with -c it is check.py's answer, else it is Odoo's server.
 func fakeOdoo(mode string) int {
 	if slices.Contains(os.Args, "-B") {
+		if to := os.Getenv("FAKE_ARGS"); to != "" {
+			in, _ := io.ReadAll(os.Stdin)
+			os.WriteFile(to+".check", in, 0o600)
+		}
 		switch mode {
 		case "missing":
 			fmt.Print(`{"missing": 2}`)
@@ -166,10 +171,17 @@ func TestOdooIsStartedForOneDatabaseOnLoopback(t *testing.T) {
 	var got []string
 	json.Unmarshal([]byte(runs[1]), &got)
 	want := []string{"/opt/odoo/odoo-bin", "-c", "/etc/odoo/odoo.conf", "--db_user=odoo", "--db_port=5432", "--data-dir=/var/lib/odoo",
-		"-d", "a.b", `--db-filter=^a\.b$`, "--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port), "--max-cron-threads=0", "--workers=0",
-		"--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO"}
+		"--load=", "--dev=", "--test-tags=", "--test-file=", "--load-language=", "--max-cron-threads=0", "--workers=0",
+		"-d", "a.b", `--db-filter=^a\.b$`, "--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port), "--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q\nwant %q", got, want)
+	}
+	// The second Python loads a registry from the same odoo.conf: it is told the same.
+	var check struct{ Options []string }
+	in, _ := os.ReadFile(asked + ".check")
+	json.Unmarshal(in, &check)
+	if !slices.Equal(check.Options, want[3:13]) {
+		t.Errorf("check.py got %q\nwant %q", check.Options, want[3:13])
 	}
 }
 
