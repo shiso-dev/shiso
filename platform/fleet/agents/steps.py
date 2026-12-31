@@ -69,10 +69,14 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     """For a person: the step that waits until another operation's job on its server is over. Until
     the operation has all it needs it has nothing. While somebody holds its service it does not wait
     but fails soon."""
-    if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
+    if operation.state != Operation.State.RUNNING:
         return None
     effects = planned(operation)
-    wanted = [e["resource"] for e in effects]
+    # A turn can be a step's own resource, as a send's is.
+    own = {e["resource"] for e in effects if e["resource"].startswith(leases.TURN)}
+    if not (names := turns(operation) | own):
+        return None
+    wanted = [e["resource"] for e in effects if e["resource"] not in own]
     held = ResourceLease.objects.filter(released_at=None)
     if (
         AgentTask.objects.filter(operation=operation).exists()
