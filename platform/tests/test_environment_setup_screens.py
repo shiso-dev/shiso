@@ -39,7 +39,8 @@ def url(world: World, verb: str = "") -> str:
 
 
 def page(world: World, user: Any = None) -> dict[str, Any]:
-    return api_as(user or world.admin).get(url(world)).json()
+    found: dict[str, Any] = api_as(user or world.admin).get(url(world)).json()
+    return found
 
 
 def state(world: World) -> str:

@@ -78,7 +78,7 @@ def forget_server(host_id: int) -> None:
 def _key_is_current(host_id: int) -> bool:
     agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
     keys = (agent and agent.server_keys) or []
-    return Agent.approval_key() in keys  # type: ignore[attr-defined]
+    return Agent.approval_key() in keys
 
 
 def _outdated(environment: Environment, rows: list[EnvironmentSetup]) -> list[str]:
