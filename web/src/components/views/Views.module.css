@@ -2511,6 +2511,13 @@ span + .frame:has(> .lineTable) {
 .fieldEnd[data-tone="error"] {
   color: var(--status-danger-text);
 }
+/* a choice has its caret at the end: the icon stands before it */
+.fieldControl:has(> .select) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] .selectValue {
+  padding-inline-end: var(--space-6);
+}
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
 }
@@ -2882,7 +2889,9 @@ span + .frame:has(> .lineTable) {
   border-block-end-color: var(--accent);
 }
 /* A field that is wrong stays marked while the cursor is in it. */
-:is(.sheet, .dialogBody) .fieldInput input[aria-invalid="true"]:focus {
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(input, textarea, .selectButton)[aria-invalid="true"]:focus {
   background: var(--status-danger-bg);
   border-block-end-color: var(--status-danger-text);
 }
@@ -2968,6 +2977,12 @@ span + .frame:has(> .lineTable) {
   visibility: hidden;
 }
 :is(.sheet, .dialogBody) .fieldInput:focus-within > [id$="-hint"] {
+  visibility: visible;
+}
+/* Beside an error or an issue the hint takes its place too: the row grows and nothing is covered. */
+:is(.sheet, .dialogBody) .fieldInput[data-state] > [id$="-hint"] {
+  position: static;
+  padding-block: 0;
   visibility: visible;
 }
 

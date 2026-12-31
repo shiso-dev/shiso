@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import {
   Button as AriaButton,
   ListBox,
@@ -48,6 +49,12 @@ export function Select({
   busy?: boolean;
   describedBy?: string;
 }) {
+  // react-aria's Button drops `aria-invalid`: a refused choice is marked like every refused field
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (invalid) button.current?.setAttribute("aria-invalid", "true");
+    else button.current?.removeAttribute("aria-invalid");
+  });
   return (
     <AriaSelect
       aria-label={label}
@@ -63,7 +70,7 @@ export function Select({
         id={id}
         className={styles.selectButton}
         aria-describedby={describedBy}
-        aria-invalid={invalid || undefined}
+        ref={button}
         aria-busy={busy || undefined}
       >
         <SelectValue className={styles.selectValue} />

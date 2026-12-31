@@ -14,8 +14,10 @@ function Form({ first }: { first: true | "unless typing" }) {
   useFocusProblems(root, form, first);
   return (
     <form ref={root}>
-      <input aria-label="Name" defaultValue="Gamma" />
-      <input aria-label="Role" />
+      <div data-field>
+        <input aria-label="Name" defaultValue="Gamma" />
+        <input aria-label="Role" />
+      </div>
       <button type="button">Kind</button>
     </form>
   );
