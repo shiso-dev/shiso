@@ -118,7 +118,8 @@ class OperationSerializer(ActionSerializer[Operation]):
 
     @cached_property
     def approval_authority(self) -> AuthorityContext:
-        return approvals.approval_context(self.context["request"].user)
+        request = self.context["request"]
+        return approvals.approval_context(request.user, request)
 
     def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
         user = self.context["request"].user
@@ -317,7 +318,8 @@ class OperationDetailSerializer(OperationSerializer):
             return "This operation needs no approval." if self.get_skips_approval(obj) else ""
         viewer = self.context["request"].user
         if approvals.is_own_request(viewer.pk, obj):
-            if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
+            ctx = approvals.approval_context(viewer, self.context["request"])
+            if approvals.check_decide(ctx, obj) is None:
                 return approvals.own_request_reason(obj)
         unassigned = reach(services.latest_effects(obj))[1]
         if unassigned or any(t["type"] == "host" for t in obj.targets):
