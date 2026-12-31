@@ -20,6 +20,7 @@ import (
 const standIn = `#!/bin/sh
 if [ "$1" != -B ]; then sleep infinity & wait; fi  # as the service
 job=$(cat)
+echo planted-db-password >&2  # as a traceback of Odoo's could: it must not reach the journal
 can=
 # Nothing can be written: Odoo may try to make data_dir/addons/<series>, and goes on when it cannot.
 mkdir -p @DATA@/addons/20.0 2>/dev/null && can=$can+data
@@ -62,6 +63,9 @@ func TestServer8Facts(t *testing.T) {
 	// Only the database was reached: nothing was written, and there is no network.
 	if facts["result"] != "facts" || facts["version"] != "20.0+db" || !strings.Contains(fmt.Sprint(facts["modules"]), "prod/sale,installed,19.0.1.0,0") {
 		t.Fatalf("%v\n%s", facts, sh(t, "journalctl -u "+unit+" -n 20 -o cat"))
+	}
+	if journal := sh(t, "journalctl -u "+unit+" -o cat"); !strings.Contains(journal, `"event":"done"`) || strings.Contains(journal, "planted-db-password") {
+		t.Errorf("the error output of Python in the journal:\n%s", journal)
 	}
 	// Its own unit runs as Odoo's user, and that does not count as sharing.
 	seen := asksSetup(t, setup.Request{Environment: 41, Look: &setup.Look{EnvironmentKind: "staging", Setup: o}})

@@ -124,10 +124,23 @@ func (w *odooFake) run(request string) (code int, out string) {
 	if w.more != nil {
 		w.more(&f)
 	}
+	// The job's error output is the server's journal too.
+	errs, err := os.CreateTemp(w.t.TempDir(), "errors")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer errs.Close()
+	was := os.Stderr
+	os.Stderr = errs
+	defer func() { os.Stderr = was }()
 	code = f.Run()
+	said, err := os.ReadFile(errs.Name())
+	if err != nil {
+		w.t.Fatal(err)
+	}
 	for _, s := range secrets {
-		if strings.Contains(b.String(), s) {
-			w.t.Errorf("a secret in the output: %s", b.String())
+		if strings.Contains(b.String()+string(said), s) {
+			w.t.Errorf("a secret in the output or the error output: %s%s", b.String(), said)
 		}
 	}
 	return code, b.String()
@@ -209,7 +222,7 @@ func TestNoSecretComesOutOfAFailure(t *testing.T) {
 	for what, before := range map[string]string{
 		"a traceback":      "    raise ValueError(kw['password'])",
 		"printed":          "    print(kw['password'])",
-		"written to error": "    sys.stderr.write(kw['password']); os._exit(1)",
+		"written to error": "    sys.stderr.write(kw['password']); sys.stderr.flush(); os._exit(1)",
 	} {
 		w := newOdooFake(t)
 		t.Setenv("PYTHONPATH", w.root)
