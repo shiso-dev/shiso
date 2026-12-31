@@ -53,7 +53,8 @@ MATRIX_MD = """
 """  # noqa: E501
 
 
-M03_ADDED = ["discover_hosts", "adopt_inventory", "add_servers"]  # not in the matrix (0049, 0117)
+# not in the matrix (0049, 0117)
+M03_ADDED = ["discover_hosts", "adopt_inventory", "add_servers", "manage_servers"]
 M06_ADDED = ["receive_alerts", "mail_clear_history"]  # later: not in the approved matrix
 LATER = ["manage_connections"]  # decision 0121
 

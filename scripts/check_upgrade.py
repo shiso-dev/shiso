@@ -280,9 +280,14 @@ def model_default() -> Default:
         for model in apps.get_models(include_auto_created=True)
         for field in model._meta.local_concrete_fields
     }
-    return lambda table, column: (
-        fields[table, column].get_default() if (table, column) in fields else None
-    )
+
+    def default(table: str, column: str) -> Any:
+        if (field := fields.get((table, column))) is None:
+            return None
+        # get_default() gives an expression, not the value, where the database holds the default
+        return field.db_default if field.has_db_default() else field.get_default()
+
+    return default
 
 
 def database(name: str, user: str) -> psycopg.Connection:

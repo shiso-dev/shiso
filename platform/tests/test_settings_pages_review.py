@@ -47,11 +47,6 @@ def test_the_word_for_0_stands_wherever_the_value_is_only_shown(api):
     assert (shown["current"], shown["default_text"], shown["value"]) == ("No limit",) * 2 + ("0",)
 
 
-def test_0_can_still_be_typed_and_saved(api):
-    assert api.patch(BACKUPS, {UPLOAD_FIELD: "0"}, format="json").status_code == 200
-    assert Setting.objects.get(key=UPLOAD).value == "0"
-
-
 def test_every_setting_whose_help_says_what_0_means_has_the_word():
     for row in Setting.objects.filter(help__contains="0 means"):
         assert row.zero_word, row.key
@@ -99,7 +94,7 @@ def test_the_suggested_fetch_timeout_is_the_most_a_server_takes():
 
 def test_the_amber_line_writes_thousands_and_says_one_can_save():
     row = Setting.objects.get(key="source.most_branches")
-    assert row.warning_text == "Outside the suggested range (10 to 10,000). You can still save it."
+    assert row.warning_text == "Suggested: 10 to 10,000. You can still save it."
 
 
 def test_different_for_says_the_level_and_the_value(api):

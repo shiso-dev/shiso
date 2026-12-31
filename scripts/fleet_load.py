@@ -760,7 +760,7 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from fleet.agents.models import Agent
     from mail.models import PersonSettings
     from monitoring import models as monitoring
-    from server_config.models import LastNumber
+    from server_config.models import EnvironmentSetup, LastNumber
     from source.models import (
         Branch,
         Commit,
@@ -861,6 +861,11 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         monitoring.MaintenanceWindow.objects.create(
             environment=environment, starts_at=now - timedelta(days=1),
             ends_at=now - timedelta(hours=22), reason="Update", created_by=admin,
+        )  # fmt: skip
+    for resource in Resource.objects.filter(kind="runtime", environment__isnull=False):
+        EnvironmentSetup.objects.create(
+            environment=resource.environment, environment_kind=resource.environment.kind,
+            host=resource.host, unit="odoo.service", part="backup", set_up=True, seen_at=now,
         )  # fmt: skip
     for agent in Agent.objects.all():
         monitoring.LogRequest.objects.create(

@@ -50,13 +50,13 @@
                  help="Who hosts it, for example Hetzner or your own hardware."/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="client_name" readonly="1" string="Client"/>
-          <field name="agent_permissions" readonly="1" string="Agent permissions"
-                 help="Whether this server accepts any change from SHISO. Set once for each server."/>
         </group>
         <group name="enrolment">
           <field name="enrolled_at" readonly="1" string="Enrolled" widget="time"/>
           <field name="last_heartbeat" readonly="1" string="Last heartbeat" widget="time"/>
           <field name="agent_version" readonly="1" string="Agent version"/>
+          <field name="agent_permissions" readonly="1" string="Agent permissions"
+                 help="Whether this server accepts any change from SHISO. Set once for each server."/>
           <field name="agent_key_since" readonly="1" string="Agent key since" widget="time"/>
           <field name="replaced_key_used" readonly="1" string="Replaced key used" widget="time"
                  help="A request came with the key this agent used before, so a copy of the key or of the server may be in use."

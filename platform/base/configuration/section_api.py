@@ -129,10 +129,12 @@ def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list
 
 
 def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
-    """What the page draws one field from. The warning is there also while the stored value is
-    inside the range: the page shows it while somebody types."""
+    """What the page draws one field from. `warning` is for a typed value outside the range, so it
+    is there also while the stored one is inside; `other_warning` is all there is to say about the
+    stored one."""
     level = setting.range_level
     default = setting.start(environment_type)
+    outside = setting.range_text if setting.outside_range(setting.text(environment_type)) else ""
     return {
         "name": field_name(setting.key, environment_type),
         "label": setting.label,
@@ -144,7 +146,7 @@ def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
         "maximum": setting.maximum,
         "warning": setting.warning_text if level else "",
         "warning_level": level,
-        "other_warning": services.other_warning(setting),
+        "other_warning": " ".join(filter(None, [outside, services.other_warning(setting)])),
     }
 
 
@@ -206,9 +208,9 @@ class SectionView(APIView):
             rows = {row.key: row for row in locked.filter(key__in={key for key, _ in sent})}
             for (key, kind), (name, raw) in sorted(sent.items()):
                 try:
-                    services.change(
-                        cast(User, request.user), rows[key], raw or None, kind, deliberate=True
-                    )
+                    # a typed default is the default: no value of its own stays behind
+                    chosen = None if raw == rows[key].start(kind) else raw or None
+                    services.change(cast(User, request.user), rows[key], chosen, kind)
                 except ValueError as exc:  # its limits changed since the check above
                     problems[name] = [f"The value {exc}."]
             if problems:

@@ -63,7 +63,7 @@ def test_typing_and_a_refusal_move_nothing(code_page):
     still = [box(page, FIRST), box(page, LAST), save, page.get_by_role("button", name="Discard")]
     before = [place(each) for each in still]
     box(page, FIRST).fill("500")  # outside the suggested range: a line appears under the field
-    expect(page.get_by_text("outside the suggested range")).to_be_visible()
+    expect(page.get_by_text("You can still save it")).to_be_visible()
     assert [place(each) for each in still] == before
     box(page, FIRST).fill("-1")
     save.click()

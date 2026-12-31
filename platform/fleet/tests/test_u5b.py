@@ -242,7 +242,7 @@ def test_settings_and_account_entries_are_separate_and_permission_trimmed(world,
     assert [item["key"] for item in groups["base.menu_settings"]["items"]] == [
         "base.accounts_user_menu",
         "base.accounts_role_menu",
-        "base.accounts_menu_service_accounts",
+        "base.accounts_serviceaccount_menu",
         "base.accounts_menu_security",
         "backup.backup_menu_backups",
         "source.source_menu_code",
@@ -287,7 +287,7 @@ def test_navigation_hash_covers_removing_only_the_settings_tab(world, users):
     SETTINGS_ITEMS = {
         "base.accounts_user_menu",
         "base.accounts_role_menu",
-        "base.accounts_menu_service_accounts",
+        "base.accounts_serviceaccount_menu",
         "base.accounts_menu_security",
         "base.modules_module_menu",
         "backup.backup_menu_backups",

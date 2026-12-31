@@ -70,7 +70,7 @@ export function FieldInput({
    * (0122); the stored name changes only when the person types. */
   parent?: string;
   /** A warning that is not an error: the field is amber-tinted and says why. */
-  issue?: string;
+  issue?: ReactNode;
   /** Draw the value as plain text instead of an input. */
   readOnly?: boolean;
 }) {

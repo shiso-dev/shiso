@@ -246,8 +246,8 @@ class Setting(models.Model):
         return self.warning_text if self.warning_level else ""
 
     @property
-    def warning_text(self) -> str:
-        """The sentence shown when a value is outside the suggested range (the one wording)."""
+    def range_text(self) -> str:
+        """The suggested range in words (the one wording)."""
         low, high = self.minimum, self.maximum
         span = (
             f"{low:,} to {high:,}"
@@ -256,7 +256,11 @@ class Setting(models.Model):
             if low is not None
             else f"at most {high:,}"
         )
-        text = f"Outside the suggested range ({span})."
+        return f"Suggested: {span}."
+
+    @property
+    def warning_text(self) -> str:
+        """The sentence shown when a value is outside the suggested range."""
         if self.sensitive:
-            return f"{text} It is a security setting, so check it before you keep it."
-        return f"{text} You can still save it."
+            return f"{self.range_text} It is a security setting, so check it before you keep it."
+        return f"{self.range_text} You can still save it."
