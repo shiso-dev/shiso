@@ -71,7 +71,12 @@ func serversView() error {
 // closeFolder runs before the job and outside its sandbox, which can write in releases/ alone: it closes a folder of
 // the environment that was left open.
 func (s server) closeFolder(l List, group int64) int {
-	err := s.parents(l.folder()) // nothing is made where somebody other than root chooses the way
+	// Nothing is made where somebody other than root chooses a way of the job. The job cannot tell: the parents that it
+	// sees are those that systemd made for it.
+	var err error
+	for _, path := range []string{RequestFolder(place.Unit(l.Environment)), l.stateFolder(), l.folder(), fetchStore(l.Environment)} {
+		err = errors.Join(err, s.parents(path))
+	}
 	if err == nil {
 		err = s.ownFolder(l.folder(), strconv.Itoa(s.uid), strconv.FormatInt(group, 10), codeMode)
 	}
@@ -111,16 +116,17 @@ func (s server) runPlace(ctx context.Context, environment int64, out io.Writer) 
 // looks at the way to its folder there.
 var placeOutOfSight = []string{"/srv", "/mnt", "/media", "/etc", "/var", "/run", "/home", "/root", "/tmp", "/opt/shiso/envs"}
 
-// placeConfs are the odoo.conf that the place job could still read, that of its own Odoo among them.
-func (s server) placeConfs(ctx context.Context, l List) ([]string, error) {
-	own, err := s.inSight(l.Conf, placeOutOfSight)
+// placeConfs are the odoo.conf that the place job could still read, that of its own Odoo among them. unseen is as for
+// otherConfs.
+func (s server) placeConfs(ctx context.Context, l List) (all, unseen []string, err error) {
+	own, err := s.inSight(l.systemd(), l.Conf, placeOutOfSight)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	others, err := s.otherConfs(ctx, l, placeOutOfSight)
-	all := append(own, others...)
+	others, unseen, err := s.otherConfs(ctx, l, placeOutOfSight)
+	all = append(own, others...)
 	slices.Sort(all)
-	return slices.Compact(all), err
+	return slices.Compact(all), unseen, err
 }
 
 func placeText(environment int64, group string, hidden ...string) string {

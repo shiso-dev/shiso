@@ -135,6 +135,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
+	sayUnseen(out, w.unseen)
 	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
 	if err != nil {
 		return err
@@ -319,6 +320,7 @@ type work struct {
 	fetch   fetchJob
 	group   string // the number of the group of the Odoo service, which may read the code
 	facts   factsJob
+	unseen  []string // services of which the setup cannot say what an Odoo there keeps
 }
 
 // The folder of an environment is closed to everybody but root and the group of its Odoo service, and with it all
@@ -451,10 +453,11 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		return w, err
 	}
 	confFolder, _ := s.confFolder(l) // without it a check says why
-	placeHidden, err := s.placeConfs(ctx, l)
+	placeHidden, unseen, err := s.placeConfs(ctx, l)
 	if err != nil {
 		return w, err
 	}
+	w.unseen = unseen
 	// The state before the list: a list without its state would be a fault.
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},

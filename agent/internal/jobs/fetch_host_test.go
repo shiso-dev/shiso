@@ -504,6 +504,12 @@ func TestFetch3TheWayBelowEnvs(t *testing.T) {
 	defer sh(t, "chown root "+envs+" && chgrp odoo "+own+" && chmod 0750 "+own)
 	sh(t, "chgrp root "+own+" && chmod 0755 "+own+" && chown odoo "+envs)
 	refused(own)
+	// The job's other folders: the unit has parents of its own for them, so only the step before the job can tell.
+	const records = "/var/lib/shiso-deploy"
+	defer sh(t, "chown root "+records)
+	sh(t, "chown root "+envs+" && chown odoo "+records)
+	refused(own)
+	sh(t, "chown root "+records)
 	sh(t, "chown root "+envs+" && mv "+own+" "+own+".real && ln -s 42 "+own)
 	defer sh(t, "rm "+own+" && mv "+own+".real "+own)
 	refused(other)
