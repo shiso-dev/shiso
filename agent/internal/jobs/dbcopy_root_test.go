@@ -21,7 +21,11 @@ import (
 
 var orderHash = strings.Repeat("b", 64)
 
-type copyNames struct{ Name, Copy, Old string }
+type copyNames struct {
+	Name string `json:"name"`
+	Copy string `json:"copy"`
+	Old  string `json:"old"`
+}
 
 type copyJob struct {
 	Version   int         `json:"version"`
@@ -240,7 +244,7 @@ func TestRootLooksAtTheCopiesItself(t *testing.T) {
 		c.copy(context.Background())
 		asked := 0
 		for _, call := range c.calls {
-			if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "dbname='else'") {
+			if strings.HasPrefix(call, "psql ") {
 				asked++
 				if !strings.Contains(call, "dbname='postgres'") {
 					t.Errorf("root connects to a client's database: %.200s", call)
@@ -385,7 +389,7 @@ func TestPuttingBackGoesByTheRecordAndKeepsIt(t *testing.T) {
 	}
 }
 
-func TestPuttingBackNeedsARecordThatCanBeBelieved(t *testing.T) {
+func TestPuttingBackAndDroppingNeedARecordThatCanBeBelieved(t *testing.T) {
 	for name, record := range map[string]string{
 		"none":                   "",
 		"not JSON":               "{",
@@ -403,7 +407,11 @@ func TestPuttingBackNeedsARecordThatCanBeBelieved(t *testing.T) {
 				c.write(copies41, record)
 			}
 			if word, _ := c.putBack(); word == "" || len(c.ran) != 0 {
-				t.Errorf("%q, the unit ran %d times", word, len(c.ran))
+				t.Errorf("put back: %q, the unit ran %d times", word, len(c.ran))
+			}
+			// With no record there is nothing to drop; a record that cannot be believed drops nothing and stays.
+			if word, _ := c.drop(); (word == "") != (record == "") || len(c.ran) != 0 || c.read(copies41) != record {
+				t.Errorf("drop: %q, the unit ran %d times, copies.json %q", word, len(c.ran), c.read(copies41))
 			}
 		})
 	}

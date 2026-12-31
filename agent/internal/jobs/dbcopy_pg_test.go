@@ -74,6 +74,9 @@ func (p pgServer) sql(database, statement string) string {
 	if err != nil {
 		p.t.Fatalf("%s: %v %s", statement, err, out)
 	}
+	if database != "postgres" { // its backend outlives psql for a moment, and would be "a connection to it"
+		p.until("SELECT count(*) = 0 FROM pg_stat_activity WHERE usename = 'postgres' AND datname = " + literal(database))
+	}
 	return strings.TrimSpace(string(out))
 }
 
@@ -252,7 +255,8 @@ func newCopyServer(t *testing.T, databases ...string) *copyServer {
 		}
 	}
 	l := List{Version: 1, Name: "acme-prod", Environment: 41, Kind: "production", Service: "systemd:" + odoo, Conf: shim + "/odoo.conf",
-		Databases: databases, Socket: p.socket, Port: 5432, User: "odoo", Role: "client", Repository: "git@github.com:acme/addons.git"}
+		Databases: databases, Socket: p.socket, Port: 5432, User: "odoo", Role: "client", Repository: "git@github.com:acme/addons.git",
+		Also: []string{}, Submodules: []string{}, HostKeys: []string{}}
 	w.write(listPath(l.Name), l.text())
 	if _, err := w.s.readList(l.Name); err != nil {
 		t.Fatal(err)
@@ -576,6 +580,9 @@ func (c *copyServer) cutAt(verb, when string, k int) bool {
 	_, err := os.Stat(c.shim + "/was_cut")
 	if err == nil && r.word == "done" {
 		c.t.Errorf("%s ended %s statement %d says done", verb, when, k)
+	}
+	if err != nil && r.word != "done" {
+		c.t.Fatalf("%s without a cut at statement %d: %q\n%s", verb, k, r.word, r.said)
 	}
 	return err == nil
 }

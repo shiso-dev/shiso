@@ -90,6 +90,12 @@ func TestOnlyTheCopyNamesOfThisEnvironmentsRecordAreLeftOut(t *testing.T) {
 			t.Errorf("%s: a record that cannot be read hides a database:\n%s", what, said)
 		}
 	}
+	w.write(copies41, strings.Replace(copiesRecord("prod"), "shiso-copy-e41-0", "else", 1))
+	w.pg = strings.Replace(roleOwns("prod", "shiso-copy-e41-0"), `["else",false,false,false,"other"]`, `["else",true,true,false,"odoo"]`, 1)
+	if said := w.judged(); !strings.Contains(said, "else") {
+		t.Errorf("a record that names a client's database as a copy hides it:\n%s", said)
+	}
+	w.pg = roleOwns("prod", "shiso-copy-e41-0")
 	w.write(copies41, "")
 	w.write("/var/lib/shiso-deploy/42/copies.json", copiesRecord("prod"))
 	if said := w.judged(); !strings.Contains(said, "shiso-copy-e41-0") {
