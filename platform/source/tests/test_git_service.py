@@ -1402,7 +1402,7 @@ def test_shiso_starts_without_the_service_and_makes_up_no_address(
     run_python: Any, url: str
 ) -> None:
     code = "from django.conf import settings; print(repr(settings.SHISO_GIT_SERVICE))"
-    started = run_python(code, SHISO_BASE_URL=url)
+    started = run_python(code, SHISO_BASE_URL=url, SHISO_TRUSTED_PROXY_COUNT="1")
     assert (started.returncode, started.stdout.strip()) == (0, "''"), started.stderr
 
 

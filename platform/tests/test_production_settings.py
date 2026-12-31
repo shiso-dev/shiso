@@ -96,10 +96,10 @@ def test_https_base_url_sets_csrf_origin_proxy_header_and_hsts(run_python):
     assert got["hsts"] > 0
 
 
-def test_https_base_url_without_a_trusted_proxy_trusts_no_proxy_header(run_python):
-    got = _settings(run_python, **HTTPS | {"SHISO_TRUSTED_PROXY_COUNT": "0"})
-    assert got["ssl_header"] is None
-    assert got["csrf"] == ["https://shiso.example"]
+def test_https_base_url_without_a_trusted_proxy_does_not_start(run_python):
+    proc = run_python(DUMP, **HTTPS | {"SHISO_TRUSTED_PROXY_COUNT": "0"})
+    assert proc.returncode != 0
+    assert "SHISO_TRUSTED_PROXY_COUNT" in proc.stderr
 
 
 def test_https_base_url_keeps_a_port_in_the_csrf_origin(run_python):
