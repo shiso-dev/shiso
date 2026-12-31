@@ -129,6 +129,9 @@ class ModelAction:
     denial: str = ""
     # A list-level action may be a read (`get`); a detail action is always a POST.
     method: str = "post"
+    # The sentence that names the permission, when the access row refuses this record; None, or
+    # None from it: the row's own words.
+    missing: Callable[[Any], str | None] | None = None
     # The audit action written after `run` succeeds (decision 0176 R3); empty: `run` audits itself.
     audit: str = ""
 
@@ -138,9 +141,9 @@ def with_row(model: str, action: ModelAction) -> ModelAction:
     own = action.check
 
     def check(ctx: AuthorityContext, obj: Any) -> str | None:
-        return access.load().refusal(model, action.operation, ctx) or (
-            own(ctx, obj) if own else None
-        )
+        if refused := access.load().refusal(model, action.operation, ctx):
+            return (action.missing(obj) if action.missing else None) or refused
+        return own(ctx, obj) if own else None
 
     return replace(action, check=check)
 
@@ -173,6 +176,8 @@ class ModelAPI:
     patch_only: bool = False
     # False: the list route has no POST (a model whose records only exist already, edited in place).
     creates: bool = True
+    # The permission that adds a record. A refused create names it, and so does the list.
+    adds_with: str = ""
     # Only DELETE writes a record (a grant is revoked, never edited).
     delete_only: bool = False
     # The engine writes `<model>.created|updated|deleted` for every write (decision 0176 R3); False:
@@ -217,9 +222,11 @@ class ModelAPI:
             python = state.get(name)
 
             def check(ctx: AuthorityContext, obj: Any) -> str | None:
-                return access.load().refusal(model, operation, ctx) or (
-                    python(ctx, obj) if python else None
-                )
+                if refused := access.load().refusal(model, operation, ctx):
+                    if self.adds_with and name == "create":
+                        return reasons.missing(self.adds_with, "add one")
+                    return refused
+                return python(ctx, obj) if python else None
 
             return check
 
@@ -299,12 +306,15 @@ def save_audited(serializer: serializers.BaseSerializer[Any], user: Any) -> Any:
 class Denied(PermissionDenied):
     """A 403 that carries its audit write, so a rolled-back idempotent request still keeps it."""
 
-    def __init__(self, write_denial: Callable[[], None]) -> None:
-        super().__init__()
+    def __init__(self, write_denial: Callable[[], None], reason: str | None = None) -> None:
+        # only a refusal that names a permission is passed on; the other words stay as before
+        super().__init__(reason if isinstance(reason, reasons.Missing) else None)
         self.write_denial = write_denial
 
 
-def refuse(request: Request, view: APIView, denial: str = "") -> NoReturn:
+def refuse(
+    request: Request, view: APIView, denial: str = "", reason: str | None = None
+) -> NoReturn:
     def write() -> None:
         if denial:
             audit.record(
@@ -317,7 +327,7 @@ def refuse(request: Request, view: APIView, denial: str = "") -> NoReturn:
             IsAdministrator().audit_denial(request, view)
 
     write()
-    raise Denied(write)
+    raise Denied(write, reason)
 
 
 def word_record_fields[S: serializers.BaseSerializer[Any]](serializer: S) -> S:
@@ -377,7 +387,10 @@ class DeclaredWrites(AdministratorWritesOnly):
             return read is None or read(authority_of(request), None) is None
         if view.detail or view.api.read_only:
             return True  # detail writes after the scoped lookup; a read-only model has no route
-        return view.api.create(authority_of(request), None) is None
+        reason = view.api.create(authority_of(request), None)
+        if isinstance(reason, reasons.Missing):
+            self.message = reason
+        return reason is None
 
     def has_permission(self, request: Request, view: Any) -> bool:
         if request.method in SAFE_METHODS:
@@ -506,7 +519,7 @@ class DeclaredModelViewSet(ScopedModelViewSet):
         obj = self.get_object() if spec.detail else None
         reason = spec.check(self.authority, obj) if spec.check else None
         if self.api.is_permission(reason):
-            refuse(request, self, spec.denial)
+            refuse(request, self, spec.denial, reason)
         if reason:
             raise Conflict(reason)
         arguments = (spec.arguments or serializers.Serializer)(

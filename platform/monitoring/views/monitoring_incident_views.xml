@@ -60,6 +60,8 @@
           <field name="last_seen_at" readonly="1" string="Last seen" widget="time"/>
           <field name="recovered_at" readonly="1" string="Recovered" widget="time"
                  invisible="[('recovered_at', '=', None)]"/>
+          <field name="not_taken" readonly="1" string="Acknowledged by"
+                 invisible="[('not_taken', '=', None)]"/>
           <field name="acknowledged_by_name" readonly="1" string="Acknowledged by"
                  invisible="[('acknowledged_by_name', '=', None)]"/>
           <field name="acknowledged_note" readonly="1" string="Note"

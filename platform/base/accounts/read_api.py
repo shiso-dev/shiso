@@ -24,10 +24,21 @@ def display_name(user: User) -> str:
 
 
 def scope_label(grant: Grant) -> str:
+    if grant.only_added:
+        return "Only what they add"
     for kind in ("client", "project", "environment"):
         if (scope := getattr(grant, kind)) is not None:
             return f"{scope.name} ({kind})"
     return "Everything"
+
+
+def _role_at(grant: Grant) -> str:
+    where = scope_label(grant)
+    if where == "Everything":
+        return grant.role.name
+    if grant.only_added:
+        return f"{grant.role.name}, {where.lower()}"
+    return f"{grant.role.name} on {where}"
 
 
 class UserSerializer(ActionSerializer[User]):
@@ -63,11 +74,7 @@ class UserSerializer(ActionSerializer[User]):
         """Live roles and where they apply, for example "Developer on Acme (client)"."""
         now = timezone.now()
         parts = [
-            g.role.name
-            if (where := scope_label(g)) == "Everything"
-            else f"{g.role.name} on {where}"
-            for g in obj.grants.all()
-            if g.expires_at is None or g.expires_at > now
+            _role_at(g) for g in obj.grants.all() if g.expires_at is None or g.expires_at > now
         ]
         return ", ".join(parts) or "No access"
 

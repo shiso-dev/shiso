@@ -215,6 +215,7 @@ def create_grant(self: Any, request: Request, **kwargs: Any) -> Response:
         v["role"],
         v.get("client") or v.get("project") or v.get("environment"),
         v.get("expires_at"),
+        v.get("only_added", False),
     )
     return Response(
         GrantSerializer(grant, context={"request": request}).data, status=status.HTTP_201_CREATED

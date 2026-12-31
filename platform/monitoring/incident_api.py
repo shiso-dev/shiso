@@ -1,6 +1,6 @@
 """Incidents on the generic model API: a read-only list, and one action, Acknowledge. Who sees an
 incident is the record rule of `security/monitoring_incident_security.xml`; who may acknowledge is
-the `receive_alerts` row of the access file."""
+the `take_over_incidents` row of the access file."""
 
 from functools import cached_property
 from typing import Any
@@ -8,19 +8,22 @@ from typing import Any
 from django.db.models import F, QuerySet
 from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 
 from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
-from base.accounts.scoping import authority_of
+from base.accounts.read_api import display_name
+from base.accounts.scoping import Conflict, authority_of
 from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from monitoring import incidents
 from monitoring.models import Incident
-from monitoring.permission_keys import RECEIVE_ALERTS
+from monitoring.permission_keys import TAKE_OVER_INCIDENTS
 
+NOT_TAKEN = "Nobody has taken this yet."
 NOTE: dict[str, Any] = {
     "blank": "Write 1 to 500 characters.",
     "max_length": "Write 1 to 500 characters.",
@@ -31,23 +34,36 @@ class AcknowledgeBody(serializers.Serializer[Any]):
     note = serializers.CharField(max_length=500, error_messages=NOTE)
 
 
+def names_permission(incident: Any) -> str | None:
+    """What somebody without the permission reads on an open incident; on others nothing is said."""
+    if incident.state != Incident.State.OPEN:
+        return None
+    return reasons.missing(TAKE_OVER_INCIDENTS, "acknowledge this")
+
+
 def judge_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
-    """`ctx` is the person's `receive_alerts` authority: it must cover the incident's own client."""
+    """`ctx` is the person's `take_over_incidents` authority: it must cover the incident's own
+    client."""
     if not (ctx.is_administrator or incident.environment_id in ctx.environment_ids):
-        return reasons.not_allowed("write", "monitoring.Incident")
+        return names_permission(incident) or reasons.not_allowed("write", "monitoring.Incident")
     return None if incident.state == Incident.State.OPEN else incidents.NOT_OPEN
 
 
-def receive_context(user: object) -> AuthorityContext:
-    return AuthorityContext.for_user(user, RECEIVE_ALERTS)
+def take_over_context(user: object) -> AuthorityContext:
+    return AuthorityContext.for_user(user, TAKE_OVER_INCIDENTS)
 
 
 def check_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
-    return judge_acknowledge(receive_context(ctx.user()), incident)
+    return judge_acknowledge(take_over_context(ctx.user()), incident)
 
 
 def run_acknowledge(request: Request, incident: Incident, data: dict[str, Any]) -> dict[str, Any]:
     fresh = Incident.objects.select_for_update().select_related("rule").get(pk=incident.pk)
+    # again on the locked row: the right or the state may have gone meanwhile
+    if reason := judge_acknowledge(take_over_context(request.user), fresh):
+        if isinstance(reason, reasons.NotAllowed):
+            raise PermissionDenied(reason)
+        raise Conflict(reason)
     return {"state": incidents.acknowledge(request.user, fresh, data["note"]).state}  # type: ignore[arg-type]
 
 
@@ -70,11 +86,18 @@ class IncidentSerializer(ActionSerializer[Incident]):
         source="environment.client.name", read_only=True, allow_null=True
     )
     host_name = serializers.CharField(source="host.name", read_only=True, allow_null=True)
-    acknowledged_by_name = serializers.CharField(
-        source="acknowledged_by.username", read_only=True, allow_null=True
-    )
+    acknowledged_by_name = serializers.SerializerMethodField()
+    not_taken = serializers.SerializerMethodField()
     severity_look = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_acknowledged_by_name(self, obj: Incident) -> str | None:
+        return display_name(obj.acknowledged_by) if obj.acknowledged_by else None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_not_taken(self, obj: Incident) -> str | None:
+        return NOT_TAKEN if obj.state == Incident.State.OPEN else None
 
     def get_title(self, obj: Incident) -> str:
         """What is wrong and where. The page shows the project before it, so a place that already
@@ -98,11 +121,11 @@ class IncidentSerializer(ActionSerializer[Incident]):
         return {**look("monitoring.Incident", "severity", obj.severity), "tone": "neutral"}
 
     @cached_property
-    def receiving(self) -> AuthorityContext:
-        return authority_of(self.context["request"], RECEIVE_ALERTS, fresh_in_writes=True)
+    def taking_over(self) -> AuthorityContext:
+        return authority_of(self.context["request"], TAKE_OVER_INCIDENTS, fresh_in_writes=True)
 
     def get_actions(self, obj: Incident) -> dict[str, dict[str, Any]]:
-        return actions(acknowledge=judge_acknowledge(self.receiving, obj))
+        return actions(acknowledge=judge_acknowledge(self.taking_over, obj))
 
     class Meta:
         model = Incident
@@ -111,7 +134,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
             "opened_at", "last_seen_at", "environment", "environment_name", "project",
             "project_name", "client", "client_name", "host", "host_name", "acknowledged_by_name",
             "acknowledged_at", "acknowledged_note", "recovered_at", "during_maintenance", "actions",
-            "severity_look", "title",
+            "severity_look", "title", "not_taken",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -139,6 +162,7 @@ INCIDENT_API = ModelAPI(
     actions=(
         ModelAction(
             key="acknowledge",
+            missing=names_permission,
             check=check_acknowledge,
             run=run_acknowledge,
             arguments=AcknowledgeBody,

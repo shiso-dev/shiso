@@ -186,7 +186,10 @@ function GroupFields({
 /** A button the role may never use is not drawn; one the state forbids is, with its reason. */
 function offered(record: RecordData, node: ViewNode) {
   const state = record.actions?.[node.action ?? ""];
-  return Boolean(node.open_action) || Boolean(state && !state.hidden);
+  return (
+    Boolean(node.open_action) ||
+    Boolean(state && (!state.hidden || state.quiet))
+  );
 }
 /** Buttons shown in the record's gear menu: destructive or rarely used verbs. */
 function inMenu(node: ViewNode) {

@@ -22,8 +22,13 @@ export function ListHeader({
   const actionsHost = useRecordFrameHost("actions");
   const buttonsHost = useRecordFrameHost("buttons");
   const gear = <ListActions model={config.model} params={params} />;
-  const create = canCreate(metadata) && (
+  const create = canCreate(metadata) ? (
     <CreateButton primary config={config} metadata={metadata} />
+  ) : (
+    // who may add, where New would stand
+    metadata.create.quiet && (
+      <span className={styles.muted}>{metadata.create.reason}</span>
+    )
   );
   return folded ? (
     <>

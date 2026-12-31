@@ -155,6 +155,11 @@ class _Line(NamedTuple):
     project: int | None
     environment: int | None
     levels: dict[str, str]
+    only_added: bool = False
+
+    def everything(self) -> bool:
+        """A line with no place that is not for only what the person adds."""
+        return not (self.client or self.project or self.environment or self.only_added)
 
     def counts(self, capability: str | None, levels: frozenset[str] | None) -> bool:
         """True if the level of `capability` here is one of `levels` (default: any but none; so
@@ -182,14 +187,15 @@ class Reading:
             of_person=_levels_of(PersonCapability, user_id=OuterRef("user_id")),
         ).values_list(
             "user_id", "role__key", "client_id", "project_id", "environment_id",
-            "of_role", "of_person",
+            "only_added", "of_role", "of_person",
         )  # fmt: skip
-        for pk, role, client, project, environment, of_role, of_person in rows:
+        for pk, role, client, project, environment, only_added, of_role, of_person in rows:
+            line = _Line(role, client, project, environment, {}, only_added)
             # `UNSCOPED_ADMINISTRATOR`: a level set on the person takes nothing from that line
-            if role == ADMINISTRATOR and not (client or project or environment):
+            if role == ADMINISTRATOR and line.everything():
                 of_person = []
-            found = {p["key"]: p["level"] for p in (*of_role, *of_person)}
-            self.lines[pk].append(_Line(role, client, project, environment, found))
+            line.levels.update((p["key"], p["level"]) for p in (*of_role, *of_person))
+            self.lines[pk].append(line)
 
     @cached_property
     def _rows(self) -> tuple[list[Any], list[Any]]:
@@ -214,7 +220,7 @@ class Reading:
         lines = [g for g in self.lines[pk] if g.counts(capability, levels)]
         if not lines:
             return AuthorityContext(user_id=pk)
-        if any(g.role == ADMINISTRATOR and not any(g[1:4]) for g in lines):
+        if any(g.role == ADMINISTRATOR and g.everything() for g in lines):
             return AuthorityContext(user_id=pk, is_administrator=True)
         keys = permission_files.catalogue().permissions
         order = list(permission_files.catalogue().level_labels)
@@ -233,6 +239,29 @@ class Reading:
 
 def _reaches(line: _Line) -> bool:
     return line.levels.get(permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS
+
+
+def may_add_clients(user: User) -> bool:
+    """True if `user` may add clients and projects (decision 120). A service account never may."""
+    if user.is_service_account:
+        return False
+    if AuthorityContext.for_user(user).is_administrator:
+        return True
+    return _adds(AuthorityContext.for_user(user, permission_keys.ADD_CLIENTS))
+
+
+def gives_adding(user: User, grant: Grant) -> bool:
+    """True if this one access line of `user` lets them add."""
+    reading = Reading([user.pk], services.active_grants(user).filter(pk=grant.pk))
+    return _adds(reading.context(user.pk, permission_keys.ADD_CLIENTS))
+
+
+def _adds(ctx: AuthorityContext) -> bool:
+    """`ctx` is made of the lines that give Add clients and projects: the same lines must also
+    give View projects, or they add nothing."""
+    return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL) and ctx.holds(
+        permission_keys.VIEW_INVENTORY, permission_files.ASSIGNED
+    )
 
 
 def visible_clients(ctx: AuthorityContext) -> QuerySet[Client]:

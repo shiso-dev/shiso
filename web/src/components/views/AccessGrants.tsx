@@ -42,6 +42,8 @@ const SCOPES = [
     path: "tenancy.environment",
   },
 ] as const;
+// A place with no record to pick: the line reaches only what the person adds.
+const ONLY_ADDED = { value: "only_added", label: "Only what they add" };
 const FIELDS = new Set([
   "role",
   "client",
@@ -152,6 +154,7 @@ function GrantDialog({
   // The administrator role is granted without a limit; every other role needs one.
   const everything = role === ADMINISTRATOR;
   const kind = everything ? undefined : SCOPES.find((s) => s.value === scope);
+  const onlyAdded = !everything && scope === ONLY_ADDED.value;
   const targets = useQuery({
     queryKey: ["access", kind?.path],
     queryFn: () =>
@@ -167,6 +170,7 @@ function GrantDialog({
         user: Number(person.id),
         role,
         ...(kind && target ? { [kind.value]: Number(target) } : {}),
+        ...(onlyAdded ? { only_added: true } : {}),
         ...(expires
           ? { expires_at: new Date(`${expires}T23:59:59`).toISOString() }
           : {}),
@@ -187,7 +191,8 @@ function GrantDialog({
       setPending(false);
     }
   }
-  const ready = role !== "" && (everything || (kind && target !== ""));
+  const ready =
+    role !== "" && (everything || onlyAdded || (kind && target !== ""));
   const row = (
     id: string,
     label: string,
@@ -240,7 +245,10 @@ function GrantDialog({
                   setScope(value);
                   setTarget("");
                 }}
-                options={SCOPES.map(({ value, label }) => ({ value, label }))}
+                options={[...SCOPES, ONLY_ADDED].map(({ value, label }) => ({
+                  value,
+                  label,
+                }))}
               />,
               "scope",
             )}

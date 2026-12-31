@@ -90,7 +90,7 @@ class GrantSerializer(ActionSerializer[Grant]):
         model = Grant
         fields = [
             "id", "user", "role", "client", "project", "environment",
-            "expires_at", "created_at", "created_by", "actions", "user_display_name",
+            "only_added", "expires_at", "created_at", "created_by", "actions", "user_display_name",
             "role_name", "scope_label",
         ]  # fmt: skip
         read_only_fields = ["id", "created_at", "created_by"]

@@ -37,7 +37,7 @@ ROLE_VIEWS = Path(__file__).parents[1] / "accounts" / "views" / "accounts_role_v
 MOVED = {
     "discovery": {"adopt_inventory"},
     "fleet": {"add_servers", "discover_hosts", "view_logs"},  # P6: fleet reads hosts and logs
-    "monitoring": {"receive_alerts"},  # receive_alerts is new (0170)
+    "monitoring": {"receive_alerts", "take_over_incidents"},  # receive_alerts is new (0170)
     "mail": {"mail_clear_history"},  # new with the chatter
 }
 

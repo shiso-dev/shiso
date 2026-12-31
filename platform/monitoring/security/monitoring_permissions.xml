@@ -9,4 +9,12 @@
     <field name="levels" eval="['assigned', 'all']"/>
     <field name="shown" eval="True"/>
   </record>
+  <record id="shiso_permission_take_over_incidents" model="shiso.permission">
+    <field name="key">take_over_incidents</field>
+    <field name="name">Take over incidents</field>
+    <field name="group" ref="base.shiso_permission_group_projects"/>
+    <field name="help">Acknowledge an incident, to tell the others that you are looking into it.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+    <field name="shown" eval="True"/>
+  </record>
 </odoo>

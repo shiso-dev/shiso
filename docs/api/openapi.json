@@ -11906,6 +11906,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12077,6 +12083,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12196,6 +12208,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12294,6 +12312,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -12873,6 +12897,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -13118,6 +13148,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -13475,6 +13511,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -13797,6 +13839,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14102,6 +14150,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -14640,6 +14694,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14815,6 +14875,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -15038,6 +15104,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15195,6 +15267,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15300,6 +15378,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -16131,6 +16215,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -16398,6 +16488,9 @@
                         "type": "integer",
                         "nullable": true
                     },
+                    "only_added": {
+                        "type": "boolean"
+                    },
                     "expires_at": {
                         "type": "string",
                         "format": "date-time",
@@ -16445,6 +16538,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -16507,6 +16606,9 @@
                     "environment": {
                         "type": "integer",
                         "nullable": true
+                    },
+                    "only_added": {
+                        "type": "boolean"
                     },
                     "expires_at": {
                         "type": "string",
@@ -16691,6 +16793,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -17181,6 +17289,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -17690,8 +17804,8 @@
                     },
                     "acknowledged_by_name": {
                         "type": "string",
-                        "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "readOnly": true
                     },
                     "acknowledged_at": {
                         "type": "string",
@@ -17749,6 +17863,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -17774,6 +17894,11 @@
                         "type": "string",
                         "description": "What is wrong and where. The page shows the project before it, so a place that already\nstarts with the project's name gives that start up.",
                         "readOnly": true
+                    },
+                    "not_taken": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17793,6 +17918,7 @@
                     "host_name",
                     "id",
                     "last_seen_at",
+                    "not_taken",
                     "opened_at",
                     "project",
                     "project_name",
@@ -18268,6 +18394,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18453,6 +18585,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -18754,6 +18892,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18946,6 +19090,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -19147,6 +19297,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19294,6 +19450,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -19514,6 +19676,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -21544,6 +21712,9 @@
                     "view_inventory": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
+                    "add_clients": {
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
+                    },
                     "manage_source": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
@@ -21551,10 +21722,10 @@
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
                     "initiate_prod_deploy": {
-                        "$ref": "#/components/schemas/PermissionLevel2Enum"
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "approve_prod_change": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "record_staging_acceptance": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
@@ -21563,6 +21734,9 @@
                         "$ref": "#/components/schemas/PermissionLevel4Enum"
                     },
                     "receive_alerts": {
+                        "$ref": "#/components/schemas/PermissionLevel1Enum"
+                    },
+                    "take_over_incidents": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
                     "trigger_backup": {
@@ -21575,7 +21749,7 @@
                         "$ref": "#/components/schemas/PermissionLevel6Enum"
                     },
                     "download_prod_backup": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "restart_service": {
                         "$ref": "#/components/schemas/PermissionLevel5Enum"
@@ -21587,22 +21761,22 @@
                         "$ref": "#/components/schemas/PermissionLevel8Enum"
                     },
                     "host_terminal": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "configure_access": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "manage_connections": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "discover_hosts": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "adopt_inventory": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
                     "add_servers": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "mail_clear_history": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
@@ -21782,20 +21956,20 @@
             "PermissionLevel2Enum": {
                 "enum": [
                     "none",
+                    "all"
+                ],
+                "type": "string",
+                "description": "* `none` - None\n* `all` - All"
+            },
+            "PermissionLevel3Enum": {
+                "enum": [
+                    "none",
                     "request",
                     "assigned",
                     "all"
                 ],
                 "type": "string",
                 "description": "* `none` - None\n* `request` - Can request\n* `assigned` - Assigned only\n* `all` - All"
-            },
-            "PermissionLevel3Enum": {
-                "enum": [
-                    "none",
-                    "all"
-                ],
-                "type": "string",
-                "description": "* `none` - None\n* `all` - All"
             },
             "PermissionLevel4Enum": {
                 "enum": [
@@ -22005,6 +22179,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -22232,6 +22412,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -22360,6 +22546,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -22645,6 +22837,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -22796,6 +22994,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -22957,6 +23161,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -23222,6 +23432,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -23492,6 +23708,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -23808,6 +24030,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -23899,6 +24127,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -23918,6 +24152,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "add_clients": {
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
+                    },
+                    "add_clients_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "manage_source": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
@@ -23933,14 +24174,14 @@
                         "readOnly": true
                     },
                     "initiate_prod_deploy": {
-                        "$ref": "#/components/schemas/PermissionLevel2Enum"
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
                     "initiate_prod_deploy_label": {
                         "type": "string",
                         "readOnly": true
                     },
                     "approve_prod_change": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "approve_prod_change_label": {
                         "type": "string",
@@ -23967,6 +24208,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "take_over_incidents": {
+                        "$ref": "#/components/schemas/PermissionLevel1Enum"
+                    },
+                    "take_over_incidents_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "trigger_backup": {
                         "$ref": "#/components/schemas/PermissionLevel5Enum"
                     },
@@ -23989,7 +24237,7 @@
                         "readOnly": true
                     },
                     "download_prod_backup": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "download_prod_backup_label": {
                         "type": "string",
@@ -24017,28 +24265,28 @@
                         "readOnly": true
                     },
                     "host_terminal": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "host_terminal_label": {
                         "type": "string",
                         "readOnly": true
                     },
                     "configure_access": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "configure_access_label": {
                         "type": "string",
                         "readOnly": true
                     },
                     "manage_connections": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "manage_connections_label": {
                         "type": "string",
                         "readOnly": true
                     },
                     "discover_hosts": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "discover_hosts_label": {
                         "type": "string",
@@ -24052,7 +24300,7 @@
                         "readOnly": true
                     },
                     "add_servers": {
-                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                        "$ref": "#/components/schemas/PermissionLevel2Enum"
                     },
                     "add_servers_label": {
                         "type": "string",
@@ -24068,6 +24316,7 @@
                 },
                 "required": [
                     "actions",
+                    "add_clients_label",
                     "add_servers_label",
                     "adopt_inventory_label",
                     "approve_prod_change_label",
@@ -24090,6 +24339,7 @@
                     "record_staging_acceptance_label",
                     "restart_service_label",
                     "restore_new_nonprod_label",
+                    "take_over_incidents_label",
                     "trigger_backup_label",
                     "view_inventory_label",
                     "view_logs_label"
@@ -24310,6 +24560,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -24463,6 +24719,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -24669,6 +24931,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -24828,6 +25096,12 @@
                                             "enum": [
                                                 true
                                             ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -24963,6 +25237,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true
@@ -25235,6 +25515,12 @@
                                             "type": "string"
                                         },
                                         "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
                                             "type": "boolean",
                                             "enum": [
                                                 true

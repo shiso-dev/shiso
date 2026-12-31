@@ -6,6 +6,18 @@ class NotAllowed(str):
     `hidden` on a record so the browser leaves the action out."""
 
 
+class Missing(NotAllowed):
+    """A refusal that names the permission the person lacks: they may know the thing is there, so
+    the page says it in one quiet line where the button would stand."""
+
+
+def missing(permission: str, what: str) -> Missing:
+    from base.accounts import level_sets
+
+    name = level_sets.CAPABILITY_LABELS[permission]
+    return Missing(f"Only people with the permission {name} can {what}.")
+
+
 ADMINISTRATOR = NotAllowed("Only an administrator can make this change.")
 REFERENCED = "This object is still referenced and cannot be deleted."
 

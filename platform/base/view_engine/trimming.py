@@ -344,6 +344,9 @@ def _create(declaration: ModelViews, request: Request) -> dict[str, Any]:
     # A model nobody creates through its page is not the role's doing, so no reason is given.
     if api and (api.read_only or not api.creates):
         return {"allowed": False}
+    if api and api.adds_with:
+        reason = reasons.missing(api.adds_with, "add one")
+        return {"allowed": False, "reason": reason, "quiet": True}
     return {"allowed": False, "reason": reasons.not_allowed("create", declaration.model)}
 
 

@@ -2,3 +2,4 @@
 `MonitoringConfig.ready` against the records."""
 
 RECEIVE_ALERTS = "receive_alerts"
+TAKE_OVER_INCIDENTS = "take_over_incidents"
