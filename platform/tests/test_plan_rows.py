@@ -40,6 +40,15 @@ SAMPLES: dict[str, dict[str, Any]] = {
         "database": 1, "database_name": "acme_prod",
         "watch": {"task_type": "core.backup.status", "longest_seconds": 60, "gap_seconds": 5},
     },
+    **{
+        f"core.setup.{step}": {
+            "effect": "agent_task", "step_id": "step-1", "task_type": f"core.setup.{step}",
+            "args": {"environment": 1}, "resource": "service:7.odoo18.service", "host_id": 7,
+            "about": {"environment": 1, "part": "backup", "databases": ["acme_prod"]},
+            "order": {"action": "allow", "unit": "odoo18.service", "control": False, "logs": False},
+        }
+        for step in ("look", "apply")
+    },
     "source.repository.verify": {"effect": "verify", "repository": 1},
     "source.repository.fetch": {"effect": "fetch", "repository": 1},
 }  # fmt: skip
