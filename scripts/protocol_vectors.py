@@ -1090,9 +1090,16 @@ STATEMENT = {
         "modules": ["sale_acme", "stock_acme"],
         "databases": ["acme"],
         "addons_path": None,
-        "backup": {"id": "before-0002", "manifest_sha256": digest_of("manifest")},
+        "backups": [
+            {"database": "acme", "id": "before-0002", "manifest_sha256": digest_of("manifest")}
+        ],
     },
 }
+# One backup of each database of an order with two of them, ascending by database.
+BOTH = ["acme", "acme_test"]
+BACKUPS = [
+    {"database": name, "id": f"before-{name}", "manifest_sha256": digest_of(name)} for name in BOTH
+]
 ENTERPRISE = {
     "commit": "e" * 40,
     "content_number": digest_of("enterprise"),
@@ -1225,8 +1232,11 @@ def accepted_statements() -> list[dict]:
         ok("shared-staging-with-code", change={"environment_kind": "staging"}, server=shared),
         ok("first-deploy", change={"deploy.release.replaces": None, "deploy.packages": [],
            "deploy.addons_path": ADDONS_PATH}, server={"current": None}),
-        ok("no-backup-no-modules", change={"deploy.backup": None, "deploy.modules": [],
+        ok("no-backup-no-modules", change={"deploy.backups": [], "deploy.modules": [],
            "deploy.databases": []}),
+        ok("no-backups-for-a-database", change={"deploy.backups": []}),
+        ok("a-backup-of-each-database", change={"deploy.databases": BOTH,
+           "deploy.backups": BACKUPS}),
         ok("go-back", change={"deploy.direction": "go_back"}),
         ok("keep", change={"deploy.direction": "keep"}),
         ok("a-person-drops-the-enterprise", server=has_enterprise),
@@ -1458,7 +1468,32 @@ def malformed_statements() -> list[dict]:
         "add-ons-folder-with-a-comma": {folders: {**ADDONS_PATH, "after": ["/a,/b"]}},
         "add-ons-folder-with-a-new-line": {folders: {**ADDONS_PATH, "after": ["/a\nworkers = 0"]}},
         "half-an-enterprise": {"deploy.enterprise": {"commit": "e" * 40}},
-        "half-a-backup": {"deploy.backup": {"id": "before-0002"}},
+        "half-a-backup": {"deploy.backups": [{"database": "acme", "id": "before-0002"}]},
+        "backup-without-a-database": {
+            "deploy.backups": [{k: v for k, v in BACKUPS[0].items() if k != "database"}]
+        },
+        "backup-id-is-a-path": {"deploy.backups": [{**BACKUPS[0], "id": "../x"}]},
+        "backups-null": {"deploy.backups": None},
+        "one-backup-as-before": {
+            "deploy.backup": {"id": "before-0002", "manifest_sha256": digest_of("manifest")}
+        },
+        "backup-of-one-database-of-two": {"deploy.databases": BOTH, "deploy.backups": BACKUPS[:1]},
+        "backup-of-one-database-twice": {
+            "deploy.databases": BOTH,
+            "deploy.backups": [BACKUPS[0], BACKUPS[0]],
+        },
+        "a-database-twice-and-each-once": {
+            "deploy.databases": BOTH,
+            "deploy.backups": [BACKUPS[0], *BACKUPS],
+        },
+        "backups-out-of-order": {"deploy.databases": BOTH, "deploy.backups": BACKUPS[::-1]},
+        "backup-of-another-database": {"deploy.backups": BACKUPS[1:]},
+        "a-backup-too-many": {"deploy.backups": BACKUPS},
+        "backups-without-databases": {
+            "deploy.modules": [],
+            "deploy.databases": [],
+            "deploy.backups": BACKUPS[:1],
+        },
         **{f"without-{path}": {path: REMOVED} for path in leaf_paths(STATEMENT)},
     }
     return (
