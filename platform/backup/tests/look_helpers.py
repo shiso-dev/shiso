@@ -177,6 +177,8 @@ def send_one(admin: User, server: Server, **where: Any) -> Sent:
     copy = BackupCopy.objects.get(backup=backup)
     sending = Sending(copy)
     sending.ends(stored())
+    sending.operation.refresh_from_db()  # as it ended, for a test that saves it again
+    assert sending.operation.state == "succeeded"
     return Sent(
         server, copy.pk, sending.task.args["store"], server.env.pk, sending.operation, admin
     )

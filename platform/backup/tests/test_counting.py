@@ -153,6 +153,7 @@ def test_the_server_copy_is_removable_only_for_a_seen_copy_that_counts(
 
 
 def newer_than(old: Backup) -> Backup:
+    assert old.started_at
     row: Backup = again(
         Backup, old, name="20990101T000000Z-newer", operation=None, state="captured",
         complete=True, started_at=old.started_at + timedelta(hours=1),
@@ -208,7 +209,8 @@ def waiting_in_a_month_store(admin: Any, server: Any) -> tuple[BackupCopy, Repos
     ready()
     copy = BackupCopy.objects.get()
     assert copy.operation
-    return copy, Repository.objects.get()
+    # in the last week of a month the next month's store is made too
+    return copy, Repository.objects.get(period=f"{timezone.now():%Y-%m}")
 
 
 @pytest.mark.parametrize("state", ["waiting", "sending"])

@@ -277,7 +277,7 @@ def test_nobody_sends_without_the_permission(
     BackupCopy.objects.update(operation=None)
     reader = make_user("reader")
     grant(reader, "functional_consultant", environment=server.env)
-    with pytest.raises((PermissionDenied, ValidationError)):
+    with pytest.raises(PermissionDenied):
         services.create_operation(
             reader, action_type=SEND, action_version=1, idempotency_key="reader",
             arguments={"backup": Backup.objects.get().pk, "destination": where.pk},

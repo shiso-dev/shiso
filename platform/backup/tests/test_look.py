@@ -169,6 +169,7 @@ def test_a_backup_replaced_while_unseen_is_kept_until_the_copy_fails(
     from backup import services
 
     old = sent.backup
+    assert old.started_at
     newer = again(
         Backup, old, name="20990101T000000Z-newer", operation=None, state="captured",
         started_at=old.started_at + timedelta(hours=1),
@@ -266,27 +267,38 @@ def store_row(env: Any, where: Destination, tail: str) -> Repository:
 
 
 @pytest.mark.parametrize(
-    ("environment", "owner", "destination_of"),
+    ("environment", "owner", "destination_of", "allowed"),
     [
-        ("A1-stg", "A", "the store"),  # another environment of the same client
-        ("B1-prod", "A", "the store"),  # another client's environment
-        ("A1-prod", "A", "another"),  # this environment's store on another destination
-        ("A1-prod", "B", "the store"),  # another client's destination
+        ("A1-prod", "A", "the store", True),
+        ("A1-stg", "A", "the store", False),
+        ("B1-prod", "A", "the store", False),
+        ("A1-prod", "A", "another", False),
+        ("A1-prod", "B", "the store", False),
     ],
-)
-def test_no_other_store_is_opened_for_an_environment(
-    sent: Sent, restic: Restic, world: Any, environment: str, owner: str, destination_of: str
+    ids=[
+        "its own store", "a sibling's store", "another client's environment",
+        "a store of another destination", "another client's destination",
+    ],
+)  # fmt: skip
+def test_only_the_environments_own_store_is_opened(
+    sent: Sent,
+    restic: Restic,
+    world: Any,
+    environment: str,
+    owner: str,
+    destination_of: str,
+    allowed: bool,
 ) -> None:
     client = world.a if owner == "A" else world.b
     other = destination(client, "Other", folder="other")
-    tampered = store_row(world.envs[environment], other, "other")
+    store = store_row(world.envs[environment], other, "other")
     where = other if destination_of == "the store" else sent.copy.destination
-    BackupCopy.objects.filter(pk=sent.copy_id).update(repository=tampered, destination=where)
-    restic.holds(tampered.path, world.envs[environment].pk)
+    BackupCopy.objects.filter(pk=sent.copy_id).update(repository=store, destination=where)
+    restic.holds(store.path, world.envs[environment].pk)
     restic.holds(sent.store, sent.env)
     look()
-    assert restic.runs() == []
-    not_seen(sent.copy)
+    assert bool(restic.runs()) is allowed
+    assert (sent.copy.seen_at is not None) is allowed
 
 
 @pytest.mark.parametrize("state", ["waiting", "sending", "failed", "unheard", "folder", "no store"])
@@ -507,9 +519,12 @@ def test_a_dead_destination_does_not_hold_up_the_others(
     )  # after all of the dead ones
     others = more_copies(sent, store, 200, look_tried_at=two_days)
     asked, real = [], socket.getaddrinfo
-    monkeypatch.setattr(
-        socket, "getaddrinfo", lambda host, *a, **k: (asked.append(host), real(host, *a, **k))[1]
-    )
+
+    def noted(host: str, *args: Any, **kwargs: Any) -> Any:
+        asked.append(host)
+        return real(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", noted)
     restic.holds(sent.store, sent.env)
     look()
     assert sent.copy.seen_at
