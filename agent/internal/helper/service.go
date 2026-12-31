@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"reflect"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -144,9 +146,10 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 	return c.change(ctx, "--no-block", verb, "--", u)
 }
 
-// memory gives the next run of a job less memory than its unit says, never more. The value stays until
-// the server restarts, so it is asked for before every start. What it may do is decided here alone: the
-// unit has to be one of the kinds above, by its only name, and at rest.
+// memory gives the next run of a job less memory than its unit says, never more, and never more than an
+// administrator's own lower limit. The value stays until the server restarts, so it is asked for before
+// every start. What it may do is decided here alone: the unit has to be one of the kinds above, by its
+// only name, and at rest.
 func (c serviceCtl) memory(ctx context.Context, req Request) Response {
 	if !reflect.DeepEqual(req, Request{Type: req.Type, Unit: req.Unit, Limit: req.Limit}) {
 		return fail(CodeRefused, "this request takes a unit and a limit and nothing else")
@@ -158,7 +161,7 @@ func (c serviceCtl) memory(ctx context.Context, req Request) Response {
 	if req.Limit < minMemoryMB {
 		return fail(CodeRefused, fmt.Sprintf("the memory of a job is a number of MB, at least %d", minMemoryMB))
 	}
-	p, err := c.show(ctx, req.Unit, "Id,Names,LoadState,ActiveState")
+	p, err := c.show(ctx, req.Unit, "Id,Names,LoadState,ActiveState,DropInPaths,MemoryMax")
 	switch {
 	case err != nil:
 		return fail(CodeUnavailable, "cannot read the unit's state")
@@ -169,10 +172,25 @@ func (c serviceCtl) memory(ctx context.Context, req Request) Response {
 	}
 	most := unitMemoryMB[kind[1]]
 	set := min(req.Limit, most)
+	if theirs, lower := lowerLimit(req.Unit, p["DropInPaths"], p["MemoryMax"], set); lower {
+		return Response{OK: true, MemoryMB: theirs, LimitMB: most}
+	}
 	if resp := c.change(ctx, "--runtime", "set-property", "--", req.Unit, fmt.Sprintf("MemoryMax=%dM", set)); !resp.OK {
 		return resp
 	}
 	return Response{OK: true, MemoryMB: set, LimitMB: most}
+}
+
+// lowerLimit is the unit's memory limit in MB when it is below set and somebody else than SHISO added to
+// the unit: then it is an administrator's, and it stays.
+func lowerLimit(unit, dropIns, memoryMax string, set int) (int, bool) {
+	own := "/run/systemd/system.control/" + unit + ".d/50-MemoryMax.conf" // what set-property --runtime writes
+	others := slices.ContainsFunc(strings.Fields(dropIns), func(path string) bool { return path != own })
+	bytes, err := strconv.ParseUint(memoryMax, 10, 64) // not a number: no limit
+	if !others || err != nil || bytes>>20 >= uint64(set) {
+		return 0, false
+	}
+	return int(bytes >> 20), true
 }
 
 // change runs one systemctl that changes something. Its output stays here.
