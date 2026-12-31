@@ -266,3 +266,12 @@ export function records(
     results: page.results.filter((row) => !row.list_label),
   };
 }
+
+/** What an item's action puts into its address: the parameters of a list. Those of a client page
+ * come to it with its permission check. */
+export function searchOf(action: {
+  type: string;
+  parameters: Record<string, string>;
+}) {
+  return action.type === "client" ? {} : action.parameters;
+}

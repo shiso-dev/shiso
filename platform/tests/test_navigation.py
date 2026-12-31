@@ -21,6 +21,8 @@ pytestmark = pytest.mark.django_db
 MODEL_LESS_BEHIND_A_LIST = {
     "base.accounts_serviceaccount_menu",
     "base.accounts_menu_security",
+    "backup.backup_menu_backups",
+    "source.source_menu_code",
 }
 
 
@@ -64,6 +66,8 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             endpoint = {
                 "base.accounts_user_menu": "grants",
                 "base.accounts_menu_security": "session-limits",
+                "backup.backup_menu_backups": "settings/backups",
+                "source.source_menu_code": "settings/code",
                 "base.accounts_role_menu": "role-settings",
                 "base.accounts_serviceaccount_menu": "service-accounts",
                 "base.tenancy_project_menu": "projects",
@@ -90,7 +94,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             if item.key in items:
                 assert items[item.key]["action"] == item.action(asking(user))
                 if item.tag:
-                    action = api.get(f"/api/v1/client-actions/{item.tag}")
+                    action = api.get(f"/api/v1/client-actions/{item.tag}", {"route": item.route})
                     assert action.status_code == 200
                     assert action.json() == items[item.key]["action"]
     expected = {
@@ -110,6 +114,8 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.accounts_role_menu",
             "base.accounts_serviceaccount_menu",
             "base.accounts_menu_security",
+            "backup.backup_menu_backups",
+            "source.source_menu_code",
             "base.modules_module_menu",
             "monitoring.monitoring_delivery_menu",
             "monitoring.monitoring_alertrule_menu",

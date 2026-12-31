@@ -323,6 +323,8 @@ def test_an_administrator_sees_the_security_tab(clock):
         "base.accounts_role_menu",
         "base.accounts_serviceaccount_menu",
         "base.accounts_menu_security",
+        "backup.backup_menu_backups",
+        "source.source_menu_code",
         "base.modules_module_menu",
         "base.mail_server_mailserver_menu",
         "monitoring.monitoring_alertrule_menu",

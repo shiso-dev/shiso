@@ -94,9 +94,17 @@ export function useFocusProblems(
 }
 
 /** The messages of a refused save, each linking to its field. */
-export function ErrorSummary({ form }: { form: RecordForm }) {
+export function ErrorSummary({
+  form,
+  alertOnly = false,
+}: {
+  form: RecordForm;
+  /** Leaves out what stands at a field: a page that says each message there, and only there. */
+  alertOnly?: boolean;
+}) {
   const { errors } = form;
-  if (!errors.alert.length && !Object.keys(errors.fields).length) return null;
+  const named = alertOnly ? [] : Object.entries(errors.fields);
+  if (!errors.alert.length && !named.length) return null;
   return (
     <div
       role="alert"
@@ -108,7 +116,7 @@ export function ErrorSummary({ form }: { form: RecordForm }) {
         {errors.alert.map((message, index) => (
           <li key={index}>{message}</li>
         ))}
-        {Object.entries(errors.fields).map(([name, messages]) => {
+        {named.map(([name, messages]) => {
           const node = form.nodes.find((item) => item.field === name);
           const target = node ? inputId(form, node) : name;
           return (

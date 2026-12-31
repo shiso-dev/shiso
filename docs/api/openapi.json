@@ -11439,6 +11439,78 @@
                                                 ]
                                             }
                                         },
+                                        "form": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "heading": {
+                                                        "type": "string"
+                                                    },
+                                                    "fields": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "help": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default_text": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning_level": {
+                                                                    "type": "string"
+                                                                },
+                                                                "other_warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "value_input": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": true
+                                                                },
+                                                                "minimum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                },
+                                                                "maximum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "name",
+                                                                "label",
+                                                                "help",
+                                                                "value_input",
+                                                                "default",
+                                                                "default_text",
+                                                                "minimum",
+                                                                "maximum",
+                                                                "warning",
+                                                                "warning_level",
+                                                                "other_warning"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "heading",
+                                                    "fields"
+                                                ]
+                                            }
+                                        },
                                         "different_for": {
                                             "type": "array",
                                             "items": {
@@ -11461,6 +11533,12 @@
                                                         "items": {
                                                             "type": "string"
                                                         }
+                                                    },
+                                                    "values": {
+                                                        "type": "object",
+                                                        "additionalProperties": {
+                                                            "type": "string"
+                                                        }
                                                     }
                                                 },
                                                 "required": [
@@ -11468,14 +11546,16 @@
                                                     "level",
                                                     "id",
                                                     "name",
-                                                    "settings"
+                                                    "settings",
+                                                    "values"
                                                 ]
                                             }
                                         }
                                     },
                                     "required": [
                                         "inherited_settings",
-                                        "different_for"
+                                        "different_for",
+                                        "form"
                                     ],
                                     "additionalProperties": {
                                         "type": "string",
@@ -11570,6 +11650,78 @@
                                                 ]
                                             }
                                         },
+                                        "form": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "heading": {
+                                                        "type": "string"
+                                                    },
+                                                    "fields": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "help": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default": {
+                                                                    "type": "string"
+                                                                },
+                                                                "default_text": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "warning_level": {
+                                                                    "type": "string"
+                                                                },
+                                                                "other_warning": {
+                                                                    "type": "string"
+                                                                },
+                                                                "value_input": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": true
+                                                                },
+                                                                "minimum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                },
+                                                                "maximum": {
+                                                                    "type": "integer",
+                                                                    "nullable": true
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "name",
+                                                                "label",
+                                                                "help",
+                                                                "value_input",
+                                                                "default",
+                                                                "default_text",
+                                                                "minimum",
+                                                                "maximum",
+                                                                "warning",
+                                                                "warning_level",
+                                                                "other_warning"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "heading",
+                                                    "fields"
+                                                ]
+                                            }
+                                        },
                                         "different_for": {
                                             "type": "array",
                                             "items": {
@@ -11592,6 +11744,12 @@
                                                         "items": {
                                                             "type": "string"
                                                         }
+                                                    },
+                                                    "values": {
+                                                        "type": "object",
+                                                        "additionalProperties": {
+                                                            "type": "string"
+                                                        }
                                                     }
                                                 },
                                                 "required": [
@@ -11599,14 +11757,16 @@
                                                     "level",
                                                     "id",
                                                     "name",
-                                                    "settings"
+                                                    "settings",
+                                                    "values"
                                                 ]
                                             }
                                         }
                                     },
                                     "required": [
                                         "inherited_settings",
-                                        "different_for"
+                                        "different_for",
+                                        "form"
                                     ],
                                     "additionalProperties": {
                                         "type": "string",
@@ -23166,7 +23326,7 @@
                     "next_step": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Until the key was tried, for whoever can go on from here.",
+                        "description": "Until the key was tried, for whoever can go on from here; after a limit of the\nsettings, what to do about it.",
                         "readOnly": true
                     },
                     "actions": {
@@ -23337,7 +23497,7 @@
                     "service"
                 ],
                 "type": "string",
-                "description": "* `new` - Not verified yet\n* `works` - Works\n* `no_key` - Has no key; make a new one\n* `key_refused` - Key refused; add it at the Git host\n* `key_writes` - Key can write; add a new one as read-only\n* `write_unknown` - Could not find out whether the key can write\n* `not_found` - Not found, or the key is not added there\n* `private` - Not found, or private: use git@host:path\n* `host_unknown` - Host key not confirmed\n* `host_changed` - Host key changed\n* `certificate` - Certificate of the Git host is not trusted\n* `address` - Address is not allowed or not known\n* `unreachable` - Git host not reachable\n* `time` - Git host took too long\n* `redirect` - Moved; use the new address\n* `old_form` - Git host only offers an outdated form of HTTPS\n* `sha256` - Uses SHA-256 numbers, which SHISO does not support\n* `busy` - Git was still busy with this repository; verify it again\n* `number` - More repositories than SHISO can keep apart (45,533)\n* `size` - Larger than the limit in the settings\n* `answer` - Has more branches than SHISO can read\n* `branches` - More branches than the limit in the settings\n* `failed` - Git could not read it\n* `service` - SHISO's Git service does not answer"
+                "description": "* `new` - Not verified yet\n* `works` - Works\n* `no_key` - Has no key; make a new one\n* `key_refused` - Key refused; add it at the Git host\n* `key_writes` - Key can write; add a new one as read-only\n* `write_unknown` - Could not find out whether the key can write\n* `not_found` - Not found, or the key is not added there\n* `private` - Not found, or private: use git@host:path\n* `host_unknown` - Host key not confirmed\n* `host_changed` - Host key changed\n* `certificate` - Certificate of the Git host is not trusted\n* `address` - Address is not allowed or not known\n* `unreachable` - Git host not reachable\n* `time` - Git host took too long\n* `redirect` - Moved; use the new address\n* `old_form` - Git host only offers an outdated form of HTTPS\n* `sha256` - Uses SHA-256 numbers, which SHISO does not support\n* `busy` - Git was still busy with this repository; verify it again\n* `number` - More repositories than SHISO can keep apart (45,533)\n* `size` - Too large to fetch\n* `answer` - Has more branches than SHISO can read\n* `branches` - Too many branches\n* `failed` - Git could not read it\n* `service` - SHISO's Git service does not answer"
             },
             "Resource": {
                 "type": "object",
@@ -25311,7 +25471,6 @@
                     "value_input": {
                         "type": "object",
                         "additionalProperties": {},
-                        "description": "What the input of `value` differs in by the setting's type; the value stays text.",
                         "readOnly": true
                     },
                     "minimum": {

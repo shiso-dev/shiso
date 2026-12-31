@@ -4,6 +4,7 @@
     <field name="name">Security</field>
     <field name="tag">security</field>
     <field name="path">/security</field>
+    <field name="context">{'section': 'security'}</field>
   </record>
 
   <menuitem id="menu_settings" name="Settings" sequence="105" web_icon="settings"/>
@@ -16,4 +17,6 @@
   <!-- No model of its own, so `groups` says who sees it. -->
   <menuitem id="accounts_menu_security" name="Security" parent="menu_settings"
             action="accounts_action_security" sequence="40" groups="administrator" web_icon="lock"/>
+  <!-- The settings of what a project uses; each module puts its page under this heading. -->
+  <menuitem id="menu_settings_projects" name="Projects" parent="menu_settings" sequence="45"/>
 </odoo>

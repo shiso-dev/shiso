@@ -1650,11 +1650,70 @@ section + section > .detailTitle {
   justify-items: start;
   min-block-size: var(--control-height);
 }
-.kv dd > .fieldInput {
+.kv dd > :is(.fieldInput, .settingField) {
   justify-self: stretch;
 }
 .kv [data-unseen] {
   visibility: hidden;
+}
+/* A setting's field keeps the place of the line under it (amber, refused, default): typing moves
+   no row. */
+.settingField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: calc(
+    var(--control-height) + var(--space-1) + var(--text-12) * var(--line-height)
+  );
+}
+/* The field and, unseen in the same cell, the amber sentence: two lines only where it wraps. */
+.settingField > div,
+.settingField[data-room]::after {
+  grid-area: 1 / 1;
+}
+.settingField > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+.settingField[data-room]::after {
+  content: attr(data-room);
+  visibility: hidden;
+  pointer-events: none;
+  padding-block-start: calc(var(--control-height) + var(--space-1));
+  padding-inline-start: calc(var(--text-13) + var(--space-1));
+  font-size: var(--text-12);
+}
+.settingField .textButton {
+  min-block-size: 0;
+  font-size: inherit;
+}
+/* The records with a value of their own: no bullets, the settings in a column of their own. */
+.differentFor {
+  display: grid;
+  grid-template-columns: var(--label-max) minmax(0, 1fr);
+  gap: var(--space-2) var(--label-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Beside their values the names take the whole column, so "Different for" starts under them. */
+@media (min-width: 48rem) {
+  .settingsSheet dt {
+    min-inline-size: var(--label-max);
+  }
+}
+.differentFor li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.differentFor li > span:last-child {
+  display: grid;
+}
+/* A field's grey text is a value or a hint that must be read: the muted text's contrast. */
+.fieldInput input::placeholder,
+.fieldInput textarea:not([data-wraps])::placeholder {
+  color: var(--text-muted);
 }
 /* one line each; the first one level with the label */
 .affects {

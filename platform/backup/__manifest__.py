@@ -12,6 +12,7 @@
         "data/audit_auditeventtype_data.xml",
         "data/configuration_setting_data.xml",
         "views/discovery_resource_views.xml",
+        "views/backup_menus.xml",
     ],
     "contract": 1,
 }
