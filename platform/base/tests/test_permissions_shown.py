@@ -15,7 +15,7 @@ from .u6c1_permissions_helpers import dev
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALL: set[str] = set(level_sets.LEVELS)
-CHECKS = {"for_user", "holds", "capable_grants", "has_capability", "effective_level", "_capable"}
+CHECKS = {"for_user", "authority_of", "holds", "capable_grants", "has_capability", "effective_level"}
 
 
 def checked_in_code() -> set[str]:
