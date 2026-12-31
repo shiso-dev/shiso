@@ -15,7 +15,10 @@ from discovery.models import DriftProposal, Relation, Resource
 from discovery.models.resource import UNCONFIRMED
 from fleet.operations.models import Operation
 from monitoring import health
-from monitoring.tests.alerts_helpers import NOW, minute, put_env
+from monitoring.ingest import environment_uuid
+from monitoring.models.metric import SubjectKind
+from monitoring.tests.alerts_helpers import array, minute, put_row
+from monitoring.tests.monitoring_helpers import probe_position
 from monitoring.tests.test_planned_stops import BAD, Odoo
 from workflows.tests.service_control_helpers import one_connection as one_connection
 
@@ -24,7 +27,17 @@ MODELS = "/api/v1/models"
 ENVIRONMENTS = f"{MODELS}/tenancy.environment"
 RESOURCES = f"{MODELS}/discovery.resource"
 ON_PURPOSE = "Stopped on purpose"
-NOW_MINUTE = int((NOW - minute(0)).total_seconds() // 60)
+
+
+def now_minute() -> int:
+    """The scenario's minute of this moment: health judges against the real clock."""
+    return int((timezone.now() - minute(0)).total_seconds() // 60)
+
+
+def sample(env: Any, **values: int) -> None:
+    """A sample that arrives now."""
+    cells = array({probe_position(0, name): value for name, value in values.items()})
+    put_row(SubjectKind.ENVIRONMENT, environment_uuid(env.pk), timezone.now(), cells)
 
 
 def get(user: Any, url: str) -> Any:
@@ -105,9 +118,8 @@ def stopped(world: Any, *units: str, which: str = "") -> Odoo:
     """Stopped a few minutes ago, by an operation, and seen as down since."""
     odoo = Odoo(world, *units)
     answering(odoo)
-    odoo.did("stop", NOW_MINUTE - 5, which)
-    for i in range(NOW_MINUTE - 4, NOW_MINUTE + 1):
-        put_env(odoo.env, i, **BAD)
+    odoo.did("stop", now_minute() - 5, which)
+    sample(odoo.env, **BAD)
     return odoo
 
 
@@ -150,9 +162,8 @@ def test_with_both_of_two_services_stopped_it_is_on_purpose(world: Any) -> None:
     odoo = Odoo(world, "odoo-web.service", "odoo-jobs.service")
     answering(odoo)
     for offset, unit in enumerate(odoo.units):
-        odoo.did("stop", NOW_MINUTE - 6 + offset, unit)
-    for i in range(NOW_MINUTE - 3, NOW_MINUTE + 1):
-        put_env(odoo.env, i, **BAD)
+        odoo.did("stop", now_minute() - 6 + offset, unit)
+    sample(odoo.env, **BAD)
     assert health_of(make_admin(), odoo)["status_label"] == ON_PURPOSE
 
 
@@ -169,7 +180,7 @@ def test_connected_only_when_the_agents_of_all_its_servers_are(world: Any) -> No
     other = host()
     agent, _ = make_agent(host=other)
     make_runtime(other, "odoo-second.service", [odoo.env])
-    put_env(odoo.env, NOW_MINUTE, state=1, http_status=200)
+    sample(odoo.env, state=1, http_status=200)
     assert health_of(make_admin(), odoo)["agent"]["connected"]
     Agent.objects.filter(pk=agent.pk).update(last_seen=timezone.now() - timedelta(hours=1))
     got = health_of(make_admin(), odoo)
@@ -209,15 +220,17 @@ def service_of(odoo: Odoo) -> Resource:
 
 def test_a_service_that_moved_is_accepted_on_its_own_page(world: Any) -> None:
     odoo = Odoo(world)
+    answering(odoo)
+    boss = make_admin()
+    assert restart_offered(boss, odoo)
     service = service_of(odoo)
-    service.attributes = {**service.attributes, "config_path": "/etc/odoo/new.conf"}
-    service.status = {**service.status, "moved": {"config_path": "/etc/odoo/old.conf"}}
+    service.attributes = {**service.attributes, "config_path": "/etc/odoo/old.conf"}
+    service.status = {**service.status, "moved": {"config_path": "/etc/odoo/new.conf"}}
     service.save(update_fields=["attributes", "status"])
     change = {"from": "/etc/odoo/old.conf", "to": "/etc/odoo/new.conf"}
     proposal = DriftProposal.objects.create(
         resource=service, scan=service.last_scan, changes={"config_path": change}
     )
-    boss = make_admin()
     assert service.judged()[1] == "moved"
     assert not restart_offered(boss, odoo)
     action = labelled("discovery.Resource", "Accept this change")
@@ -232,11 +245,13 @@ def test_a_service_that_moved_is_accepted_on_its_own_page(world: Any) -> None:
 
 def test_a_database_of_a_replaced_service_is_assigned_again(world: Any) -> None:
     odoo = Odoo(world)
+    answering(odoo)
+    boss = make_admin()
+    assert restart_offered(boss, odoo)
     service = service_of(odoo)
     serves = Relation.objects.filter(source=service, kind="serves")
     serves.update(basis=UNCONFIRMED)
     database = serves.get().target
-    boss = make_admin()
     assert service.judged()[1] == "replaced"
     assert not restart_offered(boss, odoo)
     action = labelled("discovery.Resource", "Assign again")

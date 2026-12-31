@@ -16,16 +16,32 @@ from base.tests.operations_helpers import env_target
 from fleet.agents.models import Agent
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
-from monitoring import environment_state, health
-from monitoring.tests.alerts_helpers import NOW, incidents, minute, monitored, put_env, tick
+from monitoring import health
+from monitoring.ingest import environment_uuid
+from monitoring.models.metric import SubjectKind
+from monitoring.tests.alerts_helpers import (
+    array,
+    incidents,
+    monitored,
+    put_row,
+    tick,
+)
 from monitoring.tests.channel_helpers import make_incident, mod
+from monitoring.tests.monitoring_helpers import probe_position
 from monitoring.tests.test_delivery_retry import deliveries
 from monitoring.tests.test_delivery_retry import setup as setup  # noqa: F401
+from monitoring.tests.test_environment_status import rows
+from monitoring.tests.test_environment_worst import disk_full
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 from workflows.tests.service_control_helpers import one_connection as one_connection
 
 pytestmark = pytest.mark.django_db
-NOW_MINUTE = int((NOW - minute(0)).total_seconds() // 60)
+
+
+def sample(env: Any, **values: int) -> None:
+    """A sample that arrives now: health judges against the real clock."""
+    cells = array({probe_position(0, name): value for name, value in values.items()})
+    put_row(SubjectKind.ENVIRONMENT, environment_uuid(env.pk), timezone.now(), cells)
 
 
 def judged(env: Any) -> health.Judged:
@@ -40,19 +56,15 @@ def test_a_stopped_service_a_hung_one_a_silent_agent_and_a_full_disk_are_told_ap
     agent, _ = make_agent(host=server)
     make_runtime(server, "odoo.service", [env])
     seen = {}
-    samples = {"stopped": {"state": 0}, "hung": {"state": 1, "http_status": 0}}
-    for i, (name, values) in enumerate(samples.items()):
-        put_env(env, NOW_MINUTE - 2 + i, **values)
+    for name, values in {"stopped": {"state": 0}, "hung": {"state": 1, "http_status": 0}}.items():
+        sample(env, **values)
         seen[name] = judged(env).status
     Agent.objects.filter(pk=agent.pk).update(last_seen=timezone.now() - timedelta(hours=1))
     seen["silent"] = judged(env).status
     assert seen == {"stopped": "service_stopped", "hung": "odoo_hung", "silent": "agent_gone"}
-    Agent.objects.filter(pk=agent.pk).update(last_seen=timezone.now())
-    put_env(env, NOW_MINUTE, state=1, http_status=200)
-    disk = mod("models").AlertRule.objects.get(event_type="disk_usage_high")
-    cells = [{"key": "host.disk_used_percent", "value": 99}]
-    problem = environment_state._monitored(judged(env), cells, disk)
-    assert problem is not None and "disk" in problem.short.lower()
+    disk_full(world.envs["A1-prod"])
+    row = rows(make_admin("reader"))["A1-prod"]
+    assert "disk" in row["problem"]["text"].lower()
 
 
 def test_three_failures_make_one_incident_and_recovery_closes_it(world: Any) -> None:

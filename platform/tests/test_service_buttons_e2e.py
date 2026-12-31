@@ -166,6 +166,8 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
     agent_answers(operation())
     expect(line).to_have_count(0)  # without a reload
     expect(offered(page, "Restart", width)).not_to_have_attribute("aria-disabled", "true")
+    if width == 375:
+        page.keyboard.press("Escape")
     assert places(page) == before
     assert operation().state == "succeeded"
 
@@ -280,6 +282,29 @@ def test_stopped_on_purpose_and_started_again(page, live_server, ui_world, width
     expect(offered(page, "Restart", width)).to_be_visible()
 
 
+def test_without_access_to_the_operation_the_stop_names_nobody(page, live_server, ui_world):
+    odoo = Odoo(ui_world)
+    admin = ui_world["users"]["administrator"]
+    stop = services.create_operation(  # from the server, which a consultant does not see
+        admin,
+        action_type="core.service.stop",
+        action_version=1,
+        targets=[{"type": "host", "id": odoo.host.pk}],
+        arguments={"unit": odoo.services[0].name},
+        idempotency_key="stop-from-the-server",
+    )[0]
+    agent_answers(stop)
+    consultant = ui_world["users"]["functional_consultant"]
+    view(page, live_server, consultant, odoo.url, 1440)
+    assert (
+        page.request.get(f"{live_server.url}/api/v1/models/operations.operation/{stop.pk}").status
+        == 404
+    )
+    line = page.locator("main").get_by_text(re.compile(r"^Stopped on purpose, \d"))
+    expect(line).to_be_visible()
+    expect(line.locator("a")).to_have_count(0)
+
+
 @pytest.mark.parametrize("width", WIDTHS)
 def test_where_the_buttons_stand_and_that_editing_takes_them_away(
     page, live_server, ui_world, width
@@ -364,8 +389,8 @@ def test_one_service_is_restarted_from_its_own_page(page, live_server, ui_world,
 def test_a_moved_service_is_accepted_and_a_replaced_one_assigned_again(page, live_server, ui_world):
     odoo = Odoo(ui_world)
     service = odoo.services[0]
-    service.attributes = {**service.attributes, "config_path": "/etc/odoo/new.conf"}
-    service.status = {**UP, "moved": {"config_path": "/etc/odoo/old.conf"}}
+    service.attributes = {**service.attributes, "config_path": "/etc/odoo/old.conf"}
+    service.status = {**UP, "moved": {"config_path": "/etc/odoo/new.conf"}}
     service.save(update_fields=["attributes", "status"])
     change = {"from": "/etc/odoo/old.conf", "to": "/etc/odoo/new.conf"}
     DriftProposal.objects.create(
@@ -397,4 +422,4 @@ def test_a_moved_service_is_accepted_and_a_replaced_one_assigned_again(page, liv
     expect(dialog).to_contain_text(odoo.env.name)
     dialog.get_by_role("button", name="Assign again").click()
     expect(dialog).to_have_count(0)
-    assert service.judged()[1] == ""
+    assert Resource.objects.get(pk=service.pk).judged()[1] == ""
