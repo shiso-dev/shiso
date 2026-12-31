@@ -570,7 +570,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -3214,7 +3214,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -5860,7 +5860,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -9959,7 +9959,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [

@@ -13,7 +13,7 @@ from base.accounts.list_permissions import may_read, may_use_list
 from base.accounts.scoping import authority_of
 from base.inheritance import searchable
 from base.view_engine import access
-from base.view_engine.conditions import LABELS, column_of, filter_options
+from base.view_engine.conditions import LABELS, column_of, field_label, filter_options
 from base.view_engine.declarations import (
     Action,
     Button,
@@ -183,8 +183,13 @@ class _Trimmer:
         dates = {option["key"] for option in data["filter_options"] if option["type"] == "datetime"}
         columns = self.declaration.list_serializer().fields
         titles = {item.field: item.label for item in node.children if isinstance(item, Field)}
+        model = self.declaration.list_serializer.Meta.model
         data["search_options"] = [
-            {"key": key, "label": LABELS.get(key) or titles.get(column) or key}
+            {
+                "key": key,
+                "label": LABELS.get(key)
+                or field_label(self.declaration, model, key, key, titles.get(column) or ""),
+            }
             for key in node.search
             if (column := column_of(key, columns, allowed)) and key in self.list_view.search_fields
         ]

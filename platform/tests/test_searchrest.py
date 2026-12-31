@@ -24,6 +24,7 @@ from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.permission_surface_helpers import principal
 from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
+from base.view_engine.trimming import trimmed
 from discovery.models import Scan
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
@@ -360,3 +361,44 @@ def test_a_search_of_access_never_confirms_a_client_out_of_reach(world) -> None:
     request.user = reader
     assert not people().filter(_access_holds(request, world.b.name)).exists()
     assert reader in people().filter(_access_holds(request, world.a.name))
+
+
+@pytest.mark.parametrize("fields", ["name,name~1", ",~1"])
+def test_a_favourite_with_a_word_added_to_its_field_gives_the_same_rows(fields: str) -> None:
+    """Saved with the key `name~1`, opened again: both words must still match."""
+    client = Client.objects.create(name="Al Noor", slug="al-noor")
+    for name in ("alpha beta", "alpha", "beta"):
+        Project.objects.create(name=name, client=client)
+    api = api_as(make_admin("search-favourite"))
+    state = {"search": "alp\nbet", "search_field": fields}
+    saved = api.post(
+        "/api/v1/models/accounts.savedfilter/",
+        {"name": "Both", "model": "tenancy.Project", "presets": [], "ordering": "",
+         "group_by": "", **state},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="search-favourite",
+    )  # fmt: skip
+    assert saved.status_code == 201, saved.content
+    [read] = _rows(api, "accounts.savedfilter", "model=tenancy.Project")
+    assert {key: read[key] for key in state} == state
+    assert not read["notice"]
+    again = urlencode({key: read[key] for key in state})
+    assert [row["name"] for row in _rows(api, "tenancy.project", again)] == ["alpha beta"]
+
+
+def test_no_offered_label_holds_an_underscore() -> None:
+    """Rule 7 (S8): the labels of fields, never raw names."""
+    request = Request(APIRequestFactory().get("/"))
+    request.user = make_admin("search-labels")
+    raw = []
+    for model, views in sorted(declarations().items()):
+        if views.list is None or model.startswith("sample_extension"):
+            continue
+        data = trimmed(views, request)
+        offered = [*data["filters"]["children"]]
+        for key in ("filter_options", "search_options", "group_by", "address_filters"):
+            offered += data["list"].get(key, [])
+        raw += [
+            f"{model} {item.get('key')} {item['label']}" for item in offered if "_" in item["label"]
+        ]
+    assert raw == [], " | ".join(raw)
