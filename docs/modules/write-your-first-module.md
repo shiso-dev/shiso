@@ -193,7 +193,7 @@ What is different:
 - The node key is the `name` attribute. Two nodes with the same `name` in one view are refused. A `key` attribute is refused.
 - **SHISO-only tags:** `smart_button`, `card`, `workspace`, `group_icon`. SHISO-only attributes include `create_label` and `route_field` (the output field with the address a row opens, for a list whose rows are about other records) on `<list>`, and `widget="line_table"` and `widget="statusbar"` on fields. An unknown tag, attribute or widget is refused.
 - **`invisible`** is an Odoo domain: `invisible="[('state', '=', 'done')]"`. Several terms must be joined with `&` or `|`. It is the only way to hide a node on a condition: there is no `states` attribute and no `attrs`. The domain reads the record's fields, including computed ones (`can_revise` in `platform/fleet/operations/views/operations_operation_views.xml`).
-- **`groups`** works on any view node and on `menuitem`. Its value is the "who" of the access CSV: `administrator` or `permission:level` (`adopt_inventory:assigned`). The server sends the node only to a person who passes, so everyone else never receives it. Not a list of groups as in Odoo: there are no groups. On a `menuitem` whose action has no model it takes the same value; on one whose action has a model it is refused, because the access rows decide who sees it (section 6).
+- **`groups`** works on any view node and on `menuitem`. Its value is the "who" of the access CSV: `administrator`, `everywhere` or `permission:level` (`adopt_inventory:assigned`). The server sends the node only to a person who passes, so everyone else never receives it. Not a list of groups as in Odoo: there are no groups. On a `menuitem` whose action has no model it takes the same value; on one whose action has a model it is refused, because the access rows decide who sees it (section 6).
 - **`line_table`** is the field widget for a list of rows inside a form (`<field name="contacts" widget="line_table" singular="person" block="1"/>` in `tenancy_client_views.xml`). With `readonly="1"` it shows a table from the serializer's columns and no inputs, as the Modules form does for "What it changes".
 - **`related_records`** lists the records of another model that belong to this one, on a page of the notebook: `<field name="id" readonly="1" widget="related_records" route="/repositories" target_filter="project"/>`. `target_filter` is a filter of that model's API, and `ordering` one of its orders. A row reads as that model's card, so it needs one; with `table="1"` the tab shows the columns of its list instead. A list whose records have no page of their own names, with `route_field`, the field with the address a row opens. `create="1"` adds an Add button for whoever may create such a record, and `help` says what to add while there are none. Example: `platform/source/views/tenancy_project_views.xml`. **`copy_clipboard`** shows a value with a button that copies it.
 - **Ids** follow the table in the coding guidelines (section 4 there): `tenancy_client_view_form`, `tenancy_client_action`, `tenancy_client_menu`; an inheriting view is `<model_name>_view_<type>_inherit_<your module>`.
@@ -253,11 +253,11 @@ access_client_administrator,Clients: administrators write,base.model_tenancy_cli
 ```
 
 - `model_id:id` is `<module>.model_<app>_<model>`: `base.model_tenancy_client`, `fleet.model_operations_operation`. The loader makes one for every model. The plain form `tenancy.Client` is refused.
-- **"Who" (`permission` column).** Blank: every signed-in person. A permission name (`view_inventory`, or one your module declares in section 7): people who hold it. `administrator`: administrators only.
-- **`level`.** The least level of that permission that counts (`assigned`, `all`). Required with a permission name. Refused with a blank permission or `administrator`.
+- **"Who" (`permission` column).** Blank: every signed-in person. A permission name (`view_inventory`, or one your module declares in section 7): people who hold it. `administrator`: administrators only. `everywhere`: whoever's access has no limit of place (today administrators); it takes no level.
+- **`level`.** The least level of that permission that counts (`assigned`, `all`). Required with a permission name. Refused with a blank permission, `administrator` or `everywhere`. A row that names a permission also limits writing: to change or delete a record of a client, one access of the person must both give the permission and cover the record.
 - `perm_*` are `1` or `0`.
 - Rows add up as in Odoo: a person may do something when any row that grants it matches. A model whose API is `governed` and has no granting row gives no access, administrators included.
-- Differs from Odoo: no groups. The "who" is a permission with a level, or `administrator`.
+- Differs from Odoo: no groups. The "who" is a permission with a level, `administrator` or `everywhere`.
 
 ### Record rules
 
@@ -274,7 +274,7 @@ access_client_administrator,Clients: administrators write,base.model_tenancy_cli
 
 - `domain_force` is an Odoo domain, read as data and never run. Allowed: lists, tuples, strings, numbers, `True`, `False`, `None`, `&`, `|`, `!`, and the person values `user_id`, `client_ids`, `project_ids`, `environment_ids`, `granted_client_ids`, `granted_project_ids`. Anything else (a function call, `user.id`, an unknown name or field) stops start. There is no `user` or `company_ids`.
 - The domain language includes `any` and `not any` with a sub-domain on the related model, and dotted paths (`('source.environment_id', 'in', environment_ids)`).
-- `groups` is blank (a global rule), or a comma list of `user` (every signed-in person), `administrator`, or `permission:level`.
+- `groups` is blank (a global rule), or a comma list of `user` (every signed-in person), `administrator`, `everywhere`, or `permission:level`.
 - **How rules combine, as in Odoo.** Every global rule applies (AND). The group rules that match the person widen each other (OR). The two results are ANDed. A person in no matching group gets the global result only. A model with no rule shows every row. An add-on narrows a model with a global rule and widens it with a group rule.
 - A record rule is for security only. "Which rows a list shows" belongs to the model API or a filter.
 - Python is for what a table cannot say, such as a rule that depends on a record's state.

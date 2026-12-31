@@ -144,9 +144,16 @@ def with_row(model: str, action: ModelAction) -> ModelAction:
     own = action.check
 
     def check(ctx: AuthorityContext, obj: Any) -> str | None:
-        if refused := access.load().refusal(model, action.operation, ctx):
+        def missing(refused: str) -> str:
             return (action.missing(obj) if action.missing else None) or refused
-        return own(ctx, obj) if own else None
+
+        if refused := access.load().refusal(model, action.operation, ctx):
+            return missing(refused)
+        reason = own(ctx, obj) if own else None
+        if isinstance(reason, reasons.NotAllowed):
+            return reason  # its own words for a right the person lacks
+        refused = access.load().line_refusal(model, action.operation, ctx, obj)
+        return missing(refused) if refused else reason
 
     return replace(action, check=check)
 
@@ -231,7 +238,10 @@ class ModelAPI:
                     if self.adds_with and name == "create":
                         return reasons.missing(self.adds_with, "add one")
                     return refused
-                return python(ctx, obj) if python else None
+                reason = python(ctx, obj) if python else None
+                if isinstance(reason, reasons.NotAllowed):
+                    return reason
+                return access.load().line_refusal(model, operation, ctx, obj) or reason
 
             return check
 

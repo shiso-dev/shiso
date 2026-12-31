@@ -118,7 +118,7 @@ def _resolve_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> li
         ids = [t["id"] for t in targets if t["type"] == kind]
         if not ids:
             continue
-        if not ctx.is_administrator and not set(ids) <= covered[kind]:
+        if not ctx.everywhere and not set(ids) <= covered[kind]:
             raise _unknown_target()
         owner = "id" if kind == "client" else "client_id"
         found = dict(model.objects.filter(id__in=ids).values_list("id", owner))

@@ -4,17 +4,20 @@ Lives in `accounts` because it is derived from grants and `base.accounts.service
 (which already applies expiry, inactive users and the MFA gate); `tenancy` cannot import
 `accounts` without a cycle. Never cache a context across requests: rebuild it from the user.
 
-Visibility (the approved matrix: non-administrators see only assigned scope, and only through the
-grants whose effective level of "View projects" is not none):
+Two questions, asked apart: where the person reaches (`everywhere`, else the sets of ids) comes
+from the places of the grants, and what they may do (`holds`) from the levels stored for them.
+
+Visibility (the approved matrix: a person sees only assigned scope, and only through the grants
+whose effective level of "View projects" is not none):
 - unscoped administrator grant: everything;
 - client grant: the client, all its projects and environments;
 - project grant: the project, its environments and its parent client (read-only context);
 - environment grant: the environment, its parent project and client (read-only context).
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass, field
-from functools import cached_property
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
+from functools import cached_property, partial
 from typing import Any, NamedTuple, cast
 
 from django.contrib.postgres.expressions import ArraySubquery
@@ -37,7 +40,9 @@ CAPABILITY_LEVELS = frozenset({permission_files.ALL, permission_files.ASSIGNED})
 class AuthorityContext:
     user_id: int | None
     is_administrator: bool = False
-    # Ignored for administrators (they see everything); empty for users without a live grant.
+    # A grant that counts here has the place Everything: nothing is out of reach.
+    everywhere: bool = False
+    # Ignored where `everywhere`; empty for users without a live grant.
     client_ids: frozenset[int] = frozenset()
     project_ids: frozenset[int] = frozenset()
     environment_ids: frozenset[int] = frozenset()
@@ -48,15 +53,27 @@ class AuthorityContext:
     # The best level rank each permission has in the grants this context was built from.
     ranks: dict[str, int] = field(default_factory=dict, compare=False, repr=False)
 
+    # The context of the same person and grants for one permission; see `holding`.
+    narrow: "Callable[..., AuthorityContext] | None" = field(
+        default=None, compare=False, repr=False
+    )
+
     def holds(self, permission: str, level: str) -> bool:
         """True if the person holds `permission` at `level` or higher: the one answer for every
-        permission (decisions 0049, 0117). Administrators hold everything; a service account holds
-        only what both it and its owner hold (see `for_user`). Computed once, inside the grants
-        query that builds the context: asking costs no query."""
+        permission (decisions 0049, 0117), from the stored levels; a service account holds only
+        what both it and its owner hold (see `for_user`). Computed once, inside the grants query
+        that builds the context: asking costs no query."""
         if self.user_id is None:
             return False
         order = list(permission_files.catalogue().level_labels)
-        return self.is_administrator or self.ranks.get(permission, -1) >= order.index(level)
+        return self.ranks.get(permission, -1) >= order.index(level)
+
+    def holding(self, permission: str, levels: frozenset[str] | None = None) -> "AuthorityContext":
+        """Where the grants that give `permission` reach (at one of `levels`, if given), so that
+        permission and place come from the same grant. Worked out from the grants already read."""
+        if self.narrow is not None:
+            return self.narrow(permission, levels)
+        return AuthorityContext.for_user(self.user(), permission, levels)
 
     def user(self) -> User:
         """The person this context belongs to, for a check that needs more than the scope (another
@@ -88,8 +105,8 @@ class AuthorityContext:
         """
         if not isinstance(user, User) or not user.is_authenticated:
             return cls(user_id=None)
-        if services.is_system_actor(user):  # scheduled work (decision 0170): an administrator
-            return cls(user_id=user.pk, is_administrator=True)
+        if services.is_system_actor(user):  # scheduled work (decision 0170): holds everything
+            return _system(user.pk)
         kept = {} if readings is None else readings
 
         def of(person: User) -> AuthorityContext:
@@ -103,8 +120,10 @@ class AuthorityContext:
         owner = of(user.service_account_owner)  # type: ignore[arg-type]
         if own.is_administrator:  # create_grant forbids it; fail closed if such a row exists
             return cls(user_id=user.pk)
-        if owner.is_administrator:  # an administrator owner limits nothing
-            return own
+        ranks = {k: min(r, owner.ranks[k]) for k, r in own.ranks.items() if k in owner.ranks}
+        narrow = partial(cls.for_user, user, readings=kept)
+        if owner.everywhere:  # such an owner limits no place
+            return replace(own, ranks=ranks, narrow=narrow)
         return cls(
             user_id=user.pk,
             client_ids=own.client_ids & owner.client_ids,
@@ -112,7 +131,8 @@ class AuthorityContext:
             environment_ids=own.environment_ids & owner.environment_ids,
             granted_client_ids=own.granted_client_ids & owner.granted_client_ids,
             granted_project_ids=own.granted_project_ids & owner.granted_project_ids,
-            ranks={k: min(r, owner.ranks[k]) for k, r in own.ranks.items() if k in owner.ranks},
+            ranks=ranks,
+            narrow=narrow,
         )
 
     @classmethod
@@ -217,11 +237,10 @@ class Reading:
         self, pk: int, capability: str | None = None, levels: frozenset[str] | None = None
     ) -> AuthorityContext:
         """The context of `pk` from the lines whose level of `capability` is one of `levels`."""
+        narrow = partial(self.context, pk)
         lines = [g for g in self.lines[pk] if g.counts(capability, levels)]
         if not lines:
-            return AuthorityContext(user_id=pk)
-        if any(g.role == ADMINISTRATOR and g.everything() for g in lines):
-            return AuthorityContext(user_id=pk, is_administrator=True)
+            return AuthorityContext(user_id=pk, narrow=narrow)
         keys = permission_files.catalogue().permissions
         order = list(permission_files.catalogue().level_labels)
         # "View projects" decides which grants reach anything, one grant at a time; what a person
@@ -238,12 +257,43 @@ class Reading:
             )
             for k, permission in keys.items()
         }
+        if any(g.role == ADMINISTRATOR and g.everything() for g in lines):
+            return AuthorityContext(
+                user_id=pk, is_administrator=True, everywhere=True, ranks=ranks, narrow=narrow
+            )
         projects, envs = self._rows if reaching else ([], [])
-        return AuthorityContext._reaching(pk, reaching, projects, envs, ranks)
+        found = AuthorityContext._reaching(pk, reaching, projects, envs, ranks)
+        return replace(found, narrow=narrow)
+
+
+def _system(pk: int) -> AuthorityContext:
+    catalogue = permission_files.catalogue()
+    top = len(catalogue.level_labels) - 1
+    found = AuthorityContext(
+        user_id=pk,
+        is_administrator=True,
+        everywhere=True,
+        ranks=dict.fromkeys(catalogue.permissions, top),
+    )
+    return replace(found, narrow=lambda permission, levels=None: found)
+
+
+def at_least(level: str) -> frozenset[str]:
+    """`level` and every level above it, as `holds` compares them."""
+    order = list(permission_files.catalogue().level_labels)
+    return frozenset(order[order.index(level) :])
 
 
 def _reaches(line: _Line) -> bool:
     return line.levels.get(permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS
+
+
+def counts_without_view_projects(permission: str, level: str) -> bool:
+    """Whether a level gives anything on a grant that views no projects: such a grant reaches no
+    client, so only what says itself that All reaches further (`all_help`: every server) is left."""
+    declared = permission_files.catalogue().permissions[permission]
+    further = bool(declared.all_help) and not declared.needs_view_projects
+    return level == permission_files.ALL and further
 
 
 def may_add_clients(user: User) -> bool:
@@ -306,12 +356,12 @@ def covers_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> bool
     """Coverage of every target by a context already restricted to the required capability."""
     if not targets or any(t["type"] not in (*TARGET_MODELS, "host") for t in targets):
         return False
-    if ctx.is_administrator:
+    if ctx.everywhere:
         return True
     covered = {
         "client": ctx.granted_client_ids,
         "project": ctx.granted_project_ids,
         "environment": ctx.environment_ids,
-        "host": frozenset(),  # hosts belong to no client: only an administrator grant covers them
+        "host": frozenset(),  # hosts belong to no client: only a grant on Everything covers them
     }
     return all(t["id"] in covered[t["type"]] for t in targets)

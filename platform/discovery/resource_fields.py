@@ -40,7 +40,7 @@ def _member_ids(ctx: Any, resource: Resource) -> list[int]:
 
 def _seen_environment(ctx: Any, resource: Resource) -> int | None:
     pk = resource.environment_id
-    return pk if pk is not None and (ctx.is_administrator or pk in ctx.environment_ids) else None
+    return pk if pk is not None and (ctx.everywhere or pk in ctx.environment_ids) else None
 
 
 class ResourceListSerializer(serializers.ListSerializer[Any]):
