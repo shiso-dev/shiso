@@ -330,7 +330,7 @@ class OperationDetailSerializer(OperationSerializer):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_run_seconds(self, obj: Operation) -> int | None:
-        """How long the job has run, or ran; the page puts it into words. None where nobody knows."""
+        """How long the job has run, or ran, for the page to put into words. None: nobody knows."""
         end = obj.finished_at
         if end is None and obj.state in services.RUNNING_STATES:
             end = timezone.now()
