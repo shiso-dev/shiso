@@ -5,10 +5,15 @@ import uuid
 from typing import Any
 
 import pytest
+from cryptography.fernet import Fernet
 
+from backup.models import BackupCopy
 from backup.tests.backup_helpers import begin, odoo, take
+from backup.tests.test_destination_test import Server, ask, destination
+from backup.tests.test_send import backed_up, ready
 from base.accounts import action_reasons as reasons
 from base.audit.models import AuditEvent
+from base.backup_storage import keys
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import make_admin
 from base.tests.operations_helpers import env_target
@@ -152,7 +157,23 @@ def accept(operation: Operation, found: list[dict[str, Any]]) -> None:
         leases.release(operation, names)
 
 
-def test_every_action_with_steps_has_them_accepted(world):
+def backup_transfers(world: Any, settings: Any) -> list[Operation]:
+    """A destination test, and the send of a finished backup as the schedule starts it."""
+    settings.SHISO_RECOVERY_KEYS = [Fernet.generate_key().decode()]
+    keys.write_fingerprints()
+    server, sender = Server(world.envs["A1-prod"]), boss()
+    where = destination(server.env.client)
+    tested = ask(sender, server.env, where)
+    accept(tested, begin(tested))
+    backed_up(sender, server)
+    ready()
+    sent = BackupCopy.objects.get().operation
+    accept(sent, begin(sent))
+    return [tested, sent]
+
+
+def test_every_action_with_steps_has_them_accepted(world, settings, monkeypatch):
+    monkeypatch.setattr("workflows.activities.ANSWER_SECONDS", 0)
     admin = boss()
     accepted: set[str] = set()
 
@@ -180,6 +201,8 @@ def test_every_action_with_steps_has_them_accepted(world):
     operation = take(admin, world.envs["B1-prod"])
     accept(operation, begin(operation))
     accepted.add(operation.action_type)
+
+    accepted |= {operation.action_type for operation in backup_transfers(world, settings)}
 
     assert accepted == set(ACTIONS) - WITHOUT_STEPS  # a new action is proved here too
 
