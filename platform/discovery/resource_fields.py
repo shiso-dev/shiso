@@ -14,7 +14,6 @@ from rest_framework import serializers
 from discovery import visibility, workspace
 from discovery.models import Resource
 from discovery.observation import freshness
-from fleet.permission_keys import DISCOVER_HOSTS
 
 NAMED_KINDS = (Resource.Kind.RUNTIME, Resource.Kind.POSTGRES_SERVER)
 TARGET = {
@@ -100,7 +99,7 @@ class ResourceWorkspaceFields(serializers.Serializer[Any]):
         link = self.get_environment_link(obj)
         return workspace.resource_route(
             obj,
-            servers=self.context["ctx"].holds(DISCOVER_HOSTS, "all"),
+            servers=workspace.opens_servers(self.context["ctx"]),
             project=link[0]["project"] if link else None,
         )
 

@@ -608,7 +608,7 @@
      "key": "status",
      "label": "Status",
      "optional": false,
-     "ordering": "state",
+     "ordering": "status",
      "permission": "",
      "phone_priority": 1,
      "reference_id": "",

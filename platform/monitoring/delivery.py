@@ -32,6 +32,7 @@ from monitoring.models import Delivery
 log = logging.getLogger(__name__)
 MAX_ERROR = 300
 RUN_SECONDS = 60  # plus one send and the wait for a run: under the heartbeat's 3 minutes
+WAITING = (Delivery.State.QUEUED, Delivery.State.FAILED)
 
 
 def plain(name: str) -> str:
@@ -60,9 +61,9 @@ def claim(now: datetime) -> Delivery | None:
     with transaction.atomic():
         row = (
             Delivery.objects.select_for_update(skip_locked=True, of=("self",))
-            .filter(state__in=(Delivery.State.QUEUED, Delivery.State.FAILED), channel__active=True)
+            .filter(state__in=WAITING, channel__active=True)
             .filter(mail__isnull=True)  # a handed-over email is the queue's
-            .filter(Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now))
+            .filter(Q(next_attempt_at__isnull=True) | queue.is_due(now))
             .select_related("channel", "incident__rule", "incident__environment__project")
             .select_related("incident__host")
             .select_related("recipient_user", "recipient")
@@ -78,6 +79,8 @@ def claim(now: datetime) -> Delivery | None:
 
 
 def attempt(row: Delivery) -> SendResult:
+    if row.attempts > queue.max_attempts():  # the earlier ones stored no result
+        return SendResult(ok=False, error=queue.UNFINISHED)
     kind = contract.kinds().get(row.channel.kind)
     if kind is None:
         return SendResult(ok=False, error=f"No channel kind {row.channel.kind!r} is installed.")
@@ -115,8 +118,14 @@ def settle(row: Delivery, result: SendResult, now: datetime) -> None:
 def send_due(now: datetime | None = None) -> int:
     """Returns how many rows were tried. `now` is for tests: without it every row is claimed and
     settled at its own time, so a long run does not shorten a retry."""
+    # a result the log did not take over is told again, before the queue removes its row
+    missed = Delivery.objects.filter(state__in=WAITING, mail__stopped_at__isnull=False)
+    # the newest first, so that old ones that always fail do not hold back the rest
+    for late in missed.select_related("mail").order_by("-pk")[:500]:
+        if late.mail:
+            queue.tell(late.mail)
     Delivery.objects.filter(
-        state__in=(Delivery.State.QUEUED, Delivery.State.FAILED),
+        state__in=WAITING,
         channel__active=False,
         mail__isnull=True,
     ).update(state=Delivery.State.SKIPPED, next_attempt_at=None)

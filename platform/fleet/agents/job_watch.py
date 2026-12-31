@@ -29,7 +29,8 @@ from fleet.operations.models import Operation
 
 S = AgentTask.State
 ENDED = (S.SUCCEEDED, S.FAILED, S.REJECTED)
-QUESTIONS = r"\.(ask|cancel)-[0-9]+$"  # the step ids of the tasks that are no steps of the plan
+# the step ids of the tasks that are no steps of the plan
+QUESTIONS = rf"\.(ask|cancel|{steps.REFUSED_START})-[0-9]+$"
 OTHER_RUN = "Another run of this job is on, so nothing was started."
 
 

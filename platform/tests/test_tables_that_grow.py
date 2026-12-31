@@ -83,6 +83,9 @@ GROWS: dict[str, tuple[str, str]] = {
     # The setting is a number of commits for each branch, not of days.
     "source_commit": ("source_prune_commits", "source.commits_per_branch"),
     "source_branchcommit": ("source_prune_commits", "source.commits_per_branch"),
+    # What a commit holds goes with it.
+    "source_commitmodule": ("source_prune_commits", "source.commits_per_branch"),
+    "source_commitproblem": ("source_prune_commits", "source.commits_per_branch"),
 }
 
 # Tables whose size follows what people configure (clients, servers, roles, views), not use; one
@@ -395,8 +398,20 @@ def commit_row(age: timedelta, model: str) -> QuerySet[Any]:
     return type(oldest).objects.filter(pk=oldest.pk)
 
 
+def commit_part(age: timedelta, model: str) -> QuerySet[Any]:
+    """A module or a problem of such a commit."""
+    from source.models import CommitModule, CommitProblem
+
+    commit = commit_row(age, "Commit").get()
+    if model == "CommitModule":
+        return one(CommitModule, commit=commit, folder="shop", name="shop", position=0)
+    return one(CommitProblem, commit=commit, kind="lfs", text="x", stops=True)
+
+
 SEEDERS = {
     "source_branch": branch_row,
+    "source_commitmodule": lambda age: commit_part(age, "CommitModule"),
+    "source_commitproblem": lambda age: commit_part(age, "CommitProblem"),
     "source_commit": lambda age: commit_row(age, "Commit"),
     "source_branchcommit": lambda age: commit_row(age, "BranchCommit"),
     "mail_notification": read_notification,  # every GROWS table needs a seeder

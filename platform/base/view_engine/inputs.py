@@ -5,6 +5,24 @@ from typing import Any, cast
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from rest_framework import serializers
+from rest_framework.fields import empty
+
+
+# No docstring: it would be the description of every row serializer in the OpenAPI file.
+class WholeRow:
+    # For the serializer of a list's row. The sent rows replace the stored ones, so a row is a
+    # whole record also in a PATCH, where DRF would let its required cells be left out.
+    def to_internal_value(self, data: Any) -> Any:
+        row = cast("serializers.Serializer[Any]", self)
+        if isinstance(data, dict):  # anything else is refused by the serializer itself
+            missing = {
+                str(field.field_name): [field.error_messages["required"]]
+                for field in row._writable_fields
+                if field.required and field.get_value(data) is empty
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
+        return super().to_internal_value(data)  # type: ignore[misc]
 
 
 def input_schema(
@@ -42,6 +60,7 @@ def input_schema(
                     "name": name,
                     "label": str(item.label or name.replace("_", " ").capitalize()),
                     "input": input_schema(item, models),
+                    **({"weight": item.style["weight"]} if "weight" in item.style else {}),
                 }
                 for name, item in child.fields.items()
                 if not item.read_only

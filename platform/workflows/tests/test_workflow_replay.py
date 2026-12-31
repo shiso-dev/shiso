@@ -165,6 +165,7 @@ def test_there_are_saved_histories_to_replay():
         "service_single",
         "long_job",
         "long_job_canceled",
+        "long_job_in_turn",
         "prune",
         "prune_open",
         "rescan",

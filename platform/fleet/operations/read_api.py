@@ -7,6 +7,7 @@ from typing import Any, cast
 from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Length
 from django.urls import reverse
+from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema_field,
     inline_serializer,
@@ -32,6 +33,7 @@ from base.view_engine.looks import look
 from fleet import permission_keys
 from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
+from fleet.agents import steps as agent_steps
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions, plan_view, services
 from fleet.operations.actions import (
@@ -44,6 +46,10 @@ from fleet.operations.actions import (
 from fleet.operations.models import Approval, Operation
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
+OLDER_SOFTWARE = (
+    "The {} on {} is too old for this setting: the memory of the job. "
+    "The limit in the job's own unit applies."
+)
 
 
 class OperationSerializer(ActionSerializer[Operation]):
@@ -62,7 +68,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         )
     )
     def get_status_look(self, obj: Operation) -> dict[str, str]:
-        return look("operations.Operation", "status", STATUS_WORDS[obj.state])
+        return look("operations.Operation", "status", status_word(obj))
 
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
@@ -236,6 +242,7 @@ class ApprovalSerializer(serializers.ModelSerializer[Approval]):
         return approvals.approval_is_valid(obj)
 
 
+# a line that warns also says `what_look` (the engine's badge), which is no column either
 class PlanRowSerializer(serializers.Serializer[Any]):
     """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. A line that
     names a production environment also says `production`, which is no column."""
@@ -270,11 +277,13 @@ class OperationDetailSerializer(OperationSerializer):
     also_affects_production = serializers.SerializerMethodField()
     approval_note = serializers.SerializerMethodField()
     has_steps = serializers.SerializerMethodField()
+    run_seconds = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
+    skips_approval = serializers.SerializerMethodField()
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -305,7 +314,7 @@ class OperationDetailSerializer(OperationSerializer):
         if obj.approvals.all():
             return ""
         if obj.state != Operation.State.WAITING_FOR_APPROVAL:
-            return "This operation needs no approval." if self._needs_none(obj) else ""
+            return "This operation needs no approval." if self.get_skips_approval(obj) else ""
         viewer = self.context["request"].user
         if approvals.is_own_request(viewer.pk, obj):
             if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
@@ -320,6 +329,16 @@ class OperationDetailSerializer(OperationSerializer):
             obj.action_type, obj.targets, services.latest_effects(obj)
         )
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_run_seconds(self, obj: Operation) -> int | None:
+        """How long the job has run, or ran, for the page to put into words. None: nobody knows."""
+        end = obj.finished_at
+        if end is None and obj.state in services.RUNNING_STATES:
+            end = timezone.now()
+        if obj.started_at is None or end is None:
+            return None
+        return int((end - obj.started_at).total_seconds())
+
     def get_has_steps(self, obj: Operation) -> bool:
         return bool(self.get_steps(obj))
 
@@ -330,10 +349,17 @@ class OperationDetailSerializer(OperationSerializer):
         """Whether the approval step is behind it. A queued operation: it needs none, or a valid
         approval stands. A cancelled one had its approval by then, or ran without needing one: a
         cancel takes an approval back with this reason, and leaves that of a job that runs."""
+        if self.get_skips_approval(obj):
+            return True
         if STATUS_WORDS[obj.state] == "Queued":
             return self._needs_none(obj) or approvals.current_valid_approval(obj) is not None
         approved = obj.approvals.filter(Q(invalidated_at=None) | Q(invalidation_reason="canceled"))
         return approved.exists() or AgentTask.objects.filter(operation=obj).exists()
+
+    def get_skips_approval(self, obj: Operation) -> bool:
+        """It needs no approval and never had one: its page shows no approval step."""
+        waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
+        return not waits and not obj.approvals.all() and self._needs_none(obj)
 
     def get_rejection_reason(self, obj: Operation) -> str:
         return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
@@ -483,6 +509,7 @@ class OperationDetailSerializer(OperationSerializer):
                 finished_at=Subquery(last.values("received_at")[:1]),
                 message=Subquery(last.filter(state="failed").values("output__message")[:1]),
                 code=Subquery(last.values("error_code")[:1]),
+                memory_error=Subquery(last.values("output__memory_error")[:1]),
             )
             # whole seconds: quick steps share one, and then their number decides (2 before 10)
             .order_by("issued_at", Length("step_id"), "step_id")
@@ -501,7 +528,7 @@ class OperationDetailSerializer(OperationSerializer):
                     # which step needs attention is for full readers only (0100)
                     task.status if level == "full" else "",
                 ),
-                **_step_note(task, level),
+                **(_step_note(task, level) or self._older_software(obj, task)),
                 "issued_at": task.issued_at,
                 "finished_at": task.finished_at,
                 **({"progress": progress[task.step_id]} if task.step_id in progress else {}),
@@ -522,7 +549,40 @@ class OperationDetailSerializer(OperationSerializer):
                 ),
             }
             for task in tasks
-        ] + self._steps_not_run(obj, {task.step_id for task in tasks}, level)
+        ] + [
+            *self._step_that_waits(obj),
+            *self._steps_not_run(obj, {task.step_id for task in tasks}, level),
+        ]
+
+    def _server(self, host_id: int) -> str:
+        """The server's name, for who may see servers."""
+        if not self.authority.holds(permission_keys.DISCOVER_HOSTS, "all"):
+            return "the server"
+        return Host.objects.get(pk=host_id).name
+
+    def _older_software(self, obj: Operation, task: Any) -> dict[str, str]:
+        """The job runs with its unit's own memory, because something there does not know better."""
+        if "memory_mb" in task.args and task.memory_error == "helper_too_old":
+            old = "helper"
+        elif agent_steps.turns(obj) and agent_steps.has_refused_memory(obj, task.step_id):
+            old = "agent"
+        else:
+            return {}
+        return {"note": OLDER_SOFTWARE.format(old, self._server(task.agent.host_id))}
+
+    def _step_that_waits(self, obj: Operation) -> list[dict[str, Any]]:
+        effect = agent_steps.waits_for_turn(obj)
+        if effect is None:
+            return []
+        return [
+            {
+                "id": None,
+                **_step_words(effect["task_type"], AgentTask.State.PENDING),
+                "note": f"Waiting for another job on {self._server(effect['host_id'])}.",
+                "issued_at": None,
+                "finished_at": None,
+            }
+        ]
 
     def _steps_not_run(self, obj: Operation, started: set[str], level: str) -> list[dict[str, Any]]:
         """The planned service steps an operation that stopped half way never reached."""
@@ -548,7 +608,7 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps",
+            "approval_note", "has_steps", "run_seconds", "skips_approval",
         ]  # fmt: skip
 
 
@@ -586,6 +646,13 @@ def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:
 
 def display_name(user: Any) -> str:
     return str(user.get_full_name() or user.username)
+
+
+def status_word(operation: Operation) -> str:
+    """The status a person reads; one that waits for its turn is in its server's queue."""
+    if operation.waits_for_turn:
+        return "Queued"
+    return STATUS_WORDS[operation.state]
 
 
 STATUS_WORDS = {

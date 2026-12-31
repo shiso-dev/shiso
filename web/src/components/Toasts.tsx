@@ -13,6 +13,8 @@ import {
 } from "../lib/notifications";
 import { TOAST_MS } from "../lib/limits";
 import { useSwipeDismiss } from "../lib/swipe";
+import { RecordLink } from "./views/RecordLink";
+import { useShortcut } from "../lib/shortcuts";
 export { notify, notifyStatus, announce } from "../lib/notifications";
 function ToastItem({ item }: { item: Toast }) {
   const [hovered, setHovered] = useState(false);
@@ -40,8 +42,14 @@ function ToastItem({ item }: { item: Toast }) {
     <li
       ref={swipe.ref}
       onPointerDown={swipe.onPointerDown}
+      // A used link has done the message's work; the focus it keeps would stop the clock.
+      onClick={(event) => {
+        if ((event.target as Element).closest("a")) dismiss(item.id);
+      }}
       className={styles.toast}
       data-kind={item.kind}
+      // not data-tone, which would colour all the text
+      data-look={item.look?.tone}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
@@ -50,8 +58,17 @@ function ToastItem({ item }: { item: Toast }) {
           setFocused(false);
       }}
     >
-      <Icon name={item.kind === "success" ? "check" : "warning"} />
+      <Icon
+        name={
+          item.look?.icon ?? (item.kind === "success" ? "check" : "warning")
+        }
+      />
       <span>{item.message}</span>
+      {item.link && (
+        <RecordLink to={item.link.to} label={item.link.label}>
+          {item.link.words}
+        </RecordLink>
+      )}
       {item.undo && (
         <button
           type="button"
@@ -87,8 +104,29 @@ export function Toasts({ page = "" }: { page?: string }) {
   useEffect(() => {
     if (page) announce(page);
   }, [page]);
+  // F6 goes through the messages, the newest first, and then back; also from a window, which
+  // keeps Tab to itself
+  const stack = useRef<HTMLOListElement>(null);
+  const from = useRef<Element | null>(null);
+  useShortcut("messages", (event) => {
+    const controls = [...(stack.current?.children ?? [])]
+      .reverse()
+      .flatMap((item) => [...item.querySelectorAll<HTMLElement>("a, button")]);
+    if (!controls.length) return;
+    event.preventDefault();
+    const at = controls.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) from.current = document.activeElement;
+    (controls[at + 1] ?? (from.current as HTMLElement | null))?.focus();
+  });
   return (
-    <div data-live-announcer="true" role="region" aria-label="Notifications">
+    // the top layer: react-aria does not close a window or a popover for a press here, and does
+    // not hide it from a screen reader while a window is open
+    <div
+      data-live-announcer="true"
+      data-react-aria-top-layer="true"
+      role="region"
+      aria-label="Notifications"
+    >
       <div
         className={styles.sr}
         role="status"
@@ -105,7 +143,13 @@ export function Toasts({ page = "" }: { page?: string }) {
       >
         <span key={current.error.id}>{current.error.message}</span>
       </div>
-      <ol className={styles.stack} aria-label="Notifications">
+      <ol
+        ref={stack}
+        className={styles.stack}
+        aria-label="Notifications"
+        // the text box or the selection keeps what it had
+        onMouseDown={(event) => event.preventDefault()}
+      >
         {current.items.map((item) => (
           <ToastItem key={item.id} item={item} />
         ))}

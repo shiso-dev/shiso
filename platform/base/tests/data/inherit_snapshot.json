@@ -697,6 +697,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -771,6 +772,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -935,6 +937,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -1009,6 +1012,7 @@
      },
      "name": "zzbravo-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -1747,6 +1751,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -1818,6 +1823,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2134,6 +2140,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -2205,6 +2212,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2577,6 +2585,7 @@
      "code_reached_at": "<time>",
      "code_repository": null,
      "code_state": null,
+     "code_to_deploy": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -2648,6 +2657,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",

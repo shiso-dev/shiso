@@ -27,10 +27,11 @@ var (
 	requestID     = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
-// Request is what the agent asks for. It names nothing on the server, and there is one word for it.
+// Request is what the agent asks for. It names nothing on the server: a word, and for facts where a page begins.
 type Request struct {
 	ID      string `json:"id"` // the answer repeats it, so nobody takes it for another one's
 	Request string `json:"request"`
+	From    string `json:"from,omitempty"` // of a question in pages
 	Version int    `json:"version"`
 }
 

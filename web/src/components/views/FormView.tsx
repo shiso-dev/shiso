@@ -1,7 +1,8 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { Fragment, Suspense } from "react";
+import { Fragment, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { KeptHeight } from "./KeptHeight";
 import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
@@ -310,9 +311,16 @@ export function FormView({
   const inHeader = trackerHost
     ? headerStatus.filter((child) => child.type !== "statusbar")
     : headerStatus;
-  const selected = new URLSearchParams(location.hash.replace(/^#/, "")).get(
-    "tab",
-  );
+  const asked = new URLSearchParams(location.hash.replace(/^#/, "")).get("tab");
+  // The open tab stays open while the page does, also when another one comes before it.
+  const [opened, setOpened] = useState({ id: record.id, tab: "" });
+  const selected = [
+    asked,
+    opened.id === record.id ? opened.tab : "",
+    tabs[0]?.key,
+  ].find((key) => tabs.some((tab) => tab.key === key));
+  if (selected && (selected !== opened.tab || record.id !== opened.id))
+    setOpened({ id: record.id, tab: selected });
   // By role and declaration, never by state: the row keeps its height between records and on Edit.
   const bare = !header?.children?.some(
     (child) =>
@@ -497,13 +505,9 @@ export function FormView({
           </section>
         )}
         {(tabs.length > 1 || lone) && (
-          <section>
+          <KeptHeight>
             <Tabs
-              selectedKey={
-                tabs.some((tab) => tab.key === selected)
-                  ? selected!
-                  : tabs[0].key
-              }
+              selectedKey={selected!}
               onSelectionChange={(key) => {
                 void navigate({
                   to: location.pathname,
@@ -539,7 +543,7 @@ export function FormView({
                 </TabPanel>
               ))}
             </Tabs>
-          </section>
+          </KeptHeight>
         )}
       </div>
       {Chatter && (

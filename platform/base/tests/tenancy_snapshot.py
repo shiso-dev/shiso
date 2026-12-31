@@ -68,6 +68,7 @@ ADDED_PARTS = (
     "alert",
     "health_status",
     "open_incidents",
+    "environment_health",
     "not_checked",
     "environment_problems",
     "odoo_version",

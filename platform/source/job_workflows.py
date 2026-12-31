@@ -19,6 +19,7 @@ from base.runner.names import NON_RETRYABLE
 
 with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
     from base.runner.queues import BACKGROUND_QUEUE, schedule_id
+    from base.runner.retries import FINISH_RETRY
 
 RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
@@ -155,7 +156,7 @@ async def _finish(operation_id: str, outcome: str, reason: str) -> str:
         "finish",
         args=[operation_id, outcome, reason],
         start_to_close_timeout=FINISH_TIMEOUT,
-        retry_policy=RETRY,
+        retry_policy=FINISH_RETRY,
     )
     return outcome
 

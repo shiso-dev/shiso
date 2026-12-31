@@ -127,3 +127,19 @@ def test_the_fetched_code_of_the_old_shiso_does_not_stay_for_the_next(server):
     assert done.returncode == 0, done.stderr
     assert not (server / "fetch").exists()
     assert (server / "old" / "shiso-fetch" / "e41" / "ready").is_dir()
+
+
+def test_the_setup_job_goes_without_a_command_that_does_not_know_it(server):
+    units = server / "units"
+    units.mkdir()
+    for job in ("setup-server", "deploy-acme"):
+        (units / f"shiso-job-{job}.service").write_text("")
+    agent = server / "agent.new"
+    agent.write_text(f'#!/bin/sh\necho "$*" >>{server}/asked\n')
+    agent.chmod(0o755)
+    body = function("set_aside").replace("/etc/systemd/system", str(units))
+    done = run(server, f"BIN={server}/agent\n{function('marked')}\n{body}\nset_aside")
+    assert done.returncode == 0, done.stderr
+    assert (server / "asked").read_text() == "job remove deploy --name acme\n"
+    assert not list(units.iterdir())
+    assert "failed" not in done.stdout + done.stderr

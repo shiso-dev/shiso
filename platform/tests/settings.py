@@ -20,6 +20,8 @@ if _PRUNE := os.environ.pop("SHISO_PRUNE_DB_PASSWORD", ""):
 DATABASES["default"]["USER"] = "shiso_migrate"
 DATABASES["default"]["PASSWORD"] = os.environ["SHISO_MIGRATE_DB_PASSWORD"]
 
+PASSWORD_HASHERS = ["tests.hashers.OneRound"]  # same algorithm, so `manage.py` reads them too
+
 MEDIA_ROOT = str(Path(tempfile.gettempdir()) / "shiso-test-filestore")
 
 SHISO_TEST_ACTIONS = (

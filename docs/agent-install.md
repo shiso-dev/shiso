@@ -4,7 +4,7 @@ Contract: [protocol/agent-v1.md](protocol/agent-v1.md). The agent is the Go prog
 
 ## Enrol a host
 
-1. Someone who may add servers (`add_servers`; by default only administrators) creates the host and a token. The token works once, only for that host, and is valid for `fleet.enrollment_link_minutes`:
+1. Someone who may add servers (`add_servers`; by default only administrators) opens Servers and presses Add server. The dialog creates the host and shows the install command and a token. The token works once, only for that host, and is valid for `fleet.enrollment_link_minutes`. Through the API instead:
    `POST /api/v1/models/agents.host/` with `{"name": "db-1"}`, then `POST /api/v1/models/agents.host/<id>/actions/enrollment-tokens`. The response carries the token once, with `platform_url`.
 2. On the host, as root (this is the whole install):
 
@@ -12,7 +12,9 @@ Contract: [protocol/agent-v1.md](protocol/agent-v1.md). The agent is the Go prog
    curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <public key>
    ```
 
-   The script asks for the token on the terminal (input hidden). There is no `--token`, because every local user can read a command line while the install runs. Whoever reads the token first can enrol their own key for the host (decision 0029). For automation without a terminal, save the token in a file only root can read and pass its path:
+   The command in the dialog has no `--approval-key`: add it by hand if SHISO may work on the server ([may SHISO work on the server?](#may-shiso-work-on-the-server)).
+
+   The script asks for the token on the terminal (input hidden). There is no `--token`, because every local user can read a command line while the install runs. Whoever reads the token first can enrol their own key for the host. For automation without a terminal, save the token in a file only root can read and pass its path:
 
    ```sh
    (umask 077; printf '%s\n' "$TOKEN" > /root/enrol.token)
@@ -130,7 +132,7 @@ The text and the question are those of `sudo shiso-agent job allow server --appr
 
 The helper runs as root. It reads a fixed list of facts, and it can restart, start or stop the services and containers listed in `helper.toml`.
 
-`install.sh` also installs `shiso-agent-helper` unless you pass `--without-helper` (the default may change; see [helper.md](helper.md)). It installs:
+`install.sh` also installs `shiso-agent-helper` unless you pass `--without-helper` (see [helper.md](helper.md)). It installs:
 
 - the binary `/usr/local/bin/shiso-agent-helper` (root-owned, 0755)
 - `/etc/shiso-agent/helper.toml` (the allow-list; an existing file is kept, but not when the server comes from another SHISO or has no `agent.toml`)
@@ -140,7 +142,7 @@ The unit listens on `/run/shiso-agent-helper/helper.sock` and serves only the `s
 
 ## Revoke
 
-`POST /api/v1/models/agents.host/<id>/actions/revoke` revokes the host and its agent. The agent's next request, within seconds, is answered `401 agent_revoked`. The agent logs why, stops without touching its key or state, and exits 3. systemd leaves the unit stopped. To use the host again, someone who may add servers creates a new host and enrols it (a revoked host takes no new tokens).
+Revoke on the server's page, or `POST /api/v1/models/agents.host/<id>/actions/revoke`, revokes the host and its agent. The agent's next request, within seconds, is answered `401 agent_revoked`. The agent logs why, stops without touching its key or state, and exits 3. systemd leaves the unit stopped. To use the host again, someone who may add servers creates a new host and enrols it (a revoked host takes no new tokens).
 
 What the agent does on revocation is the declared safe stop. It is tested in `test_m04_gate.py` and on the fixtures by `scripts/acceptance/m04_gate.sh`.
 
@@ -246,7 +248,7 @@ The public release key (one, or two: the current and an offline spare) from `age
 
 ## Releases: signing and publishing
 
-A release is made by CI, not on a laptop (decisions 0024, 0034, 0157). Pushing a version tag (no `v` prefix, for example `1.0.0-beta.1`) runs every CI check. When all pass, the three release jobs run in turn:
+A release is made by CI, not on a laptop. Pushing a version tag (no `v` prefix, for example `1.0.0-beta.1`) runs every CI check. When all pass, the three release jobs run in turn:
 
 - `release-build`, with no secret
 - `release-sign`, with the secret and no repository code
@@ -279,12 +281,12 @@ A prerelease is always older than its release and numbered prereleases order by 
   - the files match the manifest's size and SHA-256
 
   A hacked platform server can withhold an update or serve an older one (refused), not make agents install its own binary.
-- **`install.sh` checks the signature against a key in the install command** (decision 0155). The check is Ed25519 through the host's `openssl` (3.0 or newer), not a downloaded verifier. The platform prints only the key committed in `agent/release-key.pub`, never a key found in `SHISO_AGENT_DIST_DIR`. So someone who can write release files there cannot swap in their own key, manifest and binaries. The install line stays without a key and the install is refused. The limit: the installer script and the key on the screen both come from the platform. A platform whose code is tampered can serve a script without the check or print its own key. Against that, compare the keys in `--release-key` with the `release-key.pub` attached to the GitHub Release. The release notes give that file's SHA-256. That is a channel the platform does not control. Also read the script before running it as root.
-- A build whose compiled-in key is the placeholder never looks for an update and refuses every staged one. The placeholder is `UNSET-PLACEHOLDER-NOT-A-KEY`. `agent/release-key.pub` held it until the production key was committed on 23 October 2026.
+- **`install.sh` checks the signature against a key in the install command**. The check is Ed25519 through the host's `openssl` (3.0 or newer), not a downloaded verifier. The platform prints only the key committed in `agent/release-key.pub`, never a key found in `SHISO_AGENT_DIST_DIR`. So someone who can write release files there cannot swap in their own key, manifest and binaries. The install line stays without a key and the install is refused. The limit: the installer script and the key on the screen both come from the platform. A platform whose code is tampered can serve a script without the check or print its own key. Against that, compare the keys in `--release-key` with the `release-key.pub` attached to the GitHub Release. The release notes give that file's SHA-256. That is a channel the platform does not control. Also read the script before running it as root.
+- A build whose compiled-in key is the placeholder never looks for an update and refuses every staged one. The placeholder is `UNSET-PLACEHOLDER-NOT-A-KEY`.
 
 ## Updating and rolling back
 
-Nothing to do on the host. The agent checks at start and every 15 minutes (`auto_update = "off"` in `agent.toml` turns it off). It stages a newer signed release, and a root service applies it. See decision 0033 for the design. In short:
+Nothing to do on the host. The agent checks at start and every 15 minutes (`auto_update = "off"` in `agent.toml` turns it off). It stages a newer signed release, and a root service applies it. In short:
 
 | Step | Who | What |
 |---|---|---|
@@ -297,10 +299,10 @@ Nothing to do on the host. The agent checks at start and every 15 minutes (`auto
 
 `/var/lib/shiso-agent/update/last-update.json` records the latest outcome (`committed`, `rolled_back`, `refused`, with the reason). `journalctl -u shiso-agent-update` has the updater's log. A rollback makes the unit show as failed until the next run. The old agent keeps working. If the updater itself is killed, `pending.json` in `/var/lib/shiso-agent-update/` lets the next run finish or undo what was in flight.
 
-The journal keeps its history through an update. The new agent may migrate it forward. A rollback restores the pre-update snapshot so that the old agent never meets a newer schema (decision 0035). Results re-sent after a restore are harmless. The platform records each state of a task once.
+The journal keeps its history through an update. The new agent may migrate it forward. A rollback restores the pre-update snapshot so that the old agent never meets a newer schema. Results re-sent after a restore are harmless. The platform records each state of a task once.
 
 `shiso-agent journal-dump FILE` prints a copy of a journal (read-only), for comparing before and after.
 
 ## Fixture hosts and the acceptance run
 
-`deploy/dev/compose.yaml` has two systemd test hosts and a Docker-in-Docker sidecar under the profile `hosts` (decision 0032). They are `host-debian` (Debian 12), `host-ubuntu` (Ubuntu 24.04) and `dind`. See [deploy/dev/README.md](../deploy/dev/README.md). `bash scripts/acceptance/a4_enrolment.sh` (from the Windows host's Git Bash) runs the whole enrolment flow against them. `scripts/acceptance/a7_update.sh` does the same for updates, refusals and rollbacks.
+`deploy/dev/compose.yaml` has two systemd test hosts and a Docker-in-Docker sidecar under the profile `hosts`. They are `host-debian` (Debian 12), `host-ubuntu` (Ubuntu 24.04) and `dind`. See [deploy/dev/README.md](../deploy/dev/README.md). `bash scripts/acceptance/a4_enrolment.sh` (from the Windows host's Git Bash) runs the whole enrolment flow against them. `scripts/acceptance/a7_update.sh` does the same for updates, refusals and rollbacks.

@@ -167,7 +167,10 @@ export function EntryItem({
 }) {
   const { startData } = useServices();
   const changed = useThreadChanged(path);
-  const [text, setText] = useDraft<string>(`entry/${entry.id}`);
+  const [text, setText] = useDraft<string>(
+    `entry/${entry.id}`,
+    (now) => now !== entry.body,
+  );
   const [deleting, setDeleting] = useState(false);
   const { kind } = entry;
   const item = useRef<HTMLElement>(null);

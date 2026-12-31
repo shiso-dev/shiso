@@ -34,7 +34,7 @@ SHISO goes on watching. Services that you wrote into `helper.toml` yourself stay
 
 Nobody types a command for an environment. A person sets it up in SHISO: the server looks, SHISO shows the server's own text, and the person approves exactly this text. The server changes nothing when it differs.
 
-The server reads the user, `odoo.conf`, the databases and the database role from the running service. A change of one of these, or of the kind of the environment, needs a new setup.
+The server reads the user, `odoo.conf`, the databases and the database role from the running service. `ExecStart` must also say with which Python and start script Odoo starts: `/full/path/python3 /full/path/odoo-bin -c ...`, or a start script whose first line names its Python. `python -m odoo` is refused, and so is another program before Python. A database password or `db_host` that stands in `ExecStart` has to stand in `odoo.conf` too. A change of one of these, or of the kind of the environment, needs a new setup.
 
 The wrong service? What Odoo needs for its next start stays with the first one, so a setup refuses to name another. It says which file to take away and which Odoo to restart.
 
@@ -70,6 +70,8 @@ sudo shiso-agent job allow databases --environment 41
 
 Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. Where nobody can say who may log in or what is there, your yes covers whatever that allows, now and later. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
 
+For a database on another server, your yes also takes the addresses that its name has now, and shows them. The job that reads Odoo's facts reaches those addresses only, without a name server. When the database server has another address, run the same command again, type yes, and set the environment up again in SHISO.
+
 ## What it writes
 
 | Where | What |
@@ -77,6 +79,7 @@ Add `--unit odoo-17.service` while the environment was never set up. It shows wh
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
 | `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
+| `/etc/systemd/system/shiso-job-facts-e<environment>.service` | The job that says which version and modules this Odoo has. It runs as Odoo's user, with the service's Python, `EnvironmentFile` and `PYTHONPATH`, and of the start command only `--addons-path` and `--data-dir`. It can write nothing but a `/tmp` of its own. With a database behind a socket it has no network. Where `odoo.conf` names the database by `localhost`, `127.0.0.1` or `::1`, it reaches this server only. For a database on another server it reaches that server's addresses only |
 | `/opt/shiso/envs/<environment>/` | The releases. Only root and the group of the Odoo service can enter this folder, so no other user of the server reads the code |
 | `/etc/systemd/system/shiso-job-fetch-e<environment>.service` | The job that fetches code, as a user of its own, `shiso-fetch-<environment>`, which alone can read what it fetched |
 | `/etc/systemd/system/shiso-job-place-e<environment>.service` | The job that puts fetched code in place as a release. It runs as root with one right, to read what others own, can write only in `releases/`, and has no network |

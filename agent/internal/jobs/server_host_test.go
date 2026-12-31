@@ -138,7 +138,7 @@ func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 		sh(t, "systemctl stop "+name+"; rm "+file+"; systemctl daemon-reload")
 	}
 	// Odoo's user can write over its own command line; the unit still says what root wrote.
-	overrideOdoo(t, "ExecStart=\nExecStart=/bin/bash /usr/local/bin/odoo-bin -c /etc/odoo/odoo.conf -r harmless")
+	overrideOdoo(t, "ExecStart=\nExecStart=/usr/local/lib/standin/python3 /usr/local/bin/odoo-bin -c /etc/odoo/odoo.conf -r harmless")
 	if out, err := command("yes", deployArgs("--kind", "staging")...); err == nil || !strings.Contains(out, "start line") {
 		t.Errorf("another start line than that of the process: %v %s", err, out)
 	}

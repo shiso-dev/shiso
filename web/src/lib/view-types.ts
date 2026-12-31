@@ -85,7 +85,12 @@ export interface ViewNode {
   /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
   dialog?: "operation" | "module" | "history";
   input?: InputSchema;
-  columns?: { name: string; label: string; input: InputSchema }[];
+  columns?: {
+    name: string;
+    label: string;
+    input: InputSchema;
+    weight?: number;
+  }[];
   weight?: number;
   phone_priority?: number;
   context?: string;
@@ -220,6 +225,10 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
+  /** Also set there: how many of its groups' rows were open at the last read. */
+  opened?: number;
 }
 export interface ListContext {
   page: ListPage;

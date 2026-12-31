@@ -80,7 +80,20 @@ SELF_APPROVAL_NOBODY = (
     "Give somebody else the permission to approve, "
     'or switch off "The approver must be someone else".'
 )
-REJECT_STATE = "Only an operation waiting for approval can be rejected."
+# Who decides too late reads what has happened meanwhile, by the operation's state.
+DECIDED_TOO_LATE = {
+    "requested": "Its plan is not ready yet.",
+    "planning": "Its plan is not ready yet.",
+    "rejected": "Somebody else has already rejected this operation.",
+    "queued": "It is already queued.",
+    "running": "It is already running.",
+    "verifying": "It is already running.",
+    "canceling": "It is already being cancelled.",
+    "canceled": "It is already cancelled.",
+    "succeeded": "It has already run and succeeded.",
+    "failed": "It has already failed.",
+    "needs_attention": "It needs attention now, so there is nothing left to decide.",
+}
 CANCEL_PRINCIPAL = NotAllowed(
     "Only the person who asked for this operation can cancel it. "
     "Once it is rejected, an administrator can too."

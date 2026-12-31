@@ -36,6 +36,7 @@ OBSERVATION_TYPES = frozenset(
         "discover.edge",
         "core.backup.status",
         "core.deploy.check",
+        "core.deploy.facts",
         "core.fetch.status",
         "core.place.status",
     }

@@ -9,7 +9,7 @@ import { records } from "../../lib/navigation";
 import { ListView } from "../views/ListView";
 import { listQuery, pageAddress, useLoaded } from "../../lib/view-data";
 import { ListToolbar } from "../views/ListToolbar";
-import { RequestState } from "../views/RequestState";
+import { RequestState, useToldFailure } from "../views/RequestState";
 import { ErrorNotice } from "../views/ErrorNotice";
 import { useRef } from "react";
 import type { ListPage, RecordData } from "../../lib/view-types";
@@ -104,6 +104,7 @@ export default function Attention() {
     state: { ...location.state, breadcrumbs: crumbs },
   };
   const page = useLoaded(attentionQuery(services, address))!;
+  const told = useToldFailure(page);
   // A new search or page keeps the rows on view until its own arrive.
   const last = useRef(page.data);
   if (page.data) last.current = page.data;
@@ -160,8 +161,8 @@ export default function Attention() {
           });
         }}
       />
-      {data && page.error && (
-        <ErrorNotice error={page.error} retry={() => page.refetch()}>
+      {data && told && (
+        <ErrorNotice error={told.error} retry={() => told.refetch()}>
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
       )}

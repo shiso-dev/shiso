@@ -1034,7 +1034,7 @@ def task_type_vectors() -> dict:
     """The v1 task types and the noop.marker limits: the platform (fleet.agents.tasks,
     fleet.operations.actions) and the agent (agent/internal/taskrun) both test against this."""
     observe = ["host.facts", "discover.systemd", "discover.compose", "discover.odoo_files"]
-    observe += ["discover.edge", "core.backup.status", "core.deploy.check"]
+    observe += ["discover.edge", "core.backup.status", "core.deploy.check", "core.deploy.facts"]
     observe += ["core.fetch.status", "core.place.status"]
     mutate = ["core.service.restart", "core.service.start", "core.service.stop", "noop.marker"]
     mutate += ["core.backup.start", "core.backup.cancel"]
@@ -1673,6 +1673,18 @@ def submodule_address_vectors() -> dict:
         (main, "../web.git\n", None),
         (main, "../web .git", None),
         (main, "..", None),
+        # What one of the two programs once read otherwise.
+        (main, "../../-x", None),
+        (main, "../../+x", None),
+        (main, "./../+x", None),
+        (main, "git@git.example.com:acme/w%65b%zz", None),
+        (main, "https://git.example.com/acme/%", None),
+        (main, "https://git.example.com/acme/%FF", None),
+        (main, "git@git.example.com:/", None),
+        (main, "https://git.example.com/.git", None),
+        # "://" in the short SSH form is part of the path.
+        (main, "git@git.example.com://evil/acme/web", "git.example.com/evil/acme/web"),
+        (main, "git@git.example.com://odoo/enterprise", "git.example.com/odoo/enterprise"),
     ]
     # A submodule inside a submodule is taken when the main repository has that repository as a
     # submodule of its own; no folder is made for it then. `url` stands in the .gitmodules of the

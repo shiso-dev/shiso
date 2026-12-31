@@ -60,6 +60,26 @@ func TestBackupTasks(t *testing.T) {
 			t.Errorf("cancel took remove %q", name)
 		}
 	}
+	// Any whole number passes here: what is too little is the helper's to say. A refusal here means to
+	// SHISO that this agent does not know the argument.
+	for _, c := range []struct {
+		value any
+		ok    bool
+	}{{int64(1024), true}, {int64(256), true}, {int64(0), true}, {int64(1_000_000), true}, {"1024", false}, {"infinity", false}, {"50%", false}, {1024.5, false}, {nil, false}, {true, false}} {
+		for _, more := range []map[string]any{{}, {"remove": "20261223T101634Z-cgkwdxpx"}} {
+			args := map[string]any{"unit": unit, "memory_mb": c.value}
+			for k, v := range more {
+				args[k] = v
+			}
+			if err := r["core.backup.start"].ValidateArgs(args); (err == nil) != c.ok {
+				t.Errorf("memory_mb %v: %v", c.value, err)
+			}
+			args["more"] = "x"
+			if r["core.backup.start"].ValidateArgs(args) == nil {
+				t.Errorf("%v was accepted", args)
+			}
+		}
+	}
 	// SHISO holds the lease of the Odoo service, so that nobody restarts it meanwhile.
 	for _, resource := range []string{"", "host:1", "service:1", "service:x.odoo.service"} {
 		if _, err := r["core.backup.start"].Run(t.Context(), RunContext{Args: good["core.backup.start"][0], Resource: resource}); err == nil || !strings.Contains(err.Error(), "resource") {

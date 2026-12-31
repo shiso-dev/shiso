@@ -24,6 +24,8 @@ from fleet.agents.tasks import issue_task
 from fleet.operations import services as operations
 from fleet.operations.models import Operation
 
+JOB_MEMORY_MB = 2048  # of one job; the unit on the server allows no more than that
+
 S = Backup.State
 OS = Operation.State
 UNDER_WAY = (OS.RUNNING, OS.CANCELING)
@@ -75,11 +77,20 @@ def _begin(operation: Operation) -> None:
             client_name=environment.client.name,
             database=database,
             database_name=effect["database_name"],
-            odoo_version=effective_value(service, "version")[:20] if service else "",
-            release=str(service.attributes.get("addons_path") or "")[:500] if service else "",
+            **_runs(service),
             operation=operation,
             step_id=effect["step_id"],
         )
+
+
+def _runs(service: Resource | None) -> dict[str, str]:
+    """The Odoo that the backup is of, for its row."""
+    if service is None:
+        return {"odoo_version": "", "release": ""}
+    return {
+        "odoo_version": effective_value(service, "version")[:20],
+        "release": str(service.attributes.get("addons_path") or "")[:500],
+    }
 
 
 def _planned_service(
@@ -100,10 +111,19 @@ def start_given(task: AgentTask) -> None:
         return
     # The plan was checked a moment ago, so its database is this environment's, also when it was
     # away while the row was made.
-    planned = {e["step_id"]: e["database"] for e in steps.planned(task.operation)}
-    row.database_id = planned[task.step_id]
+    effect = next(e for e in steps.planned(task.operation) if e["step_id"] == task.step_id)
+    again = row.started_at is not None  # an older agent refused it with the memory in it
+    row.database_id = effect["database"]
     row.started_at = timezone.now()
-    row.save(update_fields=["database", "started_at"])
+    # read again: the operation may have waited for hours since the row was made
+    environment_id = task.operation.targets[0]["id"]
+    database = actions.databases(environment_id).filter(pk=effect["database"]).first()
+    service = _planned_service(environment_id, database, effect) if database else None
+    for field, value in _runs(service).items() if service else ():
+        setattr(row, field, value)
+    row.save(update_fields=["database", "started_at", "odoo_version", "release"])
+    if again:
+        return
     _look_back(task, row)
     if remove := task.args.get("remove"):
         _record(task.operation, row, "backup.removal_ordered", backup=remove)
@@ -342,3 +362,14 @@ def _find_foreign(operation: Operation, row: Backup) -> None:
         _judge(after)
         server = row.database.host.name if row.database else ""
         _record(operation, row, "backup.not_started_by_shiso", server=server)
+
+
+def memory_of(row: Backup) -> int:
+    """How many MB the job of this backup had, as its start said; 0 when nobody can say. The number
+    is the agent's, so it counts only where it can be right."""
+    said = AgentTaskResult.objects.filter(
+        task__operation=row.operation_id, task__step_id=row.step_id,
+        state=AgentTask.State.SUCCEEDED,
+    ).first()  # fmt: skip
+    memory = answers.said(said.output).get("memory_mb") if said and row.operation_id else None
+    return memory if type(memory) is int and 0 < memory < 2**20 else 0

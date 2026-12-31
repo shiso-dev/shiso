@@ -20,9 +20,9 @@ from base.tests.u5c3a_helpers import ADOPT
 from discovery import adoption, ingest
 from discovery.models import Resource
 from monitoring.tests.test_logs_known_server import Scanned
+from tests.service_control_orders_helpers import ADDRESS, Server
 from tests.test_service_control_certain import ask, planned, refused
 from tests.test_service_control_certain import people as people
-from tests.test_service_control_orders import ADDRESS, Server
 from tests.test_service_control_whose import act
 from workflows.tests.service_control_helpers import one_connection as one_connection
 

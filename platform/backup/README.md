@@ -7,6 +7,7 @@ Backups of an Odoo's database and files, made on its own server by a job that th
 This module is one app, `backup`.
 
 - `actions.py` is the operation `backup.backup.take` on an environment: one step for each database, one after the other.
+- The backups of one server run one after another, each with the memory that `Action.job_memory` says (2 GB); its turn is a lease `jobs:<host id>`, taken together with the service. An operation that waits holds neither. The next is the one that was approved to run first among those that wait; one whose service somebody else holds, one that has ended and one that has not asked for half an hour stop nobody.
 - `extensions.py` lets a backup follow its operation; `services.py` does the work: a row for each database, its end, and runs of the job that SHISO did not start.
 - A database can move to another client at any time. So its service and folders are looked up through the backup's own environment each time, and are left out when that no longer fits.
 - `answers.py` looks at every word of the server again. What it does not believe is not stored, and the backup counts as failed.

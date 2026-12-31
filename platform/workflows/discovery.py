@@ -22,6 +22,9 @@ from workflows.operation import (
     MAX_REASON,
 )
 
+with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
+    from base.runner.retries import FINISH_RETRY
+
 
 @workflow.defn
 class HostDiscoveryWorkflow:
@@ -59,12 +62,13 @@ class HostDiscoveryWorkflow:
                     break
         except ActivityError as exc:
             reason, outcome = str(exc.cause or exc)[:MAX_REASON], "unsure"
-        closed = await self._activity("close_scan", operation_id, reason, retry=ACTION_RETRY)
+        # the scan's last word: without it the operation is never finished
+        closed = await self._activity("close_scan", operation_id, reason, retry=FINISH_RETRY)
         if outcome == "succeeded" and closed != "succeeded":
             outcome, reason = "failed", "the scan could not be recorded"
         if outcome == "needs_attention":
             self._phase = "needs_attention"  # run_agent_task already moved the operation
             return "needs_attention"
-        state = await self._activity("finish", operation_id, outcome, reason)
+        state = await self._activity("finish", operation_id, outcome, reason, retry=FINISH_RETRY)
         self._phase = state or outcome
         return str(self._phase)

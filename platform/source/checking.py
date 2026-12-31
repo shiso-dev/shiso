@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from base import retention
 from base.configuration.values import settings_value
-from source import git_client, services
+from source import git_client, reading, services
 from source.addresses import AddressRefused, parse
 from source.git_client import Fetched, GitServiceError, OnBranch, Remote
 from source.models import (
@@ -42,6 +42,7 @@ READ_SECONDS = 600  # for all parts; what is left waits for the next look
 SPARE_SECONDS = 600  # of a claim, beyond what one look may take
 COMMITS_AT_ONCE = 4000  # each is at most 1.7 KB, and an answer of the Git service 8 MB
 LONGEST_WAIT = timedelta(hours=1)
+READ_AGAIN = timedelta(minutes=1)  # for commits that are still to be read
 WRITE_QUESTION_EVERY = timedelta(days=1)
 SAME = ("address", "public_key", "host_key", "allow_internal", "mark", "use", "state")
 
@@ -119,6 +120,7 @@ def claim_one(pk: int) -> Claim | None:
 def _claimed(repository: Repository, now: datetime) -> Claim:
     fetch = _fetch_seconds(repository)
     seconds = fetch + 5 * services.VERIFY_SECONDS + ASK_SECONDS + READ_SECONDS
+    seconds += reading.READ_SECONDS
     repository.looking_until = now + timedelta(seconds=seconds + SPARE_SECONDS)
     repository.save(update_fields=["looking_until"])
     return Claim(repository.pk, seconds)
@@ -189,6 +191,9 @@ def _read(repository: Repository) -> str:
         digest = _digest(repository, listed.commits, listed.tags)
         if digest != repository.read_digest:
             digest = _take_over(repository, remote, listed.commits, listed.tags)
+            if repository.use == Repository.Use.SUBMODULE:
+                reading.ask_again(repository.project_id)
+        done = reading.read_due(repository)
     except AddressRefused:
         return "address"
     except GitServiceError as error:
@@ -196,12 +201,15 @@ def _read(repository: Repository) -> str:
             raise NoAnswer from None
         return services.state_of(error, parse(repository.address))
     now = timezone.now()
+    again = next_slot(repository.pk, now) if digest else now
+    if not done:
+        again = min(again, now + READ_AGAIN)
     with _unchanged(repository) as rows:
         rows.update(
             state="works", checked_at=now, reached_at=now, failures=0, left_out=listed.left_out,
             read_digest=digest, looking_until=None, offered_host_key="",
             write_asked_at=Coalesce("write_asked_at", Value(now)),
-            next_look_at=next_slot(repository.pk, now) if digest else now,
+            next_look_at=again,
         )  # fmt: skip
     return "works"
 
