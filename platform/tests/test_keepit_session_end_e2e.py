@@ -23,6 +23,7 @@ from .test_web_e2e import page as page
 
 pytestmark = [pytest.mark.e2e, committed]
 IDLE_SECONDS = 600
+PASSWORD = "correct horse battery staple 42"
 
 
 @pytest.fixture(autouse=True)
@@ -134,10 +135,61 @@ def test_sign_out_pressed_here_lands_once_on_sign_in(
         lambda sent: landed.append(sent.url) if "/accounts/login/" in sent.url else None,
     )
     page.get_by_role("button", name="Account menu").click()
-    page.get_by_role("menuitem", name="Sign out").click()
-    page.wait_for_timeout(3000)
-    assert held and not landed
-    route, answer = held[0]
-    route.fulfill(response=answer)
+    try:
+        # by the keyboard: a click waits for the navigation, and this test holds its answer back
+        page.get_by_role("menuitem", name="Sign out").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(3000)
+        assert held and not landed
+    finally:
+        for route, answer in held:
+            route.fulfill(response=answer)
     expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible(timeout=ANSWER)
     assert not any("next=" in url for url in landed)
+
+
+def test_a_password_change_in_another_window_keeps_the_half_written_message(
+    page: Any, live_server: Any, request: Any, bus: None, monkeypatch: Any
+) -> None:
+    world = request.getfixturevalue("world")
+    world.admin.set_password(PASSWORD)
+    world.admin.save(update_fields=["password"])
+    monkeypatch.setattr(live, "POLL_SECONDS", 60.0)  # the poll is held while the password changes
+    message_half_written(page, live_server, request)
+    address = page.url
+    page.wait_for_timeout(1500)
+    other = page.context.new_page()
+    other.goto(f"{live_server.url}/accounts/password/change/")
+    other.locator('[name="oldpassword"]').fill(PASSWORD)
+    for name in ("password1", "password2"):
+        other.locator(f'[name="{name}"]').fill(PASSWORD + " again")
+    other.locator('[name="password2"]').press("Enter")
+    other.wait_for_load_state("networkidle")
+    page.bring_to_front()
+    with page.expect_response(lambda answer: "/api/v1/bus" in answer.url) as ended:
+        live.wake([world.admin.pk])  # the held poll looks with its old cookie
+    assert ended.value.status == 401
+    with page.expect_request(lambda sent: "/api/v1/bus" in sent.url):
+        pass  # it goes on asking
+    page.wait_for_timeout(2000)
+    assert page.url == address
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value("half written")
+
+
+def test_sign_out_in_the_warning_asks_no_second_question(
+    page: Any, live_server: Any, request: Any, pass_time: Callable[[int], None]
+) -> None:
+    link_shown(page, live_server, request)
+    asked: list[str] = []
+
+    def refuse(dialog: Any) -> None:
+        asked.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", refuse)
+    pass_time(IDLE_SECONDS - 100)
+    warning = page.get_by_role("dialog", name="Signing out soon")
+    expect(warning).to_contain_text("Unsaved changes will be lost.")
+    warning.get_by_role("button", name="Sign out", exact=True).click()
+    expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible(timeout=ANSWER)
+    assert not asked

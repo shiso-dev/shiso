@@ -32,21 +32,22 @@ function apiURL(path: string) {
   return url;
 }
 
+/** Longer than a sign-out takes; a page still here after it was kept by "Stay". */
+const SIGN_OUT_MS = 60_000;
+
 /** Where the person goes when the server ends their session (a seam for tests). */
 export const signIn = {
-  /** The session is over: the page leaves without the browser's question (decision 0123). */
+  /** The page is leaving and asks nothing: the session is over, or its warning was answered
+   * with Sign out (decision 0123). */
   ended: false,
-  /** The person pressed Sign out here: that page is on its way, and nothing else may take it. */
-  signingOut: false,
+  /** Until then the person's own Sign out is on its way, and nothing else may take the page. */
+  signingOutUntil: 0,
   signOutStarted: () => {
-    signIn.signingOut = true;
-    // "Stay" at the browser's question keeps the page: the next press says so
-    for (const type of ["pointerdown", "keydown"])
-      window.addEventListener(type, () => (signIn.signingOut = false), {
-        capture: true,
-        once: true,
-      });
+    signIn.signingOutUntil = Date.now() + SIGN_OUT_MS;
   },
+  /** Asks whether the session still stands, and leaves if not: SessionTimeout puts its check
+   * here, for those who only have a hint. */
+  check: () => {},
   go: (href: string) => {
     const load = () => {
       signIn.ended = true;

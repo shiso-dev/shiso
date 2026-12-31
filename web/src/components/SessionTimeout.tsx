@@ -32,6 +32,7 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
     let open = false;
     let notified = false;
     let ended = false;
+    let askedAt = 0;
     const channel = shareActivity((at) => {
       clock.touch(at);
       evaluate();
@@ -66,6 +67,7 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
     };
     const ask = async () => {
       asking = true;
+      askedAt = Date.now();
       let limit: number | undefined;
       try {
         const times = await Promise.race([
@@ -103,6 +105,18 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
       evaluate(); // before the next question may start, so there is at most one a second
       asking = false;
     };
+    /** Somebody has a hint that the session is gone or another: ask, at most once a second. */
+    const check = () => {
+      const now = Date.now();
+      if (ended || asking || now - askedAt < 1000) return;
+      if (now >= signIn.signingOutUntil) void ask();
+    };
+    // another person may have signed in while this tab was at the back
+    const shown = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    signIn.check = check;
+    document.addEventListener("visibilitychange", shown);
     const ping = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -136,6 +150,8 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
     evaluate();
     return () => {
       ended = true;
+      signIn.check = () => {};
+      document.removeEventListener("visibilitychange", shown);
       for (const name of PERSON_EVENTS)
         window.removeEventListener(name, person, { capture: true });
       window.clearInterval(tick);
@@ -174,7 +190,14 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
             <Button kind="primary" autoFocus onPress={() => stay.current()}>
               Stay signed in
             </Button>
-            <Button onPress={signOut}>Sign out</Button>
+            <Button
+              onPress={() => {
+                signIn.ended = true; // this window has said what is lost: no second question
+                signOut();
+              }}
+            >
+              Sign out
+            </Button>
           </div>
         </Dialog>
       </Modal>

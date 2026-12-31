@@ -84,26 +84,31 @@ it("holds nothing in a tab at the back, and asks at once when it is in front", a
 
 const refused = (status: number) => () =>
   Promise.resolve(new Response("{}", { status }));
-const leaves = () => vi.spyOn(signIn, "go").mockImplementation(() => {});
+const hints = () => vi.spyOn(signIn, "check").mockImplementation(() => {});
 
-it.each([
-  [401, 1],
-  [403, 0], // two-step sign-in not set up: the session is there
-])(
-  "stops when the session ended: a %i goes to sign-in %i times",
-  async (status, times) => {
-    const go = leaves();
-    answers = [refused(status)];
-    void follow(page.signal, vi.fn());
-    await vi.advanceTimersByTimeAsync(300_000);
-    expect(asked).toHaveLength(1);
-    expect(go).toHaveBeenCalledTimes(times);
-    if (times) expect(go).toHaveBeenCalledWith(signIn.href());
-  },
-);
+it("hands a 401 to the page's own check and asks again, later each time", async () => {
+  const check = hints();
+  answers = [refused(401), refused(401), mark("a")];
+  void follow(page.signal, vi.fn());
+  await settle();
+  expect([asked.length, check.mock.calls.length]).toEqual([1, 1]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect([asked.length, check.mock.calls.length]).toEqual([2, 2]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect([asked.length, check.mock.calls.length]).toEqual([4, 2]);
+});
 
-it("learns that the session ended when a tab at the back comes to the front", async () => {
-  const go = leaves();
+it("stops on a 403: the session is there, two-step sign-in is not set up", async () => {
+  const check = hints();
+  answers = [refused(403)];
+  void follow(page.signal, vi.fn());
+  await vi.advanceTimersByTimeAsync(300_000);
+  expect(asked).toHaveLength(1);
+  expect(check).not.toHaveBeenCalled();
+});
+
+it("asks a tab at the back nothing until it comes to the front", async () => {
+  const check = hints();
   seen = "hidden";
   answers = [refused(401)];
   void follow(page.signal, vi.fn());
@@ -111,20 +116,5 @@ it("learns that the session ended when a tab at the back comes to the front", as
   expect(asked).toHaveLength(0);
   show("visible");
   await settle();
-  expect(go).toHaveBeenCalledTimes(1);
-});
-
-it("leaves the person's own Sign out to finish, until they stay after all", async () => {
-  const go = leaves();
-  answers = [refused(401)];
-  signIn.signOutStarted();
-  void follow(page.signal, vi.fn());
-  await settle();
-  expect(go).not.toHaveBeenCalled();
-  // "Stay" at the browser's question: the next press means they are still here
-  window.dispatchEvent(new Event("pointerdown"));
-  answers = [refused(401)];
-  void follow(page.signal, vi.fn());
-  await settle();
-  expect(go).toHaveBeenCalledTimes(1);
+  expect(check).toHaveBeenCalledTimes(1);
 });

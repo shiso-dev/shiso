@@ -1,6 +1,6 @@
 /** When the session ends by itself the page leaves without the browser's question, whatever a
  * link, a token, a message or a form would lose (decision 0123). */
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readJSON, signIn } from "../api/client";
 import { createServices, ServicesContext } from "../lib/services";
@@ -56,4 +56,25 @@ it("leaves without asking at the idle limit", async () => {
     await vi.advanceTimersByTimeAsync(3600_000);
   });
   expect(askedOnLeaving).toEqual([false]);
+});
+
+it("Sign out in the warning leaves without a second question, having named the loss", async () => {
+  vi.useFakeTimers({ now: startData.session.server_now * 1000 });
+  const signOut = vi.fn(() => expect(asks()).toBe(false));
+  render(
+    <ServicesContext.Provider value={createServices(startData)}>
+      <SessionTimeout signOut={signOut} />
+    </ServicesContext.Provider>,
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync((3600 - 100) * 1000);
+  });
+  // what `release` holds is a shown link or a half-written message: no changed form
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "Unsaved changes will be lost.",
+  );
+  await act(async () => {
+    screen.getByRole("button", { name: "Sign out" }).click();
+  });
+  expect(signOut).toHaveBeenCalledTimes(1);
 });
