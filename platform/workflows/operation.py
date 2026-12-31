@@ -195,7 +195,8 @@ class OperationWorkflow:
             approval = self._inbox.pop(0)
             self._phase = "authorizing"
             ids = (operation_id, approval.approval_id, approval.event_id)
-            if await self._activity("load_authority", *ids):
+            # an approval arrives once: were this given up, it would be lost
+            if await self._activity("load_authority", *ids, retry=FINISH_RETRY):
                 continue  # rejected and audited there; keep waiting for a real approval
             if (final := await self._execute(operation_id, ids)) is not None:
                 return final
