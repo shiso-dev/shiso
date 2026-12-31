@@ -423,7 +423,7 @@ func TestTheFactsForAnOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := w.s.orderFacts(l, l, e.State)
+	f, err := w.s.orderFacts(context.Background(), l, l, e.State)
 	if err != nil || f.Keys != signerA || f.Environment != 41 || f.EnvironmentKind != "production" || f.Service != "systemd:"+odoo || !slices.Equal(f.Databases, []string{"prod"}) ||
 		f.Takes != statement.KindDeploy || f.LastNumber != 7 || f.Current == nil || f.Current.Name != "r1" || f.Current.Packages == nil || f.AcceptsRules {
 		t.Errorf("%+v", f)
@@ -434,7 +434,7 @@ func TestTheFactsForAnOrder(t *testing.T) {
 	// The administrator said yes to something else than what is there now.
 	now := l
 	now.Role = "other"
-	if f, err := w.s.orderFacts(l, now, e.State); err == nil || !strings.Contains(err.Error(), "role") || f.Keys != "" {
+	if f, err := w.s.orderFacts(context.Background(), l, now, e.State); err == nil || !strings.Contains(err.Error(), "role") || f.Keys != "" {
 		t.Errorf("another role: %v %+v", err, f)
 	}
 }

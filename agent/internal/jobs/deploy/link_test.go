@@ -584,9 +584,9 @@ func TestNothingReachesAChange(t *testing.T) {
 		t.Fatalf("only %d files looked at", files)
 	}
 	// Two sockets and the journal of the tasks have an Accept, the program's own update an Apply, and the journal a Finish.
-	// Every other call is a new way in.
-	engine := "../../../internal/taskrun/engine.go"
-	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", "../../../internal/jobs/secrets/secrets.go", engine}, ".Apply(": {"../../../internal/agentcmd/update.go"}, ".Finish(": {engine, engine}, ".Restore(": {change, repair}}
+	// A run of a signed deploy order takes it (runorder.go). Every other call is a new way in.
+	engine, run := "../../../internal/taskrun/engine.go", "../../../internal/jobs/runorder.go"
+	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", run, "../../../internal/jobs/secrets/secrets.go", engine}, ".Apply(": {"../../../internal/agentcmd/update.go"}, ".Finish(": {engine, engine}, ".Restore(": {change, repair}}
 	if fmt.Sprint(calls) != fmt.Sprint(want) {
 		t.Errorf("called in %v, want %v", calls, want)
 	}

@@ -15,7 +15,7 @@ from base.inheritance import compute
 from base.tenancy.models import Environment
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
 from source.git_service.contents import MOST_MODULES, MOST_SYMLINKS
-from source.git_service.number import MOST_FILES, MOST_PARTS
+from source.git_service.number import LONGEST_PART, MOST_FILES, MOST_PARTS
 from source.git_service.rules import LONGEST_NAME, MOST_SUBMODULES, REASONS
 from source.git_service.tree import LONGEST_LINK
 from source.models import BranchCommit, Commit, CommitProblem, Repository
@@ -66,7 +66,8 @@ KINDS: dict[str, tuple[bool, str, str]] = {
     "deep_path": (
         True,
         f"SHISO cannot place this path on a server: more than {MOST_PARTS} folders deep, "
-        f"{LONGEST_NAME:,} bytes or longer, there twice, or named .git.",
+        f"{LONGEST_NAME:,} bytes or longer, a name in it longer than {LONGEST_PART} bytes, "
+        "there twice, or named .git.",
         "Rename or remove it.",
     ),
     "no_files": (True, "It holds no file.", "Add a file and push."),

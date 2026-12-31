@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="0">
+    <record id="configuration_setting_modules" model="configuration.Setting">
+      <field name="key">deploy.modules</field>
+      <field name="label">Modules to update</field>
+      <field name="help">Which changed modules a deploy ticks: every one whose files changed, or only those with a higher version number, as Odoo.sh does.</field>
+      <field name="type">choice</field>
+      <field name="default">changed</field>
+      <field name="choices" eval="[['changed', 'Every changed module'], ['version', 'Only a higher version number']]"/>
+      <field name="section">deploy</field>
+      <field name="sequence">10</field>
+      <field name="levels" eval="['project']"/>
+    </record>
+  </data>
+</odoo>

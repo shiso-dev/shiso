@@ -16,6 +16,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
 )
 
 // deployCommand is `job remove deploy` on a real server. Deploys are allowed from SHISO, through the setup job.
@@ -141,6 +142,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		}
 		s.others = strconv.Itoa(len(others))
 	}
+	sayUnseen(out, w.unseen)
 	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
 	if err != nil {
 		return err
@@ -227,8 +229,13 @@ func (s server) unitLost(l List) bool {
 		return false
 	}
 	_, open := os.Lstat(s.at(helper.ClosedMark(l.Service)))
-	return open == nil || s.finished(l) != nil
+	err := s.finished(l)
+	// A record that cannot be read is for a person to look at: nothing is written for it.
+	return open == nil || err != nil && !errors.As(err, new(unreadRun))
 }
+
+// unreadRun is the refusal for a record of the last run that cannot be read.
+type unreadRun struct{ error }
 
 // putBack writes that unit once more, as its list says, and starts it. Nothing else can be looked at before: the Odoo can
 // still be closed.
@@ -260,6 +267,9 @@ func (s server) finished(l List) error {
 	if _, err := os.Lstat(s.at(listPath(l.Name))); errors.Is(err, fs.ErrNotExist) {
 		return nil // without a list the job repairs nothing: the command writes one, and keeps the state as it is
 	}
+	if err := s.runFinished(l); err != nil {
+		return err
+	}
 	state, err := s.readState(l)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -268,6 +278,28 @@ func (s server) finished(l List) error {
 		err = fmt.Errorf("a change of the release of environment %d is not finished. Start %s.service, which puts back what ran before, and then run this command again", l.Environment, l.unitName())
 	}
 	return err
+}
+
+// runFinished is an error while the record of the last deploy is not done, or cannot be read.
+func (s server) runFinished(l List) error {
+	path := l.stateFolder() + "/" + deploy.RunFile
+	raw, err := s.readOwn(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	var run deploy.Run
+	if err == nil {
+		run, err = deploy.ParseRun(raw)
+	}
+	switch {
+	case err != nil:
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
+		return unreadRun{fmt.Errorf("The record of the last deploy to environment %d cannot be read (%s). Do not deploy or set up here before a person has looked at the server.", l.Environment, path)}
+	case run.Phase != deploy.RunDone:
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
+		return fmt.Errorf("A deploy to environment %d is not finished. Start %s.service, which settles it, and then run this command again.", l.Environment, l.unitName())
+	}
+	return nil
 }
 
 // free: no run of a job is changing these services now, and none has to repair them first.
@@ -323,7 +355,32 @@ type work struct {
 	changed []string // the paths that are not yet as they will be
 	unread  bool     // systemd has not read the units since they changed
 	fetch   fetchJob
+	group   string // the number of the group of the Odoo service, which may read the code
 	facts   factsJob
+	unseen  []string // services of which the setup cannot say what an Odoo there keeps
+}
+
+// The folder of an environment is closed to everybody but root and the group of its Odoo service, and with it all
+// that lies below: one client's code is not for another one's.
+const codeMode = 0o750
+
+// serviceGroup is the number of the group that the Odoo service runs in: Group= of its unit, else that of its user.
+func (s server) serviceGroup(ctx context.Context, l List) (string, error) {
+	units, err := s.units(ctx, l.systemd())
+	if err != nil {
+		return "", err
+	}
+	name := units[0].one("Group")
+	if name == "" {
+		who, err := s.account(ctx, l.User)
+		return who.gid, err
+	}
+	line, err := s.run(ctx, 0, "getent", "group", "--", name)
+	f := strings.Split(strings.TrimSpace(line), ":")
+	if err != nil || len(f) != 4 {
+		return "", fmt.Errorf("there is no group %q", name)
+	}
+	return f[2], nil
 }
 
 func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
@@ -342,7 +399,7 @@ func dropIn(unit, python string, closable bool) string {
 }
 
 // Below a release's code, a module lies at most three levels deep: OCA/server-tools/<module> is one of a submodule.
-// The agent may list these folders and read the manifests, and nothing else of the client's code. The helper matches
+// Of the client's code the agent may list these folders and read the manifests, through the helper, and no more. The helper matches
 // the real path, so the link that names the running release is of no use here.
 func (l List) readable() []string {
 	code := l.folder() + "/releases/*/code"
@@ -357,10 +414,17 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	unit := l.unitName() + ".service"
 	root, group := strconv.Itoa(s.uid), strconv.Itoa(s.gid)
+	if w.group, err = s.serviceGroup(ctx, l); err != nil {
+		return w, err
+	}
 	w.folders = []folder{
-		{envDir, root, group, 0o755}, {l.folder(), root, group, 0o755}, {l.stateFolder(), root, group, 0o700},
-		{helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
+		{envDir, root, group, 0o755}, {l.folder(), root, w.group, codeMode}, {l.stateFolder(), root, group, 0o700},
+		{l.releases(), root, group, 0o755}, {helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
 		{requestDir, root, group, 0o755}, {RequestFolder(unit), agentUser.uid, group, 0o750},
+		{RequestFolder(place.Unit(l.Environment)), agentUser.uid, group, 0o750},
+	}
+	if err := s.idle(ctx, factsName(l.Environment)); err != nil {
+		return w, err
 	}
 	w.facts, err = s.planFacts(ctx, l)
 	if err != nil {
@@ -376,7 +440,14 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 			w.changed = append(w.changed, f.path)
 		} else if err != nil || !info.IsDir() || f.uid == root && !s.rootOnly(f.path) {
 			return w, fmt.Errorf("%s is a link or a file, or somebody other than root can write there", f.path)
+		} else if f.path == l.folder() { // an earlier setup left it open to every user of the server
+			if _, _, gid, err := s.ownerOf(f.path); err != nil || gid != f.gid || info.Mode().Perm() != codeMode {
+				w.changed = append(w.changed, f.path)
+			}
 		}
+	}
+	if err := s.idle(ctx, placeName(l.Environment)); err != nil {
+		return w, err
 	}
 	fetching, changed, err := s.planFetch(ctx, l, agent, agentUser)
 	if err != nil {
@@ -390,6 +461,16 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err := s.noForeignRelease(l); err != nil {
 		return w, err
 	}
+	who, err := s.account(ctx, l.User)
+	if err != nil {
+		return w, err
+	}
+	trying, err := s.planTry(l, who, w.facts)
+	if err != nil {
+		return w, err
+	}
+	tried := tryName(l.Environment) + ".service"     // only root's job starts it: it is not on the helper's lists
+	asked := pendingName(l.Environment) + ".service" // the same
 	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
 	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
 		fingerprint = []byte(deploy.NewFingerprintKey())
@@ -400,20 +481,38 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	allowed, err := listed(string(conf), unit, true, l.readable())
 	if err == nil {
-		allowed, err = listed(allowed, fetching.unit, true, nil)
+		allowed, err = listed(allowed, w.facts.unit, true, nil)
 	}
 	if err == nil {
-		allowed, err = listed(allowed, w.facts.unit, true, nil)
+		allowed, err = listed(allowed, fetching.unit, true, nil)
+	}
+	placing := place.Unit(l.Environment)
+	if err == nil {
+		allowed, err = listed(allowed, placing, true, nil)
 	}
 	if err != nil {
 		return w, err
 	}
 	confFolder, _ := s.confFolder(l) // without it a check says why
+	placeHidden, unseen, err := s.placeConfs(ctx, l)
+	if err != nil {
+		return w, err
+	}
+	w.unseen = unseen
 	// The state before the list: a list without its state would be a fault.
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {unitDir + "/" + fetching.unit, fetching.text, 0o644},
+		{unitDir + "/" + placing, placeText(l.Environment, w.group, placeHidden...), 0o644},
+		{unitDir + "/" + tried, trying, 0o644}, {unitDir + "/" + asked, w.facts.pending, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+	}
+	// Before the units, which are what can place a release.
+	switch used, err := within(readLimit, func() (string, error) { return s.readInUse(l) }); {
+	case errors.Is(err, errCannotFollow): // no release could ever be placed here
+		return w, err
+	case err == nil:
+		w.files = slices.Insert(w.files, 1, file{l.stateFolder() + "/" + deploy.InUseFile, used, 0o600})
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -426,24 +525,35 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, fetching.unit, w.facts.unit, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, w.facts.unit, fetching.unit, placing, tried, asked, l.systemd(), agentUnit)
 	return w, err
 }
 
-// noForeignRelease: a link "current" has to be of a deploy that this agent made, not of an earlier SHISO.
+// noForeignRelease: a link "current", and releases without a state, have to be of a deploy that this agent made, not of
+// an earlier SHISO.
 func (s server) noForeignRelease(l List) error {
+	state, unknown := s.readState(l)
+	none := errors.Is(unknown, os.ErrNotExist)
 	link := l.folder() + "/current"
-	if _, err := os.Lstat(s.at(link)); errors.Is(err, os.ErrNotExist) {
+	switch _, err := os.Lstat(s.at(link)); {
+	case errors.Is(err, os.ErrNotExist):
+	case unknown != nil && !none:
+		return unknown
+	case none || state.Current == nil && state.Change == nil:
+		return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
+	}
+	if !none {
 		return nil
 	}
-	state, err := s.readState(l)
+	there, err := os.ReadDir(s.at(l.releases()))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err == nil && (state.Current != nil || state.Change != nil) {
-		return nil
+	if len(there) > 0 {
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
+		return fmt.Errorf("%s holds releases that no deploy of this agent made. Take its folders out of addons_path in %s if they stand there, restart %s, then move the folder away, and run this command again.", l.releases(), l.Conf, l.systemd())
 	}
-	return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
+	return nil
 }
 
 // unread: systemd still works with older text of one of these units, because a run of the command was cut off.
@@ -516,6 +626,7 @@ This Odoo gets a drop-in, and is not restarted now:
 %s
 `, dropIn(w.list.systemd(), w.list.pythonPath(), true))
 	}
+	fmt.Fprintf(out, "\nRoot and the group number %s of %s can read the code that is deployed here, and no other user. Whatever else runs in that group, the Odoo of another environment too, can read it.\n", w.group, w.list.systemd())
 	if len(shared) > 0 {
 		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
 		for _, who := range shared {
@@ -559,10 +670,13 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 			return err
 		}
 	}
-	for _, job := range []string{w.fetch.unit, w.facts.unit} {
+	for _, job := range []string{w.facts.unit, w.fetch.unit} {
 		if err := s.startable(ctx, job); err != nil {
 			return err
 		}
+	}
+	if err := s.startable(ctx, place.Unit(w.list.Environment)); err != nil {
+		return err
 	}
 	if err := s.startable(ctx, unit, w.list.readable()...); err != nil {
 		return err
@@ -586,11 +700,11 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil {
+	if err := s.jobsIdle(ctx, l); err != nil {
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, and the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, the fetch job, its user and the code that it fetched, the place job,\nand the job that checks a release.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -626,7 +740,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil { // the question may have waited for hours
+	if err := s.jobsIdle(ctx, l); err != nil { // the question may have waited for hours
 		return err
 	}
 	if s.pythonPathAfter(l) != python {
@@ -653,10 +767,15 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := errors.Join(s.removeFacts(ctx, l.Environment), s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
+	if err := errors.Join(s.removeFacts(ctx, l.Environment), s.removeFetch(ctx, l.Environment), s.removePlace(ctx, l.Environment), s.removeTry(l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
+}
+
+// jobsIdle: no job of this environment is running, and none has to repair the service first.
+func (s server) jobsIdle(ctx context.Context, l List) error {
+	return errors.Join(s.free(ctx, l), s.idle(ctx, factsName(l.Environment)), s.idle(ctx, pendingName(l.Environment)), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, placeName(l.Environment)), s.idle(ctx, tryName(l.Environment)))
 }
 
 // pythonPathAfter is what the drop-in still sets without the job. Before the first release Odoo needs nothing of ours,

@@ -82,12 +82,12 @@ func find(env *os.Root, name string, uid int) (*os.Root, Record, error) {
 	if !statement.ValidName(name) {
 		return nil, Record{}, refuse("%q is not the name of one", name)
 	}
-	all, err := below(env, "releases", uid)
+	all, err := Below(env, "releases", uid)
 	if err != nil {
 		return nil, Record{}, err
 	}
 	defer all.Close()
-	folder, err := below(all, name, uid)
+	folder, err := Below(all, name, uid)
 	if err != nil {
 		return nil, Record{}, err
 	}
@@ -111,7 +111,7 @@ func readRecord(folder *os.Root, uid int) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, refuse("release.json is not a file")
 	}
-	f, err := open(folder, "release.json", info, uid)
+	f, err := Open(folder, "release.json", info, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func readRecord(folder *os.Root, uid int) ([]byte, error) {
 }
 
 func numbered(folder *os.Root, part string, want *string, uid int) error {
-	dir, err := below(folder, part, uid)
+	dir, err := Below(folder, part, uid)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		file := statement.File{Path: full, Type: "file"}
 		switch info.Mode().Type() {
 		case os.ModeDir:
-			sub, err := below(dir, name, uid)
+			sub, err := Below(dir, name, uid)
 			if err != nil {
 				return nil, err
 			}
@@ -181,7 +181,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		case os.ModeSymlink:
 			file.Type = "link"
 			target, err := dir.Readlink(name)
-			if err != nil || !owned(info, uid) {
+			if err != nil || !Owned(info, uid) {
 				return nil, refuse("the link %q", full)
 			}
 			sum := sha256.Sum256([]byte(target))
@@ -211,7 +211,7 @@ func list(dir *os.Root) ([]os.DirEntry, error) {
 }
 
 func hash(dir *os.Root, name string, info os.FileInfo, uid int) (string, error) {
-	f, err := open(dir, name, info, uid)
+	f, err := Open(dir, name, info, uid)
 	if err != nil {
 		return "", err
 	}
@@ -223,22 +223,22 @@ func hash(dir *os.Root, name string, info os.FileInfo, uid int) (string, error) 
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-// open gives a file through the handle that was looked at.
-func open(dir *os.Root, name string, info os.FileInfo, uid int) (*os.File, error) {
+// Open gives a file of uid's, with one name, through the handle that was looked at.
+func Open(dir *os.Root, name string, info os.FileInfo, uid int) (*os.File, error) {
 	f, err := dir.OpenFile(name, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, refuse("%v", err)
 	}
 	now, err := f.Stat()
-	if err != nil || !os.SameFile(info, now) || !now.Mode().IsRegular() || !owned(now, uid) {
+	if err != nil || !os.SameFile(info, now) || !now.Mode().IsRegular() || !Owned(now, uid) {
 		f.Close()
 		return nil, refuse("%q belongs to somebody else, others can write it, or it has a second name", name)
 	}
 	return f, nil
 }
 
-// below opens a folder below another one; a link is not followed.
-func below(dir *os.Root, name string, uid int) (*os.Root, error) {
+// Below opens a folder of uid's below another one; a link is not followed.
+func Below(dir *os.Root, name string, uid int) (*os.Root, error) {
 	info, err := dir.Lstat(name)
 	if err != nil {
 		return nil, refuse("%v", err)
@@ -251,14 +251,14 @@ func below(dir *os.Root, name string, uid int) (*os.Root, error) {
 		return nil, refuse("%v", err)
 	}
 	now, err := sub.Stat(".")
-	if err != nil || !os.SameFile(info, now) || !owned(now, uid) {
+	if err != nil || !os.SameFile(info, now) || !Owned(now, uid) {
 		return nil, errors.Join(refuse("the folder %q belongs to somebody else, or others can write there", name), sub.Close())
 	}
 	return sub, nil
 }
 
-// owned: only uid can change it. A folder has more than one name by nature, and the mode of a link says nothing.
-func owned(info os.FileInfo, uid int) bool {
+// Owned: only uid can change it. A folder has more than one name by nature, and the mode of a link says nothing.
+func Owned(info os.FileInfo, uid int) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || int(st.Uid) != uid || !info.IsDir() && st.Nlink != 1 {
 		return false

@@ -96,6 +96,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return fetchCommand(ctx, args[0], args[2:], in, out)
 	case "transfer":
 		return transferCommand(ctx, args[2:], in, out)
+	case "place":
+		return placeCommand(ctx, args[0], args[2:], in, out)
 	}
 	// only `remove` is typed: the backups of a database are set up with a signed order
 	var u backupUnit

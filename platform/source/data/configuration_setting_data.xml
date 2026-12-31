@@ -57,7 +57,7 @@
     <record id="configuration_setting_fetches_per_client" model="configuration.Setting">
       <field name="key">source.fetches_per_client</field>
       <field name="label">Fetches at once for one client</field>
-      <field name="help">So that one client does not delay the others. Counted twice, apart: this many background fetches of one client run at the same time, and besides them this many "Verify" and "Fetch now" can be started for it (on a small worker fewer), so twice this many fetches of one client can run at once.</field>
+      <field name="help">So that one client does not delay the others. Counted twice, apart: this many background fetches of one client at a time, and besides them this many "Verify" and "Fetch now" (fewer on a small worker, or while checks of a deploy wait).</field>
       <field name="type">int</field>
       <field name="default">6</field>
       <field name="minimum">1</field>

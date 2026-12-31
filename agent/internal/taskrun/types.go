@@ -62,6 +62,8 @@ func Registry() map[string]Type {
 		"core.transfer.status": transferStatus(),
 		"core.fetch.start":     fetchStart(),
 		"core.fetch.status":    fetchStatus(),
+		"core.place.start":     placeStart(),
+		"core.place.status":    placeStatus(),
 		"noop.marker": {Name: "noop.marker", Version: 1, Mutation: true, Timeout: 150 * time.Second,
 			ValidateArgs: markerArgs, Run: runMarker},
 	}

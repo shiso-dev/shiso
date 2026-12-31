@@ -43,6 +43,12 @@ The wrong service? What Odoo needs for its next start stays with the first one, 
 
 While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. The same holds while a change of the release was cut off, for example by a power cut: the server names the service to start, which puts back what ran before.
 
+The same holds while the record of the last deploy (`run.json`) says that it is not finished: the server names the service to start, which settles it. When that record cannot be read, nothing is set up, removed or placed until a person has looked at the server.
+
+That person checks that Odoo runs and that no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), and then moves `/var/lib/shiso-deploy/<environment>/run.json` away. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
+
+A folder `releases/` of an environment that holds something, without a state of this agent, is left from an earlier SHISO: the setup refuses it. Take its folders out of `addons_path` in `odoo.conf` if they stand there, restart Odoo, then move the folder away and run the command again.
+
 On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user that PostgreSQL runs as, `postgres` or that of `--postgres-user` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
 
 After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and set up the environment again. If the agent was not updated since, find out first who changed the file.
@@ -83,10 +89,17 @@ For a database on another server, your yes also takes the addresses that its nam
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
 | `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
 | `/etc/systemd/system/shiso-job-facts-e<environment>.service` | The job that says which version and modules this Odoo has. It runs as Odoo's user, with the service's Python, `EnvironmentFile` and `PYTHONPATH`, and of the start command only `--addons-path` and `--data-dir`. It can write nothing but a `/tmp` of its own. With a database behind a socket it has no network. Where `odoo.conf` names the database by `localhost`, `127.0.0.1` or `::1`, it reaches this server only. For a database on another server it reaches that server's addresses only |
-| `/opt/shiso/envs/<environment>/` | The releases |
+| `/etc/systemd/system/shiso-job-facts-pending-e<environment>.service` | The question whether a module waits to be installed, upgraded or removed. It runs as the facts job does and takes no request; only the deploy job starts it |
+| `/opt/shiso/envs/<environment>/` | The releases. Only root and the group of the Odoo service can enter this folder, so no other user of the server reads the code |
+| `/etc/systemd/system/shiso-job-fetch-e<environment>.service` | The job that fetches code, as a user of its own, `shiso-fetch-<environment>`, which alone can read what it fetched |
+| `/etc/systemd/system/shiso-job-place-e<environment>.service` | The job that puts fetched code in place as a release. It runs as root with one right, to read what others own, can write only in `releases/`, and has no network |
+| `/etc/systemd/system/shiso-job-try-e<environment>.service` | The job that tries a release before a deploy uses it: for each database it starts a second Odoo on a free port of `127.0.0.1` and asks it for the login page. It runs as Odoo's user, with the service's Python, `EnvironmentFile`, `Environment=`, `Group=`, `UMask=`, `WorkingDirectory=` and groups. It can write Odoo's data folder and a `/tmp` of its own, and has the network of the server. The new release runs there with the live database and may write into it, and into the data folder. Going back to the earlier release does not undo what it wrote. SHISO's helper cannot start it |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
+| `/var/lib/shiso-deploy/<environment>/inuse.json` | The releases that stay whatever SHISO asks: those that `addons_path` in `odoo.conf` names by their own folder, as it does after Odoo saved its settings, and the one to go back to |
 | `/var/lib/shiso-deploy/<environment>/fingerprint.key` | A random key, for root only. The job names the state of `odoo.conf` by a mark made with it, so nobody can try passwords with that mark |
-| `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. No other file of the code can be read |
+| `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. The agent can read no other file of the code |
+
+The group of the Odoo service is the `Group=` of its unit, and without one the group of its user. Whatever else runs in that group can read the code, so two environments whose services have the same group can read each other's code: give each service a group of its own to keep them apart. A service of `--also` that runs as another user needs that group to read the code. After you change the group of a service, set up deploys again: until then a check says that the server changed, and no order counts.
 
 ## What a deploy changes in `odoo.conf`
 
@@ -113,6 +126,8 @@ An `odoo.conf` that is a link or lies in a folder of the system.
 An `odoo.conf` that Odoo could read in another way than SHISO. Write each option of `[options]` once, as `name = value`, from the start of the line, and nothing below `[DEFAULT]`: Odoo reads those options too. The command names the line.
 
 An Odoo whose start line does not say its settings. `ExecStart` must have `-c /full/path/odoo.conf`, without a variable, and the running Odoo must use that file and the same database options. The database and its role are read from there only: a service with `PGUSER`, `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is refused. Use `db_user`, `db_host`, `db_port` and `db_name` in `odoo.conf`.
+
+An `odoo.conf` that keeps Odoo's log from SHISO, which reads it when it checks a release: a line `syslog` with any value but `False` or an empty one (Odoo 17 and 18 take `0`, `no` and `off` for yes too), a line `log_config` with a file, or a `log_handler` that leaves out the `INFO` lines of `odoo.modules.loading`, such as `odoo:WARNING`. Take the line out, restart Odoo and run the command again. Options in the start command do not matter here.
 
 ### An Odoo with a `PYTHONPATH` of its own
 

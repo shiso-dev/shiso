@@ -68,3 +68,25 @@ func TestRelativeSubmoduleAddresses(t *testing.T) {
 		t.Error("no nested cases")
 	}
 }
+
+// A path that no server can write gets no number from SHISO either: the vectors hold the two together.
+func TestPathsAServerCanWrite(t *testing.T) {
+	raw, err := os.ReadFile("../../../../docs/protocol/vectors/submodule-addresses.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Paths []struct {
+			Path  string
+			Taken bool
+		}
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.Paths) == 0 {
+		t.Fatal(err)
+	}
+	for _, c := range vectors.Paths {
+		if got := cleanPath(c.Path); got != c.Taken {
+			t.Errorf("%d bytes: %v, want %v", len(c.Path), got, c.Taken)
+		}
+	}
+}

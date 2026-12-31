@@ -41,7 +41,7 @@ The member named like the kind holds the rest, and the other one is not there. `
 | `packages` | Ready-built Python packages: `file` and `sha256` |
 | `modules`, `databases` | The only source of what is updated, and where. `all` is not a module |
 | `addons_path` | Null, or `before`, `after` and `file_sha256`: the folders in the settings file, and the mark of the whole file that the check of the server gave (`odoo_conf_fingerprint`, [agent-v1.md](agent-v1.md) E.9). The server compares both with the file as it is |
-| `backup` | Null, or `id` and `manifest_sha256` |
+| `backups` | None (`[]`), or one for each database of `databases`, in that order: `database`, `id` and `manifest_sha256` |
 
 `packages`, `modules` and `databases` are in ascending order, none twice.
 
@@ -89,7 +89,7 @@ From the top; the rows for `rule` stand where their check comes. The facts come 
 - A fact the server could not find out counts against the order. "No order yet" and "no release runs" are facts too: a record that cannot be read is an error, not one of these.
 - The time is looked at once, at the start.
 
-**Left to the job that acts on the order,** because it needs the disk: the content number and packages of the placed release, the Enterprise folder, `addons_path` and its file, the backup. The job also writes the number to disk before it changes anything.
+**Left to the job that acts on the order,** because it needs the disk: the content number and packages of the placed release, the Enterprise folder, `addons_path` and its file, the backups. The job also writes the number to disk before it changes anything.
 
 ## 4. The content number
 
