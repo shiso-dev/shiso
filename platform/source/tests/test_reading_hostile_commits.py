@@ -445,6 +445,7 @@ PLAIN: dict[str, Any] = {
          "marks": []}
     ],
     "problems": [{"kind": "lfs", "file": "m/a", "module": "m", "count": 1, "line": 0}],
+    "used": [1, 4096, 70, 0, 0, 90],
 }  # fmt: skip
 
 

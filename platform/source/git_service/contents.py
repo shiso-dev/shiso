@@ -19,6 +19,7 @@ from typing import Any
 from source.git_service import manifests
 from source.git_service.calls import HEADS, TAGS, _claim, _opened, _prepare
 from source.git_service.git import ENVIRONMENT, Git, git_for
+from source.git_service.number import answer_bytes, measure
 from source.git_service.processes import end, start
 from source.git_service.rules import (
     LARGEST_MESSAGE,
@@ -43,8 +44,6 @@ from source.git_service.tree import (
 )
 
 MOST_LISTED = 16 * 1024 * 1024  # of the list of a commit's files
-# How many files that is, for a person: Odoo's paths take some 128 bytes each in the list.
-ABOUT_FILES = round(MOST_LISTED // 128, -4)
 MOST_MODULES, MOST_LINES, MOST_PROBLEMS = 5000, 5000, 500
 # Real repositories have a link for each module at most, so these are far above them and keep the
 # worst case of one call below 100 MB beside the list of files.
@@ -57,10 +56,7 @@ LARGEST_GITMODULES = 1024 * 1024
 AT_ONCE = 8000  # objects of one question
 POINTER = re.compile(rb"version https://(?:git-lfs|hawser)\.github\.com/spec/")
 POINTER_SIZES = range(50, 1024)
-NOT_THERE = ((re.compile(r"[Nn]ot a valid object name|not a tree object|bad object"),
-              "commit_gone"),)  # fmt: skip
 BAD_CONFIG = ((re.compile(r"bad config"), "bad_config"),)
-NO_COMMIT = ((re.compile(r"no such commit|malformed object name|bad object|missing"), "loose"),)
 KINDS = {"manifest": b"m", "requirements": b"r"}
 Problem = dict[str, Any]
 
@@ -210,6 +206,7 @@ class Commit:
             "links": links,
             "submodules": submodules,
             "requirements": self._requirements(modules, links),
+            "used": self.used,
         }
         self.problems.sort(key=lambda one: (one["file"], one["kind"], one["line"]))
         return answer | {"problems": self.problems}
@@ -219,13 +216,21 @@ class Commit:
         enough."""
         if self.call.on_branch:
             ask = ("for-each-ref", "--count=1", f"--contains={self.call.commit}", HEADS, TAGS)
-            if not self.git.run(self.where, *ask, failures=NO_COMMIT):
+            if not self.git.run(self.where, *ask, failures=self.git.NO_COMMIT):
                 raise Refused("loose")
 
     def _list(self) -> None:
         ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", self.call.commit)
-        listed = self.git.run(self.where, *ask, failures=NOT_THERE, most=MOST_LISTED)
+        listed = self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=MOST_LISTED)
+        self._measure(listed)  # first: what it needs for a moment is gone before the tree is made
         self.tree = Tree(listed, self.deadline)
+
+    def _measure(self, listed: bytes) -> None:
+        """What the number of a commit counts, of this repository; `reading.py` adds them up."""
+        files, submodules, room, used, odd = measure(listed)
+        self.used = [len(files), room, *used, answer_bytes(files, submodules)]
+        if paths := [path for why, path in odd if why == "path"]:
+            self._problem("deep_path", paths[0].decode(errors="replace"), count=len(paths))
 
     def _shows(self, folder: str) -> bool:
         if folder == "" or is_folder(folder):
@@ -265,11 +270,15 @@ class Commit:
     def _read_links(self) -> None:
         links = self.tree.of_mode(LINK)
         if len(links) > MOST_SYMLINKS:
-            raise Refused("contents")
+            return  # not followed; `reading.py` says how many there are (`self.used`)
         shown = {path: self.tree.entries[path] for path in links if self._shows(path)}
         entries = [entry for entry in shown.values() if entry.size <= LONGEST_LINK]
+        for path, entry in shown.items():
+            # Followed here, but no server takes it; a longer one is not followed and is a "link".
+            if entry.size == LONGEST_LINK:
+                self._problem("long_link", path)
         if sum(entry.size for entry in entries) > MOST_KEPT:
-            raise Refused("contents")
+            return  # as above
         targets = {
             number: self._keep("" if b"\0" in data else data.decode(errors="surrogateescape"))
             for part in self._blobs(entries)

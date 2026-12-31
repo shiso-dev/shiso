@@ -14,13 +14,18 @@ import threading
 import time
 import traceback
 from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from source.git_service.changes import Turns, compare
+from source.git_service.number import number
 from source.git_service.processes import protect
 from source.git_service.rules import (
     BAD_CALL,
     FIELDS,
+    LARGEST_LIST,
     LARGEST_MESSAGE,
     REASONS,
     Call,
@@ -29,6 +34,8 @@ from source.git_service.rules import (
 )
 
 SPARE_SECONDS = 10  # for a process beyond the limit of its call, which it holds itself
+# The calls that the service answers itself, from the lists of several repositories.
+WHOLE: dict[str, Callable[[Any, Call], Any]] = {"/number": number, "/compare": compare}
 
 
 class Starter:
@@ -37,8 +44,12 @@ class Starter:
     def __init__(self, control: socket.socket) -> None:
         self.control = control
         self.locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
+        self.turns = Turns()  # for the calls that hold whole commits
 
-    def _ask(self, what: str, number: int, seconds: float | None, said: bytes = b"") -> bytes:
+    def _ask(
+        self, what: str, number: int, seconds: float | None, said: bytes = b"",
+        most: int = LARGEST_MESSAGE,
+    ) -> bytes:  # fmt: skip
         """What the program for this request answers, once it and its connection have ended."""
         deadline = None if seconds is None else time.monotonic() + seconds
         mine, theirs = socket.socketpair()
@@ -50,7 +61,7 @@ class Starter:
             with contextlib.suppress(ConnectionError):  # it ended early, or never started
                 mine.sendall(said)
                 mine.shutdown(socket.SHUT_WR)
-                while len(answer) <= LARGEST_MESSAGE + 1:
+                while len(answer) <= most + 1:
                     if deadline is not None:
                         mine.settimeout(max(0.001, deadline - time.monotonic()))
                     if not (more := mine.recv(65536)):
@@ -82,7 +93,8 @@ class Starter:
                 self._ask("make", number, SPARE_SECONDS)
             left = deadline - time.monotonic()
             said = f"{path} {left:.3f}\n".encode() + body
-            answer = self._ask("call", number, left + SPARE_SECONDS, said)
+            most = LARGEST_LIST if path == "/list" else LARGEST_MESSAGE
+            answer = self._ask("call", number, left + SPARE_SECONDS, said, most)
             if path == "/forget" and answer[:1] == b"+":
                 self._ask("end", number, None)
                 if self._ask("remove", number, SPARE_SECONDS) != b"+":
@@ -94,7 +106,7 @@ class Starter:
             self._clean(number)
             self._ask("end", number, None)
             lock.release()
-        if len(answer) > LARGEST_MESSAGE + 1:
+        if len(answer) > most + 1:
             raise Refused("answer")
         if answer[:1] != b"+":
             reason = answer[1:].decode(errors="replace")
@@ -133,12 +145,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(answer)
 
     def _answer(self) -> bytes:
+        began = time.monotonic()
         length = self.headers.get("Content-Length", "")
         if self.path not in FIELDS or not length.isdecimal() or int(length) > LARGEST_MESSAGE:
             raise Refused("call")
         body = self.rfile.read(int(length))
         call = read_call(body, self.path)
         self.number = call.repository
+        if whole := WHOLE.get(self.path):  # more than one repository: one process after the other
+            deadline = began + call.seconds
+            with self.starter.turns.of(call.project, call.seconds):
+                left = int(deadline - time.monotonic())
+                return _json(whole(self.starter, replace(call, seconds=left)))
         return self.starter.call(self.path, call, body)
 
     def log_message(self, format: str, *args: object) -> None:

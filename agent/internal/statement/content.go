@@ -20,7 +20,7 @@ var ErrBadContent = &release.Refusal{Code: "bad_content", Msg: "these files have
 type File struct{ Path, Type, SHA256 string }
 
 // ContentNumber is the SHA-256 over all files, sorted by the bytes of their paths. SHISO calculates
-// the same number from its own Git copy (platform/fleet/agents/content_number.py).
+// the same number from its own Git copy (platform/source/git_service/content_number.py).
 func ContentNumber(files []File) (string, error) {
 	if len(files) == 0 {
 		return "", fmt.Errorf("%w: no files", ErrBadContent)

@@ -197,6 +197,56 @@
       "main": "git@git.example.com:org/main.git",
       "url": "..",
       "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../../-x",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../../+x",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "./../+x",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com:acme/w%65b%zz",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "https://git.example.com/acme/%",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "https://git.example.com/acme/%FF",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com:/",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "https://git.example.com/.git",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com://evil/acme/web",
+      "place": "git.example.com/evil/acme/web"
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com://odoo/enterprise",
+      "place": "git.example.com/odoo/enterprise"
     }
   ],
   "nested": [
