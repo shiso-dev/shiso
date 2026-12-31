@@ -36,8 +36,9 @@ OBSERVATION_TYPES = frozenset(
         "discover.edge",
         "core.backup.status",
         "core.deploy.check",
-        "core.transfer.status",
+        "core.deploy.facts",
         "core.fetch.status",
+        "core.transfer.status",
     }
 )
 # state reported -> the states that may follow it (section 10.1); "pending" is "nothing reported"

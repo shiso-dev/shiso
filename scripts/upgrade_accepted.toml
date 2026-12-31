@@ -89,10 +89,6 @@ difference = '''+ permission accounts.rolecapability.view_rolecapability: Can vi
 reason = "accounts 0037 changed the displayed name of the model; Django never renames a permission that exists. SHISO gives roles, not these."
 
 [[accepted]]
-difference = '''accounts_rolecapability: rows added'''
-reason = "The permissions that came after the older version, from accounts_role_data.xml."
-
-[[accepted]]
 difference = '''accounts_externalid: rows lost'''
 reason = "The two retry settings of alerts moved to base, for every email and webhook; their data file gives them their new names."
 
@@ -103,3 +99,15 @@ reason = "The same two settings: monitoring.delivery_* became base.mail_*, with 
 [[accepted]]
 difference = '''configuration_setting.label: values changed'''
 reason = "Their labels speak of emails and webhooks now, not of alerts alone."
+
+[[accepted]]
+difference = '''vault_secret.name: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''vault_secret.ciphertext: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''accounts_rolecapability: rows added'''
+reason = "The permissions that came after the older version, from accounts_role_data.xml."

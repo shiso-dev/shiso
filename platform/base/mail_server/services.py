@@ -33,6 +33,7 @@ MAX_TOTAL = 50  # seconds: under the shortest retry step (a minute) and gunicorn
 MAX_ERROR = 300
 MAX_REPLY = 64 * 1024  # bytes of one SMTP reply; a greeting that goes on is cut off, not stored
 NO_SERVER = "No outgoing mail server is set up."
+ADDRESS_CHANGED = "The address was changed just now. Nothing was sent."
 MAY_HAVE_ARRIVED = "The server took the message but did not confirm it: it may have been delivered."
 END_OF_DATA = b"\r\n.\r\n"
 
@@ -216,6 +217,15 @@ def deliver(
     password = server.read_password()
     if sends_password_in_clear(server.host, server.security, bool(password)):
         return Sent(ok=False, error="A password needs STARTTLS or SSL.")
+    # read again after the password: one stored for a new address must not go to the old one
+    if not MailServer.objects.filter(
+        pk=server.pk,
+        host=server.host,
+        port=server.port,
+        security=server.security,
+        user=server.user,
+    ).exists():
+        return Sent(ok=False, error=ADDRESS_CHANGED)
     timeout = min(server.timeout or 10, MAX_TIMEOUT)
     tether = Tether()
     backend = _Backend(

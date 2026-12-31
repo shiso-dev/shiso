@@ -288,6 +288,7 @@ STEP_TITLES = {
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.deploy.facts": "Read Odoo version and modules",
     "core.transfer.status": "Check the server's transfer",
     "core.transfer.test": "Test from the server",
     "core.transfer.send": "Send the backup to storage",

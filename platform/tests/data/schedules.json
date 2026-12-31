@@ -381,21 +381,6 @@
   "module": "base"
  },
  {
-  "id": "<queue>:shiso-prune-mail-queue",
-  "workflow": "PruneWorkflow",
-  "args": [
-   "prune_mail_queue",
-   false
-  ],
-  "queue": "<queue>",
-  "every": 86400.0,
-  "catchup": 3600.0,
-  "overlap": "SKIP",
-  "timeout": 2400.0,
-  "enabled_by": "SHISO_PRUNE_SCHEDULES",
-  "module": "base"
- },
- {
   "id": "<queue>:shiso-make-store-passwords",
   "workflow": "PruneWorkflow",
   "args": [
@@ -424,5 +409,20 @@
   "timeout": 2400.0,
   "enabled_by": "SHISO_COMMAND_SCHEDULES",
   "module": "backup"
+ },
+ {
+  "id": "<queue>:shiso-prune-mail-queue",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_mail_queue",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
  }
 ]

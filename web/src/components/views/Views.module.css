@@ -2108,6 +2108,12 @@ span + .frame:has(> .lineTable) {
   inline-size: 1%;
   white-space: nowrap;
 }
+/* A badge in a line may be a whole sentence: on a phone it wraps. */
+@media (max-width: 40rem) {
+  .lineTable td > .status {
+    white-space: normal;
+  }
+}
 .lineTable button:disabled {
   color: var(--text-muted);
   background: var(--surface-sunken);

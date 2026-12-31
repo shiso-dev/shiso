@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.core.exceptions import ImproperlyConfigured
 
+from base.mail_server.services import ADDRESS_CHANGED as ADDRESS_CHANGED
 from base.mail_server.services import MAX_TIMEOUT as MAX_TIMEOUT  # seconds a channel may wait
 from base.mail_server.services import total_seconds as total_seconds  # and for a whole send
 

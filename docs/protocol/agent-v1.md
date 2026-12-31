@@ -728,10 +728,11 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 | `result` | Means | Other fields |
 |---|---|---|
-| `checked` | The rules of the setup were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing; `addons_path`, `addons_path_ignored`, `odoo_conf_fingerprint`, or `addons_path_reason`: see below |
+| `checked` | The rules of the setup were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing; `addons_path`, `addons_path_ignored`, `odoo_conf_fingerprint`, or `addons_path_reason`: see below; `free_mb`, see below |
 | `refused` | No deploy is possible: this service could take over the server, a service that belongs to the same environment (`--also`) is an Odoo or does not run, or something cannot be found out | the same, but for the lists, and `reason`, a text |
 | `busy` | The job does something else, or another check is under way; nothing was asked | none |
 
+- `free_mb` is what is free, in MB, on the disk on which PostgreSQL keeps its data, as digits. The job asks the kernel which process answers behind the database socket of the list, believes only PostgreSQL's user, and measures the folder that process works in. It is left out when nobody can say: PostgreSQL on another server, no answer, or while `changed` names the database server or its port. A database in a tablespace on another disk is not seen.
 - `changed` names what the server answers differently since the administrator said yes: `user`, `odoo_conf`, `databases`, `role`, `database_server`, `database_port`, `backup_folder`, `python_path` (the `PYTHONPATH` that the administrator set for this Odoo).
 - While `changed` names the database server or its port, PostgreSQL is not asked: only the administrator can say yes to another one. `shared` then has `unknown`.
 - `shared` has one entry for each thing through which this code can reach another environment. The other way round it says only what is open to every role: that a neighbour's role is a member of this one, may create roles, or was given a right in this database by its name, the check of that neighbour says. An entry is `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
@@ -765,7 +766,27 @@ The `resource` of both is `environment:<id>`. The agent refuses a unit that does
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is one line of JSON with `id`, `environment`, `repository`, `branch`, `commit`, `repositories`, `gigabytes` and `minutes`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal: `started` with the `id`, then `done` or `failed`. No line is longer than 2,048 bytes.
 
-### E.11 `core.transfer.test`, `send`, `status`, `cancel` (`type_version` 1)
+### E.11 `core.deploy.facts` (observation, `type_version` 1)
+
+The facts job of one environment, `shiso-job-facts-e<environment id>.service`, says which version its Odoo is and which modules it has. The job runs as that Odoo's user, with the service's own Python, settings and `odoo.conf`, and changes nothing. It loads no add-on. `args`: `unit`; `question`, `modules` or `own_modules`; `from`, where the page begins, left out or `""` for the first. The timeout is 90 s. **Everything it says is the word of that user:** it fills a plan and opens nothing.
+
+| `result` | Means | Other fields |
+|---|---|---|
+| `facts` | One page of the answer | `environment`; `version`, Odoo's own version text, for example `20.0+e-20260924`; `fingerprint`, 64 hex digits of the whole list; `modules`, the page; `next`, the `from` of the next page, left out after the last one. For `modules` also `folders` and `may_copy` |
+| `refused` | Something in the list cannot be shown | `environment`; `reason`, a text that names it by its place in the list and never repeats it |
+| `busy` | The job does something else, or another question is under way | none |
+
+- **`modules`:** each module that is not `uninstalled`, of each database of the environment, as `<database>/<module>,<state>,<version>,<folder>`. `state` is `installed`, `to install`, `to upgrade`, `to remove` or `uninstallable`. `version` is the one in the database, `""` when there is none. `folder` is the place, from 0, in `folders` of the copy that Odoo loads, `""` when no folder has the module. `folders` are those of Odoo's add-ons folders that are there, in the order in which Odoo looks into them. The modules of a database are read in the order of their ids, which is the place that a refusal names. A database with more than 20,000 of them is `too_large`.
+- **`own_modules`:** the names of the modules in Odoo's own folders (`odoo/addons`): a project's copy of one of these is never loaded. The `addons/` folder beside `odoo` in a source checkout is not one of them: Odoo looks into it last, so a project's copy of a module there counts.
+- **`may_copy`:** `yes` when the database role may copy every one of these databases (it may create databases and owns them, or is a superuser), otherwise `no`.
+- **Pages.** The entries are sorted by the text before the first comma, byte by byte. A page has at most 40 KB of entries and at most 1,024. When `fingerprint` changes between two pages, the list changed: ask again from the start.
+- **Failed tasks**, with the job's word: `bad_list` (there is no list for this environment), `bad_request`, `python_failed` (Python could not answer: Odoo cannot be imported, its settings cannot be read, or PostgreSQL refused), `bad_answer` (something else than the answer was written), `time_limit` (45 s), `too_large`.
+- **A server whose setup has no facts unit** answers `error` `job_not_allowed`: it is not set up for this.
+- **The database password** is read from `odoo.conf` in the job's Python and goes to PostgreSQL only. It is in no argument, environment, answer or journal, and nothing Python writes to its error output is kept.
+
+**Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`, with `--addons-path` and `--data-dir` when the service's start command has them: they count over `odoo.conf`. For a database server elsewhere the command also has `--database-addresses`: what its name had at the administrator's yes. The unit reaches these only, and the job connects to the first that answers, with no name server; where none does, a `modules` question answers `refused` with a sentence that names the way out. No other option of the start command is passed on; the role and the port of the database come from the list. The setup takes both from the `ExecStart` line of the unit: an interpreter and a script by their full paths, or a script alone whose first line names a Python. It refuses a start with `python -m` and says what to write instead.
+
+### E.12 `core.transfer.test`, `send`, `status`, `cancel` (`type_version` 1)
 
 The test of one backup destination from a client's server, by a job of its own (`shiso-job-transfer-e<environment id>.service`, user `shiso-transfer-<environment id>`). The `resource` of the start is the server's turn for jobs (`jobs:<host id>`).
 

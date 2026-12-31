@@ -53,6 +53,7 @@ func Registry() map[string]Type {
 		"core.backup.status":   backupStatus(),
 		"core.backup.cancel":   backupCancel(),
 		"core.deploy.check":    deployCheck(),
+		"core.deploy.facts":    deployFacts(),
 		"core.transfer.test":   transferTest(),
 		"core.transfer.send":   transferSend(),
 		"core.transfer.cancel": transferCancel(),
