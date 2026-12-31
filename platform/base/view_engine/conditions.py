@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from collections import Counter
 from collections.abc import Collection, Mapping
 from typing import Any
 
@@ -152,6 +153,17 @@ def filter_options(declaration: ModelViews, request: Request) -> list[dict[str, 
                 **({"endpoint": target.endpoint} if target else {}),
             }
         )
+    return _told_apart(options, declaration)
+
+
+def _told_apart(options: list[dict[str, Any]], declaration: ModelViews) -> list[dict[str, Any]]:
+    """Two fields never share a word: one that does takes what Group by calls it, so that the
+    operations' `status` and `state` are "Status" and "State"."""
+    words = Counter(option["label"] for option in options)
+    groups = {group.key: group.label for group in declaration.list.group_by}
+    for option in options:
+        if words[option["label"]] > 1:
+            option["label"] = groups.get(option["key"], option["label"])
     return options
 
 
