@@ -68,6 +68,13 @@ func fakeOdoo(mode string) int {
 		}
 	}
 	switch mode {
+	case "gone_made": // the role may create databases, and the template that it is given is not there
+		say(`psycopg2.errors.InvalidCatalogName: template database "shiso-none" does not exist`)
+		return 1
+	case "gone_denied":
+		say("INFO ? odoo.service.server: Could not determine if database prod exists, skipping auto-creation: permission denied to create database")
+		say("CRITICAL prod odoo.service.server: Failed to initialize database `prod`.")
+		return 1
 	case "crash":
 		say("CRITICAL db odoo.service.server: Failed to initialize database, password " + secret)
 		return 1
@@ -146,7 +153,7 @@ func only(t *testing.T, mode, word string, code int, out string) {
 // Rule 1: passes only with a login page of 200 and a log without the bad lines, for every database.
 func TestItPassesOnlyWithALoginPageAndACleanLog(t *testing.T) {
 	for mode, word := range map[string]string{"ok": "", "500": "no_login_page", "redirect": "no_login_page", "critical": "critical",
-		"not_loaded": "modules_not_loaded", "inconsistent": "inconsistent_states", "invalid": "invalid_module_names", "silent": "not_loaded"} {
+		"gone_made": "no_database", "gone_denied": "no_database", "not_loaded": "modules_not_loaded", "inconsistent": "inconsistent_states", "invalid": "invalid_module_names", "silent": "not_loaded"} {
 		code, out := trial(t, mode, nil)
 		only(t, mode, word, code, out)
 	}
@@ -172,7 +179,7 @@ func TestOdooIsStartedForOneDatabaseOnLoopback(t *testing.T) {
 	json.Unmarshal([]byte(runs[1]), &got)
 	want := []string{"/opt/odoo/odoo-bin", "-c", "/etc/odoo/odoo.conf", "--db_user=odoo", "--db_port=5432", "--data-dir=/var/lib/odoo",
 		"--load=", "--dev=", "--test-tags=", "--test-file=", "--load-language=", "--max-cron-threads=0", "--workers=0",
-		"-d", "a.b", `--db-filter=^a\.b$`, "--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port), "--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO"}
+		"-d", "a.b", `--db-filter=^a\.b$`, "--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port), "--db-template=shiso-none", "--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q\nwant %q", got, want)
 	}

@@ -60,13 +60,15 @@ func TestTheAdministratorsOverrideStaysLast(t *testing.T) {
 // systemd reads %% as one %, and a backslash as the start of another character: a password written so is found too.
 func TestAnEscapedPasswordIsFound(t *testing.T) {
 	for line, want := range map[string]string{
-		"Environment=PGPASSWORD=plan%%ted-secret\n": "password of odoo.conf",
-		"Environment=\"A=plan\\\"ted\"\n":           "backslash",
-		"Environment=A=plan\\\\ted\n":               "backslash",
-		"Environment=A=pl\\x61n%%ted-secret\n":      "backslash",
+		"Environment=PGPASSWORD=plan%%ted-secret\n":   "password of odoo.conf",
+		"Environment=\"A=plan\\\"ted\"\n":             "backslash",
+		"Environment=A=plan\\\\ted\n":                 "backslash",
+		"Environment=A=pl\\x61n%%ted-secret\n":        "backslash",
+		"Environment=MAILPASS=\"odoo123\"\n":          "password of odoo.conf",
+		"Environment=MAILPASS=pl\"an%%ted\"-secret\n": "password of odoo.conf",
 	} {
 		w := readyWorld(t)
-		w.write("/etc/odoo/odoo.conf", w.read("/etc/odoo/odoo.conf")+"smtp_password = plan%ted-secret\n")
+		w.write("/etc/odoo/odoo.conf", strings.Replace(w.read("/etc/odoo/odoo.conf"), "admin_passwd = planted-secret", "admin_passwd = odoo123", 1)+"smtp_password = plan%ted-secret\n")
 		fragment := w.units[odoo]["FragmentPath"]
 		w.write(fragment, w.read(fragment)+line)
 		out, err := w.allow("yes", argsOf())
@@ -205,5 +207,33 @@ func TestTheTrialAnswersOneWord(t *testing.T) {
 				t.Errorf("no %q in\n%s", call, all)
 			}
 		}
+	}
+}
+
+// A start that breaks off can leave the unit running: it is ended, so that no check goes on beside the live Odoo.
+func TestAStartThatBreaksOffEndsTheUnit(t *testing.T) {
+	w := allowedWorld(t)
+	plain := w.s.run
+	var calls []string
+	w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {
+		switch {
+		case name == "journalctl" && strings.HasPrefix(args[0], "--lines"):
+			return "a message\n-- cursor: s=1;i=2\n", nil
+		case name == "journalctl":
+			return "", nil
+		case name == "systemctl":
+			calls = append(calls, strings.Join(args, " "))
+			if args[0] == "start" {
+				return "", errors.New("Connection reset by peer")
+			}
+			return "", nil
+		}
+		return plain(ctx, uid, name, args...)
+	}
+	if got := w.s.trial(context.Background(), w.list()); got != "failed" {
+		t.Errorf("%q", got)
+	}
+	if want := "stop -- " + tryUnit41; len(calls) == 0 || calls[len(calls)-1] != want {
+		t.Errorf("the last call is not %q: %q", want, calls)
 	}
 }

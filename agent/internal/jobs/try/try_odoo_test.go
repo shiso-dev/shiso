@@ -73,16 +73,20 @@ with open("`+said+`", "a") as f:
 	if out, err := install.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	run := func(what, want string) {
+	runOn := func(database, what, want string) {
 		t.Helper()
 		var out bytes.Buffer
 		start := time.Now()
-		code := Trial{Databases: []string{"trying"}, Conf: conf, Role: "odoo", Port: 5432, Python: "python3", Odoo: "/usr/bin/odoo",
+		code := Trial{Databases: []string{database}, Conf: conf, Role: "odoo", Port: 5432, Python: "python3", Odoo: "/usr/bin/odoo",
 			Options: []string{addons}, Current: release, UID: os.Geteuid(), Limit: 5 * time.Minute, FreePort: FreePort, Out: &out}.Run()
 		t.Logf("%s: %d after %s: %s", what, code, time.Since(start).Round(time.Second), out.String())
 		if want == "" && code != 0 || want != "" && (code != 1 || !strings.Contains(out.String(), want)) {
 			t.Errorf("%s: want %q", what, want)
 		}
+	}
+	run := func(what, want string) {
+		t.Helper()
+		runOn("trying", what, want)
 	}
 	if err := os.Remove(said); err != nil {
 		t.Fatal(err)
@@ -100,6 +104,28 @@ with open("`+said+`", "a") as f:
 	// The first to load the add-on is the server: no workers, no scheduled action, and not root.
 	if text, _ := os.ReadFile(said); !strings.HasPrefix(string(text), "0 0 ") || strings.HasPrefix(string(text), "0 0 0\n") {
 		t.Errorf("the server was told: %q", text)
+	}
+	// A database of the list that is gone is not made anew, also by a role that may create one.
+	query := func(sql string) string {
+		t.Helper()
+		out, err := exec.Command("python3", "-c", `import configparser, sys, psycopg2
+c = configparser.RawConfigParser()
+c.read(sys.argv[1])
+o = c["options"]
+cr = psycopg2.connect(host=o["db_host"], user="odoo", password=o["db_password"], dbname="postgres").cursor()
+cr.execute(sys.argv[2])
+print(cr.fetchone()[0])`, conf, sql).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if may := query("SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user"); may != "True" {
+		t.Fatalf("the role may create no database, so this proves nothing: %s", may)
+	}
+	runOn("gone", "a database that is gone", `"error":"no_database"`)
+	if n := query("SELECT count(*) FROM pg_database WHERE datname = 'gone'"); n != "0" {
+		t.Error("the trial made the database that was gone")
 	}
 	// A new field, and no module update.
 	write("models.py", model+"    new = fields.Char()\n")
