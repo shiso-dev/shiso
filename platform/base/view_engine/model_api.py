@@ -206,6 +206,8 @@ class ModelAPI:
     ordering: tuple[str, ...] = ("id",)
     ordering_fields: tuple[str, ...] = ("id",)
     search_fields: tuple[str, ...] = ()
+    # The search fields whose text the database does not hold: `(request, word) -> Q`.
+    search_words: Mapping[str, Callable[[Any, str], Q]] = data_field(default_factory=dict)
 
     def __post_init__(self) -> None:
         model = self.model
@@ -557,6 +559,7 @@ def model_viewset(
             "ordering": api.ordering,
             "ordering_fields": api.ordering_fields,
             "search_fields": api.search_fields,
+            "search_words": dict(api.search_words),
             **members,
         },
     )

@@ -72,6 +72,7 @@
     <field name="arch" type="xml">
       <search name="projects.filters">
         <field name="name"/>
+        <field name="client__name"/>
         <filter name="client" string="Client" context="{'group_by': 'client'}"
                 label_field="client_name"/>
       </search>

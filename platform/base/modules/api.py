@@ -284,6 +284,6 @@ MODULE_API = ModelAPI(
     ordering=("name",),
     ordering_fields=("id", "name", "state", "is_core"),
     filter_text={"state": "state"},
-    search_fields=("name", "summary", "author"),
+    search_fields=("name", "summary", "version", "author"),
 )
 ModuleViewSet = model_viewset(MODULE_API)

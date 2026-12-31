@@ -105,6 +105,7 @@
     <field name="arch" type="xml">
       <search name="repositories.filters">
         <field name="address"/>
+        <field name="project__name"/>
         <filter name="project" string="Project" context="{'group_by': 'project'}"
                 label_field="project_name"/>
         <filter name="use" string="Use" context="{'group_by': 'use'}"/>

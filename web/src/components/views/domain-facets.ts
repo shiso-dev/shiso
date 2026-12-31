@@ -82,6 +82,10 @@ export const domainFields = (domain: string | null): string[] =>
 /** A search of the address: the field it asks ("" for all fields) and the text. */
 export type Term = [field: string, text: string];
 
+/** A search of the address may carry a key of its own (`name~1`): words of one key mean either,
+ * words of two keys must both match. This is the field it asks. */
+export const fieldName = (key: string) => key.split("~")[0]!;
+
 /** `search` holds one text per line, `search_field` as many fields, split by commas (the server
  * reads them the same way: `search_terms`). */
 export function readTerms(params: URLSearchParams): Term[] {

@@ -574,10 +574,14 @@
     flex-shrink: 1;
   }
 }
+/* The box is half the row and grows wider with its tags before it takes another line. The pager
+   keeps a fixed room, so its text, which arrives with the rows, never re-wraps the tags. */
 [data-page-frame] .toolbar {
   align-items: start;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns:
+    minmax(calc((100% - var(--space-3)) / 2), max-content)
+    minmax(min(18rem, calc((100% - var(--space-3)) / 2)), 1fr);
 }
 [data-page-frame] .toolbar > .fieldHelp {
   grid-column: 1 / -1;
@@ -679,6 +683,10 @@
 }
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+/* The tags lie in the box itself; only a phone gives them a box of their own, to scroll in. */
+.searchTags {
+  display: contents;
 }
 .searchBox .filterChip {
   min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
@@ -2406,6 +2414,19 @@ span + .frame:has(> .lineTable) {
   }
   .searchBox {
     flex-basis: 100%;
+  }
+  /* at most three lines of tags, then they scroll inside; the pictures at the ends stand still */
+  /* from the fourth tag on: up to three tags never need more than three lines */
+  .searchTags:has(> :nth-child(4)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tag-space) var(--space-1);
+    min-inline-size: 0;
+    max-block-size: calc(3 * var(--control-compact) - 2 * var(--tag-space));
+    margin-block: calc(-1 * var(--tag-space));
+    padding-block: var(--tag-space);
+    overflow-y: auto;
   }
   .pager {
     gap: 0;
