@@ -125,8 +125,7 @@ PLACE_REASONS: dict[str, str] = {
         f"The server did not start to put the code in place. The agent may be offline. {SET_UP}"
     ),
     "unknown": (
-        "The code was not put in place, for a reason that this version of "
-        "SHISO does not know."
+        "The code was not put in place, for a reason that this version of SHISO does not know."
     ),
     "busy": "The server is still putting code in place for this environment. Try again later.",
     "time_limit": "Putting the code in place took longer than 20 minutes and was stopped.",
@@ -136,15 +135,13 @@ PLACE_REASONS: dict[str, str] = {
     "locked": "Another job of SHISO's works on this environment. Try again when it has ended.",
     "bad_state": f"The server's record of this environment cannot be read. {SET_UP}",
     "unfinished": (
-        "An earlier change of the release is not finished. The server has to "
-        "repair it first."
+        "An earlier change of the release is not finished. The server has to repair it first."
     ),
     "link_changed": 'Somebody other than SHISO changed the link "current" on the server.',
     "name_taken": "The server has another release under this name.",
     "not_fetched": "The server has not fetched this commit. Fetch it again.",
     "too_many_releases": (
-        "The server holds 20 releases, the most it keeps, and none may be "
-        "removed."
+        "The server holds 20 releases, the most it keeps, and none may be removed."
     ),
     "disk_full": "The disk of the server is too full. A tenth of it has to stay free.",
     "cannot_write": f"The server cannot write into the folder for releases. {SET_UP}",
