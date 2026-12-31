@@ -307,5 +307,6 @@ def test_of_an_answer_only_fixed_words_are_stored(
     finish(operation, step, task, end)
     assert SECRET not in everything_stored()
     assert KEY_ID not in str(operation.result)
-    expected = Operation.State.SUCCEEDED if end.get("state") == "done" else Operation.State.FAILED
-    assert operation.state == expected
+    # An answer that cannot be read says nothing about the job: whether it ran is not known.
+    known = {"done": Operation.State.SUCCEEDED, "failed": Operation.State.FAILED}
+    assert operation.state == known.get(end["state"], Operation.State.NEEDS_ATTENTION)

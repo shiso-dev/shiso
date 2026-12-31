@@ -163,11 +163,12 @@ def backup_transfers(world: Any, settings: Any) -> list[Operation]:
     keys.write_fingerprints()
     server, sender = Server(world.envs["A1-prod"]), boss()
     where = destination(server.env.client)
-    tested = ask(sender, server.env, where)
+    tested = ask(sender, server.env, where.pk)
     accept(tested, begin(tested))
     backed_up(sender, server)
     ready()
     sent = BackupCopy.objects.get().operation
+    assert sent is not None
     accept(sent, begin(sent))
     return [tested, sent]
 
