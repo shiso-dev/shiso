@@ -303,8 +303,7 @@ contexts: dict[Any, Any] = {}
 def contexts_once() -> Iterator[None]:
     original = AuthorityContext.__dict__["for_user"]
 
-    # `readings` only saves queries: no part of the question
-    def once(cls: Any, user: Any, *args: Any, readings: Any = None, **kwargs: Any) -> Any:
+    def once(cls: Any, user: Any, *args: Any, **kwargs: Any) -> Any:
         key = (getattr(user, "pk", None), args, tuple(sorted(kwargs.items())))
         if key not in contexts:
             contexts[key] = original.__func__(cls, user, *args, **kwargs)
