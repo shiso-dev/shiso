@@ -113,8 +113,9 @@ def test_one_file_without_a_lock_and_the_copy_does_not_count(
 ) -> None:
     fill(bucket, sent)  # the bucket says it locks: what one file has counts, not that
     spoil(bucket, sent, case)
-    # a hidden or written-over file says nothing about what the destination locks today
-    unlocked = case.startswith(("a file of", "a lock that"))
+    # a hidden or written-over file says nothing about what the destination locks today, a version
+    # without a lock does, also under a locked one
+    unlocked = case.startswith(("a file of", "a lock that", "a locked version"))
     word = "changeable" if unlocked else "unchangeable"
     look()
     refused_as_unlocked(sent, word=word)
