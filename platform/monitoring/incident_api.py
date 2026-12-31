@@ -14,6 +14,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
+from base.accounts.scoping import authority_of
 from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from monitoring import incidents
@@ -89,7 +90,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
 
     @cached_property
     def receiving(self) -> AuthorityContext:
-        return receive_context(self.context["request"].user)
+        return authority_of(self.context["request"], RECEIVE_ALERTS, fresh_in_writes=True)
 
     def get_actions(self, obj: Incident) -> dict[str, dict[str, Any]]:
         return actions(acknowledge=judge_acknowledge(self.receiving, obj))
