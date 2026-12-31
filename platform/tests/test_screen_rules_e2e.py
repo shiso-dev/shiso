@@ -86,7 +86,8 @@ def places_at_every_width(page: Page, widths: tuple[int, ...] = WIDTHS) -> list[
 def views_of(page: Page, live_server: Any, route: str) -> dict[str, Any]:
     """The views the server declares for the model whose pages stand at `route`."""
     model = next(d.model for d in declarations().values() if d.route == route).lower()
-    return page.request.get(f"{live_server.url}/api/v1/views/{model}").json()
+    views: dict[str, Any] = page.request.get(f"{live_server.url}/api/v1/views/{model}").json()
+    return views
 
 
 def conditional(page: Page, live_server: Any, route: str) -> set[str]:
