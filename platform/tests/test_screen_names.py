@@ -35,6 +35,7 @@ def test_the_settings_lists_hide_at_first_what_does_not_fit_beside_their_names()
             "mail_clear_history_label",
             "manage_connections_label",
             "manage_source_label",
+            "restart_service_label",
         },
         "modules.Module": {"author", "origin"},
     }

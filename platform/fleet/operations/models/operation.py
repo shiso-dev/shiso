@@ -17,6 +17,9 @@ def status_choices() -> list[tuple[str, str]]:
     return [(word, word) for word in dict.fromkeys(STATUS_WORDS.values())]
 
 
+REASON_LENGTH = 500
+
+
 class Operation(models.Model):
     class State(models.TextChoices):
         REQUESTED = "requested"
@@ -67,7 +70,7 @@ class Operation(models.Model):
     # Whoever asked may not do it themselves, so another person who may has to approve it. Decided
     # when it is made; it cannot be worked out later from the targets and the plan.
     is_request = models.BooleanField(default=False, editable=False)
-    reason = models.CharField(max_length=500, blank=True, default="", editable=False)
+    reason = models.CharField(max_length=REASON_LENGTH, blank=True, default="", editable=False)
     # When it last asked for a turn on a server and was told to wait; empty once it has its turn.
     turn_asked_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Written once by the workflow's run_action activity, which skips the effect when it is set.

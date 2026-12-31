@@ -29,11 +29,11 @@ from fleet.operations.actions import (
     waits_for_approval,
 )
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
+from fleet.operations.models.operation import REASON_LENGTH
 from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
-REASON_LENGTH: int = Operation._meta.get_field("reason").max_length
 
 
 class IdempotencyConflict(Exception):

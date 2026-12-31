@@ -13,11 +13,11 @@ from base.tests.invitations_grants_helpers import api_as, make_admin
 from discovery.models import Resource
 from fleet.operations import approvals, services
 from fleet.operations.models import Operation
-from monitoring import readings
+from monitoring import planned_stops
 from monitoring.tests.alerts_helpers import evaluate_at, incidents, minute
 from monitoring.tests.test_planned_stops import BAD, Odoo
 from tests.test_service_control_ends import nothing_starts
-from tests.test_service_requests import RUNS, Team, outcome, page, run, state
+from tests.test_service_requests import RUNS, Team, outcome, page, state
 from workflows import activities
 from workflows.tests.service_control_helpers import one_connection as one_connection
 
@@ -71,9 +71,10 @@ def test_who_may_only_ask_by_now_gets_no_further_step(team):
     response = team.ask(developer)
     assert outcome(developer, response) == RUNS
     operation = Operation.objects.get(pk=response.json()["id"])
-    plan = run(operation, 0)
+    assert activities.begin_execution(str(operation.pk), 0, 1) == ""
+    step = activities.run_action(str(operation.pk))  # one step comes on its own
     PersonCapability.objects.create(user=developer, capability="restart_service", level="request")
-    nothing_starts(operation, plan[0])
+    nothing_starts(operation, step)
 
 
 def test_an_approval_given_on_staging_does_not_count_for_production(team):
@@ -101,13 +102,13 @@ def test_the_stops_are_read_once_in_a_pass(world, monkeypatch):
     odoo.did("stop", 0)
     odoo.samples(1, 1, BAD)
     calls: list[int] = []
-    read = readings.planned_stops
+    read = planned_stops.planned_stops
 
     def counted(environments, now):
         calls.append(1)
         return read(environments, now)
 
-    monkeypatch.setattr(readings, "planned_stops", counted)
+    monkeypatch.setattr("monitoring.readings.planned_stops", counted)
     evaluate_at(2)
     assert calls == [1]
 

@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from rest_framework.request import Request
 
+from base.accounts import permission_keys
 from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
@@ -93,7 +94,7 @@ def check_environment(
     if not runtimes or not _fits(verb, runtimes):
         return NotAllowed(NOT_OFFERED)
     person, targets, kind = ctx.user(), _environment_targets(environment), action_type(verb)
-    does = services.holds_capability(person, str(ACTIONS[kind].capability), kind, targets)
+    does = services.holds_capability(person, permission_keys.RESTART_SERVICE, kind, targets)
     offered = not does and services.may_request(person, kind, targets) if ask else does
     if not offered:
         return NotAllowed(ACTIONS[kind].refusal)
@@ -114,10 +115,9 @@ def check_service(ctx: AuthorityContext, resource: Any, verb: str) -> str | None
         return NotAllowed(NOT_OFFERED)
     person, kind = ctx.user(), action_type(verb)
     targets = [{"type": "host", "id": resource.host_id}]
-    capability = str(ACTIONS[kind].capability)
     if not (
         ctx.holds(DISCOVER_HOSTS, "all")
-        and services.holds_capability(person, capability, kind, targets)
+        and services.holds_capability(person, permission_keys.RESTART_SERVICE, kind, targets)
     ):
         return NotAllowed(ACTIONS[kind].refusal)
     return _blocked(verb, targets, _named(resource), person, [resource], record_filters.NONE)
