@@ -410,7 +410,7 @@ INK_JS = r"""async png => {
 }"""
 
 # where the words of the title stand while read, with room around them
-TITLE_JS = r"""() => {
+TITLE_CLIP_JS = r"""() => {
   scrollTo(0, 0);
   const title = document.querySelector('main [data-title-stack] :is(h1, h2)');
   const range = document.createRange();
@@ -442,7 +442,7 @@ def title_on_edit(page: Page, address: str, width: int) -> tuple[list[int], list
     while windows.count():  # a side request for a record that does not exist may say so
         windows.last.get_by_role("button", name="Close").first.click()
         page.wait_for_timeout(300)
-    clip = page.evaluate(TITLE_JS)
+    clip = page.evaluate(TITLE_CLIP_JS)
     read = ink(page, clip)
     edit(page)
     seen = read, ink(page, clip)
