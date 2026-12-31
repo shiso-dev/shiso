@@ -73,6 +73,7 @@ def test_who_may_only_ask_by_now_gets_no_further_step(team):
     operation = Operation.objects.get(pk=response.json()["id"])
     assert activities.begin_execution(str(operation.pk), 0, 1) == ""
     step = activities.run_action(str(operation.pk))  # one step comes on its own
+    assert step
     PersonCapability.objects.create(user=developer, capability="restart_service", level="request")
     nothing_starts(operation, step)
 

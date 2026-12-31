@@ -713,9 +713,36 @@
       "edit": {
        "allowed": true
       },
+      "request_restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "restart": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
       "set_up_server": {
        "allowed": false,
        "reason": "The server of this environment has no agent."
+      },
+      "start": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "stop": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
       }
      },
      "alert": {
@@ -981,9 +1008,36 @@
       "edit": {
        "allowed": true
       },
+      "request_restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "restart": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
       "set_up_server": {
        "allowed": false,
        "reason": "The server of this environment has no agent."
+      },
+      "start": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "stop": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
       }
      },
      "alert": {
@@ -1845,10 +1899,37 @@
        "hidden": true,
        "reason": "Only an administrator can make this change."
       },
+      "request_restart": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "request_start": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "request_stop": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
       "set_up_server": {
        "allowed": false,
        "hidden": true,
        "reason": "You do not have permission to set up this server."
+      },
+      "start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
       }
      },
      "alert": {
@@ -2264,10 +2345,37 @@
        "hidden": true,
        "reason": "Only an administrator can make this change."
       },
+      "request_restart": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "request_start": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "request_stop": {
+       "allowed": false,
+       "reason": "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be controlled from an environment. An administrator can control it from its server, by the name of the service."
+      },
+      "restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
       "set_up_server": {
        "allowed": false,
        "hidden": true,
        "reason": "You do not have permission to set up this server."
+      },
+      "start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
       }
      },
      "alert": {
@@ -2731,10 +2839,40 @@
        "hidden": true,
        "reason": "Only an administrator can make this change."
       },
+      "request_restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "request_stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "restart": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
       "set_up_server": {
        "allowed": false,
        "hidden": true,
        "reason": "You do not have permission to set up this server."
+      },
+      "start": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
+      },
+      "stop": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to control services on these targets."
       }
      },
      "alert": {

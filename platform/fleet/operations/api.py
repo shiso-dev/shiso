@@ -29,6 +29,7 @@ from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from fleet.agents import operation_recovery as recovery
 from fleet.operations import approvals, decisions, record_filters, services
 from fleet.operations.models import Operation, PlanRevision
+from fleet.operations.models.operation import REASON_LENGTH
 from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
 from fleet.operations.read_api import OperationSerializer as OperationSerializer
 
@@ -218,7 +219,7 @@ OPERATION_API = ModelAPI(
             ),
             "arguments": serializers.DictField(),
             "reason": serializers.CharField(
-                required=False, allow_blank=True, max_length=services.REASON_LENGTH
+                required=False, allow_blank=True, max_length=REASON_LENGTH
             ),
             "as_request": serializers.BooleanField(required=False),
         },
