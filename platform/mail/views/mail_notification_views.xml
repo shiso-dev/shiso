@@ -11,7 +11,7 @@
           <button name="read" string="Mark as read"/>
         </header>
         <field name="record" string="Record" context="record_context" weight="3"/>
-        <field name="record_type" string="Type" optional="hide"/>
+        <field name="record_type" string="Type"/>
         <field name="author" string="From"/>
         <field name="created_at" string="When" widget="time" ordering="id"/>
         <field name="state" string="State" widget="status"/>

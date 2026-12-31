@@ -194,7 +194,6 @@ def test_a_layer_entry_left_by_a_reload_never_costs_the_page_before(
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     page.wait_for_timeout(250)
-    back_and_settle(page)  # onto the page's own entry: the page stays
     assert page.url == url
-    back_and_settle(page)
+    back_and_settle(page)  # one Back is enough: the reload left no spare entry
     expect(page).to_have_url(re.compile(r"/attention$"))

@@ -91,7 +91,9 @@ def test_saving_a_new_name_beside_the_side_list_stays(page, live_server, world):
 def focused(page: Any) -> Any:
     return page.evaluate("""() => {
       const e = document.activeElement, r = e.getBoundingClientRect();
-      return {tag: e.tagName, inside: Boolean(e.closest('[data-record-sheet]')),
+      const sheet = e.closest('[data-record-sheet]');
+      return {tag: e.tagName, inside: Boolean(sheet),
+        title: e === sheet?.querySelector('input:not([type=checkbox]), select'),
         top: r.top, bottom: r.bottom, page: window.innerHeight,
         line: document.querySelector('[data-page-frame]').getBoundingClientRect().bottom};
     }""")
@@ -121,7 +123,7 @@ def test_edit_discard_and_save_stay_where_the_person_is(page, live_server, world
     press(page, page.get_by_role("button", name="Save"))
     expect(page.get_by_role("button", **EDIT)).to_be_visible()
     stays(page, at)
-    # no field in view: the form takes the focus, the page stays
+    # no field in view: the title field takes the focus, the page stays
     scroll(page, 1500)
     # what is on the screen is below the record, which may grow or shrink above it
     seen = "document.querySelector('[data-spacer]').getBoundingClientRect().top"
@@ -130,7 +132,7 @@ def test_edit_discard_and_save_stay_where_the_person_is(page, live_server, world
     expect(page.get_by_role("button", name="Discard")).to_be_visible()
     page.wait_for_timeout(500)
     assert abs(page.evaluate(seen) - before) <= 2
-    assert focused(page)["tag"] == "FORM", focused(page)
+    assert focused(page)["title"], focused(page)
 
 
 def test_the_gear_and_a_button_of_the_line_never_move_the_page(page, live_server, world):  # noqa: F811

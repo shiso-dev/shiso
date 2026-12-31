@@ -209,6 +209,9 @@
    "row_count",
    "truncated"
   ],
+  "mail.email_limit_reached": [
+   "limit"
+  ],
   "mail.follower_changed": [
    "person"
   ],
@@ -867,6 +870,7 @@
        "created_at": "<time>",
        "id": "<uuid 1>",
        "plan_revision": 1,
+       "project_name": "alpha-TAG-billing",
        "requester": {
         "display_name": "dev-alpha-TAG",
         "id": 1
@@ -1125,6 +1129,7 @@
        "created_at": "<time>",
        "id": "<uuid 2>",
        "plan_revision": 1,
+       "project_name": "zzbravo-TAG-billing",
        "requester": {
         "display_name": "dev-zzbravo-TAG",
         "id": 1
@@ -1935,6 +1940,7 @@
        "created_at": "<time>",
        "id": "<uuid 1>",
        "plan_revision": 1,
+       "project_name": "alpha-TAG-billing",
        "requester": {
         "display_name": "dev-alpha-TAG",
         "id": 1
@@ -2324,6 +2330,7 @@
        "created_at": "<time>",
        "id": "<uuid 1>",
        "plan_revision": 1,
+       "project_name": "alpha-TAG-billing",
        "requester": {
         "display_name": "dev-alpha-TAG",
         "id": 1
@@ -2769,6 +2776,7 @@
        "created_at": "<time>",
        "id": "<uuid 1>",
        "plan_revision": 1,
+       "project_name": "alpha-TAG-billing",
        "requester": {
         "display_name": "dev-alpha-TAG",
         "id": 1

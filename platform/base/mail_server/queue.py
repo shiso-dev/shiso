@@ -6,31 +6,38 @@ the recipient are checked again every time.
 that already runs in a worker adds it with `attempts` (that attempt counted, the retry due later)
 and calls `attempt` itself, after its commit.
 
+Within a priority the addresses of each source take turns (the one tried longest ago first), so
+many emails to one slow address do not hold up the others; after `ALERT_TURNS` alerts in a row one
+other email goes through.
+
 An attempt is counted and committed before the send, and the send holds no transaction: a worker
 that dies leaves the count, and a slow mail server holds back nothing else."""
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email.utils import make_msgid
 from time import monotonic
+from typing import Any
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from base.audit.redaction import scrub_error_text
 from base.configuration.values import settings_value
 from base.mail_server import services
 from base.mail_server.models import OutgoingMail
+from base.mail_server.services import File as File
 
 log = logging.getLogger(__name__)
 ALERT, NORMAL = 1, 10  # priorities: an alert does not wait behind other email
+ALERT_TURNS = 5  # alerts in a row before one other email goes: a flood does not stop it
 RUN_SECONDS = 60  # a run takes no new row after this: under the heartbeat's 3 minutes
 DEFAULT_STEPS = [1, 5, 30, 120]
 LONGEST_STEP = 7 * 24 * 60  # minutes: a week
@@ -49,6 +56,9 @@ class Content:
     text: str
     to: str = ""
     headers: Mapping[str, str] = field(default_factory=dict)
+    html: str = ""
+    sender: str = ""  # the name shown beside the server's From address
+    files: Sequence[File] = ()
 
 
 @dataclass(frozen=True)
@@ -135,6 +145,7 @@ def add(
     source_id: int | None = None,
     priority: int = NORMAL,
     attempts: int = 0,
+    caused_by: int | None = None,
 ) -> OutgoingMail:
     """A new row, in the caller's transaction. With `attempts` it is taken: that many are counted,
     this one included, and the caller sends it with `attempt`."""
@@ -145,26 +156,40 @@ def add(
         source=source,
         source_id=source_id,
         priority=priority,
+        caused_by=caused_by,
         attempts=attempts,
         next_attempt_at=now + backoff(attempts) if attempts else now,
+        attempted_at=now if attempts else None,
         message_id=make_msgid(domain=host),
     )
+
+
+def _alerts_had_their_turns() -> bool:
+    tried = OutgoingMail.objects.filter(attempted_at__isnull=False).order_by("-attempted_at")
+    latest = list(tried.values_list("priority", flat=True)[:ALERT_TURNS])
+    return len(latest) == ALERT_TURNS and set(latest) == {ALERT}
 
 
 def claim(now: datetime) -> OutgoingMail | None:
     """The next due row, its attempt counted and its retry set, committed."""
     with transaction.atomic():
-        row = (
+        last_turn = OutgoingMail.objects.filter(
+            source=OuterRef("source"), address=OuterRef("address"), attempted_at__isnull=False
+        ).order_by("-attempted_at")
+        due = (
             OutgoingMail.objects.select_for_update(skip_locked=True)
             .filter(is_due(now), state__in=OutgoingMail.WAITING)
-            .order_by("priority", "next_attempt_at", "id")
-            .first()
+            .annotate(last_turn=Subquery(last_turn.values("attempted_at")[:1]))
+            .order_by("priority", F("last_turn").asc(nulls_first=True), "next_attempt_at", "id")
         )
+        row = due.filter(priority__gt=ALERT).first() if _alerts_had_their_turns() else None
+        row = row or due.first()
         if row is None:
             return None
         row.attempts += 1
         row.next_attempt_at = now + backoff(row.attempts)
-        row.save(update_fields=["attempts", "next_attempt_at"])
+        row.attempted_at = timezone.now()  # the order of the turns, so never a test's `now`
+        row.save(update_fields=["attempts", "next_attempt_at", "attempted_at"])
         return row
 
 
@@ -182,6 +207,11 @@ def _one_line(value: str) -> str:
     return " ".join(value.split())
 
 
+def _printable(value: str) -> str:
+    """One line without control characters, for a name a person typed."""
+    return _one_line("".join(c if c.isprintable() else " " for c in value))
+
+
 def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
     try:
         validate_email(row.address)
@@ -192,7 +222,10 @@ def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
     headers = {name: _one_line(value) for name, value in content.headers.items()}
     headers["Message-ID"] = row.message_id
     subject = _one_line(content.subject)
-    return services.deliver(server, row.address, subject, content.text, headers)
+    extras: dict[str, Any] = {"html": content.html, "sender": _printable(content.sender)}
+    extras["files"] = [f._replace(name=_one_line(f.name) or "file") for f in content.files]
+    extras = {name: value for name, value in extras.items() if value}
+    return services.deliver(server, row.address, subject, content.text, headers, **extras)
 
 
 def attempt(row: OutgoingMail, content: Content | None = None) -> OutgoingMail:

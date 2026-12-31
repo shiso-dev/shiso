@@ -19,6 +19,11 @@ updates:
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
     groups: {go: {patterns: ["*"]}}
+  - package-ecosystem: docker
+    directory: /deploy/prod
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    groups: {images: {patterns: ["*"]}}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}

@@ -115,15 +115,41 @@ it("opens by keyboard: unread ones under a heading, then read ones", async () =>
   expect(
     screen.getAllByRole("menuitem").map((item) => item.textContent),
   ).toEqual([
-    "Record 3Just now · Sara: text 3",
-    "Record 2Just now · Sara: text 2",
-    "Record 1Just now · Sara: text 1",
+    "Record 3Server · Just now · Sara: text 3",
+    "Record 2Server · Just now · Sara: text 2",
+    "Record 1Server · Just now · Sara: text 1",
     "Mark all read",
     "View all",
   ]);
   expect(
     screen.getAllByRole("group").map((group) => group.firstChild?.textContent),
   ).toEqual(["Unread", "Read"]);
+});
+
+it("marks the notice about one's own account once it is opened", async () => {
+  // no kind of record: only the person's own account has none
+  rows = [
+    row(5, "unread", {
+      record: "Your account",
+      record_type: "",
+      href: "/preferences",
+    }),
+  ];
+  draw(<Bell href="/inbox" />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Inbox, 1 unread" }),
+  );
+  const notice = await screen.findByRole("menuitem", { name: "Your account" });
+  expect(notice.textContent).toBe("Your accountJust now · Sara: text 5");
+  await userEvent.click(notice);
+  await waitFor(() =>
+    expect(sent).toEqual([
+      { path: READ, body: { ids: [5] }, background: true },
+    ]),
+  );
+  expect(navigate).toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  await screen.findByRole("button", { name: "Inbox" });
 });
 
 it("marks all read up to the newest one shown, and the number goes", async () => {
