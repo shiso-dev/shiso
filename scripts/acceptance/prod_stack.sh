@@ -24,6 +24,7 @@ cleanup() {
   fi
   sudo ufw --force disable >/dev/null 2>&1
   sudo docker rm -f shiso-control >/dev/null 2>&1
+  [ -z "${LISTENER:-}" ] || sudo kill "$LISTENER" >/dev/null 2>&1
   sudo ip netns del other >/dev/null 2>&1
   C --profile tools --profile fleet --profile source down -v >/dev/null 2>&1
   sudo rm -rf $ETC $VAR
@@ -40,8 +41,8 @@ put() { # put NAME VALUE: through a pipe, so the value is on no command line
   sudo chmod 0400 "$ETC/secrets/$1"
   printf '%s\n' "$2" >>"$WORK/values"
 }
-sudo install -d -m 0755 $ETC $VAR
-sudo install -d -m 0700 $ETC/secrets
+sudo install -d -m 0755 $ETC
+sudo install -d -m 0700 $ETC/secrets $VAR # as compose.yaml says: nobody else on the server gets in
 for folder in files requests web postgres; do sudo install -d -o 10001 -g 10001 -m 0700 $VAR/$folder; done
 sudo install -d -m 0755 $VAR/git
 for name in postgres_password db_owner_password db_password db_prune_password temporal_password; do
@@ -53,8 +54,10 @@ put session_key "$(key)$(key)"
 put idempotency_keys "$(key)"
 put recovery_key "$(key)"
 VERSION=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+STRAY=$(key) # a secret that an operator wrote into shiso.env by mistake: no service may get it
+printf '%s\n' "$STRAY" >>"$WORK/values"
 printf '%s\n' "SHISO_IMAGE=$IMAGE" "SHISO_VERSION=$VERSION" COMPOSE_PROFILES=fleet,source SHISO_BASE_URL=https://shiso.test \
-  SHISO_ALLOWED_HOSTS=shiso.test SHISO_TRUSTED_PROXY_COUNT=1 | sudo tee $ETC/shiso.env >/dev/null
+  SHISO_ALLOWED_HOSTS=shiso.test SHISO_TRUSTED_PROXY_COUNT=1 "SHISO_RECOVERY_KEY=$STRAY" | sudo tee $ETC/shiso.env >/dev/null
 
 sudo docker version # what another machine reaches depends on the engine
 WEB=$VAR/web/$VERSION # one folder for each version, as going back must find the old bundle
@@ -78,8 +81,46 @@ all_healthy() {
 web() { curl -sS -m 10 -H 'Host: shiso.test' -H 'X-Forwarded-Proto: https' "$@"; }
 code() { web -o /dev/null -w '%{http_code}' "$@"; }
 py_in() { C exec -T -e DJANGO_SETTINGS_MODULE=shiso.settings "$1" python - ; } # a script from stdin
+save_logs() { C logs --no-color >>"$WORK/logs" 2>&1; }
+words() { echo $(printf '%s' "$1" | tr -d '\r'); }
+at() { # at SERVICE PORT...: every address of its container with each port
+  local ip port id
+  id=$(id_of "$1")
+  shift
+  for ip in $(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id"); do
+    for port in "$@"; do echo "$ip:$port"; done
+  done
+}
+# One word for each target, so that "did not run" is never taken for "closed".
+PROBE='import socket, sys
+for target in sys.argv[1:]:
+    host, port = target.rsplit(":", 1)
+    try:
+        socket.create_connection((host, int(port)), 3).close()
+        print("open")
+    except OSError:
+        print("closed")'
+probe() { # probe SERVICE <host:port...>
+  local service=$1
+  shift
+  words "$(C exec -T "$service" python -c "$PROBE" "$@")"
+}
+shut() { words "$(for _ in "$@"; do echo closed; done)"; }
 
-if ! start >>"$LOG" 2>&1; then
+# The command lines of the whole machine, looked at all through the start: the one-shots are gone
+# long before it ends.
+: >"$WORK/cmdlines"
+: >"$WORK/sampling"
+( while [ -e "$WORK/sampling" ]; do
+    sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n'
+    sleep 0.5
+  done >>"$WORK/cmdlines" ) &
+SAMPLER=$!
+start >>"$LOG" 2>&1
+started=$?
+rm "$WORK/sampling"
+wait "$SAMPLER"
+if [ "$started" != 0 ]; then
   bad "from empty folders: the one-shots run in their order"
   exit 1
 fi
@@ -89,7 +130,7 @@ if wait_for 120 all_healthy; then ok "every service is healthy"; else
   exit 1
 fi
 expect "/readyz answers 200" "$(code http://127.0.0.1:8000/readyz)" 200
-check "the live process answers" test "$(code http://127.0.0.1:8001/api/v1/bus)" != 000
+expect "the live process answers, and asks who is there" "$(code http://127.0.0.1:8001/api/v1/bus)" 401
 sign_in=$(C exec -T web python -c \
   'import json; print(json.load(open("/var/lib/shiso/web/static/staticfiles.json"))["paths"]["accounts/auth.js"])' | tr -d '\r')
 app=$(C exec -T web grep -o '/static/web/assets/[^"]*\.js' /var/lib/shiso/web/live/index.html | head -1 | tr -d '\r')
@@ -121,8 +162,23 @@ print(attachments.default_storage.path(attachments.path(Attachment.objects.get(n
 PY
 { read -r GONE && read -r KEPT; } < <(tr -d '\r' <"$WORK/data")
 check "web wrote the two files into the files folder" sudo test -f "$GONE" -a -f "$KEPT"
-check "the worker prunes what is left over" C exec -T worker python manage.py prune mail_prune_leftovers
-check "the file without a row is gone for web too" C exec -T web test ! -e "$GONE"
+check "the file without a row is there before the job" C exec -T web test -f "$GONE"
+# One real job from start to end: the schedule of the prune of left-over files is set off, Temporal
+# hands it to the worker, and the worker's run removes the file.
+cat >"$WORK/trigger.py" <<'PY'
+import asyncio, django
+django.setup()
+from django.conf import settings
+from temporalio.client import Client
+from base.runner.queues import schedule_id
+async def trigger():
+    client = await Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE)
+    await client.get_schedule_handle(schedule_id("mail_prune_leftovers")).trigger()
+asyncio.run(trigger())
+PY
+trigger() { py_in worker <"$WORK/trigger.py"; }
+check "the job's schedule is set off" wait_for 60 trigger
+check "the job went through Temporal to the worker: the file is gone" wait_for 120 C exec -T web test ! -e "$GONE"
 check "the file with a row stays" C exec -T web test -f "$KEPT"
 
 # A two-step code counts once, and another process knows it too: the cache table is shared.
@@ -164,7 +220,7 @@ expect "check --deploy has no other warning" \
 # Secrets -----------------------------------------------------------------------------------------
 ALL="postgres_password db_owner_password db_password db_prune_password temporal_password vault_keys mfa_key session_key idempotency_keys recovery_key"
 KEYS="db_password vault_keys mfa_key session_key idempotency_keys"
-READS="for n in $ALL; do cat /run/secrets/\$n >/dev/null 2>&1 && printf '%s ' \$n; done; true"
+READS="for n in $ALL; do cat /run/secrets/\$n >/dev/null 2>&1 && printf '%s ' \$n; done; echo ran" # "ran": it did run
 row() { echo "$*" | tr ' ' '\n' | grep . | sort | tr '\n' ' '; }
 may_read() { # may_read SERVICE <command to run a shell in it> -- <names>
   local service=$1
@@ -173,7 +229,7 @@ may_read() { # may_read SERVICE <command to run a shell in it> -- <names>
   while [ "$1" != -- ]; do run+=("$1"); shift; done
   shift
   expect "$service reads its own secrets and no other" \
-    "$(row "$("${run[@]}" "$READS" 2>/dev/null | tr -d '\r')")" "$(row "$@")"
+    "$(row "$("${run[@]}" "$READS" 2>/dev/null | tr -d '\r')")" "$(row "$@" ran)"
 }
 for s in web live worker background dispatcher; do may_read $s C exec -T $s sh -c -- $KEYS; done
 may_read prune C exec -T prune sh -c -- $KEYS db_prune_password recovery_key
@@ -190,8 +246,11 @@ may_read migrate once migrate -- db_owner_password vault_keys mfa_key session_ke
 mapfile -t IDS < <(C ps -aq)
 sudo docker inspect "${IDS[@]}" >"$WORK/inspect"
 C config >"$WORK/config"
-{ C logs --no-color; cat "$LOG"; } >"$WORK/logs" 2>&1
-sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n' >"$WORK/cmdlines"
+cat "$LOG" >"$WORK/logs"
+save_logs
+sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n' >>"$WORK/cmdlines"
+expect "a secret written into shiso.env reaches no service" "$(grep -c -F "$STRAY" "$WORK/inspect")" 0
+check "a one-shot's command line was seen" grep -q -F temporal-sql-tool "$WORK/cmdlines"
 check "inspect was read" grep -q -F /run/secrets/vault_keys "$WORK/inspect"
 check "the configuration was read" grep -q -F /etc/shiso/secrets/vault_keys "$WORK/config"
 check "the logs were read" grep -q -F "worker polling" "$WORK/logs"
@@ -204,12 +263,12 @@ expect "PostgreSQL's socket is mounted nowhere" \
 
 # Locked down -------------------------------------------------------------------------------------
 TRIES='for d in /var/lib/shiso/files /var/lib/shiso/requests /var/lib/shiso/web /var/lib/shiso/web/live /opt/shiso /var/tmp /run/lock /etc; do
-  touch $d/.probe 2>/dev/null && rm $d/.probe && printf "%s " ${d##*/}; done; true'
-writes() { C exec -T "$1" sh -c "$TRIES" | tr -d '\r'; }
-expect "web writes in files and requests only" "$(writes web)" "files requests "
-expect "the worker writes in files only" "$(writes worker)" "files "
+  touch $d/.probe 2>/dev/null && rm $d/.probe && printf "%s " ${d##*/}; done; echo ran'
+writes() { C exec -T "$1" sh -c "$TRIES" | tr -d '\r'; } # "ran": the command did run
+expect "web writes in files and requests only" "$(writes web)" "files requests ran"
+expect "the worker writes in files only" "$(writes worker)" "files ran"
 for s in live background prune dispatcher postgres temporal; do
-  expect "$s writes in none of those folders" "$(writes $s)" ""
+  expect "$s writes in none of those folders" "$(writes $s)" ran
 done
 for s in $LONG git; do
   user=10001:10001 caps=0000000000000000
@@ -220,17 +279,51 @@ for s in $LONG git; do
   expect "$s: capabilities" "$(C exec -T $s grep CapEff /proc/1/status | tr -d '\r' | cut -f2)" $caps
   check "$s: a limit on memory and processes" test "$(sudo docker inspect -f '{{if and .HostConfig.Memory .HostConfig.PidsLimit}}yes{{end}}' "$(id_of $s)")" = yes
 done
+for id in $(C ps -aq); do
+  expect "$(sudo docker inspect -f '{{.Name}}' "$id"): a limit on its log" \
+    "$(sudo docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}}' "$id")" "local 20m"
+done
 
 # The Git service ---------------------------------------------------------------------------------
-connects() { # connects SERVICE HOST: a connection to port 8080
-  C exec -T "$1" python -c "import socket; socket.create_connection(('$2', 8080), 5).close()" >/dev/null 2>&1
-}
-git_ip=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(id_of git)")
-check "the worker reaches git" connects worker git
-check "the worker reaches git by its address" connects worker "$git_ip"
+expect "the worker reaches git, by name and address" "$(probe worker git:8080 $(at git 8080))" "open open"
 for s in web live background prune dispatcher; do
-  if connects $s git || connects $s "$git_ip"; then bad "$s does not reach git"; else ok "$s does not reach git"; fi
+  expect "$s does not reach git" "$(probe $s git:8080 $(at git 8080))" "closed closed"
 done
+targets="$(at postgres 5432) $(at temporal 7233) $(at web 8000)"
+expect "git reaches nothing of SHISO's" "$(probe git $targets)" "$(shut $targets)"
+
+# Who reaches Temporal, and who still reaches the outside: a listener on a second network namespace.
+sudo ip netns add other
+sudo ip link add veth-host type veth peer name veth-other
+sudo ip link set veth-other netns other
+sudo ip addr add 192.0.2.1/24 dev veth-host
+sudo ip link set veth-host up
+sudo ip netns exec other ip addr add 192.0.2.2/24 dev veth-other
+sudo ip netns exec other ip link set veth-other up
+sudo ip netns exec other ip route add default via 192.0.2.1
+sudo ip netns exec other python3 -m http.server 8099 --bind 192.0.2.2 >/dev/null 2>&1 &
+LISTENER=$!
+check "the listener outside is there" wait_for 20 curl -sf -o /dev/null -m 2 http://192.0.2.2:8099/
+for s in web worker background prune git; do
+  expect "$s can still call out" "$(probe $s 192.0.2.2:8099)" open
+done
+expect "the dispatcher, on closed networks only, cannot" "$(probe dispatcher 192.0.2.2:8099)" closed
+expect "the worker reaches Temporal" "$(probe worker $(at temporal 7233))" open
+expect "web does not reach Temporal" "$(probe web temporal:7233 $(at temporal 7233))" "closed closed"
+
+# A real repository is fetched by the Git service, as the worker asks for it.
+cat >"$WORK/fetch.py" <<'PY'
+import socket, django
+django.setup()
+from django.conf import settings
+from source import git_client
+ip = socket.getaddrinfo("github.com", 443, socket.AF_INET)[0][4][0]
+remote = git_client.Remote("https://github.com/octocat/Hello-World.git", ip)
+found = git_client.fetch(settings.SHISO_GIT_SERVICE, 1, "0" * 32, remote, ["master"], [], 60, 10**8)
+print("fetched", *found.branches)
+PY
+fetch() { py_in worker <"$WORK/fetch.py" | tr -d '\r' | grep -qx 'fetched master'; }
+check "the Git service fetches a small repository" wait_for 3 fetch
 
 # Database guards ---------------------------------------------------------------------------------
 guards() {
@@ -253,26 +346,17 @@ expect "the limits of shiso_app, and no change of the audit log" "$(guards)" "30
 check "db-roles runs a second time" C run --rm -T db-roles
 expect "and gives no right back" "$(guards)" "30s 1min False False True"
 
-# From another machine: a second network namespace ------------------------------------------------
-sudo ip netns add other
-sudo ip link add veth-host type veth peer name veth-other
-sudo ip link set veth-other netns other
-sudo ip addr add 192.0.2.1/24 dev veth-host
-sudo ip link set veth-host up
-sudo ip netns exec other ip addr add 192.0.2.2/24 dev veth-other
-sudo ip netns exec other ip link set veth-other up
-sudo ip netns exec other ip route add default via 192.0.2.1
+# From another machine: the second network namespace ----------------------------------------------
 reach() { sudo ip netns exec other timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
 # Positive control: a port published for everyone is reached, ufw or not.
 sudo docker run -d --name shiso-control -p 0.0.0.0:18099:18099 --entrypoint python "$IMAGE" -m http.server 18099 >/dev/null
+PORTS="8000 8001 8080 5432 7233 7243 6933 6934 6935 6939"
 closed() { # closed "ufw off|on"
   check "$1: the other machine reaches a port published for all" wait_for 20 reach 192.0.2.1 18099
-  local port s ip open=
-  for port in 8000 8001 5432 7233; do reach 192.0.2.1 $port && open="$open host:$port"; done
-  for s in web:8000 live:8001 postgres:5432 temporal:7233; do
-    for ip in $(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(id_of "${s%:*}")"); do
-      reach "$ip" "${s#*:}" && open="$open ${s%:*}@$ip"
-    done
+  local port address open=
+  for port in $PORTS; do reach 192.0.2.1 $port && open="$open host:$port"; done
+  for address in $(at web 8000) $(at live 8001) $(at git 8080) $(at postgres 5432) $(at temporal 7233 7243 6933 6934 6935 6939); do
+    reach "${address%:*}" "${address#*:}" && open="$open $address"
   done
   expect "$1: nothing of SHISO answers another machine" "$open" ""
 }
@@ -282,14 +366,59 @@ check "ufw is switched on" sudo ufw --force enable
 closed "ufw on"
 sudo ufw --force disable >/dev/null
 
+# From this machine and from another container: the closed networks and the Git service -------------
+here() { timeout 3 bash -c "exec 3<>/dev/tcp/${1%:*}/${1#*:}" 2>/dev/null && echo open || echo closed; }
+front=$(sudo docker inspect -f '{{(index .NetworkSettings.Networks "shiso-proxy").IPAddress}}' "$(id_of web)")
+expect "this machine reaches web on the proxy's network" "$(here "$front:8000")" open
+for address in $(at postgres 5432) $(at temporal 7233 7243); do
+  expect "this machine does not reach $address" "$(here "$address")" closed
+done
+# The Git service closes such a connection unanswered, after accepting it: so a call is made.
+git_ip=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(id_of git)")
+expect "the worker's call is answered by git" "$(C exec -T worker python -c '
+import urllib.error, urllib.request
+try:
+    urllib.request.urlopen(urllib.request.Request("http://git:8080/forget", b""), timeout=5)
+except urllib.error.HTTPError as error:
+    print(error.code)' | tr -d '\r')" 400
+expect "git does not answer this machine's call" \
+  "$(curl -s -m 5 -o /dev/null -w '%{http_code}' -d '' "http://$git_ip:8080/forget")" 000
+from_network() { # from_network NETWORK <host:port...>: a container of its own on that network
+  local network=$1
+  shift
+  words "$(sudo docker run --rm --network "$network" --entrypoint python "$IMAGE" -c "$PROBE" "$@")"
+}
+expect "a container on the proxy's network reaches web, and nothing behind it" \
+  "$(from_network shiso-proxy "$front:8000" $(at postgres 5432) $(at temporal 7233) $(at git 8080))" \
+  "open $(shut $(at postgres 5432) $(at temporal 7233) $(at git 8080))"
+expect "a container on another network reaches none of them" \
+  "$(from_network bridge 192.0.2.1:18099 $(at postgres 5432) $(at temporal 7233) $(at git 8080))" \
+  "open $(shut $(at postgres 5432) $(at temporal 7233) $(at git 8080))"
+
 # A second start, and every container made again --------------------------------------------------
 sudo install -o 10001 -g 10001 /dev/null $WEB/live/a-modules-file
 running() { for s in $LONG git; do sudo docker inspect -f '{{.Id}} {{.State.StartedAt}}' "$(id_of $s)"; done; }
 before=$(running)
 check "a second start succeeds" start
 expect "and starts no container again" "$(running)" "$before"
+# Changed passwords count: new files, db-roles, and every container made again.
+old_db=$(sudo cat $ETC/secrets/db_password) old_temporal=$(sudo cat $ETC/secrets/temporal_password)
+new_db=$(password) new_temporal=$(password)
+put db_password "$new_db"
+put temporal_password "$new_temporal"
+check "db-roles takes the new passwords" C run --rm -T db-roles
+save_logs # a container made again has none of its old lines
 check "every container is made again" C up -d --force-recreate
 check "and is healthy again" wait_for 120 all_healthy
+signs_in() { # signs_in ROLE DATABASE PASSWORD: over the network; the password goes through a pipe
+  printf '%s\n' "$3" | C run --rm -T --no-deps --entrypoint sh db-roles -c \
+    'read -r PGPASSWORD; export PGPASSWORD; psql -h postgres -U "$0" -d "$1" -Atc "select 1" >/dev/null 2>&1 && echo accepted || echo refused' \
+    "$1" "$2" 2>/dev/null | tr -d '\r'
+}
+expect "the new password of shiso_app is accepted" "$(signs_in shiso_app shiso_app "$new_db")" accepted
+expect "and the old one refused" "$(signs_in shiso_app shiso_app "$old_db")" refused
+expect "the new password of temporal is accepted" "$(signs_in temporal temporal "$new_temporal")" accepted
+expect "and the old one refused" "$(signs_in temporal temporal "$old_temporal")" refused
 check "the person is still there" py_in web <<'PY'
 import django
 django.setup()
@@ -308,13 +437,27 @@ C stop temporal >/dev/null 2>&1
 said=$(C exec -T worker python manage.py run_worker --check 2>&1 >/dev/null)
 expect "--check exits 1 without Temporal" "$?" 1
 expect "and says so in one sentence" "$(printf '%s\n' "$said" | grep -c '^Temporal does not answer')" 1
-restarts() { sudo docker inspect -f '{{.RestartCount}}' "$(id_of worker)"; }
-had=$(restarts)
-for try in 1 2 3; do C exec -T worker sh /shiso/start.sh health run_worker >/dev/null 2>&1; done
-restarted() { [ "$(restarts)" -gt "$had" ]; }
-check "the third failed check ends the worker, and Docker starts it again" wait_for 60 restarted
 C start temporal >/dev/null 2>&1
 check "with Temporal back, every service is healthy" wait_for 240 all_healthy
+
+# PostgreSQL away for four minutes: the workers show it, and nothing ends them.
+WORKERS="worker background prune dispatcher"
+marks() { for s in $WORKERS; do sudo docker inspect -f '{{.RestartCount}} {{.State.StartedAt}}' "$(id_of $s)"; done; }
+unhealthy() {
+  local s
+  for s in $WORKERS; do [ "$(state "$s")" = "running unhealthy" ] || return 1; done
+}
+had=$(marks)
+C stop postgres >/dev/null 2>&1
+sleep 240
+check "without PostgreSQL the workers show as unhealthy" wait_for 90 unhealthy
+expect "and none was started again" "$(marks)" "$had"
+C start postgres >/dev/null 2>&1
+check "with PostgreSQL back, every service is healthy" wait_for 300 all_healthy
+expect "and still no worker was started again" "$(marks)" "$had"
+
+save_logs
+expect "no secret in the logs, the outages included" "$(grep -c -F -f "$WORK/values" "$WORK/logs")" 0
 
 DONE=yes
 printf '%s passed, %s failed\n' "$PASSES" "$FAILS"
