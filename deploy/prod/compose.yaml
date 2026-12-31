@@ -48,6 +48,7 @@ x-env: &env
   # A secret written into shiso.env is dropped here: empty counts as not set, so the file is read.
   SHISO_DB_PASSWORD: ""
   SHISO_SECRET_KEY: ""
+  SHISO_SECRET_KEY_FALLBACKS: "" # no file for old session keys: a new session_key signs all out
   SHISO_VAULT_KEYS: ""
   SHISO_MFA_ENCRYPTION_KEY: ""
   SHISO_IDEMPOTENCY_KEYS: ""
