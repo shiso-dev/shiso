@@ -359,8 +359,12 @@ export function RecordPage({
         "POST",
         services.startData.csrf_token,
       );
-      if (answer?.activation_url) setSignInLink(answer as Link);
+      if (answer?.activation_url) {
+        setSignInLink(answer as Link);
+        return true;
+      }
     }
+    return false;
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
    * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
@@ -379,13 +383,14 @@ export function RecordPage({
    * verb with a reverse action (REVERSE) offers Undo. */
   async function confirmed(verb: string, name: string, label: string) {
     if (!data) return;
+    let linked = false;
     if (verb === "delete")
       await writeJSON(
         recordPath(config.endpoint, data.id),
         "DELETE",
         services.startData.csrf_token,
       );
-    else await send(verb, asked ?? data);
+    else linked = await send(verb, asked ?? data);
     const here = ["record", config.endpoint, String(data.id)];
     // The refetch below changes the status: the toast names the action, not that change.
     lastStatus.current = "";
@@ -418,7 +423,9 @@ export function RecordPage({
           })(),
       });
     else notify(message);
-    await refresh(verb === "delete" ? here : undefined);
+    const read = refresh(verb === "delete" ? here : undefined);
+    // A link takes the question's place at once: a reload before it is drawn would lose it.
+    if (!linked) await read;
   }
   function leave(href: string, state: Record<string, unknown>) {
     const [path, query = ""] = href.split("?");

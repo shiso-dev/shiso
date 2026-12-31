@@ -34,8 +34,13 @@ function apiURL(path: string) {
 
 /** Where the person goes when the server ends their session (a seam for tests). */
 export const signIn = {
+  /** The session is over: the page leaves without the browser's question (decision 0123). */
+  ended: false,
   go: (href: string) => {
-    const load = () => window.location.assign(href);
+    const load = () => {
+      signIn.ended = true;
+      window.location.assign(href);
+    };
     if (window.layerLeave) window.layerLeave(load);
     else load();
   },

@@ -1,4 +1,4 @@
-import { dismiss, notify } from "./notifications";
+import { dismiss, getNotifications, notify, subscribe } from "./notifications";
 
 /** Ends the one message about a refused copy. */
 let unsay = () => {};
@@ -27,9 +27,15 @@ export async function copyText(
         : `Could not copy. Select the ${what} and copy ${it}.`,
       "error",
     );
-    unsay = element
-      ? whileSelected(element, () => dismiss(said))
-      : () => dismiss(said);
+    const stop = element && whileSelected(element, () => dismiss(said));
+    // however the message ends, nothing keeps the field after it
+    const release = subscribe(() => {
+      if (getNotifications().items.some((item) => item.id === said)) return;
+      release();
+      stop?.();
+      unsay = () => {};
+    });
+    unsay = () => dismiss(said);
     return false;
   }
 }
@@ -43,7 +49,7 @@ function select(shown: Element | null) {
   return Boolean(shown);
 }
 
-/** Calls `gone` once `element` is no longer on screen or no longer selected. */
+/** Calls `gone` when `element` is no longer on screen or selected, until the returned stop. */
 function whileSelected(element: Element, gone: () => void) {
   const selected = () => {
     if (!element.isConnected || element.closest("[hidden]")) return false;
@@ -63,9 +69,7 @@ function whileSelected(element: Element, gone: () => void) {
     );
   };
   const check = () => {
-    if (selected()) return;
-    stop();
-    gone();
+    if (!selected()) gone();
   };
   const watcher = new MutationObserver(check);
   watcher.observe(document.body, {
@@ -80,8 +84,5 @@ function whileSelected(element: Element, gone: () => void) {
     document.removeEventListener("selectionchange", check);
     document.removeEventListener("focusin", check);
   };
-  return () => {
-    stop();
-    gone();
-  };
+  return stop;
 }

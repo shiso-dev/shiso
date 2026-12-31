@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { signIn } from "../api/client";
 
 /** Forms with changes that are not saved yet. The sign-out warning mentions them (decision 0123). */
 let held = 0;
@@ -10,10 +11,11 @@ export function holdUnsaved() {
 }
 export const hasUnsaved = () => held > 0;
 
-/** The browser's own question before the page is reloaded or closed, asked while `losing()`. */
+/** The browser's own question before the page is reloaded or closed, asked while `losing()`,
+ * never once the session has ended. */
 export function warnBeforeUnload(losing: () => boolean) {
   const ask = (event: BeforeUnloadEvent) => {
-    if (!losing()) return;
+    if (signIn.ended || !losing()) return;
     event.preventDefault();
     event.returnValue = "";
   };

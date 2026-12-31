@@ -48,9 +48,9 @@ export default function ConfirmDialog({
     } catch (error) {
       reportError(error);
       setFailed(
-        // no answer, or a gateway that stopped waiting: the server may have done it
+        // no answer, or a gateway or proxy (502 and above): the server may have done it
         isNetworkError(error) ||
-          [502, 504].includes((error as { status?: number }).status ?? 0)
+          ((error as { status?: number }).status ?? 0) >= 502
           ? "No answer came, so it is not known whether this was done."
           : "This was not done.",
       );
