@@ -15,12 +15,14 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/releases"
 )
 
 const (
-	mostVersion = 5 << 30 // bytes of the files of one version
+	mostVersion = releases.MostBytes // bytes of the files of one version
 
-	block      = 4096    // a file or folder takes at least so much of a disk, also an empty one
+	block      = releases.Block
 	maxPath    = 4096    // as Linux has it, with the byte at its end
 	maxModules = 1 << 20 // bytes of .gitmodules
 	modules    = ".gitmodules"
@@ -29,8 +31,8 @@ const (
 	mostSubmodules = 200      // of one repository, as SHISO reads them
 	maxListed      = 64 << 20 // bytes of the lists of all repositories of a version: more than half a million files
 	entryBytes     = 64       // what an entry takes in a list beside its name
-	mostLinks      = 10_000   // of a version
-	maxKept        = 8 << 20  // bytes of the paths and targets of all links of a version
+	mostLinks      = releases.MostLinks
+	maxKept        = releases.MostKept
 
 	unclear = "?" // the address of a submodule that .gitmodules says in two ways; it means no place
 )

@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/releases"
 )
 
 // Git is called as SHISO's own Git service calls it (platform/source/git_service/git.py). A test compares the two.
@@ -83,7 +85,7 @@ const (
 	maxNames = 8 << 20
 	maxSaid  = 64 << 10
 	mostPack = 50 // each fetch leaves one, and each is a file more that Git opens
-	keepFree = 10 // percent of the disk, at least
+	keepFree = releases.KeepFree
 )
 
 // git is Git for one bare copy.
@@ -111,9 +113,7 @@ func enoughFree(folder string, percent uint64) error {
 }
 
 // short says whether too little of the disk is free: of its space, or of the files that it can hold.
-func short(st unix.Statfs_t, percent uint64) bool {
-	return st.Bavail < st.Blocks/100*max(percent, keepFree) || st.Ffree < st.Files/100*keepFree // Files is 0 where there is no limit
-}
+func short(st unix.Statfs_t, percent uint64) bool { return releases.Short(st, percent) }
 
 // run hands Git's output to read. An error is always a word of SHISO's.
 func (g *git) run(ctx context.Context, stdin io.Reader, read func(io.Reader) error, args ...string) error {
