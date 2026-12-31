@@ -392,7 +392,7 @@ null,
 [
 "accounts/2fa/totp/activate/",
 "mfa_activate_totp",
-"allauth.mfa.totp.views.ActivateTOTPView",
+"base.accounts.trust_views.SetUpTwoStepView",
 []
 ],
 [
@@ -410,7 +410,7 @@ null,
 [
 "accounts/2fa/recovery-codes/",
 "mfa_view_recovery_codes",
-"allauth.mfa.recovery_codes.views.ViewRecoveryCodesView",
+"base.accounts.trust_views.RecoveryCodesView",
 []
 ],
 [
