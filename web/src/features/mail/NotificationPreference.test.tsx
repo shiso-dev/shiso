@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
-import "../../features/mail/register";
-import Preferences, { queries } from "./Preferences";
+import "./register";
+import Preferences, { queries } from "../../components/actions/Preferences";
 
 afterEach(() => {
   cleanup();
@@ -88,8 +88,8 @@ const radio = (name: string) => screen.findByRole("radio", { name });
 
 it("shows the choice beside Two-step sign-in, with a help for both", async () => {
   setup().draw();
-  expect((await radio("In SHISO") as HTMLInputElement).checked).toBe(true);
-  expect((await radio("By email") as HTMLInputElement).checked).toBe(false);
+  expect(((await radio("In SHISO")) as HTMLInputElement).checked).toBe(true);
+  expect(((await radio("By email")) as HTMLInputElement).checked).toBe(false);
   expect(screen.getByRole("heading", { name: "Notifications" })).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Help: Notifications" }),
@@ -106,8 +106,10 @@ it("saves a choice at once and says so", async () => {
     "PATCH",
     { notification: "email" },
   );
-  await waitFor(() => expect(notify).toHaveBeenCalledWith("Preferences saved."));
-  expect((await radio("By email") as HTMLInputElement).checked).toBe(true);
+  await waitFor(() =>
+    expect(notify).toHaveBeenCalledWith("Preferences saved."),
+  );
+  expect(((await radio("By email")) as HTMLInputElement).checked).toBe(true);
   expect(screen.queryByText(/no email can be sent yet/i)).toBeNull();
 });
 
@@ -123,7 +125,7 @@ it("says that no email can be sent yet, and still saves", async () => {
 
 it("does not let a person without an address choose email, and says why", async () => {
   setup({ has_email: false }).draw();
-  expect((await radio("By email") as HTMLInputElement).disabled).toBe(true);
+  expect(((await radio("By email")) as HTMLInputElement).disabled).toBe(true);
   expect(screen.getByText(/has no email address/i)).toBeTruthy();
 });
 

@@ -1,5 +1,11 @@
-import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { useServices } from "../../lib/services";
+import {
+  queryOptions,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
+import type { ComponentType } from "react";
+import { registry } from "../../lib/registry";
+import { useServices, type Services } from "../../lib/services";
 import { entriesQuery, preferencesQuery } from "../../lib/interface-state";
 import type { ThemeChoice } from "../../lib/theme";
 import { useSavePreferences } from "../../lib/use-save-preferences";
@@ -10,11 +16,37 @@ import styles from "../views/Views.module.css";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 import TwoStep, { browsersQuery } from "./TwoStep";
 
+/** What a module adds to this page: under the key of its menu, as in `Systray`, so it is there
+ * only where the module is installed. Its `query` is read before the page is shown. */
+export interface PreferenceSection {
+  default: ComponentType;
+  query: Parameters<QueryClient["prefetchQuery"]>[0];
+}
+const sections =
+  registry.category<() => Promise<PreferenceSection>>("preferences");
+
+function sectionsQuery(apps: Services["navigation"]["apps"]) {
+  const keys = apps.map((app) => app.key).filter((key) => sections.get(key));
+  return queryOptions({
+    queryKey: ["preference-sections", ...keys],
+    queryFn: () => Promise.all(keys.map((key) => sections.get(key)!())),
+    staleTime: Infinity,
+  });
+}
+
 /** The reads the route loader makes before this page replaces the screen. */
-export const queries = (_: unknown, queryClient: QueryClient) => [
+export const queries = (
+  { navigation }: Pick<Services, "navigation">,
+  queryClient: QueryClient,
+) => [
   queryClient.prefetchQuery(preferencesQuery),
   queryClient.prefetchQuery(entriesQuery),
   queryClient.prefetchQuery(browsersQuery),
+  queryClient
+    .ensureQueryData(sectionsQuery(navigation.apps))
+    .then((found) =>
+      Promise.all(found.map((s) => queryClient.prefetchQuery(s.query))),
+    ),
 ];
 
 export default function Preferences() {
@@ -23,6 +55,7 @@ export default function Preferences() {
   const preferences = useQuery({ ...preferencesQuery, retryOnMount: false });
   const entries = useQuery({ ...entriesQuery, retryOnMount: false });
   const save = useSavePreferences();
+  const added = useQuery(sectionsQuery(services.navigation.apps));
   const projects =
     entries.data?.results.filter(
       (entry) => entry.pinned && entry.kind === "project",
@@ -107,6 +140,9 @@ export default function Preferences() {
         )}
       </div>
       <TwoStep />
+      {added.data?.map(({ default: Section }, index) => (
+        <Section key={index} />
+      ))}
     </section>
   );
 }
