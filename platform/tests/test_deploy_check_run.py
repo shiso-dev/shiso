@@ -161,12 +161,15 @@ class Deploys(World):
     def operation(self, deployment: int) -> Operation:
         from deploy.models import Deployment
 
-        return Deployment.objects.get(pk=deployment).operation
+        operation = Deployment.objects.get(pk=deployment).operation
+        assert operation
+        return operation
 
     def read(self, deployment: int, user: User | None = None) -> dict[str, Any]:
         response = api_as(user or self.admin).get(f"{URL}/{deployment}")
         assert response.status_code == 200, response.content
-        return response.json()
+        said: dict[str, Any] = response.json()
+        return said
 
     def act(self, deployment: int, action: str, user: User | None = None, **body: Any) -> Any:
         url = f"{URL}/{deployment}/actions/{action}"

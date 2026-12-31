@@ -14,6 +14,7 @@ import pytest
 from source import git_client
 from source.git_service import changes, number
 from source.git_service.rules import (
+    LARGEST_MESSAGE,
     MOST_CHANGED,
     MOST_SUBMODULES,
     Call,
@@ -229,7 +230,7 @@ def test_an_answer_too_large_to_take_says_something_about_the_commits(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Names that are no UTF-8 grow as they are decoded: `compare` then says "all is new"."""
-    answer = b"x" * (git_client.LARGEST_MESSAGE + 1)
+    answer = b"x" * (LARGEST_MESSAGE + 1)
     monkeypatch.setattr(git_client, "_post", lambda *args: (200, answer))
     side = Side("1" * 40, (), ("m",))
     with pytest.raises(git_client.GitServiceError) as error:
