@@ -222,8 +222,13 @@ func (s server) unitLost(l List) bool {
 		return false
 	}
 	_, open := os.Lstat(s.at(helper.ClosedMark(l.Service)))
-	return open == nil || s.finished(l) != nil
+	err := s.finished(l)
+	// A record that cannot be read is for a person to look at: nothing is written for it.
+	return open == nil || err != nil && !errors.As(err, new(unreadRun))
 }
+
+// unreadRun is the refusal for a record of the last run that cannot be read.
+type unreadRun struct{ error }
 
 // putBack writes that unit once more, as its list says, and starts it. Nothing else can be looked at before: the Odoo can
 // still be closed.
@@ -281,7 +286,7 @@ func (s server) runFinished(l List) error {
 	}
 	switch {
 	case err != nil:
-		return fmt.Errorf("The record of the last deploy to environment %d cannot be read (%s). Do not deploy or set up here before a person has looked at the server.", l.Environment, path)
+		return unreadRun{fmt.Errorf("The record of the last deploy to environment %d cannot be read (%s). Do not deploy or set up here before a person has looked at the server.", l.Environment, path)}
 	case run.Phase != deploy.RunDone:
 		return fmt.Errorf("A deploy to environment %d is not finished. Start %s.service, which settles it, and then run this command again.", l.Environment, l.unitName())
 	}
