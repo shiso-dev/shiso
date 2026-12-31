@@ -125,8 +125,9 @@ it("checks with the database and the recorded ticks, then shows root's text plai
   const box = document.querySelector("pre")!;
   expect(box.textContent).toContain("<b>root</b> http://x");
   expect(box.querySelector("a, b")).toBeNull();
-  expect(screen.getByText("sudo shiso-agent job last")).toBeTruthy();
-  expect(screen.getByText(/Never paste anything else/)).toBeTruthy();
+  expect(screen.getByText(/Never paste anything from this box/)).toBeTruthy();
+  // the server has no lines to type
+  expect(screen.queryByText("sudo shiso-agent job last")).toBeNull();
 });
 
 it.each([

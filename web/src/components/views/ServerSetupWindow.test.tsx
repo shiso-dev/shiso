@@ -1,0 +1,242 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import * as client from "../../api/client";
+import { POLL_OPERATION_MS, POLL_WAITING_MS, waitPoll } from "../../lib/limits";
+import * as services from "../../lib/services";
+import ServerSetupDialog from "./ServerSetupDialog";
+
+vi.mock("./RecordLink", () => ({
+  RecordLink: ({ label, to }: { label: string; to: string }) => (
+    <a href={to}>{label}</a>
+  ),
+}));
+
+const service = {
+  id: 11,
+  host: 7,
+  server: "db-1",
+  unit: "odoo.service",
+  reason: "",
+  control: false,
+  logs: false,
+  parts: [
+    {
+      key: "backup",
+      label: "Backups of a database",
+      reason: "",
+      databases: [{ id: 3, name: "acme" }],
+    },
+  ],
+  ready: [] as object[],
+};
+const done = { part: "backup", database: 3, label: "Backups of acme" };
+
+afterEach(() => vi.restoreAllMocks());
+
+interface World {
+  services?: object[];
+  said?: object;
+  look?: object;
+  apply?: object;
+  refusal?: Error;
+  record?: object;
+}
+
+function open({
+  services: given = [service],
+  said,
+  look,
+  apply,
+  refusal,
+  record,
+}: World = {}) {
+  vi.spyOn(client, "writeJSON").mockResolvedValue({ services: given });
+  const data = {
+    read: async (path: string) =>
+      path.includes("server-setup")
+        ? {
+            result: "ready",
+            lines: ["root says"],
+            reason: "",
+            message: "",
+            outcome: "",
+            service: "odoo.service",
+            ...said,
+          }
+        : path.endsWith("/A")
+          ? { id: "A", state: "succeeded", ...apply }
+          : { id: "L", state: "succeeded", ...look },
+    write: async (_path: string, _method: string, body: unknown) => {
+      const kind = (body as { action_type: string }).action_type;
+      if (kind === "core.setup.look") return { id: "L" };
+      if (refusal) throw refusal;
+      return { id: "A" };
+    },
+  };
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  vi.spyOn(services, "useServices").mockReturnValue({
+    data,
+    queryClient,
+    startData: { csrf_token: "t" },
+  } as unknown as ReturnType<typeof services.useServices>);
+  const window = () =>
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ServerSetupDialog
+          endpoint="/api/v1/models/tenancy.environment/"
+          verb="set_up_server"
+          record={{ id: 5, ...record }}
+          close={() => cleanup()}
+        />
+      </QueryClientProvider>,
+    );
+  window();
+  return { again: window };
+}
+
+const press = async (name: string) =>
+  fireEvent.click(await screen.findByRole("button", { name }));
+const button = (name: string) => screen.queryByRole("button", { name });
+const options = () => screen.getAllByRole("option").map((o) => o.textContent);
+
+it("says what the window is for, and helps with the right it gives", async () => {
+  open();
+  expect(
+    await screen.findByText(/SHISO can make these backups. Check only looks/),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Help: Start and stop" }),
+  ).toBeTruthy();
+});
+
+it("names the server in a row of its own, and one choice is plain text", async () => {
+  open();
+  expect(await screen.findByText("db-1")).toBeTruthy();
+  expect(screen.getByText("odoo.service")).toBeTruthy();
+  expect(screen.getByText("Backups of a database: acme")).toBeTruthy();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+it("asks for the service where there are several", async () => {
+  open({ services: [service, { ...service, id: 12, server: "db-2" }] });
+  const select = (await screen.findByRole("combobox")) as HTMLSelectElement;
+  expect(select.required).toBe(true);
+  expect(options()[0]).toBe("Choose the Odoo service");
+});
+
+it("leaves out what is ready, and never starts on taking away", async () => {
+  open({ services: [{ ...service, ready: [done] }] });
+  await screen.findByRole("combobox");
+  expect(options()).toEqual([
+    "Change what SHISO may do",
+    "Take away: Backups of acme",
+  ]);
+});
+
+it("offers what is ready again where the set-up is outdated", async () => {
+  open({
+    services: [{ ...service, ready: [done] }],
+    record: { server_setup: "Outdated: another kind of environment" },
+  });
+  await screen.findByRole("combobox");
+  expect(options()[0]).toBe("Backups of a database: acme");
+});
+
+it("shows what was asked as the same rows, not editable", async () => {
+  open({ look: { state: "running" } });
+  await press("Check");
+  expect(await screen.findByText(/The server is looking/)).toBeTruthy();
+  expect(screen.getByText("Backups of a database: acme")).toBeTruthy();
+  expect(screen.getByText("db-1")).toBeTruthy();
+  const tick = screen.getByRole("checkbox", { name: "Start and stop" });
+  expect((tick as HTMLInputElement).disabled).toBe(true);
+  // the sign of work stands where the next button will be
+  expect(button("Check")!.dataset.loading).toBe("true");
+});
+
+it("shows Set up together with the server's words", async () => {
+  open();
+  await press("Check");
+  await screen.findByRole("button", { name: "Set up" });
+  expect(document.querySelector("pre")!.textContent).toBe("root says");
+});
+
+it("says Take away where something is taken away", async () => {
+  open({
+    services: [{ ...service, ready: [done] }],
+    apply: { state: "running" },
+  });
+  fireEvent.change(await screen.findByRole("combobox"), {
+    target: { value: "1" },
+  });
+  await press("Check");
+  await press("Take away");
+  expect(await screen.findByText("The server is taking it away.")).toBeTruthy();
+});
+
+it("says what Done means, with a way to the database", async () => {
+  open();
+  await press("Check");
+  await press("Set up");
+  const link = await screen.findByRole("link", { name: "acme" });
+  expect(link.getAttribute("href")).toBe("/hosts/7?view=workspace&child=3");
+  expect(link.closest("p")!.textContent).toBe(
+    "SHISO can now back up acme. The set-up itself made no backup.",
+  );
+});
+
+it("has nothing to do but close where nothing would change", async () => {
+  open({ said: { result: "nothing", lines: [] } });
+  await press("Check");
+  const words = await screen.findByText(/Nothing to change/);
+  expect(words.getAttribute("role")).toBe("status");
+  expect(button("Check again")).toBeNull();
+  expect(
+    screen
+      .getAllByRole("button", { name: "Close" })
+      .map((one) => one.dataset.kind),
+  ).toContain("primary");
+});
+
+it("goes back to the first step when the set-up is refused", async () => {
+  const words = "Somebody checked this again.";
+  open({ refusal: new client.WriteError(400, [words]) });
+  await press("Check");
+  await press("Set up");
+  expect((await screen.findByRole("alert")).textContent).toContain(words);
+  expect(button("Check")).toBeTruthy();
+});
+
+it("goes on with a check that was under way when it was closed", async () => {
+  const { again } = open({ look: { state: "running" } });
+  await press("Check");
+  await screen.findByText(/The server is looking/);
+  await press("Close");
+  again();
+  expect(await screen.findByText(/The server is looking/)).toBeTruthy();
+});
+
+it("starts from the choice after an answer that was on the screen", async () => {
+  const { again } = open();
+  await press("Check");
+  await screen.findByRole("button", { name: "Set up" });
+  await press("Close");
+  again();
+  await waitFor(() => expect(button("Check")).toBeTruthy());
+  expect(screen.queryByText(/root says/)).toBeNull();
+});
+
+it("asks every two seconds for a minute, then every ten", () => {
+  vi.spyOn(Date, "now").mockReturnValue(100_000);
+  expect(waitPoll(99_000)).toBe(POLL_WAITING_MS);
+  expect(waitPoll(39_000)).toBe(POLL_OPERATION_MS);
+});

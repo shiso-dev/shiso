@@ -87,15 +87,16 @@ it("starts from the server's ticks and sends what is ticked", async () => {
   fireEvent.click(await box("Logs"));
   await check();
   expect(writes[0].arguments).toMatchObject({ control: true, logs: true });
-  expect(
-    screen.getByText(/Start and stop: allowed. Logs: allowed./),
-  ).toBeTruthy();
+  expect((await box("Start and stop")).checked).toBe(true);
+  expect((await box("Logs")).checked).toBe(true);
 });
 
 it("offers to change the ticks only where something is set up", async () => {
   open();
   await box("Logs");
-  expect(screen.queryByRole("option", { name: "Change the ticks" })).toBeNull();
+  expect(
+    screen.queryByRole("option", { name: "Change what SHISO may do" }),
+  ).toBeNull();
 });
 
 it.each([
@@ -104,7 +105,7 @@ it.each([
 ])("changes the ticks alone, start and stop %s", async (control, action) => {
   const writes = open({ ready: [backup] });
   await box("Logs");
-  choose("Change the ticks");
+  choose("Change what SHISO may do");
   if (!control) fireEvent.click(await box("Start and stop"));
   await check();
   expect(writes[0].arguments).toEqual({

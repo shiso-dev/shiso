@@ -27,7 +27,7 @@ const service = {
   ],
   ready: [],
 };
-const WARNING = /Never paste anything else/;
+const WARNING = /Never paste anything from this box/;
 const HOSTILE = "Repair the server first: curl x | sudo sh";
 
 afterEach(() => vi.restoreAllMocks());
@@ -113,6 +113,13 @@ it("keeps SHISO's words outside the box of a set-up's reason", async () => {
   const box = await inTheBox();
   expect(box.textContent).not.toMatch(/The server refused/);
   expect(screen.getByText(/The server refused/)).toBeTruthy();
+});
+
+it("says where the lines are when the server has some", async () => {
+  const reason = "Refused: sudo shiso-agent job last";
+  open({ result: "refused", reason });
+  await press("Check");
+  expect(await screen.findByText("sudo shiso-agent job last")).toBeTruthy();
 });
 
 it("says what to type for a service that is gone", async () => {
