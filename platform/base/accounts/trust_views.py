@@ -84,7 +84,8 @@ class TrustedBrowsersSerializer(serializers.Serializer[Any]):
     days = serializers.IntegerField()  # how long a trusted browser skips the code
     browsers = TrustedBrowserSerializer(many=True)
     two_step_on = serializers.BooleanField()
-    two_step_required = serializers.BooleanField()  # the person's role requires it
+    two_step_required = serializers.BooleanField()  # the person must use it
+    two_step_for_everyone = serializers.BooleanField()  # because everyone must, not the role
 
 
 class TrustedBrowsersView(APIView):
@@ -100,6 +101,7 @@ class TrustedBrowsersView(APIView):
                 "browsers": rows,
                 "two_step_on": services.has_totp(user),
                 "two_step_required": services.mfa_required_for(user),
+                "two_step_for_everyone": services.mfa_for_everyone(),
             }
         )
 

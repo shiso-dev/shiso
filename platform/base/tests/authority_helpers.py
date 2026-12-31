@@ -15,7 +15,9 @@ from .mfa_helpers import add_totp
 
 
 def make_user(username: str) -> User:
-    return User.objects.create(username=username, email=f"{username}@example.com")  # no password
+    user = User.objects.create(username=username, email=f"{username}@example.com")  # no password
+    add_totp(user)  # every person has two-step sign-in (0181)
+    return user
 
 
 def grant(user: User, role: str, **scope) -> Grant:
