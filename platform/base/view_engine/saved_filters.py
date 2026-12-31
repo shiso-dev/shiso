@@ -26,7 +26,7 @@ from base.accounts.models import SavedFilter, User
 from base.audit import services as audit
 from base.view_engine.conditions import trim_conditions, validate_conditions
 from base.view_engine.declarations import ModelViews
-from base.view_engine.filters import search_terms
+from base.view_engine.filters import field_of, search_terms
 from base.view_engine.group_keys import group_keys
 from base.view_engine.model_api import DeclaredModelViewSet, ModelAPI, model_viewset
 from base.view_engine.registry import declarations
@@ -47,8 +47,8 @@ def _searches(state: dict[str, Any], options: list[dict[str, Any]]) -> tuple[str
     allowed = {"", *(item["key"] for item in options)}
     terms = search_terms(state)  # refuses what an address refuses
     if "," not in fields:
-        return search, fields if fields in allowed else ""
-    kept = [term for term in terms if term[0] in allowed]
+        return search, fields if field_of(fields) in allowed else ""
+    kept = [term for term in terms if field_of(term[0]) in allowed]
     return "\n".join(text for _, text in kept), ",".join(field for field, _ in kept)
 
 

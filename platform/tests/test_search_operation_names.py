@@ -18,8 +18,8 @@ from fleet.tests.operations_helpers import create
 
 pytestmark = pytest.mark.django_db
 MINE, THEIRS = "Cedar staging", "Borealis staging"
-# "environment" stands in the stored targets, so it finds every operation of these tests
-URL = "/api/v1/search?q=environment"
+# every operation of these tests is an "Echo test", so this asks for all of them
+URL = "/api/v1/search?q=echo"
 
 
 @pytest.fixture

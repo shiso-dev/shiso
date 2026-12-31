@@ -208,7 +208,8 @@ const badge = () =>
     .queryAllByRole("status")
     .find((e) => /Loading…/.test(e.textContent ?? "")) ?? null;
 const failed = () => text().includes("This did not load");
-const emptyText = /No [^.]*(yet|match these filters)\./;
+const emptyText =
+  /No [^.]*(yet|match these filters)\.|Nothing matches this search\./;
 const retryButtons = () =>
   screen.queryAllByRole("button", { name: "Try again" });
 const times = (part: string) => text().split(part).length - 1;

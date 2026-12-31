@@ -76,22 +76,21 @@ def test_a_search_by_one_field_is_a_tag(page: Page, live_server, ui_world, route
     expect(main).not_to_contain_text("Beta")
     chip(page, f"{by.capitalize()}: zzz").click()
     expect(main).to_contain_text("Beta")
-    # the same field again: either
+    # the same field again: one tag, either
     search_by(page, box, "client", "acme")
-    expect(chip(page, "Client: acme")).to_be_visible()
+    either = chip(page, "Client: beta or acme")
+    expect(either).to_be_visible()
     expect(main).to_contain_text("Acme")
     expect(main).to_contain_text("Beta")
     both = page.url
     page.reload()
-    expect(chip(page, "Client: beta")).to_be_visible()
-    expect(chip(page, "Client: acme")).to_be_visible()
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
-    chip(page, "Client: beta").click()
-    expect(chip(page, "Client: beta")).to_have_count(0)
-    expect(main).not_to_contain_text("Beta")
+    either.click()
+    expect(either).to_have_count(0)
     page.go_back()
     expect(page).to_have_url(both)
-    expect(chip(page, "Client: beta")).to_be_visible()
+    expect(either).to_be_visible()
 
 
 def test_a_tag_stays_in_a_saved_filter(page: Page, live_server, ui_world):
@@ -108,8 +107,9 @@ def test_a_tag_stays_in_a_saved_filter(page: Page, live_server, ui_world):
     page.goto(live_server.url + "/environments")
     page.get_by_role("button", name="Search options").click()
     page.get_by_role("button", name="Beta production", exact=True).click()
-    expect(chip(page, "Client: beta")).to_be_visible()
-    expect(chip(page, "Name: production")).to_be_visible()
+    # one tag for all of it, as Odoo shows a favourite
+    expect(page.get_by_role("button", name="Remove Beta production")).to_be_visible()
+    expect(chip(page, "Client: beta")).to_have_count(0)
     expect(box).to_have_value("")
     expect(page.locator("main table tbody tr")).to_have_count(1)
 
@@ -386,8 +386,8 @@ BOX = """() => {
   const style = getComputedStyle(box)
   return {box: r(box), field: r(field), glass: r(box.querySelector(':scope > svg')),
     arrow: r(box.querySelector(':scope > button')),
-    tags: [...box.querySelectorAll(':scope > span')].map(r),
-    crosses: [...box.querySelectorAll(':scope > span button')].map(r),
+    tags: [...box.querySelectorAll('span:has(> button)')].map(r),
+    crosses: [...box.querySelectorAll('span > button')].map(r),
     end: r(box).right - parseFloat(style.paddingRight),
     gap: parseFloat(style.columnGap)}
 }"""
@@ -410,7 +410,7 @@ def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, u
         field = page.get_by_role("combobox", name="Search this list")
         expect(field).to_be_visible(timeout=45000)
         expect(page.locator("#list-search ~ button, #list-search ~ * button").first).to_be_visible()
-        expect(page.locator("#list-search").locator("xpath=../span")).to_have_count(number)
+        expect(page.locator("[data-search-box] [data-cross]")).to_have_count(number)
         at = page.evaluate(BOX)
         box, tags = at["box"], at["tags"]
         heights[number] = box["height"]
@@ -427,6 +427,10 @@ def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, u
         for index, middle in enumerate(lines):
             top = box["top"] + space + index * (tag + space)
             assert abs(middle - (top + tag / 2)) <= 1, (number, "line", index, at)
+        if width == 375 and number > 3:
+            # a phone shows three lines of tags, the rest scrolls inside the box
+            assert box["height"] <= space + 4 * (tag + space) + 1, (number, at)
+            continue
         assert abs(box["height"] - (space + len(lines) * (tag + space))) <= 1, (number, at)
         assert at["field"]["right"] <= at["arrow"]["left"] + 1, (number, at)
         last = tags[-1]
@@ -453,28 +457,26 @@ def test_every_search_is_a_tag(page: Page, live_server, ui_world, route, width):
     main = page.locator("main table")
     expect(chip(page, f"{ALL}beta")).to_be_visible()
     expect(box).to_have_value("")
-    # a second word, by Enter: either of the two
+    # a second word, by Enter: it joins the tag, either of the two
     box.press_sequentially("acme")
     box.press("Enter")
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    either = chip(page, f"{ALL}beta or acme")
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
     expect(main).to_contain_text("Acme")
     expect(main).to_contain_text("Beta")
     assert query(page)["search"] == ["beta\nacme"]
     both = page.url
     page.reload()
-    expect(chip(page, f"{ALL}beta")).to_be_visible()
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
-    # Backspace takes the last one, Back brings it
+    # Backspace takes the whole tag, Back brings it
     box.press("Backspace")
-    expect(chip(page, f"{ALL}acme")).to_have_count(0)
-    expect(main).not_to_contain_text("Acme is down")
+    expect(either).to_have_count(0)
     page.go_back()
     expect(page).to_have_url(both)
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
-    chip(page, f"{ALL}acme").click()
-    expect(main).not_to_contain_text("Acme is down")
+    either.click()
+    expect(either).to_have_count(0)
     # the suggestion makes the same tag, and a field's tag must match as well
     box.fill("is down" if route == "attention" else "production")
     page.get_by_role("button", name="Search all fields for:").click()
@@ -499,7 +501,7 @@ def test_a_search_of_all_fields_stays_in_a_saved_filter(page: Page, live_server,
     page.goto(live_server.url + "/environments")
     page.get_by_role("button", name="Search options").click()
     page.get_by_role("button", name="Beta", exact=True).click()
-    expect(chip(page, f"{ALL}beta")).to_be_visible()
+    expect(page.get_by_role("button", name="Remove Beta", exact=True)).to_be_visible()
     expect(box).to_have_value("")
     expect(page.locator("main table tbody tr")).to_have_count(1)
 
@@ -572,7 +574,7 @@ def test_two_short_tags_stay_on_one_line(page: Page, live_server, ui_world, rout
     box = page.locator("#list-search").locator("xpath=..")
     plain = box.bounding_box()
     page.goto(f"{live_server.url}/{route}?search=acme%0A{words}&search_field={fields}")
-    expect(box.locator(":scope > span")).to_have_count(2)
+    expect(box.locator(":scope > div > span")).to_have_count(2)
     tagged = box.bounding_box()
     assert plain and tagged and abs(plain["height"] - tagged["height"]) < 0.5, (plain, tagged)
 
@@ -664,7 +666,7 @@ def test_the_tint_and_ring_of_a_cross_stay_inside_its_tag(page: Page, live_serve
         page, live_server, ui_world, "environments?search=acme&search_field=client__name", width
     )
     cross = chip(page, "Client: acme")
-    tag = page.locator("#list-search").locator("xpath=../span").bounding_box()
+    tag = page.locator("#list-search").locator("xpath=../div/span").bounding_box()
     button = cross.bounding_box()
     assert tag and button
     left, wide = button["x"], button["width"]

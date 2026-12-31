@@ -49,6 +49,7 @@
     <field name="arch" type="xml">
       <search name="branches.filters">
         <field name="name"/>
+        <field name="repository__address"/>
         <filter name="present" string="At the Git host" domain="[('gone_since', '=', None)]"/>
         <filter name="deleted" string="Deleted" domain="[('gone_since', '!=', None)]"/>
       </search>

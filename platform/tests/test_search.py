@@ -9,12 +9,14 @@ from django.core.cache import cache
 from rest_framework.response import Response
 
 from base.accounts.models import Grant, Role
+from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.list_endpoints_helpers import rows
 from base.tests.model_urls import model_url
 from discovery.models import Resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
+from fleet.operations.models import Operation, OperationTarget
 from fleet.operations.read_api import STATUS_WORDS
 from shiso.search import KINDS
 
@@ -36,7 +38,10 @@ def test_search_scoped_world_and_hidden_values(world, role):
         assert response.status_code == 200
         assert response.json() == {"results": []}
     hits = api.get(URL, {"q": world.a.client["name"]}).json()["results"]
-    assert {r["kind"] for r in hits} == {"project", "environment", "client", "resource"}
+    kinds = {"project", "environment", "client", "resource", "operation"}
+    assert {r["kind"] for r in hits} == kinds
+    # An operation is found here by the name its list shows: of what it applies to.
+    assert all(world.a.client["name"] in r["label"] for r in hits if r["kind"] == "operation")
     assert world.marker not in str(hits)
     assert all(r["kind"] != "host" for r in hits)
     env = next(r for r in hits if r["kind"] == "environment")
@@ -61,13 +66,18 @@ def test_search_minimum(world, value):
 def test_search_caps_all_six_kinds_and_canonical_routes(world):
     for case in ("clients", "projects", "environments", "hosts", "resources", "operations"):
         seed_page(case, world)
-    # Operations are searched by what they apply to, not their private idempotency key.
-    from fleet.operations.models import Operation
-
-    for operation in Operation.objects.all():
-        targets = [{**target, "note": "Zebra"} for target in operation.targets]
+    # Operations are searched by the name of what they apply to, not their private idempotency key
+    # or anything else stored with a target.
+    env = Environment.objects.filter(name__startswith="Zebra").first()
+    assert env is not None
+    for operation in Operation.objects.filter(target_rows=None):
+        targets = [{"type": "environment", "id": env.pk, "note": "Quokka"}]
         Operation.objects.filter(pk=operation.pk).update(targets=targets)
+        OperationTarget.objects.create(
+            operation=operation, target_environment=env, client_id=env.client_id
+        )
     api = api_as(world.admin)
+    assert api.get(URL, {"q": "Quokka"}).json() == {"results": []}
     response = api.get(URL, {"q": "Zebra"})
     assert response.status_code == 200
     hits = response.json()["results"]

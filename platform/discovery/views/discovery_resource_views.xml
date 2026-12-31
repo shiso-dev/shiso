@@ -69,6 +69,7 @@
     <field name="arch" type="xml">
       <search name="resources.filters">
         <field name="name"/>
+        <field name="host__name"/>
         <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="runtime" string="Odoo service" domain="[('kind', '=', 'runtime')]"/>

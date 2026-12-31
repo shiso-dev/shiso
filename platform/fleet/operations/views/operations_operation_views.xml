@@ -95,7 +95,9 @@
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
       <search name="operations.filters">
+        <field name="summary"/>
         <field name="targets"/>
+        <field name="requester"/>
         <filter name="status" string="Status" context="{'group_by': 'status'}"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="action_type" string="Operation type" context="{'group_by': 'action_type'}"/>
