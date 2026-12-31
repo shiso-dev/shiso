@@ -151,11 +151,12 @@ def look_at_copies() -> int:
     from backup import night  # it imports this module
 
     end = time.monotonic() + RUN_SECONDS
+    half = end - RUN_SECONDS / 2  # the rest is for the lists, however slow these looks are
     looked, broken, away = 0, [], set()
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
     rows = list(waiting.select_related("backup", "destination", "repository"))
     for at, copy in enumerate(rows, 1):
-        if time.monotonic() >= end:
+        if time.monotonic() >= half:
             break
         if copy.destination_id in away:
             continue

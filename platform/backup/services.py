@@ -262,7 +262,9 @@ def _judge(row: Backup) -> None:
     for old in finished.order_by("pk"):
         there = _on_server(old, same)
         if there == S.EXPIRED and not old.copies.filter(state__in=HOLDS_IT).exists():
-            missing = old.copies.filter(state=BackupCopy.State.MISSING)
+            # seen once and waiting: a missing one that is being sent again
+            gone = (BackupCopy.State.MISSING, BackupCopy.State.WAITING)
+            missing = old.copies.filter(state__in=gone, seen_at__isnull=False)
             if copy := missing.select_related("destination").order_by("pk").first():
                 _lose(old, copy.destination)
             else:
@@ -301,7 +303,9 @@ def left_without(copy: BackupCopy) -> None:
     if row.database_id is not None:
         _one_at_a_time(row.database_id)
     row = Backup.objects.select_for_update().get(pk=row.pk)
-    if row.copies.filter(state=BackupCopy.State.STORED).exists():
+    stored = row.copies.filter(state=BackupCopy.State.STORED)
+    # on S3 a copy that SHISO never saw is only its server's word
+    if stored.exclude(seen_at=None, destination__kind="s3").exists():
         return
     # without its environment or its database nothing tells what later runs did
     unknown = row.environment_id is None or row.database_id is None

@@ -264,9 +264,9 @@ def _send(copy: BackupCopy) -> bool:
             return False  # a person was quicker: this one waits for its turn
         # only one that still waits: another run may have started it, and then `_link` refuses
         with transaction.atomic():
-            waits = BackupCopy.objects.filter(pk=copy.pk, state=S.WAITING, operation=None)
-            if waits.update(state=S.FAILED, error="not_started"):
-                _judge_again(copy)
+            rows = BackupCopy.objects.select_for_update()
+            if rows.filter(pk=copy.pk, state=S.WAITING, operation=None).first():
+                _fail(copy, "not_started")
         return False
     return True
 
@@ -293,9 +293,18 @@ def _judge_again(copy: BackupCopy) -> None:
 
 @transaction.atomic
 def _fail(copy: BackupCopy, error: str, code: str = "") -> None:
-    copy.state, copy.error, copy.code = S.FAILED, error, code
+    """A send that will not arrive. A copy that SHISO saw once was missing before it, and is again:
+    its row is the record of the snapshot."""
+    if _was_seen(copy):
+        copy.state, copy.error, copy.code = S.MISSING, "", ""
+    else:
+        copy.state, copy.error, copy.code = S.FAILED, error, code
     copy.save(update_fields=["state", "error", "code"])
     _judge_again(copy)
+
+
+def _was_seen(copy: BackupCopy) -> bool:
+    return bool(copy.snapshot and copy.seen_at)
 
 
 def _ended(copy: BackupCopy, error: str, code: str) -> None:
@@ -355,7 +364,8 @@ def _link(operation: Operation) -> BackupCopy | None:
         raise _refuse(texts.UNDER_WAY)
     copy.operation, copy.state, copy.error, copy.code = operation, S.WAITING, "", ""
     copy.retry_at = None
-    copy.repository_id = services.latest_effects(operation)[0]["store"]
+    if not _was_seen(copy):  # else the old snapshot's store stays until `_stored` has a new one
+        copy.repository_id = services.latest_effects(operation)[0]["store"]
     copy.save(update_fields=["operation", "state", "error", "code", "retry_at", "repository"])
     return copy
 

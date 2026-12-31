@@ -1,6 +1,7 @@
 """Once a day each store with copies that SHISO saw is listed and compared with them. A copy is
-missing only after a complete list that lacks its snapshot; a list that failed changes no state.
-Several stores are asked at once; only the calling thread writes the database."""
+missing only after a complete list that lacks its snapshot, or after two answers, an hour apart,
+that there is no store; a list that failed changes no state. Several stores are listed at once and
+one whole look runs beside them; only the calling thread writes the database."""
 
 import json
 import logging
@@ -10,6 +11,7 @@ from collections import deque
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 
 from django.db import connections, transaction
 from django.db.models import F, Min, Q, QuerySet
@@ -20,6 +22,7 @@ from backup.models import BackupCopy, Repository
 from base.vault import services as vault
 
 EVERY = timedelta(hours=24)  # after the last complete list
+ASK_AGAIN = timedelta(hours=1)  # the least between the two answers that say a store is gone
 AT_ONCE = 4
 SNAPSHOT_ID = re.compile(r"[0-9a-f]{64}")
 S = BackupCopy.State
@@ -71,42 +74,39 @@ def _snapshots(listed: bytes | bytearray) -> set[str]:
 Looks = list[tuple[BackupCopy, bool | restic.CouldNotLook]]
 
 
-def _list(store: Repository, password: str) -> set[str]:
+def _list(store: Repository, password: str) -> set[str] | None:
+    """The snapshot numbers in the store; None when the storage says there is no store. Runs in a
+    thread of its own and writes nothing."""
     listed = bytearray()
-    with restic.opened(store.destination, password, store.path) as opened:
-        try:
-            opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
-        except restic.NoStoreThere:
-            return set()  # it had backups, and is gone
-    return _snapshots(listed)
+    try:
+        with restic.opened(store.destination, password, store.path) as opened:
+            try:
+                opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
+            except restic.NoStoreThere:
+                return None
+        return _snapshots(listed)
+    finally:
+        connections.close_all()  # this thread's own, for the secrets
 
 
 def _look_again(copies: list[BackupCopy], end: float) -> Looks:
-    """A missing copy that is listed again counts only after a whole look, as a new one."""
+    """A missing copy that is listed again counts only after a whole look, as a new one. Runs in a
+    thread of its own and writes nothing; the looks of one store begin within the time of one."""
+    end = min(end, time.monotonic() + restic.LOOK_SECONDS)
     looks: Looks = []
-    for copy in copies:
-        if time.monotonic() >= end:
-            break
-        try:
-            looks.append((copy, looking._held(copy)))
-        except restic.CouldNotLook as error:
-            looks.append((copy, error))
-            if looking.ends_destination(error):
-                break
-    return looks
-
-
-def _asked(
-    store: Repository, password: str, copies: list[BackupCopy], end: float
-) -> tuple[set[str], Looks]:
-    """All that the storage is asked about one store. Runs in a thread of its own and writes
-    nothing."""
     try:
-        found = _list(store, password)
-        back = [one for one in copies if one.state == S.MISSING and one.snapshot in found]
-        return found, _look_again(back, end)
+        for copy in copies:
+            if time.monotonic() >= end:
+                break
+            try:
+                looks.append((copy, looking._held(copy)))
+            except restic.CouldNotLook as error:
+                looks.append((copy, error))
+                if looking.ends_destination(error):
+                    break
+        return looks
     finally:
-        connections.close_all()  # this thread's own, for the secrets
+        connections.close_all()
 
 
 @transaction.atomic
@@ -138,12 +138,34 @@ def _not_seen(copies: list[BackupCopy], why: str) -> None:
     rows.update(unseen_why=why)
 
 
-def _compare(store: Repository, copies: list[BackupCopy], found: set[str], looks: Looks) -> None:
+def _compare(store: Repository, copies: list[BackupCopy], found: set[str]) -> None:
     seen = BackupCopy.objects.filter(pk__in=[one.pk for one in copies])
     seen.exclude(unseen_since=None).update(unseen_since=None, unseen_why="")
     for copy in copies:
         if copy.state == S.STORED and copy.snapshot not in found:
             _gone(copy)
+    known = BackupCopy.objects.filter(repository=store).values_list("snapshot", flat=True)
+    Repository.objects.filter(pk=store.pk).update(
+        unknown_snapshots=len(found - set(known)), looked_at=timezone.now()
+    )
+
+
+def _no_store(store: Repository, copies: list[BackupCopy]) -> None:
+    """One such answer can be the storage in maintenance: the copies stop counting, and the store
+    stays due. A second one an hour later, with no answer of another kind between, says they are
+    gone."""
+    stored = [one for one in copies if one.state == S.STORED]
+    if any(one.unseen_why != "no_store" for one in stored):
+        _not_seen(copies, "no_store")
+        rows = BackupCopy.objects.filter(pk__in=[one.pk for one in stored])
+        rows.update(look_tried_at=timezone.now())  # when this was first said
+        return
+    since = timezone.now() - ASK_AGAIN
+    if all(one.look_tried_at and one.look_tried_at <= since for one in stored):
+        _compare(store, copies, set())
+
+
+def _looked(looks: Looks) -> None:
     tried = BackupCopy.objects.filter(pk__in=[copy.pk for copy, _ in looks])
     tried.update(look_tried_at=timezone.now())
     for copy, there in looks:
@@ -151,19 +173,19 @@ def _compare(store: Repository, copies: list[BackupCopy], found: set[str], looks
             _not_seen([copy], there.why)
         elif there:
             _back(copy)
-    known = BackupCopy.objects.filter(repository=store).values_list("snapshot", flat=True)
-    Repository.objects.filter(pk=store.pk).update(
-        unknown_snapshots=len(found - set(known)), looked_at=timezone.now()
-    )
+
+
+Asked = tuple[Repository, list[BackupCopy]]
 
 
 @dataclass
 class _Run:
     end: float
     waiting: deque[Repository]
-    running: dict[Future[tuple[set[str], Looks]], tuple[Repository, list[BackupCopy]]] = field(
-        default_factory=dict
-    )
+    running: dict[Future[set[str] | None], Asked] = field(default_factory=dict)
+    # missing copies that a list showed again, and the one store whose looks are on
+    back: deque[Asked] = field(default_factory=deque)
+    whole: dict[Future[Looks], Asked] = field(default_factory=dict)
     # by destination: those not asked any more, then those that did not answer
     skipped: dict[int, list[Repository]] = field(default_factory=dict)
     failed: dict[int, list[Repository]] = field(default_factory=dict)
@@ -180,44 +202,71 @@ class _Run:
                 Repository.objects.filter(pk=store.pk).update(look_tried_at=timezone.now())
                 copies = _copies(store)
                 password = vault.get(store.secret_name)
-                job = pool.submit(_asked, store, password, copies, self.end)
-                self.running[job] = (store, copies)
+                self.running[pool.submit(_list, store, password)] = (store, copies)
             except Exception:  # one store never stops the others
                 self.log(store)
+        # one at a time: a whole look may take much more memory than a list
+        while self.back and not self.whole and time.monotonic() < self.end:
+            store, back = self.back.popleft()
+            if store.destination_id not in self.failed:
+                self.whole[pool.submit(_look_again, back, self.end)] = (store, back)
 
-    def take(self, done: Future[tuple[set[str], Looks]]) -> None:
+    def take_list(self, done: Future[set[str] | None]) -> None:
         store, copies = self.running.pop(done)
         try:
             try:
-                found, looks = done.result()
+                found = done.result()
             except restic.CouldNotLook as error:
                 _not_seen(copies, error.why)
                 self.leave_out(store, error)
-            else:
-                _compare(store, copies, found, looks)
-                for _, there in looks:
-                    if isinstance(there, restic.CouldNotLook):
-                        self.leave_out(store, there)
+                return
+            if found is None:
+                _no_store(store, copies)
+                return
+            _compare(store, copies, found)
+            back = [one for one in copies if one.state == S.MISSING and one.snapshot in found]
+            if back:
+                self.back.append((store, back))
         except Exception:
-            self.log(store)
+            self.log(store, copies)
+
+    def take_looks(self, done: Future[Looks]) -> None:
+        store, back = self.whole.pop(done)
+        try:
+            looks = done.result()
+            _looked(looks)
+            for _, there in looks:
+                if isinstance(there, restic.CouldNotLook):
+                    self.leave_out(store, there)
+        except Exception:
+            self.log(store, back)
 
     def leave_out(self, store: Repository, error: restic.CouldNotLook) -> None:
         if looking.ends_destination(error):
             self.failed.setdefault(store.destination_id, []).append(store)
 
-    def log(self, store: Repository) -> None:
+    def log(self, store: Repository, copies: list[BackupCopy] | None = None) -> None:
+        """A store, or the look at `copies` of it, broke: what was not seen says so."""
         logger.exception("store %s could not be listed", store.pk)
         self.broken.append(f"store {store.pk}")
+        try:
+            _not_seen(_copies(store) if copies is None else copies, "unreachable")
+        except Exception:
+            logger.exception("the copies of store %s could not be marked", store.pk)
 
 
 def list_stores(end: float) -> list[str]:
     """List what is due until `end`; the stores that broke."""
     run = _Run(end, deque(_due()))
-    with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
+    with ThreadPoolExecutor(max_workers=AT_ONCE + 1) as pool:  # the lists and one whole look
         run.fill(pool)
-        while run.running:
-            for done in wait(run.running, return_when=FIRST_COMPLETED).done:
-                run.take(done)
+        while run.running or run.whole:
+            jobs: list[Future[Any]] = [*run.running, *run.whole]
+            for done in wait(jobs, return_when=FIRST_COMPLETED).done:
+                if done in run.running:
+                    run.take_list(done)
+                else:
+                    run.take_looks(done)
             run.fill(pool)
     for destination, failed in run.failed.items():
         untried = [s for s in run.waiting if s.destination_id == destination]

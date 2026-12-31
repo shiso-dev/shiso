@@ -27,6 +27,7 @@ MOST_MANIFEST = 512 * 1024**2  # the job's own limit
 MOST_LIST = 8 * 1024**2  # as Python objects it takes about twenty times this
 # What a hostile store can make restic ask of SHISO's own host; the bytes on the wire do not say it.
 MOST_MEMORY = 4 * 1024**3
+MOST_LIST_MEMORY = 1024**3  # a list reads no index, and several run at once
 MOST_SAID_WRITTEN = 8 * 1024**2  # its error output goes into a file
 LOOK_SECONDS = 300  # for everything that one look asks
 MOST_SAID = 64 * 1024
@@ -67,8 +68,11 @@ class Store:
             program, "-r", self.address, "-o", "s3.bucket-lookup=path", "--no-lock", "--no-cache",
             *words,
         ]  # fmt: skip
+        memory = MOST_MEMORY
+        if words[0] == "snapshots":
+            memory = min(memory, MOST_LIST_MEMORY)
         with tempfile.TemporaryFile() as said:
-            code = self._run(argv, said, most, take)
+            code = self._run(argv, said, most, take, memory)
             if self.over.is_set():
                 raise CouldNotLook("too_much")
             late = time.monotonic() >= self.end
@@ -79,12 +83,15 @@ class Store:
                     raise CouldNotLook("wrong_key")
             if late or code:
                 # restic may try a refused login again until the time is over
-                said.seek(0)
-                why = "login" if REFUSED.search(said.read(MOST_SAID)) else "unreachable"
-                raise CouldNotLook(why, slow=late)
+                raise _why(said, late)
 
     def _run(
-        self, argv: list[str], said: IO[bytes], most: int, take: Callable[[bytes], object]
+        self,
+        argv: list[str],
+        said: IO[bytes],
+        most: int,
+        take: Callable[[bytes], object],
+        memory: int,
     ) -> int:
         try:
             process = subprocess.Popen(  # noqa: S603
@@ -100,7 +107,7 @@ class Store:
             try:
                 # not by `preexec_fn`: threads are running
                 for limit, most_of_it in (
-                    (resource.RLIMIT_AS, MOST_MEMORY),
+                    (resource.RLIMIT_AS, memory),
                     (resource.RLIMIT_FSIZE, MOST_SAID_WRITTEN),
                 ):
                     with contextlib.suppress(ProcessLookupError):
@@ -115,6 +122,16 @@ class Store:
             finally:
                 late.cancel()
                 process.kill()
+
+
+def _why(said: IO[bytes], late: bool) -> CouldNotLook:
+    """What restic's error output says about a run that failed; none of it is passed on."""
+    said.seek(0)
+    text = said.read(MOST_SAID)
+    # one broken file ends the whole list, though the storage answered
+    if not late and b"failed to load snapshot" in text:
+        return CouldNotLook("unreadable", reached=True)
+    return CouldNotLook("login" if REFUSED.search(text) else "unreachable", slow=late)
 
 
 @contextlib.contextmanager

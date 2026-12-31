@@ -19,6 +19,7 @@ from base.backup_storage.services import destinations_for
 from base.tenancy.models import Environment
 from base.vault import services as vault
 from base.vault.models import Secret
+from fleet.operations import services
 
 AHEAD = timedelta(days=7)  # so long before a month begins its stores are made
 HOLDS_BACKUPS = "Backups are kept here, so its client and its place cannot change."
@@ -107,6 +108,18 @@ def _make_password(pk: int) -> bool:
     return True
 
 
+def _sent_to_again() -> list[int]:
+    """The stores that copies on their way go to while they still name the store that SHISO saw
+    them in (`send._link`): only the plan of the send names the new one."""
+    state = BackupCopy.State
+    coming = BackupCopy.objects.filter(
+        state__in=(state.WAITING, state.SENDING, state.UNHEARD),
+        operation__isnull=False,
+        seen_at__isnull=False,
+    ).select_related("operation")
+    return [services.latest_effects(one.operation)[0]["store"] for one in coming if one.operation]
+
+
 @transaction.atomic
 def _expire_unused(now: datetime) -> None:
     """Stores that no server was ever given, no new backup goes to and no copy is on its way to.
@@ -116,8 +129,10 @@ def _expire_unused(now: datetime) -> None:
     past = ~Q(period=keys.ALWAYS) & Q(period__lt=f"{now:%Y-%m}")
     replaced = ~Q(key=key.fingerprint) if key else Q()
     held = BackupCopy.objects.exclude(state=BackupCopy.State.FAILED).exclude(repository=None)
-    unused = Repository.objects.filter(past | replaced, given_at=None, expires_at=None).exclude(
-        pk__in=held.values("repository")
+    unused = (
+        Repository.objects.filter(past | replaced, given_at=None, expires_at=None)
+        .exclude(pk__in=held.values("repository"))
+        .exclude(pk__in=_sent_to_again())
     )
     # a failed copy lets go, so that the prune can remove its store
     BackupCopy.objects.filter(repository__in=unused).update(repository=None)
