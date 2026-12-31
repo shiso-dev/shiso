@@ -65,6 +65,7 @@
         <filter name="none" string="None" domain="[('security', '=', 'none')]"/>
         <filter name="starttls" string="STARTTLS" domain="[('security', '=', 'starttls')]"/>
         <filter name="ssl" string="SSL" domain="[('security', '=', 'ssl')]"/>
+        <separator/>
         <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
       </search>
     </field>
