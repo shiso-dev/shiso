@@ -302,6 +302,22 @@ def test_without_its_last_copy_a_backup_says_what_the_server_still_has(
     assert (backup.state, backup.expires_at) == (state, None)
 
 
+@pytest.mark.parametrize("state", ["unheard", "sending"])
+def test_a_copy_that_may_be_there_is_no_proof_that_none_is_left(
+    seen: Sent, restic: Restic, state: str
+) -> None:
+    other = destination(seen.server.env.client, "Other", folder="other")
+    store = store_row(seen.server.env, other, "other")
+    again(
+        BackupCopy, seen.copy, destination=other, repository=store, state=state, seen_at=None,
+        checked_at=None, snapshot="",
+    )  # fmt: skip
+    newer(seen)
+    gone(seen, restic)
+    next_night()
+    assert (seen.copy.state, seen.backup.state) == ("missing", "unsure")
+
+
 def test_a_run_after_the_copy_was_gone_leaves_no_copy_and_keeps_the_record(
     seen: Sent, restic: Restic
 ) -> None:
