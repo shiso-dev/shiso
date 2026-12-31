@@ -101,7 +101,7 @@ def modules(folders: list[str], manifest: bytes = b"{}") -> list[File]:
 def test_deep_links_are_named_and_take_little_memory(measure: Any) -> None:
     links = [("120000", deep(str(one)) + "/l", b"../" * 1000 + b"m") for one in range(3)]
     found = measure(MODULE + links)
-    assert found["kinds"] == ["name"]
+    assert found["kinds"] == ["deep_path", "name"]  # deeper than a server takes, too
     assert found["peak"] < 100 and found["cpu"] < 10
 
 

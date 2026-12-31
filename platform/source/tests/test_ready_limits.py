@@ -106,7 +106,7 @@ def test_reading_and_number_count_a_commit_the_same(repo: Any) -> None:  # noqa:
     # README.txt (4 bytes), a/b (5,000 bytes, its folder) and the link "l" (3 bytes of target)
     assert (files, room, links, link_bytes) == (3, 5 * number.BLOCK, 1, 4)
     assert listed == sum(map(len, ("README.txt", "a/b", "l"))) + 3 * number.ENTRY_BYTES
-    assert 200 < answer < 400
+    assert number.ANSWER_FRAME + 200 < answer < number.ANSWER_FRAME + 400
 
 
 @pytest.mark.parametrize(
