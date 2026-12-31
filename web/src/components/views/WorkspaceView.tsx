@@ -279,7 +279,8 @@ export default function WorkspaceView({
             <RecordPage
               compactTitle
               showNew={false}
-              key="parent"
+              // not the bare id, which the child with that number has
+              key={`parent-${id}`}
               watchScan={false}
               config={config}
               id={id}

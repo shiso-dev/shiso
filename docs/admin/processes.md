@@ -1,6 +1,6 @@
 # The programs of SHISO
 
-For the administrator of the SHISO server. SHISO is several programs that run side by side, all from the same release. After an upgrade, start all of them again.
+For the administrator of the SHISO server. SHISO is several programs that run side by side, all from the same release. To upgrade, stop all of them, the web programs too. Run the migrations (`scripts/migrate.sh`). Then start all of them from the new release.
 
 | Program | What it does | What you see when it does not run |
 |---|---|---|
@@ -29,3 +29,15 @@ SHISO looks at your servers again and again, as often as the setting **Re-scan a
 - With Monitoring, the alert "Job not run in time" opens a few minutes after that and names `shiso-discovery-rescan`. SHISO's heartbeat message stops too, if you use it.
 
 Start `manage.py run_background_worker`. The scans that waited begin by themselves, and the alert closes a few minutes after the first one. If it is running and the alert stays, check `manage.py run_dispatcher` and the output of both.
+
+## Going back to the version before
+
+The version before looks for the passwords of mail servers and the secrets of alert channels under other names. With all programs stopped and the new release still in place, run these in this order:
+
+```
+scripts/migrate.sh monitoring 0012
+scripts/migrate.sh mail_server 0002
+scripts/migrate.sh vault 0002
+```
+
+Then put the old release in its place and start it. Without this it finds no password and no signing secret, and nothing on the screens says so.

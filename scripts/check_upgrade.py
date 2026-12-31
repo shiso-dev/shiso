@@ -213,6 +213,31 @@ def django_of(root: Path) -> None:
     django.setup()
 
 
+def own_secrets() -> dict[str, Any]:
+    """What a mail server and a webhook of the seed keep in the vault, as each is read back."""
+    from base.mail_server.models import MailServer
+    from monitoring.models import Channel
+
+    mail = MailServer.objects.get(name="Load test")
+    hook = Channel.objects.get(name="Load test")
+    return {
+        "mail password": mail.read_password(),
+        "signing secret": hook.secret("signing_secret"),
+        "headers": hook.extra_headers(),
+    }
+
+
+def give_them_secrets() -> None:
+    """`fleet_load.py` of `OLD` gives them none: without these an upgrade moves no secret."""
+    from base.mail_server.models import MailServer
+    from monitoring.models import Channel
+
+    MailServer.objects.get(name="Load test").set_password(secrets.token_hex(16))
+    hook = Channel.objects.get(name="Load test")
+    hook.set_secret("signing_secret", secrets.token_hex(16))
+    hook.set_secret("header_value_x-team", secrets.token_hex(16))
+
+
 def seed(old_root: Path, state: Path) -> None:
     """Run by the old code: fill its database, leave an operation waiting for approval, and note
     what the checks after the upgrade need."""
@@ -240,7 +265,9 @@ def seed(old_root: Path, state: Path) -> None:
     assert operation.state == "waiting_for_approval", operation.state
     if unfilled := set(fleet_load.empty_tables()) - set(fleet_load.EMPTY):
         raise SystemExit(f"The seed left these tables empty: {', '.join(sorted(unfilled))}")
+    give_them_secrets()
     content |= {"waiting": str(operation.pk), "secret": vault.get("load.test")}
+    content |= {"own secrets": own_secrets()}
     with os.fdopen(os.open(state, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
         json.dump(content, file)
 
@@ -309,8 +336,8 @@ def use(state: dict[str, Any]) -> list[str]:
     if "_auth_user_id" not in client.session:
         seen = ", ".join(f"{a.status_code} {a.get('Location', '')}".strip() for a in answers)
         return [f"A person cannot sign in with password and two-step code (answers: {seen})."]
-    if vault.get("load.test") != state["secret"]:
-        failed.append("The secret of the vault reads differently.")
+    if vault.get("load.test") != state["secret"] or own_secrets() != state["own secrets"]:
+        failed.append("A secret of the vault, a mail server or a webhook reads differently.")
 
     lists = records = 0
     for declaration in declarations().values():
