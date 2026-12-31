@@ -197,7 +197,8 @@ def record_address(record: str, world: Any) -> str:
 
 # the focus
 TYPING = """() => { const now = document.activeElement;
-  return { field: ['INPUT', 'TEXTAREA'].includes(now.tagName) && now.type !== 'range' && !!now.closest('main form')
+  return { field: ['INPUT', 'TEXTAREA'].includes(now.tagName) && now.type !== 'range'
+      && !!now.closest('main form')
       && !now.closest('table, [role=tablist], [data-chatter]'),
     name: now.name, label: now.labels?.[0]?.textContent } }"""
 TITLE_SEEN = """() => { const line = document.querySelector('[data-page-frame]')
