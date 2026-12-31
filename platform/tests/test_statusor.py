@@ -134,7 +134,7 @@ def test_one_group_is_or_and_two_groups_are_and(seeded) -> None:
     assert ids(api, model, filter=query) == waiting | done
     grouped = api.get(f"/api/v1/models/{model}/", {"filter": query, "group_by": "status"}).json()
     assert sum(group["count"] for group in grouped["groups"]) == len(waiting | done)
-    response = api.get("/api/v1/exports/operations.Operation", {"filter": query})
+    response: Any = api.get("/api/v1/exports/operations.Operation", {"filter": query})
     content = b"".join(response.streaming_content).decode("utf-8-sig")
     assert len(list(csv.reader(io.StringIO(content)))) == len(waiting | done) + 1
 
