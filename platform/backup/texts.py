@@ -13,6 +13,7 @@ RUNNING = (
     "add custom fields: Odoo could wait for the backup, and people for Odoo. When it is complete, "
     "the server deletes the older one at once, and SHISO shows that a little later."
 )
+WAITING = "The backup has not started yet."
 UNHEARD = (
     "SHISO has not heard how this backup ended, and it may still be running. An administrator has "
     "to look at its operation."
@@ -129,6 +130,10 @@ ERRORS: dict[str, str] = {
     "runs_as_root": "The Odoo service runs as root. SHISO makes no backup as root.",
     "internal_error": "The backup job had an error of its own.",
 }
+MEMORY_LIMIT = (
+    "The backup needed more than {:,} MB of memory, which is all that its job may use, and was "
+    "stopped."
+)
 NEEDS_COMMAND = ("job_not_allowed", "template_outdated", "bad_arguments")
 
 NO_DATABASE = "This environment has no adopted database, so there is nothing to back up."

@@ -2,7 +2,7 @@
 
 DETERMINISTIC CODE ONLY. No Django, ORM, network, clock, randomness or environment access here:
 everything that touches the outside world is an activity (`workflows.activities`), called by name
-so this module imports only temporalio, the standard library and `base.runner.names`.
+so this module imports only temporalio, the standard library and the plain parts of `base.runner`.
 `workflows/tests/test_workflow_replay.py` enforces the import/call rules and replays saved
 histories.
 
@@ -20,6 +20,9 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, ApplicationError
 
 from base.runner.names import NON_RETRYABLE
+
+with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
+    from base.runner.retries import FINISH_RETRY
 
 # Database activities: a few quick retries for a transient outage; then the workflow fails loudly.
 DB_RETRY = RetryPolicy(
@@ -52,6 +55,12 @@ ACTIVITY_TIMEOUT = timedelta(seconds=60)
 # A job that runs for hours is asked about soon after its start or a cancel, then less and less
 # often, up to the gap that its action names. Nothing waits in between but a timer.
 FIRST_GAP = timedelta(seconds=10)
+# While another job has its turn on the server, the question for ours comes less and less often too.
+# shortcut: who asks first when the turn is free gets it.
+TURN_GAP = timedelta(minutes=2)
+# A question is about eleven entries in the history, which ends at 51,200: good for six days.
+TURN_LIMIT = timedelta(days=5)
+NO_TURN = "The server was busy with other jobs for five days."
 # Past the job's longest time SHISO goes on asking this long: it may have been off, and an agent
 # takes up to a minute to come back, perhaps with an end that has been known for hours.
 LAST_WORDS = timedelta(minutes=3)
@@ -65,7 +74,7 @@ def _id(value: Any) -> int:
 
 
 class _AgentStepFailed(Exception):
-    """The agent reported a clean failure (rejected, or failed without an unknown outcome)."""
+    """A clean failure: the agent reported one, or the turn on the server never came."""
 
 
 @dataclass
@@ -107,6 +116,9 @@ class OperationWorkflow:
             name, args=list(args), start_to_close_timeout=ACTIVITY_TIMEOUT, retry_policy=retry
         )
 
+    async def _finish(self, operation_id: str, outcome: str, reason: str) -> Any:
+        return await self._activity("finish", operation_id, outcome, reason, retry=FINISH_RETRY)
+
     async def _cancel_confirmed(self, operation_id: str) -> bool:
         self._cancel_hint = False
         if await self._activity("confirm_canceled", operation_id):
@@ -124,7 +136,7 @@ class OperationWorkflow:
             # None for an action the worker does itself; a step dict for an agent action, or
             # {"steps": [...]} for several: one after the other, up to the first that does not
             # succeed. The recorded result picks the branch, so old histories replay.
-            step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
+            step = await self._first_step(operation_id)
             for one in step.get("steps", [step]) if step else []:
                 self._phase = "waiting_for_agent"
                 verdict = await self._agent_step(operation_id, one)
@@ -134,25 +146,42 @@ class OperationWorkflow:
                     self._phase = "needs_attention"  # the activity already moved the operation
                     return "needs_attention"
                 if verdict["outcome"] == "canceled":
-                    await self._activity("finish", operation_id, "canceled", "")
+                    await self._finish(operation_id, "canceled", "")
                     self._phase = "canceled"
                     return "canceled"
                 if verdict["outcome"] == "failed":
                     raise _AgentStepFailed(verdict["reason"])
         except _AgentStepFailed as exc:
-            await self._activity("finish", operation_id, "failed", str(exc)[:MAX_REASON])
+            await self._finish(operation_id, "failed", str(exc)[:MAX_REASON])
             self._phase = "failed"
             return "failed"
         except ActivityError as exc:
             reason = str(exc.cause or exc)[:MAX_REASON]
             # A broken agent step may have reached the host: `unsure` lets finish decide.
             outcome = "unsure" if step else "failed"
-            state = await self._activity("finish", operation_id, outcome, reason)
+            state = await self._finish(operation_id, outcome, reason)
             self._phase = state or "failed"
             return self._phase
-        await self._activity("finish", operation_id, "succeeded", "")
+        await self._finish(operation_id, "succeeded", "")
         self._phase = "succeeded"
         return "succeeded"
+
+    async def _first_step(self, operation_id: str) -> Any:
+        """What `run_action` answers, once it is this operation's turn on its server. Nothing is
+        held meanwhile. A cancel wakes this up: the activity then answers with the steps, and the
+        first of them is not started. No history from before has a "wait"."""
+        gap, give_up = FIRST_GAP, workflow.now() + TURN_LIMIT
+        while True:
+            step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
+            if not step or "wait" not in step:
+                return step
+            if workflow.now() >= give_up:
+                raise _AgentStepFailed(NO_TURN)
+            try:
+                await workflow.wait_condition(lambda: self._cancel_hint, timeout=gap)
+                self._cancel_hint = False
+            except TimeoutError:
+                gap = min(2 * gap, TURN_GAP)
 
     @workflow.run
     async def run(self, operation_id: str) -> str:
