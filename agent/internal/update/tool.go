@@ -79,8 +79,8 @@ func (s *Stager) stageTool(ctx context.Context, root *os.Root, manifestRaw, sig 
 		return err
 	}
 	s.clearStaged(root)
-	s.toolTried = true
 	err = s.download(ctx, root, m, name)
+	s.toolTried = !errors.Is(err, errNotPublished) // SHISO does not have it yet: ask again in a minute
 	if err == nil {
 		err = s.hand(root, m.Version, manifestRaw, sig)
 	}
