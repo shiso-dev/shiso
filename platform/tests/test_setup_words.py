@@ -31,7 +31,7 @@ def operation_of(world: World, operation: Operation, user: Any = None) -> dict[s
 
 
 def messages(world: World, model: str, pk: int) -> list[dict[str, Any]]:
-    found = api_as(world.admin).get(f"/api/v1/mail/{model}/{pk}/messages/").json()
+    found = api_as(world.admin).get(f"/api/v1/mail/threads/{model}/{pk}/messages/").json()
     return list(found["results"])
 
 
@@ -66,7 +66,7 @@ def test_an_operation_names_its_environment(allowed: World) -> None:
     (environment,) = found["environment"]
     assert (environment["id"], environment["name"]) == (allowed.env.pk, name_of(allowed))
     api = api_as(allowed.admin)
-    rows = api.get(f"/api/v1/models/operations.operation?environment={allowed.env.pk}").json()
+    rows = api.get(f"/api/v1/models/operations.operation/?environment={allowed.env.pk}").json()
     assert str(operation.pk) in [row["id"] for row in rows["results"]]
     (row,) = [
         r for r in api.get("/api/v1/attention").json()["results"] if r["id"] == str(operation.pk)
