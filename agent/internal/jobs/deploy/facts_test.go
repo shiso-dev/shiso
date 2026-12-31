@@ -59,6 +59,7 @@ def initialize_sys_path():
 	w.driver("")
 	for _, m := range []string{"odoo/addons/sale", "odoo/addons/base", "data/addons/20.0/gone", "custom/acme", "custom/sale"} {
 		w.write(m+"/__manifest__.py", "{}")
+		w.write(m+"/__init__.py", fmt.Sprintf("open(%q, 'w')\n", w.root+"/loaded")) // says when it is loaded
 	}
 	w.write("odoo.conf", "[options]\nadmin_passwd = planted-master-secret\ndb_password = "+dbSecret+"\nsome_api_key = planted-api-key\ndata_dir = "+w.root+"/data\naddons_path = "+w.root+"/custom\n")
 	w.write("bin/odoo-bin", "")
@@ -134,6 +135,9 @@ func (w *odooFake) run(request string) (code int, out string) {
 	os.Stderr = errs
 	defer func() { os.Stderr = was }()
 	code = f.Run()
+	if _, err := os.Lstat(filepath.Join(w.root, "loaded")); err == nil {
+		w.t.Error("an add-on was loaded")
+	}
 	said, err := os.ReadFile(errs.Name())
 	if err != nil {
 		w.t.Fatal(err)
@@ -381,5 +385,16 @@ func TestADatabaseServerElsewhereIsAskedAtItsAddress(t *testing.T) {
 	// Odoo's own modules are on this server.
 	if own := w.facts("own_modules", ""); own["result"][0] != "facts" {
 		t.Errorf("%v", own)
+	}
+}
+
+// A db_host that names this server by a loopback address goes to the driver as Odoo has it, with no other address.
+func TestALoopbackDbHostGoesToTheDriver(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.write("odoo.conf", w.read("odoo.conf")+"db_host = 127.0.0.1\n")
+	w.facts("modules", "")
+	if given := w.read("given"); !strings.Contains(given, "('host', '127.0.0.1'), ('hostaddr', None)") {
+		t.Errorf("given to the driver: %s", given)
 	}
 }
