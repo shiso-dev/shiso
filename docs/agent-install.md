@@ -238,6 +238,8 @@ The platform serves what is in `SHISO_AGENT_DIST_DIR` (default: `dist/` at the r
 uv run python platform/manage.py build_agent_dist [--agent-version 0.1.0]    # needs Go on PATH
 ```
 
+`--tools <folder>` reads restic's archives there (`manage.py get_programs --archives <folder>` downloads them). The manifest then names the unpacked program for each processor, with its version; the release does not contain it. A release is built with it. SHISO downloads restic itself and serves it to the agents under the same `/agent/v1/dist/` address.
+
 It builds the agent and the helper reproducibly: the same source and Go version give the same bytes. The command is `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-buildid= ..."`. It builds for amd64 and arm64 as `shiso-agent-linux-<arch>` and `shiso-agent-helper-linux-<arch>`. It writes one `manifest.json`: version, `os` (no `arch`), and the SHA-256 and size of each file.
 
 The public release key (one, or two: the current and an offline spare) from `agent/release-key.pub` is compiled in as `PublicKey=k1,k2`. With `--release-key-file` the key file is also written to the output directory as `release-key.pub`. **A build on a developer machine is not signed** (`manifest.json.sig` is removed), so agents never update to it. The installer refuses it too. For a development install, sign with a test key (`--release-key-file` and `--sign-key-file`) and pass that key as `--release-key` yourself.
@@ -300,6 +302,10 @@ Nothing to do on the host. The agent checks at start and every 15 minutes (`auto
 The journal keeps its history through an update. The new agent may migrate it forward. A rollback restores the pre-update snapshot so that the old agent never meets a newer schema (decision 0035). Results re-sent after a restore are harmless. The platform records each state of a task once.
 
 `shiso-agent journal-dump FILE` prints a copy of a journal (read-only), for comparing before and after.
+
+### restic
+
+restic comes to a server after the agent, with the setup of backups, and takes the same way as an update. The agent downloads it from SHISO only when the signed manifest is of the installed version. The updater (root) checks its own copy, runs `restic version` on it and moves it to `/usr/local/bin/shiso-agent-restic`. It leaves the file alone while a transfer job runs. It takes the file away when the last transfer job of the server is gone. `auto_update = "off"` does not stop this. When you remove the agent by hand, remove this file too.
 
 ## Fixture hosts and the acceptance run
 

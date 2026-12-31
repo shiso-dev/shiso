@@ -64,6 +64,20 @@ Attention also says when databases have the same Odoo ID, as after a copy, whate
 - SHISO only reads. It never changes the date, the reason or the code of the subscription, and never reads the code. The date, the reason, the time of the check and a hash of the ID leave the server.
 - To change the 30 days for everybody, send `PATCH /api/v1/settings/backups` with `{"backup__enterprise_notice_days": "45"}`; for one client, send the same to `/api/v1/models/tenancy.client/<id>`. This version has no page for it.
 
+## The program restic
+
+restic is the program that encrypts a backup and sends it to storage. You install nothing. SHISO downloads it once from GitHub. Your server gets it from SHISO after the command above, and never from anywhere else. It goes again when the last backup of this server is taken away.
+
+The SHISO server needs https to `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for this. While SHISO does not have restic, a backup stays on its server and is sent later, and Attention says why.
+
+On a SHISO without internet, the SHISO administrator carries the file over. Download `restic_0.20.0_linux_amd64.bz2` (and `arm64` for such servers) from the releases page of restic. Then run on the SHISO server:
+
+```sh
+uv run python platform/manage.py get_programs --file restic_0.20.0_linux_amd64.bz2
+```
+
+SHISO takes only the file whose checksum it knows. Every process of SHISO needs the same files folder, the one named by `SHISO_FILESTORE_DIR`.
+
 ## See it and take it back
 
 `sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove backup --name e41-d7` takes it back; the backups stay in their folder.

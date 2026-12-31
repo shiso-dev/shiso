@@ -16,6 +16,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ### Added
 
+- SHISO downloads restic, the program that sends backups, from its publisher once, and the servers get it from SHISO. The SHISO server needs https to GitHub for it; without internet, add the file with `manage.py get_programs --file`. See [the program restic](docs/admin/allow-backups.md#the-program-restic).
 - A bell in the header: who mentioned you, and what happened on the records you follow. "View all" opens your inbox. Opening a record marks what you were told about it as read.
 - `install.sh --replace`: a server whose agent is broken or removed, or whose key may have leaked, is connected again as the same server, with its history. The old agent is refused from then on. Without `--replace` the installer now stops on a server that is already connected, and names the SHISO it belongs to.
 - `shiso-agent job allow backup`: the administrator of a server says which Odoo database SHISO may back up, and into which folder. A backup is asked for through the API: there is no page for it yet. It stays on the server where it was made. See [let SHISO back up an Odoo](docs/admin/allow-backups.md).
