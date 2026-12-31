@@ -29,6 +29,7 @@ def into(user: User, project: Any, key: str = "one") -> Any:
     body = {
         "resources": [res("database", "acme_main").pk],
         "environment": {"project": project, "stage": "production", "name": "Live"},
+        "acknowledge": True,  # one Odoo service then serves two environments
     }
     url = f"{RES}/actions/adopt-many"
     return api_as(user).post(url, body, format="json", HTTP_IDEMPOTENCY_KEY=key)

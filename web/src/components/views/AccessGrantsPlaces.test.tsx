@@ -67,7 +67,7 @@ it("grants a role for only what the person adds, with no record to pick", async 
   await user.click(confirm);
   await waitFor(() =>
     expect(write).toHaveBeenCalledWith(
-      "/api/v1/models/accounts.grant",
+      "/api/v1/models/accounts.grant/",
       "POST",
       {
         user: 3,
