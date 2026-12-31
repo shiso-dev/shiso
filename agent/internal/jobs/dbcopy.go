@@ -196,7 +196,8 @@ func (s server) copyDatabases(ctx context.Context, l List, order string, minutes
 	return "", ""
 }
 
-// putDatabasesBack puts back what the record holds, not what the list says today. The record stays.
+// putDatabasesBack puts back what the record holds, not what the list says today. The record stays, and root marks
+// in it each database that it saw back.
 func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word, database string) {
 	record, found, err := s.readCopies(l)
 	switch {
@@ -205,29 +206,53 @@ func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word
 	case !found:
 		return "no_copy", ""
 	}
+	// Looked at before the unit starts: it cannot tell a database that is back from one whose copy was lost.
+	there, seen, err := s.held(ctx, l)
+	if err != nil {
+		return cannotJudge, ""
+	}
+	for _, d := range record.Databases {
+		_, copied := there[d.Copy]
+		if _, old := there[d.Old]; seen && !d.Back && !copied && !old {
+			return "database_unclear", d.Name
+		}
+	}
 	e, err := s.records(l)
 	if err != nil {
 		return "bad_state", ""
 	}
 	defer e.Records.Close()
 	word, database = s.copyRun(ctx, e, l, deploy.CopyOrder{Version: 1, Order: record.Order, Verb: deploy.PutBackVerb, Databases: record.Names(), Modules: []string{}, Minutes: minutes})
-	if word != "" {
+	// Opening Odoo on the unit's word alone would open it on half a database. Root looks also when the unit failed or
+	// its time is up: a database that is back by then is marked.
+	if there, seen, err = s.held(context.WithoutCancel(ctx), l); err != nil {
+		if word == "" {
+			return cannotJudge, ""
+		}
 		return word, database
 	}
-	// Opening Odoo on the unit's word alone would open it on half a database.
-	there, seen, err := s.held(ctx, l)
-	if err != nil {
-		return cannotJudge, ""
-	}
-	for _, d := range record.Databases {
+	marked := false
+	for i, d := range record.Databases {
 		now, ok := there[d.Name]
 		_, copied := there[d.Copy]
 		_, old := there[d.Old]
-		if seen && (!ok || !now.open || copied || old) {
-			return "database_unclear", d.Name
+		back := ok && now.open && !copied && !old
+		if !seen {
+			back = word == "" // a server elsewhere: the unit's word has to do
+		}
+		switch {
+		case back && !d.Back:
+			record.Databases[i].Back, marked = true, true
+		case !back && word == "":
+			word, database = "database_unclear", d.Name
 		}
 	}
-	return "", ""
+	if marked {
+		if err := e.WriteCopies(record); err != nil {
+			return recordWord(err), ""
+		}
+	}
+	return word, database
 }
 
 // dropCopies drops the copies and old databases of the record, and takes the record away once none is left. With no

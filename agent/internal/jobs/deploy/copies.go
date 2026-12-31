@@ -59,6 +59,9 @@ func believable(environment int64, all []CopyNames) bool {
 // Copied is one database that has, or may have, a copy.
 type Copied struct {
 	CopyNames
+	// Back: root saw the database back after putting it back. "There, with no copy and no old one" without this mark
+	// is a copy that was lost.
+	Back bool `json:"back,omitempty"`
 }
 
 // Copies is copies.json: written before the first copy, removed after the last one is dropped.
