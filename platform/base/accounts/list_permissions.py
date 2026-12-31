@@ -11,11 +11,7 @@ def may_use_list(request: Request, view_class: Any, method: str = "GET") -> bool
     if view_class is None:
         return True
     if request.method != method:
-        original = request
-        request = clone_request(request, method)
-        # Authority belongs to the person, not to the probed HTTP method.
-        if (authority := getattr(original, "authority", None)) is not None:
-            request.authority = authority  # type: ignore[attr-defined]
+        request = clone_request(request, method)  # `authority_of` remembers past the copy
     view = view_class(
         request=request, kwargs={}, detail=False, action="list" if method == "GET" else "create"
     )

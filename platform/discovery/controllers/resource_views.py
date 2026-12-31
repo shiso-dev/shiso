@@ -5,7 +5,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.views.decorators.http import require_safe
 
 from base.accounts import permission_keys
-from base.accounts.authority import AuthorityContext
+from base.accounts.scoping import authority_of
 from base.view_engine.shell import shell
 from discovery import visibility, workspace
 from fleet.permission_keys import DISCOVER_HOSTS
@@ -14,7 +14,7 @@ from fleet.permission_keys import DISCOVER_HOSTS
 @require_safe
 @login_required
 def resource_redirect(request: HttpRequest, pk: int) -> HttpResponse:
-    ctx = AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
+    ctx = authority_of(request, permission_keys.VIEW_INVENTORY)
     resource = visibility.visible_resources(ctx).select_related("environment").filter(pk=pk).first()
     project = resource.environment.project_id if resource and resource.environment else None
     route = resource and workspace.resource_route(

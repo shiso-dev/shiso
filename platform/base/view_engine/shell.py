@@ -13,7 +13,6 @@ from django.views.decorators.http import require_safe
 from rest_framework.request import Request
 
 from base.accounts import session_timeout
-from base.accounts.authority import AuthorityContext
 from base.accounts.models import InterfacePreference, User
 from base.accounts.scoping import authority_of
 from base.accounts.services import active_grants
@@ -29,7 +28,6 @@ def _api_request(request: HttpRequest) -> Request:
     assert isinstance(user, User)
     api_request = Request(request)
     api_request.user = user
-    api_request.authority = AuthorityContext.for_user(user)  # type: ignore[attr-defined]
     return api_request
 
 
@@ -116,7 +114,7 @@ def design_components(request: HttpRequest) -> HttpResponse:
     """The design components page: administrators only, and in no menu (decision 0130)."""
     api_request = _api_request(request)
     # Not found is the app's own page, sent as 404.
-    status = 200 if api_request.authority.is_administrator else 404  # type: ignore[attr-defined]
+    status = 200 if authority_of(api_request).is_administrator else 404
     return _render_shell(request, api_request, navigation_for(api_request), status)
 
 
