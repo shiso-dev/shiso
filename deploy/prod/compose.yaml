@@ -1,5 +1,5 @@
 # The production stack, one file and no variants. It needs:
-#   Docker 28.0 or newer: an older one leaves PostgreSQL and Temporal open to the server's accounts.
+#   Docker 28.0 or newer: its gateway mode `isolated` keeps the server's accounts off the database.
 #   /etc/shiso/shiso.env    settings that are not secret: SHISO_IMAGE, SHISO_VERSION, COMPOSE_PROFILES,
 #                           SHISO_BASE_URL, SHISO_ALLOWED_HOSTS, SHISO_TRUSTED_PROXY_COUNT,
 #                           WEB_CONCURRENCY
