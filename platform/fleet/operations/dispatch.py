@@ -23,7 +23,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import InterfaceError, OperationalError, connections, transaction
 from django.utils import timezone
 from temporalio.client import Client, WorkflowExecutionStatus
 from temporalio.common import Priority, WorkflowIDConflictPolicy, WorkflowIDReusePolicy
@@ -157,7 +157,15 @@ class Dispatcher:
             for sig in (signal.SIGTERM, signal.SIGINT):
                 signal.signal(sig, lambda *_: self.stop.set())
         while not self.stop.is_set():
-            if not self.step():
+            try:
+                delivered = self.step()
+            except (OperationalError, InterfaceError) as exc:  # PostgreSQL is away: wait for it
+                if once:
+                    raise
+                logger.warning("the outbox cannot be read: %s", scrub_error_text(str(exc))[:300])
+                connections.close_all()  # the next step connects again
+                delivered = False
+            if not delivered:
                 if once:
                     break
                 self.stop.wait(POLL_INTERVAL)

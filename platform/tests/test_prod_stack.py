@@ -13,8 +13,10 @@ from typing import Any
 import pytest
 import yaml
 from cryptography.fernet import Fernet
+from django.db import InterfaceError, OperationalError
 
 from base.runner import prune_worker, worker
+from fleet.operations import dispatch
 from workflows.tests.worker_fakes import FakeClient, FakeWorker
 
 REPO = Path(__file__).resolve().parents[2]
@@ -351,6 +353,29 @@ def test_the_bundle_is_put_in_place_again_after_a_change_of_any_of_its_files(cha
     (image / changed).write_text("new", "utf-8")
     migrate()
     assert not (there / "live/mine").exists()
+
+
+@pytest.mark.parametrize("error", [OperationalError, InterfaceError])
+def test_the_dispatcher_outlives_an_outage_of_postgresql(error, monkeypatch):
+    """Else Docker restarts it in a circle for as long as PostgreSQL is away."""
+    dispatcher, steps = dispatch.Dispatcher(), []
+
+    def step() -> bool:
+        steps.append(1)
+        if len(steps) == 1:
+            raise error("gone")
+        dispatcher.stop.set()
+        return True
+
+    monkeypatch.setattr(dispatcher, "step", step)
+    monkeypatch.setattr(dispatch, "POLL_INTERVAL", 0)
+    monkeypatch.setattr(dispatch.signal, "signal", lambda *_: None)
+    dispatcher.run(once=False)
+    assert len(steps) == 2
+    steps.clear()
+    dispatcher.stop.clear()
+    with pytest.raises(error):  # `--once` says that it could not deliver
+        dispatcher.run(once=True)
 
 
 def check(command: str, **env: str) -> subprocess.CompletedProcess[str]:
