@@ -13,7 +13,13 @@ from base.accounts import services
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import ApiToken, Role, User
 from base.tenancy.models import Client
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+    require_mfa_for,
+)
 from base.tests.model_urls import TOKENS, tokens_of
 from base.tracking import track
 from mail.models import Follower, Message
@@ -203,6 +209,7 @@ def test_the_account_gets_exactly_the_owners_part_of_a_stronger_role(admin, owne
 
 
 def test_a_grant_refused_for_the_owners_two_step_sign_in_says_so(admin, owner):
+    make_user_without_two_step(owner.username)
     client = make_client()
     give(admin, owner, "developer", client)
     require_mfa_for("administrator", "developer")
