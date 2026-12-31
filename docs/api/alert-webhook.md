@@ -3,7 +3,8 @@
 A webhook channel POSTs one JSON body for each alert, signed as
 [Standard Webhooks](https://www.standardwebhooks.com) v1. The channel's address must be `https`;
 a redirect is never followed. Any `2xx` answer is success; anything else is retried with backoff
-(1, 5, 30 and 120 minutes by default), then given up.
+(1, 5, 30 and 120 minutes by default), and given up after 5 tries by default. Both are settings
+(`base.mail_retry_minutes` and `base.mail_max_attempts`), which email shares.
 
 ## Headers
 

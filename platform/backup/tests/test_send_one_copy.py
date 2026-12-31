@@ -11,7 +11,7 @@ from backup import send, stores
 from backup.models import Backup, BackupCopy
 from base.accounts.models import User
 from base.audit.models import AuditEvent
-from base.runner import prune_activities, runs
+from base.tests.runner_helpers import runner
 from fleet.operations import services
 
 from .test_destination_test import Server, destination
@@ -118,11 +118,11 @@ def test_a_run_with_a_broken_copy_is_no_good_run(
             return subprocess.CompletedProcess(argv, 1, "", f"CommandError: {error}")
         return subprocess.CompletedProcess(argv, 0, "", "")
 
-    monkeypatch.setattr(prune_activities.subprocess, "run", as_the_process_would)
+    monkeypatch.setattr(subprocess, "run", as_the_process_would)
     with pytest.raises(Exception, match="not sent"):
-        prune_activities.run_plain_prune("send_backups", False)
+        runner("prune_activities").run_plain_prune("send_backups", False)
     assert AuditEvent.objects.filter(action="schedule.command_failed").count() == 1
-    assert runs.last_success("shiso-send-backups") is None
+    assert runner("runs").last_success("shiso-send-backups") is None
 
 
 def test_a_copy_that_only_has_to_wait_goes_on_waiting(
