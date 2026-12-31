@@ -1,12 +1,13 @@
 package recipes
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
@@ -49,12 +50,12 @@ func StartPlace(ctx context.Context, h JobHost, unit, folder string, r place.Req
 		if err != nil {
 			return failed(err)
 		}
-		run, word, err := begun(ctx, h, unit, cursor, r.ID)
+		run, at, word, err := begun(ctx, h, unit, cursor, r.ID)
 		if err != nil {
 			return failed(err)
 		}
 		if run != "" {
-			return map[string]any{"result": "started", "invocation_id": run, "cursor": cursor}, nil
+			return map[string]any{"result": "started", "invocation_id": run, "cursor": at}, nil
 		}
 		if word != "" {
 			return failed(&refusal{word, fmt.Errorf("the job refused to start: %s", word)})
@@ -73,8 +74,9 @@ func StartPlace(ctx context.Context, h JobHost, unit, folder string, r place.Req
 	}
 }
 
-// begun looks for the run that answers this request, or for a run that could not even read one.
-func begun(ctx context.Context, h JobHost, unit, cursor, id string) (run, word string, err error) {
+// begun looks for the run that answers this request, or for a run that could not even read one. at is the cursor of
+// its first line: the one from before the start is empty when the journal has nothing of the unit yet.
+func begun(ctx context.Context, h JobHost, unit, cursor, id string) (run, at, word string, err error) {
 	_, err = read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
 		g := deploy.Gather{ID: id}
 		_, refused := g.Add(o.text)
@@ -83,15 +85,15 @@ func begun(ctx context.Context, h JobHost, unit, cursor, id string) (run, word s
 		case errors.As(refused, &failed):
 			word = string(failed)
 		case refused == nil && run == "":
-			run = o.run
+			run, at = o.run, o.cursor
 		}
 		return true
 	})
-	return run, word, err
+	return run, at, word, err
 }
 
-// PlaceStatus says how one run is doing. It reads the whole output of the run each time, so the cursor stays where the
-// run began.
+// PlaceStatus says how one run is doing. It reads the whole output of the run after its first line each time, so the
+// cursor stays there.
 func PlaceStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll time.Duration) (map[string]any, error) {
 	for ended := 0; ; {
 		p, err := properties(ctx, h, unit) // before the journal: the end line is written before the unit ends
@@ -111,7 +113,7 @@ func PlaceStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll 
 			return nil, err
 		}
 		out := map[string]any{"invocation_id": run, "cursor": cursor}
-		if describePlace(out, lines) {
+		if describePlace(out, run, lines) {
 			return out, nil
 		}
 		if !running(p) {
@@ -136,16 +138,13 @@ func PlaceStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll 
 	}
 }
 
-// describePlace adds what the whole answer of a run says; false while there is none.
-func describePlace(out map[string]any, lines []string) bool {
-	var first struct {
-		ID string `json:"id"`
-	}
-	if len(lines) == 0 || json.Unmarshal([]byte(lines[0]), &first) != nil {
-		return false
-	}
-	g := deploy.Gather{ID: first.ID}
-	for _, line := range lines {
+// describePlace adds what the whole answer of a run says; false while there is none. The first line, which only named
+// the request, lies before the cursor: it is told to the reader again.
+func describePlace(out map[string]any, run string, lines []string) bool {
+	var started bytes.Buffer
+	deploy.Output{W: &started}.Start(run)
+	g := deploy.Gather{ID: run}
+	for _, line := range append([]string{strings.TrimSuffix(started.String(), "\n")}, lines...) {
 		ended, err := g.Add(line)
 		if err != nil {
 			return false // not a whole answer of this job's

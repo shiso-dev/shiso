@@ -37,7 +37,8 @@ func TestAPlaceStartsAndSaysHowItEnded(t *testing.T) {
 		h.say(placeUnit, runA, said(nil)[0])
 	}
 	out, err := StartPlace(context.Background(), h, placeUnit, folder, r, 300*time.Millisecond, time.Millisecond)
-	if err != nil || out["result"] != "started" || out["invocation_id"] != runA {
+	// The journal had nothing of the unit before: the cursor still has to be one that the status task takes.
+	if err != nil || out["result"] != "started" || out["invocation_id"] != runA || out["cursor"] == "" {
 		t.Fatalf("got %v, %v", out, err)
 	}
 	status := func() map[string]any {

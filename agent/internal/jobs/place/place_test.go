@@ -294,7 +294,7 @@ func Test8AFileThatChangesWhileItIsCopied(t *testing.T) {
 			g.write("store/ready/"+commit+"/code/sale_x/__manifest__.py", "{'x': 1}")
 		}
 	}
-	want(t, g.ask(request(commit, commit, number)), Refused, contentNumber)
+	want(t, g.ask(request(commit, commit, number)), Refused, badTree) // it grew
 	if len(g.there()) != 0 {
 		t.Fatal(g.there())
 	}

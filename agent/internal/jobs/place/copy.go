@@ -221,7 +221,10 @@ func (c *copier) file(source *os.Root, name, full string, info fs.FileInfo) erro
 		return &refusal{badTree, full}
 	}
 	defer in.Close()
-	if err := c.j.room(c.all, min(info.Size(), c.left)); err != nil {
+	if info.Size() > c.left+releases.Block { // the entry has taken one block already
+		return refuse(versionSize)
+	}
+	if err := c.j.room(c.all, info.Size()); err != nil {
 		return err
 	}
 	c.j.at("copy " + full)
@@ -233,13 +236,16 @@ func (c *copier) file(source *os.Root, name, full string, info fs.FileInfo) erro
 	if err != nil {
 		return err
 	}
-	allowed := c.left + releases.Block // the entry has taken one block already
-	n, err := io.Copy(out, io.LimitReader(in, allowed+1))
+	// Only the size that the reserve was looked at for: a file that grows meanwhile is refused.
+	n, err := io.Copy(out, io.LimitReader(in, info.Size()+1))
 	if err := errors.Join(err, out.Chmod(mode), out.Close()); err != nil {
 		return err
 	}
-	if c.left -= max(0, (n+releases.Block-1)/releases.Block-1) * releases.Block; c.left < 0 || n > allowed {
+	if c.left -= max(0, (n+releases.Block-1)/releases.Block-1) * releases.Block; c.left < 0 {
 		return refuse(versionSize)
+	}
+	if n != info.Size() {
+		return &refusal{badTree, full}
 	}
 	return c.j.room(c.all, 0)
 }
