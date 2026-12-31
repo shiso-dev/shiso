@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import * as client from "../../api/client";
+import * as services from "../../lib/services";
+import ServerSetupDialog from "./ServerSetupDialog";
+
+vi.mock("./RecordLink", () => ({
+  RecordLink: ({ label }: { label: string }) => <a>{label}</a>,
+}));
+
+const backup = { part: "backup", database: 3, label: "Backups of acme" };
+const restore = { part: "restoretest", database: 0, label: "Restore test" };
+
+afterEach(() => vi.restoreAllMocks());
+
+function open(given: Record<string, unknown> = {}) {
+  const writes: { arguments: Record<string, unknown> }[] = [];
+  vi.spyOn(client, "writeJSON").mockResolvedValue({
+    host: 7,
+    server: "db-1",
+    unit: "odoo.service",
+    control: true,
+    logs: false,
+    parts: [
+      {
+        key: "backup",
+        label: "Backups of a database",
+        databases: [{ id: 3, name: "acme" }],
+      },
+    ],
+    ready: [],
+    ...given,
+  });
+  const data = {
+    read: async (path: string) =>
+      path.includes("server-setup")
+        ? { result: "nothing", lines: [], reason: "", message: "" }
+        : { id: "L", state: "succeeded" },
+    write: async (_path: string, _method: string, body: unknown) => {
+      writes.push(body as (typeof writes)[number]);
+      return { id: "L" };
+    },
+  };
+  const queryClient = new QueryClient();
+  vi.spyOn(services, "useServices").mockReturnValue({
+    data,
+    queryClient,
+    startData: { csrf_token: "t" },
+  } as unknown as ReturnType<typeof services.useServices>);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ServerSetupDialog
+        endpoint="/api/v1/models/tenancy.environment/"
+        verb="set_up_server"
+        record={{ id: 5 }}
+        close={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  return writes;
+}
+
+const box = async (name: string) =>
+  (await screen.findByRole("checkbox", { name })) as HTMLInputElement;
+const choose = (label: string) =>
+  fireEvent.change(screen.getByRole("combobox"), {
+    target: {
+      value: [...screen.getAllByRole("option")]
+        .find((option) => option.textContent === label)!
+        .getAttribute("value"),
+    },
+  });
+const check = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText(/Nothing to change/);
+};
+
+it("starts from the server's ticks and sends what is ticked", async () => {
+  const writes = open();
+  expect((await box("Start and stop")).checked).toBe(true);
+  expect((await box("Logs")).checked).toBe(false);
+  fireEvent.click(await box("Logs"));
+  await check();
+  expect(writes[0].arguments).toMatchObject({ control: true, logs: true });
+  expect(
+    screen.getByText(/Start and stop: allowed. Logs: allowed./),
+  ).toBeTruthy();
+});
+
+it("offers to change the ticks only where something is set up", async () => {
+  open();
+  await box("Logs");
+  expect(screen.queryByRole("option", { name: "Change the ticks" })).toBeNull();
+});
+
+it.each([
+  [true, "allow"],
+  [false, "remove"],
+])("changes the ticks alone, start and stop %s", async (control, action) => {
+  const writes = open({ ready: [backup] });
+  await box("Logs");
+  choose("Change the ticks");
+  if (!control) fireEvent.click(await box("Start and stop"));
+  await check();
+  expect(writes[0].arguments).toEqual({
+    environment: 5,
+    part: "service",
+    action,
+    control,
+    logs: false,
+  });
+});
+
+it("takes the ticks away with the last thing that is set up", async () => {
+  const writes = open({ ready: [backup], logs: true });
+  await box("Logs");
+  choose("Take away: Backups of acme");
+  expect((await box("Start and stop")).checked).toBe(false);
+  expect((await box("Logs")).checked).toBe(false);
+  await check();
+  expect(writes[0].arguments).toMatchObject({ control: false, logs: false });
+});
+
+it("keeps the ticks when something else stays set up", async () => {
+  open({ ready: [backup, restore] });
+  await box("Logs");
+  choose("Take away: Backups of acme");
+  expect((await box("Start and stop")).checked).toBe(true);
+});

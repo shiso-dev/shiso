@@ -41,6 +41,13 @@ interface Choices {
   ready: { part: string; database: number; label: string }[];
 }
 
+interface Ticks {
+  control: boolean;
+  logs: boolean;
+}
+
+const LOGS_HELP = "The log can hold names and email addresses of customers";
+
 /** One thing to ask the server for. */
 interface Choice {
   label: string;
@@ -64,7 +71,26 @@ const choicesOf = (given: Choices): Choice[] => [
     action: "remove" as const,
     ...(one.database ? { database: one.database } : {}),
   })),
+  // the two ticks alone, where there is a set-up that they stand beside
+  ...(given.ready.length
+    ? [
+        {
+          label: "Change the ticks",
+          part: "service",
+          action: "allow" as const,
+        },
+      ]
+    : []),
 ];
+
+/** The ticks a choice starts from. What is taken away last takes them along: afterwards this page
+ * offers no way to change them. */
+const ticksFor = (given: Choices, choice: Choice): Ticks =>
+  choice.action === "remove" && given.ready.length === 1
+    ? { control: false, logs: false }
+    : { control: given.control, logs: given.logs };
+
+const said = (allowed: boolean) => (allowed ? "allowed" : "not allowed");
 
 interface Operation extends RecordData {
   state: string;
@@ -116,13 +142,16 @@ export default function ServerSetupDialog({
     ),
   );
   const [chosen, setChosen] = useState(0);
-  const [asked, setAsked] = useState<Choice | null>(null);
+  const [asked, setAsked] = useState<(Choice & Ticks) | null>(null);
+  const [ticked, setTicked] = useState<Ticks | null>(null);
   const [look, setLook] = useState("");
   const [apply, setApply] = useState("");
   const [approving, setApproving] = useState(false);
   const [pending, setPending] = useState(false);
   const given = choices.data;
   const options = given ? choicesOf(given) : [];
+  const ticks =
+    ticked ?? (options.length ? ticksFor(given!, options[chosen]) : null);
 
   async function create(kind: string, args: object) {
     setPending(true);
@@ -143,16 +172,20 @@ export default function ServerSetupDialog({
   }
   async function check() {
     const choice = options[chosen];
+    const { control, logs } = ticks!;
+    // the two ticks alone: with neither of them it takes them away
+    const action =
+      choice.part !== "service" || control || logs ? choice.action : "remove";
     const id = await create("core.setup.look", {
       environment: record.id,
       part: choice.part,
-      action: choice.action,
-      // every order carries both ticks: what the server has now stays
-      control: given!.control,
-      logs: given!.logs,
+      action,
+      // every order carries both ticks, as they are to be afterwards
+      control,
+      logs,
       ...(choice.database ? { database: choice.database } : {}),
     });
-    setAsked(choice);
+    setAsked({ ...choice, control, logs });
     setLook(id);
   }
   async function setUp() {
@@ -203,7 +236,10 @@ export default function ServerSetupDialog({
                 <select
                   id="server-setup-choice"
                   value={chosen}
-                  onChange={(event) => setChosen(Number(event.target.value))}
+                  onChange={(event) => {
+                    setChosen(Number(event.target.value));
+                    setTicked(null);
+                  }}
                 >
                   {options.map((option, index) => (
                     <option key={option.label} value={index}>
@@ -217,6 +253,30 @@ export default function ServerSetupDialog({
                 </span>
               )}
             </FieldRow>
+            {ticks &&
+              (
+                [
+                  ["control", "Start and stop", undefined],
+                  ["logs", "Logs", LOGS_HELP],
+                ] as const
+              ).map(([key, label, help]) => (
+                <FieldRow
+                  key={key}
+                  label={label}
+                  htmlFor={`server-setup-${key}`}
+                  help={help}
+                  field={false}
+                >
+                  <input
+                    id={`server-setup-${key}`}
+                    type="checkbox"
+                    checked={ticks[key]}
+                    onChange={(event) =>
+                      setTicked({ ...ticks, [key]: event.target.checked })
+                    }
+                  />
+                </FieldRow>
+              ))}
           </FieldGroup>
         ) : apply ? (
           <Ending
@@ -261,7 +321,7 @@ function Look({
   given,
 }: {
   id: string;
-  choice: Choice;
+  choice: Choice & Ticks;
   given: Choices;
 }) {
   const operation = useOperation(id);
@@ -281,7 +341,8 @@ function Look({
   return (
     <>
       <p>
-        You ask for: {choice.label}, {given.unit} on {given.server}.
+        You ask for: {choice.label}, {given.unit} on {given.server}. Start and
+        stop: {said(choice.control)}. Logs: {said(choice.logs)}.
       </p>
       {result === "ready" ? (
         <ServerSaid operation={id} server={given.server} />
