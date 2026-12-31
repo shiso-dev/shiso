@@ -67,9 +67,9 @@
       <search name="people.filters">
         <field name="username"/>
         <field name="email"/>
-        <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
         <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
+        <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>
       </search>
     </field>
   </record>

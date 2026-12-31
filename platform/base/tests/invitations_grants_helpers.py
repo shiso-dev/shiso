@@ -1,5 +1,6 @@
 """Helpers moved out of test_invitations_grants.py (MOD1 part 4b)."""
 
+from allauth.mfa.models import Authenticator
 from rest_framework.test import APIClient
 
 from base.accounts.models import Grant, Role, User
@@ -15,6 +16,12 @@ def make_user(username: str) -> User:
         return found
     user = User.objects.create_user(username, f"{username}@example.com", PASSWORD)
     add_totp(user)  # every person has two-step sign-in (0181)
+    return user
+
+
+def make_user_without_two_step(username: str) -> User:
+    user = make_user(username)
+    Authenticator.objects.filter(user=user).delete()
     return user
 
 
