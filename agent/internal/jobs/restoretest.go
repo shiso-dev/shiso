@@ -39,7 +39,7 @@ type restoreUnit struct {
 	Closed                     []string    // odoo.conf and the live files, by every name they have
 	Code                       [][2]string // folders the test may read, and what was mounted there
 	others                     []neighbourFile
-	unseen                     []string    // Odoo services of other users whose files nobody can see
+	unseen                     []string // services of which the setup cannot say what an Odoo there keeps
 }
 
 func (u restoreUnit) unit() string   { return "shiso-job-restoretest-" + u.Name }
