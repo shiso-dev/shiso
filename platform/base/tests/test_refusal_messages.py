@@ -52,9 +52,10 @@ def test_the_create_button_says_what_the_person_may_not_add() -> None:
 
     ensure_roles()
     person = make_user("refusal-reader")
-    Grant.objects.create(user=person, role=Role.objects.get(key="developer"))
+    Grant.objects.create(user=person, role=Role.objects.get(key="operations"))
     shown = api_as(person).get("/api/v1/views/tenancy.Client").json()
     assert shown["create"] == {
         "allowed": False,
-        "reason": "Your role does not allow adding clients.",
+        "reason": "Only people with the permission Add clients and projects can add one.",
+        "quiet": True,
     }

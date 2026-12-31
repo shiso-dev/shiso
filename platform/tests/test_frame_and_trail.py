@@ -22,11 +22,12 @@ def web(user: User) -> WebClient:
     return client
 
 
-def consultant(ui_world) -> User:
-    user = User.objects.create(username="frame-consultant")
+def reader(ui_world) -> User:
+    """Sees one project and may add nothing."""
+    user = User.objects.create(username="frame-operations")
     Grant.objects.create(
         user=user,
-        role=Role.objects.get(key="functional_consultant"),
+        role=Role.objects.get(key="operations"),
         project=ui_world["prod"].project,
     )
     return user
@@ -46,7 +47,7 @@ def offered(user: User) -> dict[str, bool]:
 def test_the_menu_offers_new_only_to_a_person_who_may_use_it(ui_world):
     admin = offered(ui_world["users"]["administrator"])
     assert admin["/projects"] and admin["/clients"]
-    other = offered(consultant(ui_world))
+    other = offered(reader(ui_world))
     assert other["/projects"] is False
     assert other["/clients"] is False
 
@@ -58,8 +59,10 @@ def test_a_model_nobody_creates_does_not_blame_the_role(ui_world, model):
 
 
 def test_a_role_that_may_not_create_is_still_told_so(ui_world):
-    views = web(consultant(ui_world)).get("/api/v1/views/projects").json()
-    assert views["create"]["reason"] == "Your role does not allow adding projects."
+    views = web(reader(ui_world)).get("/api/v1/views/projects").json()
+    assert views["create"]["reason"] == (
+        "Only people with the permission Add clients and projects can add one."
+    )
 
 
 def test_signed_out_an_unknown_account_address_is_a_styled_page(db):
@@ -69,9 +72,9 @@ def test_signed_out_an_unknown_account_address_is_a_styled_page(db):
     assert "auth-card" in page and "Page not found" in page
 
 
-@pytest.mark.parametrize("who", ["administrator", "consultant"])
+@pytest.mark.parametrize("who", ["administrator", "reader"])
 def test_the_menu_and_the_page_agree_on_who_gets_new(ui_world, who):
-    user = ui_world["users"]["administrator"] if who == "administrator" else consultant(ui_world)
+    user = ui_world["users"]["administrator"] if who == "administrator" else reader(ui_world)
     client = web(user)
     listed = offered(user)
     for declaration in declarations().values():

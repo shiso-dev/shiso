@@ -116,7 +116,8 @@ function RevokeLine({
       <DialogBody>
         <p>
           This person loses the {text(grant.role_name)} role for{" "}
-          {text(grant.scope_label)} straight away. You can grant it again later.
+          {grant.only_added ? "what they add" : text(grant.scope_label)}{" "}
+          straight away. You can grant it again later.
         </p>
       </DialogBody>
       <DialogFooter>

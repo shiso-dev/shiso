@@ -250,7 +250,7 @@ def _reaches(line: _Line) -> bool:
 
 
 def may_add_clients(user: User) -> bool:
-    """True if `user` may add clients and projects (decision 120). A service account never may."""
+    """True if `user` may add clients and projects (DECISIONS 120). A service account never may."""
     if user.is_service_account:
         return False
     ctx = AuthorityContext.for_user(user)
