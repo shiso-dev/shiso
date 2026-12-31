@@ -9,6 +9,7 @@ from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
 from discovery.models import Resource
 from fleet.agents.models import Agent
+from fleet.permission_keys import DISCOVER_HOSTS
 from fleet.service_control import planning
 from server_config import checks, setup
 from server_config.models import EnvironmentSetup
@@ -17,6 +18,11 @@ NOT_SET_UP = "Not set up"
 REFUSED = "Refused"
 NO_PERMISSION = "Agent permissions: this server allows no operations from SHISO."
 NOTHING_TO_SET_UP = NotAllowed("This environment has no Odoo to set up.")
+# the operations of a server are seen with that right only, so a check could be asked and never read
+NOT_SEEN = (
+    "Setting up a server also needs the permission “Run scans”: without it you cannot see what the "
+    "server answers."
+)
 OTHER_KEY, OTHER_HOST = "the server's key", "another server"
 OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
 
@@ -140,6 +146,8 @@ def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> st
     rows = EnvironmentSetup.objects.filter(environment=environment, set_up=True)
     if rows.exists() != ready:
         return NotAllowed("Offered in another place.")
+    if not ctx.holds(DISCOVER_HOSTS, "all"):
+        return NOT_SEEN
     runtimes = setup.services_of(environment.pk).values()
     if len(runtimes) > 1:
         reasons = [_blocked(checks.of_runtime(runtime)) for runtime in runtimes]
