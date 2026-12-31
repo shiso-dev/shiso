@@ -496,6 +496,18 @@ def test_a_document_changed_after_its_signature_was_checked_is_not_read(release,
     refused(done, name)
 
 
+def test_the_checks_temporary_folder_is_removed(release, tmp_path):
+    tmp = tmp_path / "tmp"
+    tmp.mkdir()
+    env = os.environ | {"TMPDIR": str(tmp)}
+    command = ("sh", CHECK, release.folder, release.keys)
+    assert run(*command, env=env).returncode == 0
+    assert list(tmp.iterdir()) == []
+    (release.folder / "added").write_text("evil\n")
+    refused(run(*command, env=env), "does not name")
+    assert list(tmp.iterdir()) == []
+
+
 def test_the_header_says_who_may_write_to_the_folder():
     assert "writable by root only" in CHECK.read_text(encoding="utf-8")
 
@@ -668,11 +680,11 @@ def test_the_key_of_the_check_on_github_is_outside_the_release(name):
 @pytest.mark.parametrize(
     ("project", "tags", "asked"),
     [
-        ("0.0.0", (), "0.0.1"),
-        ("1.0.0-alpha.1", ("1.0.0-alpha.1",), "1.0.1"),
-        ("1.0.0-beta.1", ("1.0.0-alpha.1", "1.0.0-beta.1"), "1.0.1"),
-        ("1.0.0", ("1.2.3", "1.10.0-rc.1", "not-a-version"), "1.10.1"),
-        ("2.0.0", ("1.0.0",), "2.0.1"),
+        ("0.0.0", (), "0.1.0"),
+        ("1.0.0-alpha.1", ("1.0.0-alpha.1",), "1.1.0"),
+        ("1.0.0-beta.1", ("1.0.0-alpha.1", "1.0.0-beta.1"), "1.1.0"),
+        ("1.0.0", ("1.2.3", "1.10.0-rc.1", "not-a-version"), "1.11.0"),
+        ("2.0.0", ("1.0.0",), "2.1.0"),
     ],
 )
 def test_the_version_asked_for_is_newer_than_the_projects_and_every_tag(
