@@ -298,8 +298,8 @@ def test_the_inbox_shows_the_kind_of_record(w):
 @pytest.mark.parametrize(
     "name",
     [
-        'Ann "A", <boss@evil.example>',
-        "Ann\r\nBcc: x@evil.example",
+        'Ann "A", <boss@evil.example.com>',
+        "Ann\r\nBcc: x@evil.example.com",
         "Ann\x1b\u2028B",
         "Zo\u00eb",
     ],
