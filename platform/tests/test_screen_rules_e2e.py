@@ -5,6 +5,7 @@ from functools import partial
 from typing import Any
 
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page
 
 from base.tenancy.models import Environment
@@ -211,18 +212,18 @@ def test_every_page_keeps_the_rules_of_the_screens(page, live_server, ui_world, 
             where = "*" if rule == "mark" else surface
             faults.setdefault((rule, where, element), []).append(f"{text} at {widths}")
 
-    for surface in inventory(page, live_server):
+    def walk(surface: Any) -> None:
         if surface.mode == "edit":
-            continue  # its page is walked below, from the reading page of a record one may edit
+            return  # its page is walked below, from the reading page of a record one may edit
         page.set_viewport_size({"width": WIDTHS[0], "height": 900})
         if surface.mode == "account":
             page.goto(live_server.url + surface.route)
             look_at(surface.name)
-            continue
+            return
         status = open_surface(page, live_server, surface, ui_world)
         if status != "ok":
             skipped.append(f"{surface.name}: {status}")
-            continue
+            return
         look_at(surface.name)
         row = page.locator("main tbody tr a, main [data-grid=cards] li a").first
         if surface.name.endswith(":list") and row.count():
@@ -234,6 +235,14 @@ def test_every_page_keeps_the_rules_of_the_screens(page, live_server, ui_world, 
             look_at(surface.name.removesuffix("list") + "opened")
         if surface.name.endswith(":form"):
             compare_modes(page, live_server, surface, faults)
+
+    for surface in inventory(page, live_server):
+        try:
+            walk(surface)
+        # a page that does not load is one fault more, and the walk goes on to the next
+        except (AssertionError, PlaywrightError) as error:
+            said = str(error).strip().splitlines()[0]
+            faults.setdefault(("loads", surface.name, page.url), []).append(said)
     lines = verdict(faults, KNOWN)
     assert not lines, (
         f"{len(lines)} faults\n" + "\n".join(lines) + "\nnot walked:\n" + "\n".join(skipped)

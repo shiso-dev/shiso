@@ -102,6 +102,10 @@ def labels_without_value(page: Page) -> list[str]:
 def test_no_declared_form_has_a_label_without_a_value(signed_in, live_server):
     page = signed_in
     faults, walked = [], 0
+    # a side request for the record that does not exist may say so in a window, at any moment
+    window = page.get_by_role("dialog").last
+    close = window.get_by_role("button", name="Close").first
+    page.add_locator_handler(window, lambda _: close.click(), no_wait_after=True)
     for declaration in declarations().values():
         # these have no page of their own: the address opens the server (decision 0127)
         if declaration.model in ("discovery.Resource", "discovery.Candidate"):
@@ -139,11 +143,6 @@ def test_no_declared_form_has_a_label_without_a_value(signed_in, live_server):
         page.wait_for_load_state("networkidle")
         button = page.get_by_role("button", name="Edit", exact=True)
         if button.count() == 1 and button.is_enabled():
-            # a side request for the record that does not exist may say so in windows
-            windows = page.get_by_role("dialog")
-            while windows.count():
-                windows.last.get_by_role("button", name="Close").first.click()
-                page.wait_for_timeout(300)
             edit(page)
             faults += [f"{declaration.model} editing: {x}" for x in labels_without_value(page)]
             page.get_by_role("button", name="Discard changes").click()
