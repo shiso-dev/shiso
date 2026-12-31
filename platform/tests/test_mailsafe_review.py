@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from base.accounts.models import User
 from base.accounts.services import update_person
 from base.tests.invitations_grants_helpers import api_as
 from mail.models import Channel
@@ -25,6 +26,13 @@ def test_a_look_alike_address_does_not_hide_a_change(w: Any, alike: str) -> None
     for address in (alike, "thief@example.com"):
         update_person(w.admin, w.amy, {"email": address})
     assert told_at()[before:][0] == "mike.s@example.com"
+
+
+def test_a_new_name_tells_no_address(w: Any) -> None:
+    User.objects.filter(pk=w.amy.pk).update(email="jos\u00e9@example.com")
+    before = len(told_at())
+    update_person(w.admin, w.amy, {"first_name": "Amy"})
+    assert len(told_at()) == before
 
 
 def test_an_email_being_sent_survives_the_deletion_and_stays_counted(chat: Any) -> None:
