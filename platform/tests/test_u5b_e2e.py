@@ -16,6 +16,7 @@ import pytest
 from django.utils import timezone
 from playwright.sync_api import Page, expect
 
+from base.accounts import services as accounts
 from base.accounts.models import NavigationEntry, User
 from base.mail_server.models import MailServer
 from base.tenancy.models import Environment
@@ -126,8 +127,13 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     seed_alerting(env, incident)
     # The inbox needs a notification: a colleague mentions the administrators, one of whom looks.
     admins = [u.pk for u in User.objects.filter(grants__role__key="administrator")]
-    answer = post(make_admin("colleague"), env, "look", "note", mentions=admins)
+    colleague = make_admin("colleague")
+    answer = post(colleague, env, "look", "note", mentions=admins)
     assert answer.status_code == 201, answer.content
+    # The service accounts list and record need an account, its table of tokens a token.
+    if not User.objects.filter(is_service_account=True).exists():
+        account = accounts.create_service_account(colleague, colleague, "gate")
+        accounts.issue_api_token(colleague, account)
     repository, _ = Repository.objects.get_or_create(
         project=env.project, address=REPOSITORY_ADDRESS
     )
