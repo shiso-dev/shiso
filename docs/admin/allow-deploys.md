@@ -45,7 +45,15 @@ While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. T
 
 The same holds while the record of the last deploy (`run.json`) says that it is not finished: the server names the service to start, which settles it. When that record cannot be read, nothing is set up, removed or placed until a person has looked at the server.
 
-That person checks that Odoo runs and that no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), and then moves `/var/lib/shiso-deploy/<environment>/run.json` away. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
+That person looks at these, in this order:
+
+1. Is Odoo closed? Then there is a file in `/var/lib/shiso-closed/` that is named after its service.
+2. What do `run.json`, `state.json` and `copies.json` in `/var/lib/shiso-deploy/<environment>/` say?
+3. Start the job first: `sudo systemctl start shiso-job-deploy-<name>`, and read `sudo journalctl -u shiso-job-deploy-<name> -n 20`. It ends what it can by itself.
+
+Never move `run.json` away while the mark in `/var/lib/shiso-closed/` or a `copies.json` is there: the job needs it to open Odoo again and to know what became of the databases. When neither is there, Odoo runs and no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), a `run.json` that cannot be read may be moved away. Then remove the deploys of this environment and set them up again. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
+
+After a removal typed on the server, a new setup waits up to 10 minutes. After the clock of the server was wrong, a number that was kept from that time can refuse new orders until the clock has passed it, at most 70 minutes for each such number.
 
 A folder `releases/` of an environment that holds something, without a state of this agent, is left from an earlier SHISO: the setup refuses it. Take its folders out of `addons_path` in `odoo.conf` if they stand there, restart Odoo, then move the folder away and run the command again.
 
@@ -87,7 +95,7 @@ For a database on another server, your yes also takes the addresses that its nam
 |---|---|
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
-| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
+| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended, and tries again each minute while it cannot. It runs as root with at most 512 MB of memory, can write only in this environment's own folders, in `/var/lib/shiso-closed` and in the folder of its `odoo.conf`, and reaches no network but this server itself, to ask whether Odoo answers |
 | `/etc/systemd/system/shiso-job-facts-e<environment>.service` | The job that says which version and modules this Odoo has. It runs as Odoo's user, with the service's Python, `EnvironmentFile` and `PYTHONPATH`, and of the start command only `--addons-path` and `--data-dir`. It can write nothing but a `/tmp` of its own. With a database behind a socket it has no network. Where `odoo.conf` names the database by `localhost`, `127.0.0.1` or `::1`, it reaches this server only. For a database on another server it reaches that server's addresses only |
 | `/etc/systemd/system/shiso-job-facts-pending-e<environment>.service` | The question whether a module waits to be installed, upgraded or removed. It runs as the facts job does and takes no request; only the deploy job starts it |
 | `/opt/shiso/envs/<environment>/` | The releases. Only root and the group of the Odoo service can enter this folder, so no other user of the server reads the code |
@@ -146,7 +154,7 @@ A value from an `EnvironmentFile`, from the start line or from `PassEnvironment`
 
 ## When a deploy could not be put back
 
-A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. The server's journal says what it is:
+A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. While Odoo is closed, the job tries again each minute by itself. While a deploy is not ended or an Odoo is closed, the agent is not updated: the update waits. The server's journal says what stands in the way:
 
 ```
 sudo journalctl -u shiso-job-deploy-e41 -n 5

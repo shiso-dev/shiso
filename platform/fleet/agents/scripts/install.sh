@@ -339,6 +339,9 @@ drop_yes() {
 # Another platform must not inherit what was allowed for the old one: its lists name environments and
 # signing keys of the old one. Everything is copied first, so that nothing is lost when this is cut off.
 set_aside() {
+    # What opens a closed Odoo again is its deploy unit, its list and its records: nothing of them goes while one is closed.
+    [ -z "$(ls -A "${CLOSED_DIR:-/var/lib/shiso-closed}" 2>/dev/null)" ] ||
+        die "a deploy did not finish and keeps a service from starting (see /var/lib/shiso-closed). Nothing was set aside: settle it first, then run the installer again"
     install -d -m 0700 -o root -g root "$OLD_DIR" "$OLD_DIR/etc"
     cp -a --backup=numbered "$CONF_DIR/." "$OLD_DIR/etc/"
     # The yes for the whole server goes first: wherever this is cut off, no order of the old platform counts.
