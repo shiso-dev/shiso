@@ -2,7 +2,7 @@
 (no table: the operations and samples say it)."""
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import NamedTuple, cast
 
@@ -15,6 +15,7 @@ from fleet.operations.models import Operation, PlanRevision
 from fleet.service_control import planning
 from monitoring import catalogue, health
 from monitoring.ingest import environment_uuid
+from monitoring.models.incident import Incident
 from monitoring.models.metric import SubjectKind
 from monitoring.models.probe_slot import ProbeSlot
 
@@ -24,6 +25,8 @@ HTTP_ERROR = 400
 # shortcut: a good sample older than this is not seen; an Odoo that ran again and went down has
 # its incident, which is judged on, long before.
 LOOKBACK_DAYS = 1
+# what an Odoo that somebody stopped fails: no alarm for these while it is stopped on purpose
+PROCESS_METRICS = {"probe.state", "probe.http_status", "probe.check_ok"}
 
 
 class Stops(NamedTuple):
@@ -68,9 +71,12 @@ def _events() -> list[Event]:
     )
 
 
-def _history(events: list[Event], own: set[str]) -> tuple[datetime | None, datetime | None]:
+def _history(
+    events: list[Event], own: set[str], ran: Callable[[datetime, datetime], bool]
+) -> tuple[datetime | None, datetime | None]:
     """For the services of one environment: since when all of them are stopped on purpose, and the
-    end of the first start or restart that succeeded after the last such stop."""
+    end of the first start or restart that succeeded after the last such stop. `ran` says whether
+    the environment was seen running between two moments: then the stops before are forgotten."""
     down: set[str] = set()
     since = border = None
     awaited = False
@@ -78,6 +84,8 @@ def _history(events: list[Event], own: set[str]) -> tuple[datetime | None, datet
         mine = event.services & own
         if not mine:
             continue
+        if since and down == own and ran(since, event.at):
+            down, since, awaited = set(), None, False  # somebody started it on the server
         if event.action == STOP:
             down |= mine
             if down == own:
@@ -121,6 +129,24 @@ def _seen_running(environment_id: int, since: datetime, until: datetime) -> bool
     return False
 
 
+def _alarmed(environment_id: int, since: datetime, until: datetime) -> bool:
+    """An alarm about its process that began after `since`: none begins while it is held quiet, so
+    it ran again. It stays known when the samples that showed it are too old to look at."""
+    return Incident.objects.filter(
+        environment_id=environment_id,
+        rule__metric__in=PROCESS_METRICS,
+        opened_at__gt=since,
+        opened_at__lte=until,
+    ).exists()
+
+
+def _ran(environment_id: int) -> Callable[[datetime, datetime], bool]:
+    def ran(since: datetime, until: datetime) -> bool:
+        return _alarmed(environment_id, since, until) or _seen_running(environment_id, since, until)
+
+    return ran
+
+
 def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
     """An environment is stopped on purpose when every adopted Odoo service that serves it was
     stopped last, and it was not seen running since."""
@@ -133,8 +159,9 @@ def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
         step = record_filters.step_of(runtime)  # a service without a name was never stopped
         own[runtime.served].add(step["resource"] if step else f"unnamed {runtime.pk}")
     for environment_id, names in own.items():
-        since, border = _history(events, names)
-        if since and not _seen_running(environment_id, since, now):
+        ran = _ran(environment_id)
+        since, border = _history(events, names, ran)
+        if since and not ran(since, now):
             found.quiet.add(environment_id)
         elif border:
             found.before_start[environment_id] = border

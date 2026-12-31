@@ -34,7 +34,7 @@ from monitoring import catalogue, health, schedule_runs
 from monitoring.ingest import environment_uuid
 from monitoring.models import AlertRule, ProbeSlot
 from monitoring.models.metric import SubjectKind
-from monitoring.planned_stops import planned_stops
+from monitoring.planned_stops import PROCESS_METRICS, planned_stops
 
 FAILED, GOOD, UNKNOWN = "failed", "good", "unknown"
 COMPARE = {"gt": operator.gt, "ge": operator.ge, "lt": operator.lt, "le": operator.le}
@@ -48,8 +48,6 @@ STALE_NAMES = 5  # job ids named in an incident's text
 # shortcut: the two metrics for which silence is failure are listed here, not in the rule record;
 # make it a field of the rule when an add-on needs another.
 LIVENESS = {"probe.state", "host.uptime_s"}
-# what an Odoo that somebody stopped fails: no alarm for these while it is stopped on purpose
-PROCESS_METRICS = {"probe.state", "probe.http_status", "probe.check_ok"}
 
 Cells = dict[str, float | None]
 # A subject, the times that were judged (oldest first) and the verdict of each.
