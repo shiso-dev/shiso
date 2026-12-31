@@ -29,6 +29,22 @@ func RunFacts(args []string, out io.Writer) int { return here.runFacts(args, out
 
 // runFacts has no list of its own: it reads that of the deploys, which only root can write.
 func (s server) runFacts(args []string, out io.Writer) int {
+	f, ok := s.factsFor(args, out)
+	if !ok {
+		return 2
+	}
+	folder, err := s.openOwn(RequestFolder(factsName(f.Environment)), false)
+	if err != nil {
+		deploy.Output{W: out}.Fail("bad_request")
+		return 1
+	}
+	defer folder.Close()
+	f.Request = folder
+	return f.Run()
+}
+
+// factsFor is what the start line of a unit and the list of the deploys say; false for a line that is not ours.
+func (s server) factsFor(args []string, out io.Writer) (deploy.Facts, bool) {
 	var name, python, odoo, addonsPath, dataDir, addresses string
 	var environment int64
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
@@ -41,14 +57,8 @@ func (s server) runFacts(args []string, out io.Writer) int {
 	f.StringVar(&dataDir, "data-dir", "", "")
 	f.StringVar(&addresses, "database-addresses", "", "")
 	if f.Parse(args) != nil || f.NArg() > 0 || environment < 1 || !jobName.MatchString(name) || python == "" || odoo == "" {
-		return 2
+		return deploy.Facts{}, false
 	}
-	folder, err := s.openOwn(RequestFolder(factsName(environment)), false)
-	if err != nil {
-		deploy.Output{W: out}.Fail("bad_request")
-		return 1
-	}
-	defer folder.Close()
 	l, err := s.readList(name)
 	broken := ""
 	if err != nil || l.Environment != environment {
@@ -56,5 +66,5 @@ func (s server) runFacts(args []string, out io.Writer) int {
 	}
 	return deploy.Facts{Environment: environment, Databases: l.Databases, Conf: l.Conf, Socket: l.Socket, Port: l.Port, Role: l.Role,
 		Python: python, Odoo: odoo, AddonsPath: addonsPath, DataDir: dataDir,
-		Addresses: strings.FieldsFunc(addresses, func(r rune) bool { return r == ',' }), Broken: broken, Request: folder, Limit: factsLimit, Out: out}.Run()
+		Addresses: strings.FieldsFunc(addresses, func(r rune) bool { return r == ',' }), Broken: broken, Limit: factsLimit, Out: out}, true
 }

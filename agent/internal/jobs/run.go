@@ -70,13 +70,18 @@ func linesFor(shared []reached) string {
 	return strings.Join(all, "\n")
 }
 
+// errNotAllowed: there are no facts for an order, because the administrator said yes to another server.
+var errNotAllowed = errors.New("the server is not as its administrator allowed it")
+
 // orderFacts is what the server's own files say about its environment, for the check of an order: there are none when
 // what judge found (now) is not what the administrator said yes to, or when he did not say yes for this server: then an
 // order meets no key. It leaves out what is read where the order is used: the agent, the machine, and whether the
 // service is separate. Each of those refuses while it is not filled in.
-func (s server) orderFacts(l, now List, st deploy.State) (statement.Server, error) {
-	if changed := s.changedSince(context.Background(), l, now); len(changed) > 0 {
-		return statement.Server{}, fmt.Errorf("the server is not as its administrator allowed it (%s): run the command again", strings.Join(changed, ", "))
+func (s server) orderFacts(ctx context.Context, l, now List, st deploy.State) (statement.Server, error) {
+	// A backup that was set up since does not stop a deploy.
+	changed := slices.DeleteFunc(s.changedSince(ctx, l, now), func(field string) bool { return field == "backup_folder" })
+	if len(changed) > 0 {
+		return statement.Server{}, fmt.Errorf("%w (%s): run the command again", errNotAllowed, strings.Join(changed, ", "))
 	}
 	y, err := s.readYes()
 	if err != nil {
@@ -94,8 +99,8 @@ func (s server) orderFacts(l, now List, st deploy.State) (statement.Server, erro
 func RunDeploy(args []string, out io.Writer) int { return here.runDeploy(args, out) }
 
 // runDeploy repairs a change that was cut off before it looks at anything of the agent's, which could hold it up.
-// Then it takes the request, also when it cannot answer: nothing waits for the next start. A check is the one thing it
-// can be asked for.
+// Then it takes the request, also when it cannot answer: nothing waits for the next start. It can be asked for a check,
+// or for the run of a signed order.
 func (s server) runDeploy(args []string, w io.Writer) int {
 	out := deploy.Output{W: w}
 	fail := func(code string) int {
@@ -123,6 +128,8 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 		return fail("bad_request")
 	case !asked:
 		out.Done(nil)
+	case request.Order != nil:
+		return s.runOrder(out, l.Name, *request.Order)
 	default:
 		out.Done(s.check(context.Background(), l, e))
 	}
@@ -155,8 +162,20 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 	if e, err = s.openEnvironment(l); err != nil {
 		return l, nil, lock, "bad_state", ""
 	}
+	// What the record of the last run says comes before anything else. Only one that was cut off before Odoo was
+	// touched can be settled here.
+	run, ran, err := e.ReadRun()
+	if err != nil || ran && run.Phase != deploy.RunAccepted && run.Phase != deploy.RunDone {
+		return l, nil, lock, "bad_state", "the record of the last deploy, " + deploy.RunFile + ", needs a person"
+	}
 	if err := e.Restore(); err != nil {
 		return l, nil, lock, "not_repaired", said(err)
+	}
+	if ran && run.Phase == deploy.RunAccepted {
+		run.Phase, run.Outcome, run.Reason = deploy.RunDone, "failed", "interrupted"
+		if err := e.WriteRun(run); err != nil {
+			return l, nil, lock, recordWord(err), said(err)
+		}
 	}
 	// A record that is not written could let a release go that odoo.conf names by now.
 	if err := s.saveInUse(l, e); err != nil {
@@ -174,7 +193,7 @@ func (s server) takeRequest(unit string) (deploy.Request, bool, error) {
 		return deploy.Request{}, false, err
 	}
 	defer folder.Close()
-	return deploy.Take(folder)
+	return deploy.TakeDeploy(folder)
 }
 
 // openOwn opens a folder on the way to which only root can write; with whole, in the folder too.

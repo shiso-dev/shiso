@@ -623,11 +623,11 @@ func (s server) oneServer(l List, other odooSettings) bool {
 	return other.Port == l.Port && (err1 != nil || err2 != nil || os.SameFile(a, b))
 }
 
-// ownJob: the unit is the facts job or the check job of this environment, which a setup runs as Odoo's user. Its text is not
+// ownJob: the unit is the facts job, its question about modules, or the check job of this environment, which a setup runs as Odoo's user. Its text is not
 // compared: a unit of an older setup would then refuse the setup that writes it anew.
 func (s server) ownJob(unit string, environment int64, p properties) bool {
 	path := unitDir + "/" + unit
-	if unit != factsName(environment)+".service" && unit != tryName(environment)+".service" || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+	if !slices.Contains([]string{factsName(environment), pendingName(environment), tryName(environment)}, strings.TrimSuffix(unit, ".service")) || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
 		return false
 	}
 	_, err := s.readOwn(path)

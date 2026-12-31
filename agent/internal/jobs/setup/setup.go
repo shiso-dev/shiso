@@ -30,10 +30,7 @@ type Look struct {
 }
 
 // Order is the signed text as SHISO wrote it.
-type Order struct {
-	Statement string `json:"statement"`
-	Signature string `json:"signature"`
-}
+type Order = deploy.Order
 
 // Text is the request as the job takes it.
 func (r Request) Text() string {

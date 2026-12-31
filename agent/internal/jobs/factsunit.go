@@ -22,6 +22,7 @@ import (
 // factsJob is what setting up deploys makes for the facts.
 type factsJob struct {
 	unit, text string
+	pending    string // the text of the unit that asks whether modules wait
 	gid        string // the group of Odoo's user, which may enter the request folder
 
 	// What was found of the service on the way, for the unit of the private check.
@@ -38,9 +39,6 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 		return f, err
 	}
 	p := units[0]
-	if err := s.idle(ctx, factsName(l.Environment)); err != nil {
-		return f, err
-	}
 	who, err := s.account(ctx, l.User)
 	if err != nil {
 		return f, err
@@ -121,12 +119,15 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 	}
 	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid,
 		service: p, argv: argv, files: files, folders: folders, python: python, script: script, groups: strings.Join(slices.Compact(groups), " ")}
-	var b strings.Builder
-	if err := factsTemplate.Execute(&b, map[string]any{"L": l, "Groups": f.groups, "Files": files, "Command": strings.Join(command, " "),
-		"PythonPath": l.pythonPath(), "Socket": socket, "Allow": strings.Join(allow, " ")}); err != nil {
-		panic(err) // the template and the fields are both compiled in
+	render := func(what, verb string) string {
+		var b strings.Builder
+		if err := factsTemplate.Execute(&b, map[string]any{"L": l, "What": what, "Verb": verb, "Groups": f.groups, "Files": files,
+			"Command": strings.Join(command, " "), "PythonPath": l.pythonPath(), "Socket": socket, "Allow": strings.Join(allow, " ")}); err != nil {
+			panic(err) // the template and the fields are both compiled in
+		}
+		return b.String()
 	}
-	f.text = b.String()
+	f.text, f.pending = render("facts", "facts"), render("waiting modules", "pending")
 	return f, nil
 }
 
@@ -166,6 +167,9 @@ func (s server) databaseAddresses(ctx context.Context, l List) ([]string, error)
 // removeFacts takes the facts job of an environment away. All of it may be gone already.
 func (s server) removeFacts(ctx context.Context, environment int64) error {
 	unit := factsName(environment) + ".service"
+	if err := gone(os.Remove(s.at(filepath.Join(unitDir, pendingName(environment)+".service")))); err != nil {
+		return err
+	}
 	if err := errors.Join(os.RemoveAll(s.at(RequestFolder(unit))), gone(os.Remove(s.at(filepath.Join(unitDir, unit))))); err != nil {
 		return err
 	}
@@ -236,7 +240,7 @@ func (s server) startOf(l List, p properties, argv []string) (python, script str
 // shortcut: no MemoryDenyWriteExecute, which Python's ffi can need; add it once a real Odoo ran under it.
 var factsTemplate = template.Must(template.New("facts").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
-Description=SHISO facts for environment {{.L.Environment}}
+Description=SHISO {{.What}} for environment {{.L.Environment}}
 
 [Service]
 Type=exec
@@ -244,7 +248,7 @@ User={{.L.User}}
 SupplementaryGroups={{.Groups}}
 {{range .Files}}EnvironmentFile={{.}}
 {{end}}Environment=PYTHONPATH={{.PythonPath}}
-ExecStart=/usr/local/bin/shiso-agent job run facts --environment {{.L.Environment}} --name {{.L.Name}} {{.Command}}
+ExecStart=/usr/local/bin/shiso-agent job run {{.Verb}} --environment {{.L.Environment}} --name {{.L.Name}} {{.Command}}
 RuntimeMaxSec=1min
 TimeoutStopSec=10
 MemoryMax=1G

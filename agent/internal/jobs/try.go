@@ -58,30 +58,38 @@ func (s server) runTry(args []string, out io.Writer) int {
 		Current: s.at(l.folder() + "/current"), UID: os.Geteuid(), Limit: tryLimit, FreePort: try.FreePort, Out: out}.Run()
 }
 
-// trial has the unit of the private check run, and answers "passed" or the one word for why not. Passed needs both a
-// unit that ended well and its whole answer: a main process that a signal ends counts for systemd as ended well.
-func (s server) trial(ctx context.Context, l List) string {
-	unit := tryName(l.Environment) + ".service"
-	// A run that an earlier job left would be joined, and it checks what was there then.
+// ranUnit has a unit of root's job run to its end, and returns what the journal holds of that run.
+func (s server) ranUnit(ctx context.Context, unit string) (journal string, ran error) {
+	// A run that an earlier job left would be joined, and it looks at what was there then.
 	_, _ = s.systemctl(ctx, "stop", "--", unit)
 	// Where the journal ends now; without it an earlier run could be read.
 	text, _ := s.run(ctx, 0, "journalctl", "--lines=1", "--show-cursor", "--output=cat")
 	at := strings.LastIndex(text, "-- cursor: ") // the message before it can say the same
 	if at < 0 {
-		return "failed"
+		return "", errors.New("the journal gives no place to read from")
 	}
 	cursor := strings.TrimSpace(text[at+len("-- cursor: "):])
-	_, ran := s.systemctl(ctx, "start", "--wait", "--", unit)
+	_, ran = s.systemctl(ctx, "start", "--wait", "--", unit)
 	if ran != nil || ctx.Err() != nil { // a start that broke off can leave it running
 		_, _ = s.systemctl(context.WithoutCancel(ctx), "stop", "--", unit)
 	}
 	if ctx.Err() != nil {
-		return "time_limit"
+		return "", ctx.Err()
 	}
 	_, _ = s.run(ctx, 0, "journalctl", "--sync")
 	// --unit, not the unit's own lines alone: systemd 252 and 255 leave out the first match after a cursor that is not one
 	// itself. With it the first is what systemd says of the start.
-	text, _ = s.run(ctx, 0, "journalctl", "--after-cursor="+cursor, "--output=cat", "--unit="+unit)
+	journal, _ = s.run(ctx, 0, "journalctl", "--after-cursor="+cursor, "--output=cat", "--unit="+unit)
+	return journal, ran
+}
+
+// trial has the unit of the private check run, and answers "passed" or the one word for why not. Passed needs both a
+// unit that ended well and its whole answer: a main process that a signal ends counts for systemd as ended well.
+func (s server) trial(ctx context.Context, l List) string {
+	text, ran := s.ranUnit(ctx, tryName(l.Environment)+".service")
+	if ctx.Err() != nil {
+		return "time_limit"
+	}
 	answer := deploy.Gather{}
 	for _, line := range strings.Split(text, "\n") {
 		if !strings.HasPrefix(line, "{") {

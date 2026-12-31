@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 )
 
 // RunFile lies beside the state: the record of the last run of a deploy. No file: there was none.
@@ -29,7 +30,24 @@ type Run struct {
 	Outcome    string `json:"outcome"`
 	Reason     string `json:"reason"`
 	WasRunning bool   `json:"was_running"`
+	// What came later has omitempty: a record of the agent before stays one that is written byte for byte.
+	Database string `json:"database,omitempty"` // that a refusal is about
 }
+
+// ReadRun is the record of the last run; found is false when there was none.
+func (e *Environment) ReadRun() (r Run, found bool, err error) {
+	raw, err := ReadRecord(e.Records, RunFile, e.UID)
+	if errors.Is(err, fs.ErrNotExist) {
+		return r, false, nil
+	}
+	if err == nil {
+		r, err = ParseRun(raw)
+	}
+	return r, true, err
+}
+
+// WriteRun replaces the record.
+func (e *Environment) WriteRun(r Run) error { return written(e.writeRecord(RunFile, r.Text())) }
 
 func (r Run) Text() string {
 	b, _ := json.Marshal(r) // strings, a number and a bool always marshal

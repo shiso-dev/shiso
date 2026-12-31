@@ -540,7 +540,7 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeSetup(ctx)
 	case "facts", "fetch", "place", "try": // the removal of its deploys may have taken it already
 		var environment int64
-		switch _, err = fmt.Sscanf(name, "e%d", &environment); {
+		switch _, err = fmt.Sscanf(strings.TrimPrefix(name, "pending-"), "e%d", &environment); {
 		case err != nil:
 		case kind == "facts":
 			err = s.removeFacts(ctx, environment)

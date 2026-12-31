@@ -97,7 +97,10 @@ def statement_problem(statement: Any) -> str | None:
 def _deploy_problem(statement: Mapping[str, Any]) -> str | None:
     deploy = statement["deploy"]
     files = [package["file"] for package in deploy["packages"]]
-    return _order_problem("deploy", {**deploy, "packages": files})
+    backed_up = [backup["database"] for backup in deploy["backups"]]
+    if backed_up and backed_up != deploy["databases"]:
+        return "deploy.backups is not one of each database, in the order of databases"
+    return _order_problem("deploy", {**deploy, "packages": files, "backups": backed_up})
 
 
 def _setup_problem(statement: Mapping[str, Any]) -> str | None:

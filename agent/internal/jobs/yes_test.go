@@ -75,7 +75,7 @@ func (w *world) verdict(l List) string {
 	w.t.Helper()
 	text, signature, _, order, now := signed(w.t)
 	state := deploy.NoState()
-	facts, err := w.s.orderFacts(l, l, state)
+	facts, err := w.s.orderFacts(context.Background(), l, l, state)
 	if err != nil && facts.Keys != "" {
 		w.t.Errorf("a key without a yes: %+v", facts)
 	}
