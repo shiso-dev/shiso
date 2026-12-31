@@ -50,8 +50,8 @@ def further(sent: Sent, n: int, **copy: Any) -> BackupCopy:
     first = sent.backup
     backup = again(Backup, first, name=f"20990101T000000Z-{n}", operation=None, database=None)
     values = {
-        "backup": backup, "destination_id": sent.copy.destination_id,
-        "repository_id": sent.copy.repository_id, "state": "stored", "snapshot": number(n),
+        "backup": backup, "destination": sent.copy.destination,
+        "repository": sent.copy.repository, "state": "stored", "snapshot": number(n),
         "checked_at": timezone.now(), "seen_at": timezone.now() - DAY,
     } | copy  # fmt: skip
     return BackupCopy.objects.create(**values)
