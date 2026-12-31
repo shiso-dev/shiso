@@ -100,7 +100,13 @@ export function age(date: Date) {
 }
 export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
   const date = new Date(text(value));
-  if (!Number.isFinite(date.getTime())) return <span>Not checked yet</span>;
+  // on New a view may say what stands there before the first time
+  if (!Number.isFinite(date.getTime()))
+    return (
+      <span>
+        {typeof value === "string" && value ? value : "Not checked yet"}
+      </span>
+    );
   const exact = date.toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
