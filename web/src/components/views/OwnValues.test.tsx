@@ -260,7 +260,9 @@ it("shows the values and no Edit where the record cannot be edited", async () =>
   editable = false;
   await open();
   expect(said()).toContain("500");
-  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Edit" }).getAttribute("aria-disabled"),
+  ).toBe("true");
   expect(within(panel()).queryAllByRole("textbox")).toHaveLength(0);
 });
 

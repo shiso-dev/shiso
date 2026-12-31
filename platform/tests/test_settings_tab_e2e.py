@@ -172,7 +172,7 @@ def test_opening_the_tab_typing_and_discarding_move_nothing(page, world, width):
     expect(box(page, SIZE)).to_be_visible()
     assert [place(each) for each in names] == reading
     box(page, SIZE).fill("500")  # outside the suggested range: the amber line appears
-    expect(panel(page).get_by_text("Outside the suggested range")).to_be_visible()
+    expect(panel(page).get_by_text("You can still save it.")).to_be_visible()
     assert [place(each) for each in names] == reading
     press(page, "Discard changes")
     expect(box(page, SIZE)).to_have_count(0)
