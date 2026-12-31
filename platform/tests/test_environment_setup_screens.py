@@ -84,7 +84,7 @@ def test_done_is_ready_and_the_button_moves_to_the_gear(allowed: World) -> None:
         "acme_prod",
         database(allowed),
     )
-    assert (kept.control, kept.logs) == (False, False)
+    assert (kept.control, kept.read_logs) == (False, False)
 
 
 def test_a_lost_answer_is_settled_by_a_look_that_finds_nothing_to_do(allowed: World) -> None:
@@ -171,7 +171,7 @@ def test_what_the_dialog_is_given(allowed: World) -> None:
     assert backup["databases"] == [{"id": database(allowed), "name": "acme_prod"}]
     assert [p["key"] for p in service["parts"]] == [k for k in setup.PARTS if setup.PARTS[k].label]
     applied(allowed, {"result": "done"})
-    EnvironmentSetup.objects.update(control=False, logs=True)
+    EnvironmentSetup.objects.update(control=False, read_logs=True)
     given = api_as(allowed.admin).post(url(allowed, "change_server_setup")).json()
     (service,) = given["services"]
     assert (service["control"], service["logs"]) == (False, True)

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 TABS = {
     "base.accounts_user_menu",
     "base.accounts_role_menu",
-    "base.accounts_menu_service_accounts",
+    "base.accounts_serviceaccount_menu",
     "base.accounts_menu_security",
     "base.modules_module_menu",
     "backup.backup_menu_backups",

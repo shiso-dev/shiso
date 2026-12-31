@@ -321,7 +321,7 @@ def test_an_administrator_sees_the_security_tab(clock):
     assert [i["key"] for i in settings["items"]] == [
         "base.accounts_user_menu",
         "base.accounts_role_menu",
-        "base.accounts_menu_service_accounts",
+        "base.accounts_serviceaccount_menu",
         "base.accounts_menu_security",
         "backup.backup_menu_backups",
         "source.source_menu_code",

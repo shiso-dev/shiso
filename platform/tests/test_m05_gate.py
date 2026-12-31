@@ -122,12 +122,16 @@ def gate_world(ui_world):
     incident = make_incident(environment=beta)
     seed_alerting(beta, incident)
     administrator = ui_world["users"]["administrator"]
-    told = post(make_admin("beta-colleague"), beta, "Beta only", mentions=[administrator.pk])
+    colleague = make_admin("beta-colleague")
+    told = post(colleague, beta, "Beta only", mentions=[administrator.pk])
     assert told.status_code == 201, told.content
     repository = Repository.objects.create(
         project=beta.project, address="git@git.example.com:beta/addons.git"
     )
     hidden = {
+        "accounts.ServiceAccount": account_services.create_service_account(
+            administrator, colleague, "beta-export"
+        ).pk,
         "tenancy.Client": beta.client_id,
         "tenancy.Project": beta.project_id,
         "tenancy.Environment": beta.pk,

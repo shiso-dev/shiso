@@ -109,6 +109,7 @@ BOUNDED = {
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
     "source_environmentbranch",  # at most one row per environment
     "source_forgottencopy",  # one row per deleted repository, until its copy is gone
+    "server_config_environmentsetup",  # one row per part of an environment on its server
     "server_config_lastnumber",  # one row per environment: signing an order overwrites it
     "source_repository",  # a person adds and deletes each one
     "vault_secret",  # one row per named secret: replace overwrites it, delete removes it

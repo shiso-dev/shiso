@@ -38,10 +38,10 @@ __all__ = ["world"]
 
 def test_taking_one_part_away_records_the_ticks_of_what_stays(world: Any) -> None:
     applied(world, {"result": "done"})
-    EnvironmentSetup.objects.update(control=True, logs=True)
+    EnvironmentSetup.objects.update(control=True, read_logs=True)
     EnvironmentSetup.objects.create(
         environment=world.env, host=world.c.host, part="restoretest", set_up=True,
-        control=True, logs=True,
+        control=True, read_logs=True,
     )  # fmt: skip
     order = {
         "part": "restoretest", "action": "remove", "control": True, "logs": False,
@@ -50,7 +50,7 @@ def test_taking_one_part_away_records_the_ticks_of_what_stays(world: Any) -> Non
     step = {"args": {"environment": world.env.pk}, "order": order, "host_id": world.c.host.pk}
     state.remember(step, {"result": "done", "others": None})
     left = EnvironmentSetup.objects.get()
-    assert (left.part, left.control, left.logs) == ("backup", True, False)
+    assert (left.part, left.control, left.read_logs) == ("backup", True, False)
 
 
 @pytest.mark.parametrize("action", ["allow", "remove"])
