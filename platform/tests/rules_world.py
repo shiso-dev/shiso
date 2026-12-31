@@ -238,6 +238,7 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
     """Model -> label -> row. A row that is a function of the person is that person's own."""
     from django.apps import apps
 
+    from backup import stores
     from mail.models import Message, Notification
 
     admin, a, b, a1, b1 = who["administrator"], world.a, world.b, world.a1, world.b1
@@ -347,7 +348,7 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
             first_seen=now, last_seen=now, first_scan=scan, last_scan=scan,
         )  # fmt: skip
         put("discovery.Resource", f"odoo {name}", resources[f"odoo {name}"])
-        database = Resource.objects.create(  # served, so that the environment has a server
+        database = resources[f"db {name}"] = Resource.objects.create(  # so there is a server
             kind="database", identity=f"db-{name}", name=f"db {name}", host=host,
             environment=env, state="adopted", first_seen=now, last_seen=now, first_scan=scan,
             last_scan=scan,
@@ -410,11 +411,22 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
         put("operations.Operation", f"targets {key}", started(built.ops[key]))
 
     # backups, source
+    # What a transfer needs, in no list of samples: a folder of each client and a ready store in it.
+    key = make("backup_storage.RecoveryKey", fingerprint="0" * 16, position=0)
+    folders = {
+        client.pk: make("backup_storage.Destination", name=f"folder {client.slug}", client=client,
+                        kind="local", folder="/srv/backups")
+        for client in (a, b)
+    }  # fmt: skip
     for name in ("A1-stg", "A1-prod", "B1-stg"):
         env = spots[name]
+        folder = folders[env.client.pk]
+        make("backup.Repository", environment=env, destination=folder, key=key.fingerprint,
+             period=stores.period(folder, now), path=f"store/{name}", ready_at=now)  # fmt: skip
         put("backup.Backup", name, make(
             "backup.Backup", environment=env, environment_name=env.name,
             project_name=env.project.name, client_name=env.client.name, database_name="db",
+            database=resources[f"db {name}"],
             step_id=f"step-{name}", type="manual", state="usable", complete=True, name=f"b-{name}",
             manifest_sha256="0" * 64, started_at=now, data_as_of=now, received_at=now,
         ))  # fmt: skip

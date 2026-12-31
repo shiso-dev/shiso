@@ -506,6 +506,10 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
     }
 
     repositories = dict(apps.get_model("source.Repository").objects.values_list("project_id", "pk"))
+    # by environment: its backup, and the destination that has its store
+    backups = dict(apps.get_model("backup.Backup").objects.values_list("environment_id", "pk"))
+    stores = apps.get_model("backup.Repository").objects
+    destinations = dict(stores.values_list("environment_id", "destination_id"))
 
     def state(response: Any) -> Any:
         return response.json().get("state")
@@ -518,6 +522,10 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
                 for label, (type_, pk) in targets[target_type].items():
                     if kind.startswith("source."):  # names the project's own repository
                         valid[kind] = {"repository": repositories[pk]}
+                    if kind == "backup.destination.test":
+                        valid[kind] = {"destination": destinations[pk]}
+                    if kind == "backup.backup.send":
+                        valid[kind] = {"backup": backups[pk], "destination": destinations[pk]}
                     body = {
                         "action_type": kind,
                         "action_version": action.version,
