@@ -17,7 +17,7 @@ from django.db import connection, models, transaction
 from django.db.models.functions import Cast
 from django.utils import timezone
 
-from base.accounts import action_reasons, trusted_browsers
+from base.accounts import action_reasons, address_notice, trusted_browsers
 from base.accounts.models import (
     ADMINISTRATOR,
     SETUP_TOKEN_LIFETIME,
@@ -32,6 +32,7 @@ from base.accounts.models import (
 from base.accounts.models.api_token import token_lifetimes
 from base.audit import services as audit
 from base.configuration.values import settings_value
+from base.mail_server import queue
 from base.tenancy.models import Client, Environment, Project
 from base.tracking import track
 
@@ -241,7 +242,7 @@ def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
     person = User.objects.select_for_update().get(pk=person.pk)
     if person.is_service_account:
         raise ValidationError({"username": "A service account keeps its name."})
-    previous = person.username
+    previous, old_email = person.username, person.email
     changed = sorted(name for name, value in changes.items() if getattr(person, name) != value)
     for name in changed:
         setattr(person, name, changes[name])
@@ -253,7 +254,7 @@ def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
         raise ValidationError(exc.message_dict) from None
     person.save(update_fields=changed)
     track(person, actor)
-    audit.record(
+    event = audit.record(
         actor,
         "person.updated",
         person,
@@ -263,6 +264,8 @@ def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
             "changed": ", ".join(changed),
         },
     )
+    if old_email and old_email.casefold() != person.email.casefold():
+        queue.add(old_email, source=address_notice.SOURCE, source_id=event.pk, priority=queue.ALERT)
     return person
 
 

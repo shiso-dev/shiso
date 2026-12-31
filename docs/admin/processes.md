@@ -18,6 +18,8 @@ SHISO also needs PostgreSQL and a Temporal service. Run each worker command as a
 
 Give `run_worker` the folder of the attached files too (`SHISO_FILESTORE_DIR`), for reading. It sends the emails, and without the folder an email holds links instead of files.
 
+One person or service account causes at most as many emails about messages and changes in 60 minutes as the setting **Emails one person can cause in an hour, at most** says (500). The others are told in SHISO only, and the audit log says so once an hour. When an administrator changes an account's email address, SHISO sends an email to the address it had; it names no new address and holds no link.
+
 `run_worker` and `run_background_worker` each open up to `SHISO_WORKER_ACTIVITY_SLOTS` database connections and one more. Add up all programs, and keep the sum below `max_connections` of PostgreSQL.
 
 ## When automatic scans do not run

@@ -22,6 +22,10 @@ A person who chose **By email** in Preferences (`PersonSettings`, `preferences_a
 
 A person whose email address somebody else changes is told in the bell. This is the one row of their own account they see without the right to read it (`inbox_api.new_address_of`).
 
+One person or service account causes at most `mail.email_hourly_limit` of these emails in 60 minutes. The others are told in the bell, unread, and the audit log says so once an hour (`mail.email_limit_reached`). Sign-in, invitation and security emails and monitoring alerts do not count.
+
+When an administrator changes an account's address, the address it had is told by email (`base.accounts.address_notice`), with no new address and no link.
+
 Files are attached while the whole email stays under `mail.email_max_mb`, else linked; the process that sends needs `SHISO_FILESTORE_DIR` for attaching.
 
 ## Files
@@ -37,3 +41,4 @@ Files are kept by checksum in the folder `SHISO_FILESTORE_DIR` names (default: `
 - `mail.attachment_max_mb`: all files of one message together (25 MB).
 - `mail.notification_retention_days`: read notifications are deleted after this many days (180). Unread ones stay.
 - `mail.email_max_mb`: above this size the files of an email are links (10 MB).
+- `mail.email_hourly_limit`: chatter emails one person or service account causes in an hour, at most (500).

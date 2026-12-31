@@ -145,6 +145,7 @@ def add(
     source_id: int | None = None,
     priority: int = NORMAL,
     attempts: int = 0,
+    caused_by: int | None = None,
 ) -> OutgoingMail:
     """A new row, in the caller's transaction. With `attempts` it is taken: that many are counted,
     this one included, and the caller sends it with `attempt`."""
@@ -155,6 +156,7 @@ def add(
         source=source,
         source_id=source_id,
         priority=priority,
+        caused_by=caused_by,
         attempts=attempts,
         next_attempt_at=now + backoff(attempts) if attempts else now,
         attempted_at=now if attempts else None,

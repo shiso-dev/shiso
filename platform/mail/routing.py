@@ -1,19 +1,30 @@
 """Who is told about a message, and how. The rows are written in the posting transaction, and an
 email is queued in it: a post that is rolled back sends none. Without an active mail server every
-row goes to the bell (`compose.settled` does the same for an email that is given up)."""
+row goes to the bell (`compose.settled` does the same for an email that is given up). One author
+causes at most `mail.email_hourly_limit` of these emails in an hour; the rest go to the bell."""
 
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
+from base.accounts.services import is_system_actor
+from base.audit import services as audit
+from base.audit.models import AuditEvent
+from base.configuration.values import settings_value
 from base.mail_server import queue
 from base.mail_server.models import OutgoingMail
 from base.mail_server.services import first_active
 from mail import access, followers, live
 from mail.models import Channel, Message, Notification, PersonSettings
 from mail.outgoing import compose
+
+LIMIT_LOCK = 1  # the first key of the two-key advisory lock of one author's count
+LIMIT_REACHED = "mail.email_limit_reached"
+HOUR = timedelta(hours=1)
+CLOCKS_APART = timedelta(minutes=5)  # how far ahead another process's clock may be
 
 
 @transaction.atomic
@@ -40,7 +51,8 @@ def notify(message: Message, mentions: Iterable[int] = ()) -> None:
         # an email counts as read once it is queued, as in Odoo
         read_at = now if channel == Channel.EMAIL else None
         rows.append(Notification(message=message, person=person, channel=channel, read_at=read_at))
-    _queue_emails(Notification.objects.bulk_create(rows))
+    _hold_back(message, [row for row in rows if row.channel == Channel.EMAIL])
+    _queue_emails(Notification.objects.bulk_create(rows), message.author_id)
     live.wake(row.person_id for row in rows if row.channel == Channel.BELL)
 
 
@@ -56,10 +68,39 @@ def tell_new_address(messages: Iterable[int], actor: Any) -> None:
             live.wake([person.pk])
 
 
-def _queue_emails(rows: list[Notification]) -> None:
+def _hold_back(message: Message, emails: list[Notification]) -> None:
+    """Turn the emails above the author's hourly limit into unread bell rows, in order of person.
+    The queue's rows are the count, and the lock keeps a second process out until this commits."""
+    if not emails or message.author is None or is_system_actor(message.author):
+        return
+    author = message.author
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LIMIT_LOCK, author.pk])
+    now = timezone.now()  # after the lock: what was waited for is in the hour
+    hour = (now - HOUR, now + CLOCKS_APART)
+    used = OutgoingMail.objects.filter(caused_by=author.pk, created_at__range=hour).count()
+    limit = int(settings_value("mail.email_hourly_limit"))
+    held = sorted(emails, key=lambda row: row.person_id)[max(limit - used, 0) :]
+    if not held:
+        return
+    for row in held:
+        row.channel, row.read_at = Channel.BELL, None
+    recorded = AuditEvent.objects.filter(
+        action=LIMIT_REACHED,
+        target_type=author._meta.label_lower,
+        target_id=str(author.pk),
+        occurred_at__range=hour,
+    )
+    if not recorded.exists():
+        audit.record(author, LIMIT_REACHED, author, detail={"limit": limit})
+
+
+def _queue_emails(rows: list[Notification], author: int | None) -> None:
     emails = [row for row in rows if row.channel == Channel.EMAIL]
     for row in emails:
-        row.mail = queue.add(row.person.email, source=compose.SOURCE, source_id=row.pk)
+        row.mail = queue.add(
+            row.person.email, source=compose.SOURCE, source_id=row.pk, caused_by=author
+        )
     Notification.objects.bulk_update(emails, ["mail"])
 
 

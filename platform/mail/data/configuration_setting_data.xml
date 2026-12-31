@@ -22,6 +22,16 @@
       <field name="maximum">25</field>
       <field name="ceiling">100</field>
     </record>
+    <record id="configuration_setting_email_hourly_limit" model="configuration.Setting">
+      <field name="key">mail.email_hourly_limit</field>
+      <field name="label">Emails one person can cause in an hour, at most</field>
+      <field name="help">Counts the emails about messages and changes that one person or service account causes within 60 minutes. Above it the others are told in SHISO only, and the audit log says so once an hour. Sign-in, invitation and security emails and monitoring alerts do not count. A higher number can use up the daily limit of your mail server.</field>
+      <field name="type">int</field>
+      <field name="default">500</field>
+      <field name="minimum">1</field>
+      <field name="maximum">5000</field>
+      <field name="ceiling">100000</field>
+    </record>
     <record id="configuration_setting_notification_retention_days" model="configuration.Setting">
       <field name="key">mail.notification_retention_days</field>
       <field name="label">Keep read notifications for (days)</field>

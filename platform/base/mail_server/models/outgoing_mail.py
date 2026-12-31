@@ -17,6 +17,8 @@ class OutgoingMail(models.Model):
     address = models.CharField(max_length=254)
     source = models.CharField(max_length=100, blank=True)  # blank: sent once, by its caller
     source_id = models.PositiveBigIntegerField(null=True, blank=True)
+    # whose action asked for it, where the caller limits how many one person causes
+    caused_by = models.PositiveBigIntegerField(null=True, blank=True)
     priority = models.PositiveSmallIntegerField()  # the lower one goes first
     state = models.CharField(max_length=10, choices=State.choices, default=State.QUEUED)
     attempts = models.PositiveIntegerField(default=0)
@@ -35,4 +37,9 @@ class OutgoingMail(models.Model):
                 name="outgoing_mail_due",
             ),
             models.Index(fields=["source", "address", "attempted_at"], name="outgoing_mail_turn"),
+            models.Index(
+                fields=["caused_by", "created_at"],
+                condition=models.Q(caused_by__isnull=False),
+                name="outgoing_mail_caused",
+            ),
         ]
