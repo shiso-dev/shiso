@@ -864,8 +864,8 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         )  # fmt: skip
     for resource in Resource.objects.filter(kind="runtime", environment__isnull=False):
         EnvironmentSetup.objects.create(
-            environment=resource.environment, host=resource.host, part="backup", unit="odoo.service",
-            environment_kind=resource.environment.kind, set_up=True, seen_at=now,
+            environment=resource.environment, environment_kind=resource.environment.kind,
+            host=resource.host, unit="odoo.service", part="backup", set_up=True, seen_at=now,
         )  # fmt: skip
     for agent in Agent.objects.all():
         monitoring.LogRequest.objects.create(
