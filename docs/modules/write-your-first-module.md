@@ -1,6 +1,6 @@
 # Write your first module
 
-Second draft, checked against the code on 17 December 2026 (installing: 23 December). It is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. Everything named here exists in the code. Where the code and a decision disagree, the code is described and the gap is listed under "Known differences" at the end.
+This guide is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. What is not built the way you might expect is listed under "Known differences" at the end.
 
 A copyable add-on is in [`template/`](template/). It is not on any addons path. It declares one permission with its default level, adds one computed field to `tenancy.Client` and shows it on the client form, so it touches each mechanism below once. The template was loaded as an add-on and read through the API on 17 December 2026 (see the last section).
 
@@ -8,7 +8,7 @@ A copyable add-on is in [`template/`](template/). It is not on any addons path. 
 
 A module is a folder with a `__manifest__.py`, as in Odoo. The loader (`platform/shiso/modules.py`) reads every manifest at start, before Django loads any app. A manifest is read with `ast.literal_eval` and never run, so it must be a plain dict of literals. A problem stops start with a message that names the module.
 
-- **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`, `backup`. They are always installed (decision 0158).
+- **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`, `backup`, `source`. They are always installed.
 - **Add-ons** are folders in `SHISO_ADDONS_PATH`, a list of folders separated by your OS path separator (`;` on Windows, `:` elsewhere). Empty by default. Every SHISO process needs the same value, and so do the scripts below. The loader reads `*/__manifest__.py` in each folder and puts the folder on `sys.path`. Give these folders an owner of their own and let SHISO's processes only read them: whoever can write there can change an add-on that is already installed.
 - **Installing.** As in Odoo, being on the path is not enough: an add-on loads only when its row says it is installed. Put it on the path, then:
   1. Run `scripts/migrate.sh`. It gives every module it finds a row; a new add-on is "Available", and nothing of it is loaded yet. (Odoo: Update Apps List.)
@@ -97,7 +97,7 @@ A key written twice stops start (a plain Python dict would keep the last one wit
 
 ## 4. Models and `_inherit` (`Extends`)
 
-In Odoo a module adds fields and methods to a model with `_inherit`. SHISO does it with `extensions.py` at the module root. Each class inherits `Extends` and names the model in `_inherit` (decision 0163; code in `platform/base/inheritance.py`).
+In Odoo a module adds fields and methods to a model with `_inherit`. SHISO does it with `extensions.py` at the module root. Each class inherits `Extends` and names the model in `_inherit` (code in `platform/base/inheritance.py`).
 
 A real one, from `platform/fleet/extensions.py`:
 
@@ -131,7 +131,54 @@ class HostThread(MailThread):
 - **Stored field on a model's own class.** The same decorator works inside the model, with no extension: `Operation.status` in `platform/fleet/operations/models/operation.py` is `@computed(store=True, depends=["state"], field=models.CharField(...))`. A `depends` path with no hop (`["state"]`) watches the model's own saves. Its column belongs to the migrations of the module that owns the model.
 - **How a status looks.** `status_look` on a model says how a value is drawn, on every screen: `status_look = {"state": {"open": ("danger", "warning"), "closed": ("success", "check")}}`. The outer key is the field, a computed one too; the inner key is the stored value or the word the field gives; then come the tone (`neutral`, `info`, `success`, `warning` or `danger`) and the icon (a name in `web/src/components/views/Icon.tsx`). The word is the label of the choice; for a value that is not a choice, add the word as a third item. To change a look or add one, put a `status_look` with only those values in your extension of the model: it is laid over the model's own, and the last module wins. In Python, `look("agents.Host", "card_status", "offline")` from `base.view_engine.looks` gives the word, tone and icon; do not read the model's table, which misses the extensions. A value without a look is drawn grey.
 - **Who gets a field.** `groups="administrator"` or `groups="permission:level"`, the same "who" value as the access CSV (section 6). People who do not pass do not get the field in the API or the views. The template's `project_count` uses `groups="see_project_count:all"`, a permission it declares itself (section 7).
-- Differs from Odoo: no `fields.Char()` on the class, no `compute=` argument and no `@api.depends`. Plain fields (a new column on an existing model) are only possible through a stored computed field. A new model is a normal Django model in `models/` with its own migration, and it needs a model API registration like the core models (see `platform/base/view_engine/model_api.py`); this guide does not cover that yet.
+- Differs from Odoo: no `fields.Char()` on the class, no `compute=` argument and no `@api.depends`. Plain fields (a new column on an existing model) are only possible through a stored computed field.
+
+### A model of your own
+
+A new model is a normal Django model in `models/`, with its own migration. To serve it, add these:
+
+1. The model, imported in `models/__init__.py`:
+
+   ```python
+   from django.db import models
+
+
+   class Machine(models.Model):
+       client = models.ForeignKey("tenancy.Client", on_delete=models.PROTECT)
+       name = models.CharField("Name", max_length=100)
+   ```
+
+2. Its model API in `api.py`: hand-written serializers and one `ModelAPI`. `model_viewset` builds `/api/v1/models/my_addon.machine/` from it (`platform/base/view_engine/model_api.py`).
+
+   ```python
+   from rest_framework import serializers
+
+   from base.view_engine.model_api import ModelAPI, model_viewset
+   from my_addon.models import Machine
+
+
+   class MachineSerializer(serializers.ModelSerializer):
+       class Meta:
+           model = Machine
+           fields = ("id", "client", "name")
+
+
+   MACHINE_API = ModelAPI(
+       model="my_addon.Machine",
+       list_serializer=MachineSerializer,
+       detail_serializer=MachineSerializer,
+       ordering=("name", "id"),
+       ordering_fields=("id", "name"),
+       search_fields=("name",),
+   )
+   MachineViewSet = model_viewset(MACHINE_API)
+   ```
+
+3. In `apps.py`, import `api` inside `ready()`, so that the registration runs.
+4. A `list`, a `form` and a `search` view, a window action and a menu (section 5). A model without screens passes `declared=False` to `ModelAPI` and `standalone=True` to `model_viewset`.
+5. Access rows for `my_addon.model_my_addon_machine` and, unless everybody may see every row, record rules (section 6). Without a row that grants it, nobody can read the model.
+
+A real one: `REPOSITORY_API` in `platform/source/api.py`, with `platform/source/apps.py`, `views/` and `security/`.
 
 ## 5. Views, actions and menus in XML
 
@@ -145,7 +192,7 @@ What is different:
 - **A model has exactly one `list`, one `form` and one `search` view and one window action.** `card` and `workspace` views are optional.
 - The node key is the `name` attribute. Two nodes with the same `name` in one view are refused. A `key` attribute is refused.
 - **SHISO-only tags:** `smart_button`, `card`, `workspace`, `group_icon`. SHISO-only attributes include `create_label` and `route_field` (the output field with the address a row opens, for a list whose rows are about other records) on `<list>`, and `widget="line_table"` and `widget="statusbar"` on fields. An unknown tag, attribute or widget is refused.
-- **`invisible`** is an Odoo domain: `invisible="[('state', '=', 'done')]"`. Several terms must be joined with `&` or `|`. It is the only way to hide a node on a condition: there is no `states` attribute and no `attrs` (decision 0169, point 7). The domain reads the record's fields, including computed ones (`can_revise` in `platform/fleet/operations/views/operations_operation_views.xml`).
+- **`invisible`** is an Odoo domain: `invisible="[('state', '=', 'done')]"`. Several terms must be joined with `&` or `|`. It is the only way to hide a node on a condition: there is no `states` attribute and no `attrs`. The domain reads the record's fields, including computed ones (`can_revise` in `platform/fleet/operations/views/operations_operation_views.xml`).
 - **`groups`** works on any view node and on `menuitem`. Its value is the "who" of the access CSV: `administrator` or `permission:level` (`adopt_inventory:assigned`). The server sends the node only to a person who passes, so everyone else never receives it. Not a list of groups as in Odoo: there are no groups. On a `menuitem` whose action has no model it takes the same value; on one whose action has a model it is refused, because the access rows decide who sees it (section 6).
 - **`line_table`** is the field widget for a list of rows inside a form (`<field name="contacts" widget="line_table" singular="person" block="1"/>` in `tenancy_client_views.xml`). With `readonly="1"` it shows a table from the serializer's columns and no inputs, as the Modules form does for "What it changes".
 - **`related_records`** lists the records of another model that belong to this one, on a page of the notebook: `<field name="id" readonly="1" widget="related_records" route="/repositories" target_filter="project"/>`. `target_filter` is a filter of that model's API, and `ordering` one of its orders. A row reads as that model's card, so it needs one; with `table="1"` the tab shows the columns of its list instead. A list whose records have no page of their own names, with `route_field`, the field with the address a row opens. `create="1"` adds an Add button for whoever may create such a record, and `help` says what to add while there are none. Example: `platform/source/views/tenancy_project_views.xml`. **`copy_clipboard`** shows a value with a button that copies it.
@@ -191,13 +238,6 @@ A menu with a `parent` app and no `action` is a heading (Odoo's App > Configurat
 <menuitem id="backup_destination_menu" name="Destinations" parent="menu_configuration" action="backup_destination_action"/>
 ```
 
-A menu with a `parent` group and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the group's menu. It sits directly under a group, has at least one submenu, and is not sent to a person who sees nothing under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
-
-```xml
-<menuitem id="menu_configuration" name="Configuration" parent="menu_backup" sequence="90"/>
-<menuitem id="backup_destination_menu" name="Destinations" parent="menu_configuration" action="backup_destination_action"/>
-```
-
 Not in this version: `bulk`, `opens_in`, `priority`, `mode="primary"` and translations.
 
 ## 6. Access
@@ -221,7 +261,7 @@ access_client_administrator,Clients: administrators write,base.model_tenancy_cli
 
 ### Record rules
 
-`security/<model_name>_security.xml`, `ir.rule` records, id `<model_name>_rule_<who>` (decision 0164):
+`security/<model_name>_security.xml`, `ir.rule` records, id `<model_name>_rule_<who>`:
 
 ```xml
 <record id="tenancy_client_rule_user" model="ir.rule">
@@ -241,7 +281,7 @@ access_client_administrator,Clients: administrators write,base.model_tenancy_cli
 
 ## 7. Permissions
 
-A module declares its permissions as `shiso.permission` records in `security/<app>_permissions.xml`, listed in its manifest `data` (decision 0167). Core does it in `platform/base/accounts/security/accounts_permissions.xml`, discovery in `platform/discovery/security/discovery_permissions.xml`, and the template in `security/my_addon_permissions.xml`:
+A module declares its permissions as `shiso.permission` records in `security/<app>_permissions.xml`, listed in its manifest `data`. Core does it in `platform/base/accounts/security/accounts_permissions.xml`, discovery in `platform/discovery/security/discovery_permissions.xml`, and the template in `security/my_addon_permissions.xml`:
 
 ```xml
 <record id="shiso_permission_see_project_count" model="shiso.permission">
@@ -254,12 +294,12 @@ A module declares its permissions as `shiso.permission` records in `security/<ap
 </record>
 ```
 
-- `key` is the stored key and what the access CSV, `groups` and `@computed(groups=...)` name. `group` is a heading of the role form (`shiso.permission_group`, declared in `base`: `projects`, `backups`, `administration`); `levels` lists the levels the permission accepts, from the ones declared once in `base` (`request`, `assigned`, `assigned_nonprod`, `assigned_readonly`, `sanitized`, `all` and others; `none` is always allowed). The level "All" reads "Everything the person has access to."; a permission that reaches further (every server, say) says so in `all_help`. `shown` puts it on the role form; a permission no built feature reads stays hidden (decision 0148).
+- `key` is the stored key and what the access CSV, `groups` and `@computed(groups=...)` name. `group` is a heading of the role form (`shiso.permission_group`, declared in `base`: `projects`, `backups`, `administration`); `levels` lists the levels the permission accepts, from the ones declared once in `base` (`request`, `assigned`, `assigned_nonprod`, `assigned_readonly`, `sanitized`, `all` and others; `none` is always allowed). The level "All" reads "Everything the person has access to."; a permission that reaches further (every server, say) says so in `all_help`. `shown` puts it on the role form; a permission no built feature reads stays hidden.
 - The records are read at start and kept in memory, like views. They are not stored, and the data loader skips them. Only the grants stay in the database.
 - The role form is generated from the records (`<permissions/>` in `accounts_role_view_form`), so a shown permission appears under its heading with no view change. To add a column to the role list, inherit `base.accounts_role_view_list` as discovery does.
 - **Default levels** are `accounts.RoleCapability` records in your own `data/accounts_rolecapability_data.xml`, inside `<data noupdate="1">`, so an administrator's later edits are never overwritten. Roles are `base.accounts_role_administrator`, and the other core roles in `platform/base/accounts/data/accounts_role_data.xml`.
 - A mistake (unknown level, repeated key, permission without a heading, default for an unknown role or permission) stops start with `module/path.xml:line`.
-- Not moved yet: `view_inventory`, `view_logs` and `approve_prod_change` stay in `base` for now (decision 0169, point 8); the monitoring work moves the last two into the module that reads them.
+- Of the core permissions, `view_inventory` and `approve_prod_change` are declared in `base`, `view_logs` in `fleet`.
 
 ## 8. Data files, external IDs and `noupdate`
 
@@ -290,7 +330,7 @@ Data files hold seed data. They go in the manifest `data` after the views and us
 
 ### Scheduled jobs
 
-A module lists the jobs it owns in `SCHEDULES` in a `schedules.py` at its root (decision 0170), as `extensions.py` lists its extensions. The worker creates one Temporal Schedule for each; nothing else creates a schedule. A job that prunes a table is `prune("prune_<table>", timedelta(...), run="<module>.retention.prune_<table>", days="<setting>")` from `base.scheduling`; `manage.py prune prune_<table>` runs it, calling `run(batch_size=..., dry_run=..., days=...)`. A job that is no prune is `command_job("<command>", timedelta(...))`: it runs your `manage.py <command>`, and switching the prunes off does not stop it. If the table is append-only for the runtime role, add `role="prune"` (the prune worker runs it, with the password of that role; the role `backup`, which gets the recovery key, is for SHISO's own modules; that prevents mistakes, and is no protection against a hostile add-on, because every installed add-on is loaded where that key is), delete with `retention.delete_in_batches(..., protected=True)`, and give the table a `BEFORE DELETE` trigger named `shiso_keep` that enforces the period in the database (`base/audit/migrations/0005_keep_rules.py`); the role `shiso_prune` then gets `SELECT` and `DELETE` on it. A migration takes `UPDATE`, `DELETE` and `TRUNCATE` on an append-only table from `shiso_app` (`fleet/operations/migrations/0001_initial.py`), and the table joins the list in `deploy/dev/postgres-init/02-shiso-roles.sh` and `APPEND_ONLY` in `platform/tests/test_prune_role.py`. A rule may only go by columns `shiso_app` cannot change. A migration that drops a `shiso_keep` trigger calls `shiso_prune_grants()` after it. Scheduled work runs as the system actor, `base.accounts.services.system_actor()`, never as a person. Every table that grows with use needs a prune and a retention period: `platform/tests/test_tables_that_grow.py` lists them and fails for a table in neither list.
+A module lists the jobs it owns in `SCHEDULES` in a `schedules.py` at its root, as `extensions.py` lists its extensions. The worker creates one Temporal Schedule for each; nothing else creates a schedule. A job that prunes a table is `prune("prune_<table>", timedelta(...), run="<module>.retention.prune_<table>", days="<setting>")` from `base.scheduling`; `manage.py prune prune_<table>` runs it, calling `run(batch_size=..., dry_run=..., days=...)`. A job that is no prune is `command_job("<command>", timedelta(...))`: it runs your `manage.py <command>`, and switching the prunes off does not stop it. If the table is append-only for the runtime role, add `role="prune"` (the prune worker runs it, with the password of that role; the role `backup`, which gets the recovery key, is for SHISO's own modules; that prevents mistakes, and is no protection against a hostile add-on, because every installed add-on is loaded where that key is), delete with `retention.delete_in_batches(..., protected=True)`, and give the table a `BEFORE DELETE` trigger named `shiso_keep` that enforces the period in the database (`base/audit/migrations/0005_keep_rules.py`); the role `shiso_prune` then gets `SELECT` and `DELETE` on it. A migration takes `UPDATE`, `DELETE` and `TRUNCATE` on an append-only table from `shiso_app` (`fleet/operations/migrations/0001_initial.py`), and the table joins the list in `deploy/dev/postgres-init/02-shiso-roles.sh` and `APPEND_ONLY` in `platform/tests/test_prune_role.py`. A rule may only go by columns `shiso_app` cannot change. A migration that drops a `shiso_keep` trigger calls `shiso_prune_grants()` after it. Scheduled work runs as the system actor, `base.accounts.services.system_actor()`, never as a person. Every table that grows with use needs a prune and a retention period: `platform/tests/test_tables_that_grow.py` lists them and fails for a table in neither list.
 
 A command may run for 29 minutes; `limit=timedelta(hours=6)` gives it more. In `command_job`, `failed_action="<module>.<what>_failed"` names the audit event written when it fails; declare that type in the module's `audit_auditeventtype_data.xml` with the detail keys `command` and `reason`. A command that runs for long must bear three things:
 
@@ -321,9 +361,7 @@ With `runs_plan=True` the worker hands the steps of your `plan` to the server's 
 - `check_answer` in the `Action` is a function that looks at each of those answers when it arrives: it gets the answer and returns what SHISO may store, with `state`, `invocation_id` and `cursor`, or raises `ValidationError`. Use it when the job can write texts that a customer decides. Of an answer it refuses nothing else is stored: an end counts as a failure, and a job that still runs is asked again. It must decide by the answer alone, because an agent may send the same one twice. The start's own answer does not go through it.
 - In `plan` check that what the arguments name belongs to the targets: the person's rights were checked on the targets only.
 
-Nothing of this needs a workflow or a table of your own.
-
-Work that a person starts on a page is an operation, with its history row and its audit events. Describe it as an `Action` (`platform/fleet/operations/actions.py`), add it in your app's `ready()` with `register("<module>.<what>", action)`, and name your workflow in it. In `plan` check that what the arguments name belongs to the targets: the person's rights were checked on the targets only. The workflow closes the operation with the activity `finish`. Example: `platform/source/operations.py`, `jobs.py` and `job_workflows.py`.
+Nothing of this needs a workflow or a table of your own. An operation that does need its own workflow names it in the `Action` (`workflow=`), and the workflow closes the operation with the activity `finish` (example: `platform/source/operations.py`, `jobs.py` and `job_workflows.py`).
 
 ### Attention, search and pinned pages
 
@@ -341,7 +379,7 @@ When a serializer of yours has a field with choices, `ENUM_NAMES` in an `api_nam
 
 ## 9. Controllers and extending sign-in
 
-Reference: `platform/base/http.py`, `platform/shiso/controllers.py`, decision 0160.
+Reference: `platform/base/http.py`, `platform/shiso/controllers.py`.
 
 A module's routes that are not model data go in a `controllers/` package (it needs `__init__.py`). A controller subclasses `base.http.Controller` and marks methods with `@route(...)`:
 
@@ -376,13 +414,13 @@ This is `platform/tests/addons/signin_example/controllers/signin.py`. Its test i
 
 ## 10. Browser code
 
-Decisions 0168 and 0169 (point 1). The mechanisms are built, but no module uses them yet, so there is no real add-on to copy. The template has no browser code.
+The mechanisms are built, but no module uses them yet, so there is no real add-on to copy. The template has no browser code.
 
 - List files in the manifest, in Odoo's shape: `"assets": {"web.assets_backend": ["my_addon/static/src/**/*"]}`. `web.assets_backend` is the only bundle. Each pattern starts with your module's own folder name and stays inside it. `..`, an absolute path, another module's folder or a symlink that leaves the module stops the build. Test files (`*.test.*`) and files that are not `.ts .tsx .js .jsx .mjs .css` are skipped.
 - `manage.py build_assets` writes `web/.shiso/assets.json`; the Vite build imports the files. Core declares none.
 - **Registries.** `registry.category("fields" | "view_widgets" | "actions" | "systray" | "preferences")` (`web/src/lib/registry.ts`). `add(name, value)` refuses a duplicate name. A `systray` component is drawn in the header, between Attention and the search. Its name is the key of a top-level menu of your module (`mymodule.menu_inbox`); that menu is then no app, and `href`, which the component is given, is the page of its first item. Nobody sees it who does not see the menu. A `preferences` entry has the same kind of name and is a loader of a module with the section as `default` and its read as `query`; it is drawn on Preferences for who sees the menu.
 - **`patch(target, {...})`** (`web/src/lib/patch.ts`) changes a class through its prototype, or an object. Call the original with `super.method()`. It returns an unpatch function. Function components cannot be patched: replace them through their registry entry.
-- **A screen component** (a whole view or page) is not patched: replace its registry entry with a wrapper around the original (decision 0169, point 1). `patch()` is for classes and plain objects such as services and helpers.
+- **A screen component** (a whole view or page) is not patched: replace its registry entry with a wrapper around the original. `patch()` is for classes and plain objects such as services and helpers.
 - **`widgets.json`.** The build writes `web/dist/widgets.json`, the names registered in `fields` and `view_widgets` by core and by your files (a literal `fields.add("name"` or `registry.category("fields").add("name"`; a name built at run time is missed). The server reads it: a view that names a widget no source registers stops start with `path:line`. Where no build exists (development, tests) it reads the committed `web/widgets.generated.json`, which has core's widgets only, so an add-on's widget is known to the server only after a build that includes its files.
 - There is no event hook and no host API global.
 - `scripts/apply_modules.sh` runs the build when it installs, disables or deletes a module (section 1). After you change the browser code of an installed module, build again yourself: `manage.py build_assets`, then `npm run build` in `web/`.
@@ -453,16 +491,13 @@ class ClientProjects(Controller):
 
 **Step 4. A test.** In `client_projects/tests/test_client_projects_route.py`, model it on `platform/base/tests/test_signin_addon.py`: a settings module like `platform/tests/signin_settings.py` that sets `SHISO_ADDONS_PATH` to the parent of your folder and `SHISO_LOAD_ADDONS` to `all` (load every add-on found, for tests only; a real installation refuses it), then log in with a developer and expect `200` from `/client-projects/status`, and a `302` to the two-step setup for an administrator without it.
 
-**Step 5. Checks.** Run ruff, mypy, `makemigrations --check` and the whole-tree tests of section 12. Then install it (section 1) and open Settings, Modules, `client_projects`: the form lists the field, the view and the permission under "Changes to other modules" (section 11).
+**Step 5. Checks.** Run ruff, mypy, `makemigrations --check` and the whole-tree tests of section 12. Then install it (section 1) and open Settings, Modules, `client_projects`: the form lists the field, the view and the permission under "Changes in other modules" (section 11).
 
-What was run: on 17 December 2026 the template, copied to a folder called `my_addon` on an addons path, started as a module (the loader, the permission, the default level, the view and the extension), an administrator read `project_count` on a client through the API and the client view, and the module had a row on the Modules screen. The layout, naming and import tests passed with it loaded. Step 3 and step 4 were not run.
-
-Not covered yet: an access row for a new model (needs a new model and its model API registration, see `platform/base/view_engine/model_api.py`), changing core beyond extensions, views, rules and controllers, and a browser widget (section 10 lists the mechanism; no sample yet).
+Not covered here: changing core beyond extensions, views, rules and controllers, and a browser widget (section 10 lists the mechanism; no sample yet).
 
 ## Known differences
 
-- Decision 0160 point 5 (broken add-ons switched off) is not built: a broken module on the path stops start, installed or not. The Modules screen records Install, Disable and Delete; `scripts/apply_modules.sh`, run by hand, applies them.
+- A broken add-on is not switched off by itself: a broken module on the path stops start, installed or not. The Modules screen records Install, Disable and Delete; `scripts/apply_modules.sh`, run by hand, applies them.
 - A permission the module changes (not adds) is not detected on the Modules screen: the files have no way to change another module's permission.
-- `view_inventory`, `view_logs` and `approve_prod_change` are declared in `base` until the monitoring work (decision 0169, point 8).
 - An add-on's browser widget is known to the server's view check only after a web build that includes its files (section 10). Without a build, a view that names it is refused.
 - `makemigrations` writes a stored computed field's column into the migrations of the module that declares it, not of the model's app (section 4).

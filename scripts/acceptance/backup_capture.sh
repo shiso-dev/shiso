@@ -2,9 +2,10 @@
 # Acceptance: the backup capture engine on real servers, in throwaway containers.
 #
 #   bash scripts/acceptance/backup_capture.sh pg [postgres image]   the engine on a small table set
-#   bash scripts/acceptance/backup_capture.sh 17|18|19|20           the engine on a running Odoo
+#   bash scripts/acceptance/backup_capture.sh 17|18|19|20           the engine on a running Odoo, and before it
+#                                                                   the facts that job run facts asks that Odoo
 #
-# Needs Docker, and Go on the PATH (or BACKUP_CAPTURE_BIN, a test binary built beforehand). Every container,
+# Needs Docker, and Go on the PATH (or BACKUP_CAPTURE_BIN and BACKUP_CAPTURE_FACTS_BIN, test binaries built beforehand). Every container,
 # volume and network it makes is named shiso-backup-capture-*, publishes no port and is removed at the end.
 # The backup job gets no network and reads Odoo's files read-only, as its unit will have it.
 set -euo pipefail
@@ -83,6 +84,30 @@ start=$SECONDS
 docker run --rm --name "$name-odoo" --network "$name" "${cpus[@]}" "${conf[@]}" -v "$name-files:/var/lib/odoo" --entrypoint odoo "$image" \
   "${odoo[@]}" -i base --without-demo=True --stop-after-init
 echo "database made in $((SECONDS - start)) s"
+# job run facts in this Odoo: its own Python and odoo.conf, and nothing that can be written but /tmp.
+echo "== Odoo $what answers the facts job"
+facts=${BACKUP_CAPTURE_FACTS_BIN:-}
+if [ -z "$facts" ]; then
+  facts=$work/facts.test
+  (cd agent && CGO_ENABLED=0 go test -c -tags realodoo -o "$facts" ./internal/jobs/deploy)
+fi
+# facts_job <db_host> [docker options]: the variables say what the test expects beside the version.
+facts_job() {
+  printf '[options]\ndb_host = %s\ndb_password = odoo\n' "$1" >"$work/facts.conf"
+  shift
+  docker run --rm --name "$name-job" --network "$name" "${cpus[@]}" --init --user odoo --read-only --tmpfs /tmp:mode=1777 \
+    --cap-drop ALL --security-opt no-new-privileges -v "$facts:/facts.test:ro" -v "$work/facts.conf:/etc/odoo/odoo.conf:ro" \
+    -v "$name-files:/var/lib/odoo:ro" -e FACTS_CONF=/etc/odoo/odoo.conf -e "FACTS_VERSION=$what" "$@" --entrypoint /facts.test "$image" \
+    -test.run '^TestOdooFacts$' -test.v -test.timeout 5m
+}
+facts_job "$name-db"
+# A role that may create no database cannot copy this one.
+docker exec "$name-db" psql -q -U postgres -c "ALTER ROLE odoo NOCREATEDB"
+facts_job "$name-db" -e FACTS_MAY_COPY=no
+docker exec "$name-db" psql -q -U postgres -c "ALTER ROLE odoo CREATEDB"
+# A database server elsewhere: the job has its address and asks no name server, so a name that nobody knows will do.
+address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-db")
+facts_job db.invalid -e "FACTS_ADDRESS=$address"
 docker run -d --name "$name-odoo" --network "$name" "${cpus[@]}" "${conf[@]}" -v "$name-files:/var/lib/odoo" --entrypoint odoo "$image" \
   "${odoo[@]}" --max-cron-threads=1 --log-handler=odoo.addons.base.models.ir_attachment:INFO >/dev/null
 docker exec -u 0 "$name-odoo" sh -c 'mkdir -m 777 /var/lib/odoo/capture'

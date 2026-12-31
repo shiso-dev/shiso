@@ -120,7 +120,8 @@ def send_due(now: datetime | None = None) -> int:
     settled at its own time, so a long run does not shorten a retry."""
     # a result the log did not take over is told again, before the queue removes its row
     missed = Delivery.objects.filter(state__in=WAITING, mail__stopped_at__isnull=False)
-    for late in missed.select_related("mail"):
+    # the newest first, so that old ones that always fail do not hold back the rest
+    for late in missed.select_related("mail").order_by("-pk")[:500]:
         if late.mail:
             queue.tell(late.mail)
     Delivery.objects.filter(

@@ -85,6 +85,7 @@ def test_an_unauthenticated_caller_adds_no_rows():
     agent, client = make_agent()
     impostor = AgentClient(str(agent.pk), Ed25519PrivateKey.generate())
     error_of(impostor.get("/agent/v1/tasks/next", nonce="g" * 22), 401, "invalid_signature")
+    error_of(impostor.get("/agent/v1/tasks/next"), 401, "invalid_signature")  # no nonce chosen
     assert AgentNonce.objects.count() == 0
     assert client.get("/agent/v1/tasks/next", nonce="g" * 22).status_code == 204
     assert AgentNonce.objects.count() == 1

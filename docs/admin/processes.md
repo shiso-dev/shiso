@@ -5,13 +5,14 @@ For the administrator of the SHISO server. SHISO is several programs that run si
 | Program | What it does | What you see when it does not run |
 |---|---|---|
 | The web program | Shows the screens and answers the agents | Nobody can open SHISO |
-| The program for held requests | Answers the agents that wait for a log request | Logs of a server do not load |
+| The program for held requests | Answers the agents that wait for a log request, and the open pages that wait for a notification | Logs of a server do not load. The bell changes only when you open another page or come back to the window |
+| The Git service (`python -m source.git_service.starter`, as in `deploy/dev/compose.yaml`) | Runs Git, for the repositories of your projects | "Verify" fails for every repository, and no new commits arrive |
 | `manage.py run_dispatcher` | Hands each operation to a worker | Operations stay queued |
 | `manage.py run_worker` | Runs what people start, and the timetable: alerts and small clean-ups | Operations stay queued. With Monitoring, no alert opens and no alert message goes out, and SHISO's heartbeat message stops |
 | `manage.py run_background_worker` | Runs the automatic scans of your servers, so that they never hold up what people start | See [below](#when-automatic-scans-do-not-run) |
 | `manage.py run_prune_worker` | Removes old records, and makes room for new measurements | With Monitoring, the alert "Job not run in time" opens after some hours. The database grows |
 
-Run each worker command as a service that starts again when it stops. When none of them has run a job well for some hours, administrators see "Scheduled work" under **Attention**.
+SHISO also needs PostgreSQL and a Temporal service. Run each worker command as a service that starts again when it stops. When none of them has run a job well for some hours, administrators see "Scheduled work" under **Attention**.
 
 `run_background_worker` gets the same settings as `run_worker`, and no password that `run_worker` does not have. Only `run_prune_worker` may have `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`. None of these programs needs `SHISO_MIGRATE_DB_PASSWORD`, the password of the owner of the database.
 

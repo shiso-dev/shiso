@@ -263,7 +263,6 @@ def test_malformed_parameters_are_rejected_by_the_api_and_by_the_agent(
     assert create_operation(w, agent).status_code == 202  # control: the same call, valid
 
     # Past the API: an envelope damaged after the platform validated it is rejected on the host.
-    agent.start()
     control = lease_task(agent, name="control", resource="host:41")
     float_args = lease_task(agent, name="floaty", resource="host:42")
     tampered = lease_task(agent, name="tamper", resource="host:43")
@@ -271,6 +270,7 @@ def test_malformed_parameters_are_rejected_by_the_api_and_by_the_agent(
     AgentTask.objects.filter(pk=tampered.pk).update(
         args={"name": "different"}
     )  # hash no longer fits
+    agent.start()  # only now: it would take a task that is still whole
     wait_until(lambda: reload(control).state == "succeeded", "the control task", WAIT)
     wait_until(lambda: reload(float_args).state == "rejected", "the float to be rejected", WAIT)
     wait_until(lambda: reload(tampered).state == "rejected", "the tampered task", WAIT)

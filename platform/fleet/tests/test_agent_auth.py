@@ -128,12 +128,6 @@ def test_a_signed_request_is_authenticated_and_refreshes_last_seen():
     assert agent.last_seen is not None
 
 
-def test_replayed_nonce_is_refused():
-    _, client = make_agent()
-    assert client.get("/agent/v1/tasks/next", nonce="n" * 22).status_code == 204
-    error_of(client.get("/agent/v1/tasks/next", nonce="n" * 22), 401, "replayed_nonce")
-
-
 def test_nonces_are_per_key():
     _, one = make_agent()
     _, two = make_agent()
@@ -151,12 +145,6 @@ def test_timestamp_window_is_plus_minus_300_seconds_inclusive(offset, status, mo
         assert error["server_time_ms"] == 1_800_000_000_000
     else:
         assert response.status_code == status
-
-
-def test_wrong_key_is_refused():
-    agent, _ = make_agent()
-    impostor = AgentClient(str(agent.pk), Ed25519PrivateKey.generate())
-    error_of(impostor.get("/agent/v1/tasks/next"), 401, "invalid_signature")
 
 
 def test_unknown_key_id_is_refused():

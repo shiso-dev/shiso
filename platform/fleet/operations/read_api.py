@@ -7,6 +7,7 @@ from typing import Any, cast
 from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Length
 from django.urls import reverse
+from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema_field,
     inline_serializer,
@@ -68,7 +69,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         )
     )
     def get_status_look(self, obj: Operation) -> dict[str, str]:
-        return look("operations.Operation", "status", STATUS_WORDS[obj.state])
+        return look("operations.Operation", "status", status_word(obj))
 
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
@@ -300,11 +301,13 @@ class OperationDetailSerializer(OperationSerializer):
     also_affects_production = serializers.SerializerMethodField()
     approval_note = serializers.SerializerMethodField()
     has_steps = serializers.SerializerMethodField()
+    run_seconds = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
+    skips_approval = serializers.SerializerMethodField()
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -335,7 +338,7 @@ class OperationDetailSerializer(OperationSerializer):
         if obj.approvals.all():
             return ""
         if obj.state != Operation.State.WAITING_FOR_APPROVAL:
-            return "This operation needs no approval." if self._needs_none(obj) else ""
+            return "This operation needs no approval." if self.get_skips_approval(obj) else ""
         viewer = self.context["request"].user
         if approvals.is_own_request(viewer.pk, obj):
             if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
@@ -350,6 +353,16 @@ class OperationDetailSerializer(OperationSerializer):
             obj.action_type, obj.targets, services.latest_effects(obj)
         )
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_run_seconds(self, obj: Operation) -> int | None:
+        """How long the job has run, or ran, for the page to put into words. None: nobody knows."""
+        end = obj.finished_at
+        if end is None and obj.state in services.RUNNING_STATES:
+            end = timezone.now()
+        if obj.started_at is None or end is None:
+            return None
+        return int((end - obj.started_at).total_seconds())
+
     def get_has_steps(self, obj: Operation) -> bool:
         return bool(self.get_steps(obj))
 
@@ -360,10 +373,17 @@ class OperationDetailSerializer(OperationSerializer):
         """Whether the approval step is behind it. A queued operation: it needs none, or a valid
         approval stands. A cancelled one had its approval by then, or ran without needing one: a
         cancel takes an approval back with this reason, and leaves that of a job that runs."""
+        if self.get_skips_approval(obj):
+            return True
         if STATUS_WORDS[obj.state] == "Queued":
             return self._needs_none(obj) or approvals.current_valid_approval(obj) is not None
         approved = obj.approvals.filter(Q(invalidated_at=None) | Q(invalidation_reason="canceled"))
         return approved.exists() or AgentTask.objects.filter(operation=obj).exists()
+
+    def get_skips_approval(self, obj: Operation) -> bool:
+        """It needs no approval and never had one: its page shows no approval step."""
+        waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
+        return not waits and not obj.approvals.all() and self._needs_none(obj)
 
     def get_rejection_reason(self, obj: Operation) -> str:
         return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
@@ -612,7 +632,7 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps",
+            "approval_note", "has_steps", "run_seconds", "skips_approval",
         ]  # fmt: skip
 
 
@@ -650,6 +670,13 @@ def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:
 
 def display_name(user: Any) -> str:
     return str(user.get_full_name() or user.username)
+
+
+def status_word(operation: Operation) -> str:
+    """The status a person reads; one that waits for its turn is in its server's queue."""
+    if operation.waits_for_turn:
+        return "Queued"
+    return STATUS_WORDS[operation.state]
 
 
 STATUS_WORDS = {

@@ -1,4 +1,4 @@
-# M03 discovery fixtures (packet C1)
+# M03 discovery fixtures
 
 Six fixtures with known answers for the discovery packets C2 to C5. Decisions: 0047 (fingerprints), 0048 (real and stub images).
 
@@ -20,6 +20,6 @@ bash scripts/acceptance/fingerprint.sh --control debian ubuntu dind # stable, ch
 bash deploy/dev/fixtures/m03/check-no-enterprise-tracked.sh
 ```
 
-`expected/<mode>/F*.json` is the contract (an `identity` is `host-<os>/<unit>` for a systemd runtime and `host-<os>/<project>/<service>` for a Compose service, decision 0040; `host` is the short label): the facts discovery must report. `verify.sh` checks the keys it can probe with plain shell (115 values in stub mode); the others are what C2 to C4 test against. The planted secret of the last build is in `.state/planted-secret` (untracked): it is in the F1, F2, F5 and F6 configurations, F2's command line and the F3 and F4 container environments, and must appear in no task output, log or journal entry (C2 acceptance 2).
+`expected/<mode>/F*.json` is the contract (an `identity` is `host-<os>/<unit>` for a systemd runtime and `host-<os>/<project>/<service>` for a Compose service; `host` is the short label): the facts discovery must report. `verify.sh` checks the keys it can probe with plain shell (115 values in stub mode); the others are what C2 to C4 test against. The planted secret of the last build is in `.state/planted-secret` (untracked): it is in the F1, F2, F5 and F6 configurations, F2's command line and the F3 and F4 container environments, and must appear in no task output, log or journal entry (C2 acceptance 2).
 
 `files/` is copied onto the hosts as is (the placeholder `@@SECRET@@` is filled in); modes and owners are set by `build.sh`. The certificate in `files/ubuntu` is a throwaway self-signed one, valid until 2046; the private key was never kept.

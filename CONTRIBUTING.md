@@ -4,7 +4,7 @@ Thanks for helping. Please open an issue before starting a large change, so we c
 
 ## Before you send a change
 
-Run these from the repository root (see the README for the dev container):
+Run these from the repository root, in the [dev container](docs/development.md#dev-container):
 
 ```bash
 uv run pytest
@@ -18,6 +18,8 @@ For the web client, run `npm run build`, `npm test` and `npm run lint` in `web/`
 
 A change that fixes a bug or adds behaviour comes with a test. Do not weaken, skip or delete an existing test to make a change pass.
 
+Some tests are locked: the files in `docs/evidence/locks/` list them with their checksums. CI fails when a locked test is changed, deleted or renamed; `python scripts/check_locked_tests.py` checks the same on your machine. If a locked test looks wrong, say why in an issue or in the pull request.
+
 ## Ownership and contributions
 
 SHISO, its code and its name are owned by Umar Shahzad, its author and sole owner.
@@ -26,7 +28,7 @@ SHISO does not accept outside code contributions yet. Before it does, every cont
 
 ## Pull requests
 
-Keep each pull request to one purpose. Changes to test folders need review from a code owner.
+Keep each pull request to one purpose. The maintainers look after the test folders.
 
 ## Security problems
 

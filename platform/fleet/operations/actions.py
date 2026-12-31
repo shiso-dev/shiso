@@ -47,6 +47,8 @@ class Action:
     # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
     # operation cannot be cancelled while it runs.
     cancel_task: str = ""
+    # Why nobody can ever cancel one, where it needs no approval and has no `cancel_task`.
+    uncancellable: str = "This operation cannot be cancelled."
     # Looks at each answer about such a job before anything of it is stored: gives back what may be
     # stored, with "state", "invocation_id" and "cursor", or raises ValidationError. It sees the
     # answer only and always decides the same, because an agent may send one twice. None: all of it
@@ -223,6 +225,7 @@ ACTIONS: dict[str, Action] = {
         requires_approval=False,
         target_types=frozenset({"host"}),
         workflow="HostDiscoveryWorkflow",
+        uncancellable="A scan cannot be cancelled.",
         rows=lambda effects, viewer: [_row("Scan the server", after="Nothing on it changes")],
     ),
 }
@@ -285,6 +288,7 @@ STEP_TITLES = {
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.deploy.facts": "Read Odoo version and modules",
     "discover.systemd": "Scan systemd services",
     "discover.compose": "Scan Docker Compose",
     "discover.odoo_files": "Scan Odoo files",
