@@ -680,6 +680,10 @@
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
 }
+/* The tags lie in the box itself; only a phone gives them a box of their own, to scroll in. */
+.searchTags {
+  display: contents;
+}
 .searchBox .filterChip {
   min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
 }
@@ -2393,6 +2397,18 @@ span + .frame:has(> .lineTable) {
   }
   .searchBox {
     flex-basis: 100%;
+  }
+  /* at most three lines of tags, then they scroll inside; the pictures at the ends stand still */
+  .searchTags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tag-space) var(--space-1);
+    min-inline-size: 0;
+    max-block-size: calc(3 * var(--control-compact) - 2 * var(--tag-space));
+    margin-block: calc(-1 * var(--tag-space));
+    padding-block: var(--tag-space);
+    overflow-y: auto;
   }
   .pager {
     gap: 0;
