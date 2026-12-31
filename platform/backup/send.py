@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import CommandError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -221,8 +222,8 @@ def wait_for_copies(backup: Backup) -> None:
 
 def send_copies() -> int:
     """Start what waits and can start: its store is made first, and its password by another
-    process. Returns how many were started."""
-    started = 0
+    process. Returns how many were started; after all of them, raises when one broke."""
+    started, broken = 0, []
     due = Q(retry_at=None) | Q(retry_at__lte=timezone.now())
     waiting = BackupCopy.objects.filter(due, state=S.WAITING, operation=None)
     for copy in waiting.select_related("backup__environment", "destination").order_by("pk"):
@@ -230,6 +231,9 @@ def send_copies() -> int:
             started += _send(copy)
         except Exception:  # one copy never stops the ones after it; it waits for the next run
             logger.exception("copy %s could not be sent", copy.pk)
+            broken.append(str(copy.pk))
+    if broken:  # a run that is no good one: it is recorded, and the alert about the job sees it
+        raise CommandError(f"not sent, because of an error: copies {', '.join(broken)}")
     return started
 
 
@@ -254,6 +258,8 @@ def _send(copy: BackupCopy) -> bool:
             idempotency_key=f"copy:{copy.pk}:{uuid4()}",  # no request of a person can hold it
         )  # fmt: skip
     except (ValidationError, PermissionDenied):
+        if _under_way(copy):
+            return False  # a person was quicker: this one waits for its turn
         # only one that still waits: another run may have started it, and then `_link` refuses
         BackupCopy.objects.filter(pk=copy.pk, state=S.WAITING, operation=None).update(
             state=S.FAILED, error="not_started"

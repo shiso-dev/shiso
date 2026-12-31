@@ -1,12 +1,17 @@
 """One copy never stands in the way of another, and no request of a person takes SHISO's own key."""
 
+import subprocess
+from io import StringIO
 from typing import Any
 
 import pytest
+from django.core.management import CommandError, call_command
 
 from backup import send, stores
-from backup.models import BackupCopy
+from backup.models import Backup, BackupCopy
 from base.accounts.models import User
+from base.audit.models import AuditEvent
+from base.runner import prune_activities, runs
 from fleet.operations import services
 
 from .test_destination_test import Server, destination
@@ -56,14 +61,7 @@ def test_a_key_that_a_person_used_does_not_hold_shisos_send_back(
     assert first.operation is not None
 
 
-def test_a_copy_that_breaks_does_not_stop_the_ones_after_it(
-    admin: User,
-    server: Server,
-    world: Any,  # noqa: F811
-    monkeypatch: Any,
-    caplog: Any,
-) -> None:
-    first, second = two_waiting(admin, server)
+def break_the_first(monkeypatch: Any, first: BackupCopy) -> None:
     create = services.create_operation
 
     def breaks_on_the_first(*args: Any, **kwargs: Any) -> Any:
@@ -72,7 +70,19 @@ def test_a_copy_that_breaks_does_not_stop_the_ones_after_it(
         return create(*args, **kwargs)
 
     monkeypatch.setattr(services, "create_operation", breaks_on_the_first)
-    assert send.send_copies() == 1
+
+
+def test_a_copy_that_breaks_does_not_stop_the_ones_after_it_and_fails_the_run(
+    admin: User,
+    server: Server,
+    world: Any,  # noqa: F811
+    monkeypatch: Any,
+    caplog: Any,
+) -> None:
+    first, second = two_waiting(admin, server)
+    break_the_first(monkeypatch, first)
+    with pytest.raises(CommandError, match=rf"copies {first.pk}$"):
+        call_command("send_backups")
     second.refresh_from_db()
     assert second.operation is not None
     first.refresh_from_db()
@@ -91,3 +101,55 @@ def test_a_second_run_leaves_the_copy_that_the_first_one_started(
     copy = BackupCopy.objects.get(pk=stale.pk)
     assert (copy.state, copy.error) == ("waiting", "")
     assert copy.operation is not None
+
+
+def test_a_run_with_a_broken_copy_is_no_good_run(
+    admin: User,
+    server: Server,
+    world: Any,  # noqa: F811
+    monkeypatch: Any,
+) -> None:
+    break_the_first(monkeypatch, two_waiting(admin, server)[0])
+
+    def as_the_process_would(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        try:
+            call_command(argv[-1], stdout=StringIO())
+        except CommandError as error:
+            return subprocess.CompletedProcess(argv, 1, "", f"CommandError: {error}")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(prune_activities.subprocess, "run", as_the_process_would)
+    with pytest.raises(Exception, match="not sent"):
+        prune_activities.run_plain_prune("send_backups", False)
+    assert AuditEvent.objects.filter(action="schedule.command_failed").count() == 1
+    assert runs.last_success("shiso-send-backups") is None
+
+
+def test_a_copy_that_only_has_to_wait_goes_on_waiting(
+    admin: User,
+    server: Server,
+    world: Any,  # noqa: F811
+    monkeypatch: Any,
+) -> None:
+    first = two_waiting(admin, server)[0]
+    create = services.create_operation
+    other = Backup.objects.get()
+    other.pk, other.operation, other.name = None, None, "second"
+    other.save()
+    under_way = send._under_way
+
+    def a_person_is_quicker(copy: BackupCopy) -> bool:
+        if under_way(copy):
+            return True
+        monkeypatch.setattr(send, "_under_way", under_way)
+        create(
+            admin, action_type=SEND, action_version=1,
+            arguments={"backup": other.pk, "destination": copy.destination_id},
+            targets=[{"type": "environment", "id": server.env.pk}], idempotency_key="by hand",
+        )  # fmt: skip
+        return False
+
+    monkeypatch.setattr(send, "_under_way", a_person_is_quicker)
+    assert send._send(first) is False
+    first.refresh_from_db()
+    assert (first.state, first.error, first.operation) == ("waiting", "", None)

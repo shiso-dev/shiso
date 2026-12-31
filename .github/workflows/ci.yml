@@ -502,7 +502,7 @@ jobs:
           export SHISO_TEST_SMALL_DISK="$RUNNER_TEMP/small"
           go test -count=1 -v -timeout 8m -run '^TestReal' ./internal/jobs/transfer/ | tee "$RUNNER_TEMP/real.log"
           for name in TestRealStorage TestRealSendIsStoredAndReadBack TestRealSendFindsADamagedStore \
-            TestRealSendThatIsKilled TestRealSendToABucketThatIsNotThere TestRealSendToAFullFolder; do
+            TestRealSendThatIsKilled TestRealSendToABucketThatIsNotThere TestRealSendToAFullFolder TestRealSendToAFolderWithSigns; do
             grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/real.log"
           done
       # Two environments, one folder destination: the kernel decides, so this one runs as root.

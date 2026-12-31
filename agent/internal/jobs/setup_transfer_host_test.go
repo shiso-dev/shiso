@@ -5,9 +5,32 @@ package jobs_test
 // The transfer job under its real unit, and what its user gets of the server. After setup_parts_host_test.go.
 
 import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/secrets"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/transfer"
 )
+
+// This program as the agent, which alone may hand a job its secrets: it listens until the job has taken the password.
+func init() {
+	password := os.Getenv("GIVE_PASSWORD")
+	if password == "" {
+		return
+	}
+	err := secrets.Give(context.Background(), jobs.RequestFolder(transfer.Unit(41)), transfer.User(41),
+		map[string]string{"STORE_PASSWORD": password}, func(context.Context) error { return nil })
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
 
 func TestServer8TheTransferJob(t *testing.T) {
 	const (
@@ -48,23 +71,33 @@ func TestServer8TheTransferJob(t *testing.T) {
 		}
 	}
 
-	// A test of a folder destination, asked as the agent asks it.
-	ask := func(folder string) string {
-		id := sh(t, "head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n'")
-		text := `{"id":"` + id + `","environment":41,"kind":"local","folder":"` + folder + `"}`
-		sh(t, "runuser -u shiso-agent -- sh -c 'printf %s \"$0\" >"+request+"' '"+text+"'")
+	// A test of a folder destination and then a send there, asked as the agent asks them.
+	run := func(q transfer.Request) string {
+		q.ID, q.Environment, q.Kind = sh(t, "head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n'"), 41, "local"
+		sh(t, "runuser -u shiso-agent -- sh -c 'printf %s \"$0\" >"+request+"' '"+q.Text()+"'")
 		since := sh(t, "date +%s")
 		sh(t, "systemctl start "+unit+"; for i in $(seq 1 60); do systemctl is-active "+unit+" >/dev/null || break; sleep 1; done")
 		return sh(t, "journalctl -u "+unit+" --since @"+since+" -o cat --no-pager")
 	}
+	ask := func(folder string) string { return run(transfer.Request{Folder: folder}) }
 	if said := ask(copies); !strings.Contains(said, `"event":"tested"`) {
 		t.Error(said)
 	}
-	if left := sh(t, "ls -A "+copies); left != "" {
+	if left := sh(t, "ls -A "+copies+"/e41"); left != "" {
 		t.Errorf("left in the copies: %s", left)
 	}
 	if said := ask("/var/backups/shiso"); !strings.Contains(said, `"event":"failed"`) {
 		t.Error("a folder that was not agreed:", said)
+	}
+
+	// The real restic, started by the job from the file it opened, inside the unit's sandbox.
+	socket := filepath.Join(filepath.Dir(request), secrets.Name)
+	sh(t, "systemd-run -q --collect --unit=give-password --uid=shiso-agent --setenv=GIVE_PASSWORD=a-password-of-this-test /usr/local/bin/host.test")
+	sh(t, "for i in $(seq 1 100); do test -S "+socket+" && exit 0; sleep 0.1; done; journalctl -u give-password --no-pager; exit 1")
+	send := &transfer.Send{Backup: filepath.Base(done), Manifest: sh(t, "sha256sum "+done+"/manifest.json | cut -d' ' -f1"),
+		Store: "shiso-1/k3f9a2c1/e41/9b0c1d2e3f405162/all", New: true}
+	if said := run(transfer.Request{Folder: copies, Send: send}); !strings.Contains(said, `"event":"stored"`) {
+		t.Error(said)
 	}
 
 	o.Action = "remove"
