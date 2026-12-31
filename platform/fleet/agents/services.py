@@ -142,6 +142,8 @@ def update_host(actor: User, host: Host, changes: dict[str, str]) -> Host:
     """Name, location and provider only; the state moves through enrolment and revocation."""
     _require_add_servers(actor, "write")
     host = Host.objects.select_for_update().get(pk=host.pk)
+    if not changes:  # nothing was changed
+        return host
     for field, value in changes.items():
         setattr(host, field, value.strip())
     host.save(update_fields=list(changes))

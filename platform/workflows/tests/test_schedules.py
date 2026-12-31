@@ -37,12 +37,15 @@ EVERY = {
     "shiso-monitoring-send-due": timedelta(seconds=60),
     "shiso-monitoring-heartbeat": timedelta(minutes=5),
     "shiso-monitoring-prune-deliveries": timedelta(days=1),
+    "shiso-mail-send-queue": timedelta(seconds=60),
+    "shiso-prune-mail-queue": timedelta(days=1),
     "shiso-source-minute": timedelta(minutes=1),
     "shiso-source-prune-commits": timedelta(days=1),
 }
 # Jobs of an app whose command names carry the app's own prefix, not `prune_*`: listed here.
 PREFIXED = {
     "monitoring_partitions": "monitoring",
+    "mail_send_queue": "base",
     "backup_storage_look": "base",
     "monitoring_database_size": "monitoring",
     "monitoring_evaluate": "monitoring",
@@ -62,6 +65,7 @@ PRUNES = {
     "prune_expired_rows": "base",
     "prune_server_errors": "base",
     "prune_audit_events": "base",
+    "prune_mail_queue": "base",
     "prune_rescans": "discovery",
     "prune_drift_proposals": "discovery",
     "prune_agent_nonces": "fleet",
@@ -109,6 +113,8 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
     assert owner == {
         "prune_idempotency_keys": False,
         "backup_storage_look": False,
+        "mail_send_queue": False,
+        "prune_mail_queue": False,
         "prune_server_errors": True,
         "prune_rescans": True,
         "prune_agent_nonces": False,

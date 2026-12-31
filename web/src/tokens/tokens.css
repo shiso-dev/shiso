@@ -39,6 +39,8 @@
 
 :root {
   color-scheme: light;
+  /* every tick box, inherited by the whole app */
+  accent-color: var(--accent);
 
   /* Neutrals (b.css: --surface, --bg, --sunken, --raised, --hover, --select, --line, --line-strong) */
   --surface: #ffffff; /* cards, panels, inputs */
@@ -62,7 +64,7 @@
   --on-accent: #ffffff;
   /* the outline of links, menu items and table cells */
   --focus-ring: var(--accent);
-  --ring: rgba(0, 95, 115, 0.35); /* the halo around a focused button */
+  --ring: rgba(0, 95, 115, 0.7); /* the halo around a focused button */
 
   /* Status: a tint with its ink for the word. Always word + icon + colour. Stale, offline,
      unknown and canceled are neutral, never green (0080). */
@@ -268,7 +270,7 @@
   --accent-hover: #4cb8cc;
   --accent-subtle: #0e2a31;
   --on-accent: #04171c;
-  --ring: rgba(47, 166, 189, 0.4);
+  --ring: rgba(47, 166, 189, 0.7);
 
   --status-success-text: #4ade80;
   --status-success-bg: #0f2618;
@@ -292,4 +294,9 @@
   --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.65);
   --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* a tick box starts where the other values of its column start */
+input[type="checkbox"] {
+  margin-inline-start: 0;
 }

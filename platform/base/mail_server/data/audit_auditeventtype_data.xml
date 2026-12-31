@@ -28,5 +28,9 @@
       <field name="action">mailserver.test_email_sent</field>
       <field name="detail_keys" eval="['ok']"/>
     </record>
+    <record id="audit_auditeventtype_retention_mail_queue_pruned" model="audit.AuditEventType">
+      <field name="action">retention.mail_queue_pruned</field>
+      <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>
+    </record>
   </data>
 </odoo>
