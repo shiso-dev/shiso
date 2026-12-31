@@ -71,23 +71,14 @@ def refused(boss: Any, env: Any, output: Any, key: str = "k") -> dict[str, Any]:
 def test_the_agent_says_in_one_word_that_an_administrator_has_to_allow_it(env, boss, word):
     said = refused(boss, env, not_allowed(word))
     assert said["error"] == word
-    assert said["command"].startswith("sudo shiso-agent job allow backup ")
-    assert said["text"] == f"{texts.ERRORS[word]} {texts.COMMAND_BELOW}"
-
-
-def test_without_a_command_nothing_points_at_one(env, boss):
-    refused(boss, env, not_allowed())
-    (row,) = api_as(boss).get(BACKUPS).json()["results"]
-    assert "command" not in row and row["text"] == texts.ERRORS["job_not_allowed"]
-    Backup.objects.update(database=None)
-    said = api_as(boss).get(f"{BACKUPS}{row['id']}").json()
-    assert said["command"] == "" and "command" not in said["text"].lower()
+    assert said["text"] == texts.ERRORS[word]
+    assert said["text"].endswith(texts.SET_UP) and "command" not in said
 
 
 @pytest.mark.parametrize("word", [None, 7, ["job_not_allowed"], "please_call_me", "x" * 5000])
 def test_an_agent_without_the_word_still_gives_a_result_one_can_read(env, boss, word):
     said = refused(boss, env, not_allowed() | {"error": word})
-    assert (said["error"], said["command"]) == ("not_started", "")
+    assert said["error"] == "not_started"
     for reason in ("offline", "another operation", "not allow", "right"):
         assert reason in said["text"]
 

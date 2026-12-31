@@ -8,7 +8,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from backup import actions, texts
+from backup import texts
 from backup.models import Backup
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
@@ -69,27 +69,6 @@ class BackupSerializer(ActionSerializer[Backup]):
         read_only_fields = fields
 
 
-class BackupDetailSerializer(BackupSerializer):
-    """With the command, which costs queries of its own."""
-
-    command = serializers.SerializerMethodField()
-
-    def get_text(self, obj: Backup) -> str:
-        text = super().get_text(obj)
-        return f"{text} {texts.COMMAND_BELOW}" if self.get_command(obj) else text
-
-    def get_command(self, obj: Backup) -> str:
-        """What the server's administrator types to allow this backup; empty when that is not what
-        is missing, and when the database or its service changed since."""
-        if obj.error not in texts.NEEDS_COMMAND or not (obj.environment_id and obj.database_id):
-            return ""
-        return actions.command(obj.environment_id, obj.database_id)
-
-    class Meta(BackupSerializer.Meta):
-        fields = [*BackupSerializer.Meta.fields, "command"]
-        read_only_fields = fields
-
-
 def _prepare(rows: QuerySet[Backup], ctx: AuthorityContext, action: str | None) -> QuerySet[Backup]:
     return rows.select_related("environment", "database__host", "operation").order_by(
         "-created_at", "-id"
@@ -100,7 +79,7 @@ BACKUP_API = ModelAPI(
     model="backup.Backup",
     prepare=_prepare,
     list_serializer=BackupSerializer,
-    detail_serializer=BackupDetailSerializer,
+    detail_serializer=BackupSerializer,
     read_only=True,
     declared=False,  # no screen yet
     grouped=False,

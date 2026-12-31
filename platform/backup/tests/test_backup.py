@@ -1,6 +1,5 @@
 """A backup by API: what is planned, whose answers count, what is stored, and what SHISO says."""
 
-import re
 from datetime import timedelta
 from typing import Any
 
@@ -292,23 +291,13 @@ def test_the_database_refuses_a_backup_that_does_not_say_what_it_is(env, boss, f
 # --- the server's administrator has not said yes -------------------------------------------------
 
 
-def test_the_exact_command_when_the_server_does_not_allow_it_yet(env, boss):
+def test_a_server_that_does_not_allow_it_yet_points_to_the_setup(env, boss):
     operation = take(boss, env)
     verdict = start(operation, begin(operation)[0], not_allowed(), "execution_error")
     activities.finish(str(operation.pk), verdict["outcome"], verdict["reason"])
-    said, db = shown(boss), database(env)
+    said = shown(boss)
     assert said["state"] == "failed" and said["error"] == "job_not_allowed"
-    name = f"e{env.pk}-d{db.pk}"
-    assert said["command"] == (
-        f"sudo shiso-agent job allow backup --name {name} --environment {env.pk} "
-        f"--unit odoo.service --database {db.name} --folder /var/backups/shiso/{name}"
-    )
-    assert re.fullmatch(r"[A-Za-z0-9 ._/-]+", said["command"])
-
-
-def test_no_command_where_none_is_needed(env, boss):
-    whole(boss, env)
-    assert shown(boss)["command"] == ""
+    assert said["text"].endswith(texts.SET_UP) and "command" not in said
 
 
 def test_an_agent_that_never_asked(env, boss):

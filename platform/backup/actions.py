@@ -61,9 +61,9 @@ def service_of(database: Resource) -> Resource | None:
 
 
 def checked_service(environment_id: int, database: Resource) -> Resource:
-    """Refusals name no service: it may be another client's. The names that pass end up in a command
-    for root, so they are nothing but names. The environment is asked for once more, of the service:
-    the database can have moved since it was read."""
+    """Refusals name no service: it may be another client's. The names that pass end up in an order
+    that root obeys, so they are nothing but names. The environment is asked for once more, of the
+    service: the database can have moved since it was read."""
     service = service_of(database)
     if service is None:
         raise _refuse(texts.NO_SERVICE)
@@ -100,24 +100,6 @@ def clock_is_off(host_id: int) -> bool:
 
 def job_name(environment_id: int, database_id: int) -> str:
     return f"e{environment_id}-d{database_id}"
-
-
-def command(environment_id: int, database_id: int) -> str:
-    """What the server's administrator types to allow the job; "" when it cannot be said, also when
-    the database belongs to another environment by now."""
-    database = databases(environment_id).filter(pk=database_id).first()
-    if database is None:
-        return ""
-    try:
-        service = checked_service(environment_id, database)
-    except ValidationError:
-        return ""
-    name = job_name(environment_id, database.pk)
-    return (
-        f"sudo shiso-agent job allow backup --name {name} --environment {environment_id} "
-        f"--unit {service.attributes['unit']} --database {database.name} "
-        f"--folder /var/backups/shiso/{name}"
-    )
 
 
 def ended(environment_id: int, database_id: int) -> QuerySet[Backup]:

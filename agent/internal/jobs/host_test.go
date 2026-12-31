@@ -214,6 +214,9 @@ func command(answer string, args ...string) (string, error) {
 	if len(args) > 2 && args[1] == "allow" && args[2] == "deploy" {
 		return jobs.AllowDeploy(answer, args[3:]...)
 	}
+	if len(args) > 2 && args[1] == "allow" && args[2] == "backup" {
+		return jobs.AllowBackup(answer, args[3:]...)
+	}
 	if len(args) > 2 && args[1] == "allow" && args[2] == "restoretest" {
 		return jobs.AllowRestoreTest(strings.NewReader(answer+"\n"), args[3:]...)
 	}

@@ -2398,64 +2398,6 @@ export interface components {
                 };
             };
         };
-        /** @description With the command, which costs queries of its own. */
-        BackupDetail: {
-            readonly id: number;
-            readonly environment: number | null;
-            readonly environment_name: string;
-            readonly project: number | null;
-            readonly project_name: string;
-            readonly client: number | null;
-            readonly client_name: string;
-            readonly database_name: string;
-            readonly odoo_version: string;
-            readonly release: string;
-            readonly type: components["schemas"]["BackupTypeEnum"];
-            readonly state: components["schemas"]["BackupStateEnum"];
-            readonly state_label: string;
-            readonly complete: boolean | null;
-            readonly files: number;
-            readonly bytes: number;
-            readonly missing: number;
-            readonly damaged: number;
-            readonly left_out: number;
-            /** @default  */
-            readonly name: string;
-            readonly manifest_sha256: string;
-            readonly error: string;
-            /** @description What this backup is worth, or why there is none. */
-            readonly text: string;
-            readonly notes: string[];
-            /** Format: date-time */
-            readonly data_as_of: string | null;
-            /** Format: date-time */
-            readonly received_at: string | null;
-            /** Format: date-time */
-            readonly created_at: string;
-            /** Format: date-time */
-            readonly started_at: string | null;
-            /** Format: date-time */
-            readonly expires_at: string | null;
-            /** Format: uuid */
-            readonly operation: string | null;
-            readonly actions: {
-                [key: string]: {
-                    /** @enum {boolean} */
-                    allowed: true;
-                } | {
-                    /** @enum {boolean} */
-                    allowed: false;
-                    reason: string;
-                    /** @enum {boolean} */
-                    hidden?: true;
-                };
-            };
-            /**
-             * @description What the server's administrator types to allow this backup; empty when that is not what
-             *     is missing, and when the database or its service changed since.
-             */
-            readonly command: string;
-        };
         /**
          * @description * `running` - Running
          *     * `captured` - On its own server only
@@ -7328,7 +7270,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BackupDetail"];
+                    "application/json": components["schemas"]["Backup"];
                 };
             };
         };

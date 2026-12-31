@@ -570,7 +570,7 @@ func (s server) oneServer(l List, other odooSettings) bool {
 	return other.Port == l.Port && (err1 != nil || err2 != nil || os.SameFile(a, b))
 }
 
-// ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.
+// ownBackup: the unit is this service's backup job, letter for letter as a setup writes it.
 func (s server) ownBackup(unit, service string, p properties) bool {
 	path := unitDir + "/" + unit
 	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || !s.onlyMemory(unit, p.one("DropInPaths")) {
