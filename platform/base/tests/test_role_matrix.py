@@ -55,6 +55,7 @@ MATRIX_MD = """
 
 M03_ADDED = ["discover_hosts", "adopt_inventory", "add_servers"]  # not in the matrix (0049, 0117)
 M06_ADDED = ["receive_alerts", "mail_clear_history"]  # later: not in the approved matrix
+LATER = ["manage_connections"]  # decision 0121
 
 
 def matrix_rows() -> list[list[str]]:
@@ -72,7 +73,7 @@ def test_seeded_role_capabilities_match_the_approved_matrix_row_for_row():
     seeded = {
         (rc.role.key, rc.capability): (rc.level, rc.note)
         for rc in RoleCapability.objects.select_related("role").exclude(
-            capability__in=[*M03_ADDED, *M06_ADDED]
+            capability__in=[*M03_ADDED, *M06_ADDED, *LATER]
         )
     }
     expected = {}

@@ -50,6 +50,8 @@
                  help="Who hosts it, for example Hetzner or your own hardware."/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="client_name" readonly="1" string="Client"/>
+          <field name="agent_permissions" readonly="1" string="Agent permissions" start="Not reported yet"
+                 help="Whether this server accepts any change from SHISO. Set once for each server."/>
         </group>
         <group name="enrolment">
           <field name="enrolled_at" readonly="1" string="Enrolled" widget="time"/>
@@ -79,6 +81,7 @@
         <field name="name"/>
         <field name="location"/>
         <field name="provider"/>
+        <field name="client_name"/>
         <filter name="location" string="Location" context="{'group_by': 'location'}"/>
         <filter name="provider" string="Provider" context="{'group_by': 'provider'}"/>
         <filter name="client" string="Client" context="{'group_by': 'client'}"

@@ -219,6 +219,7 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
+                "base.accounts.middleware.two_step_context",
                 "django.contrib.messages.context_processors.messages",
             ]
         },
@@ -226,7 +227,7 @@ TEMPLATES = [
 ]
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR.parent / "dist/static"
+STATIC_ROOT = Path(_env("SHISO_STATIC_ROOT", str(BASE_DIR.parent / "dist/static")))
 STATICFILES_DIRS = [
     ("tokens", BASE_DIR.parent / "web/src/tokens"),
     ("web/assets", SHISO_WEB_DIST / "assets"),
@@ -268,6 +269,8 @@ ACCOUNT_SESSION_REMEMBER = (
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"  # no mail is sent yet
+# Without "code": allauth would also offer an e-mailed code to confirm who one is.
+ACCOUNT_REAUTHENTICATION_METHODS = ("password", "mfa")
 USERSESSIONS_TRACK_ACTIVITY = True  # last seen time and address of each session
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
 MFA_TOTP_ISSUER = "SHISO"

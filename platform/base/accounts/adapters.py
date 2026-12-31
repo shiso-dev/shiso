@@ -2,13 +2,18 @@ import logging
 from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.internal.flows.login import AUTHENTICATION_METHODS_SESSION_KEY
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.mfa.adapter import DefaultMFAAdapter
+from allauth.mfa.internal.flows import trust
 from allauth.mfa.models import Authenticator
 from django.core.exceptions import ImproperlyConfigured
-from django.http import HttpRequest, HttpResponse
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.urls import reverse
 
 from base.accounts import services
+from base.accounts.models import User
 from base.vault.crypto import cipher
 
 logger = logging.getLogger(__name__)
@@ -18,6 +23,22 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         """Accounts come only from setup and invitation tokens, never from public sign-up."""
         return False
+
+    @transaction.atomic
+    def login(self, request: HttpRequest, user: User) -> None:
+        """allauth decided about the code step before this. If an app was set up since then
+        (SetUpTwoStepView takes the same lock), the sign-in starts again and asks for the code."""
+        User.objects.select_for_update(no_key=True).get(pk=user.pk)
+        methods = request.session.get(AUTHENTICATION_METHODS_SESSION_KEY, [])
+        asked = [method.get("id") for method in methods if method["method"] == "mfa"]
+        if (
+            services.has_totp(user)
+            and not Authenticator.objects.filter(user=user, pk__in=asked).exists()
+            and not trust.is_trusted_browser(request, user)
+        ):
+            raise ImmediateHttpResponse(HttpResponseRedirect(reverse("account_login")))
+        super().login(request, user)
+        request.session.save()  # committed under the lock, so a set-up that waits can end it
 
     def get_client_ip(self, request: HttpRequest) -> str:
         """allauth raises ImproperlyConfigured when X-Forwarded-For has fewer addresses than the

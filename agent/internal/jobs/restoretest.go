@@ -93,6 +93,9 @@ func (s server) restorePart(ctx context.Context, environment int64, o statement.
 	}
 	s.ticks = &o
 	if o.Action == "remove" {
+		if !s.hasUnit(u.unit()) {
+			return s.allowService(ctx, environment, o, out)
+		}
 		description := "SHISO restore test of " + o.Unit + ": environment " + u.Environment
 		if !slices.ContainsFunc(s.installed(), func(j installedJob) bool { return j.unit == u.unit() && j.description == description }) {
 			return fmt.Errorf("a restore test of %s is not set up for environment %d", o.Unit, environment)
@@ -871,6 +874,9 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	}
 	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
 		return fmt.Errorf("%w, and run this command again. SHISO cannot start it any more", err)
+	}
+	if err := s.removedByHandOf(u.Environment); err != nil {
+		return err
 	}
 	// The ticks go before the unit, which goes last: as long as it is there, the removal can be run again.
 	if err := s.writeTicks(ctx, ticks); err != nil {

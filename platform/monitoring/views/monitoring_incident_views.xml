@@ -16,7 +16,7 @@
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
       <list name="monitoring.incident.list" string="Incidents">
-        <field name="subject" string="Incident" weight="3"/>
+        <field name="subject" string="Incident" weight="3" context="project_name"/>
         <field name="event_label" string="Kind" weight="2" phone_priority="2"/>
         <field name="severity" string="Severity" widget="status" ordering="worst"/>
         <field name="state" string="State" widget="status" ordering="state"/>
@@ -31,7 +31,8 @@
     <field name="name">monitoring.incident.form</field>
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
-      <form name="monitoring.incident.form" string="Incident" title="subject">
+      <form name="monitoring.incident.form" string="Incident" title="title"
+            title_context="project_name">
         <header>
           <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
@@ -46,11 +47,14 @@
           <field name="client_name" readonly="1" string="Client"
                  invisible="[('client_name', '=', None)]"/>
           <field name="project" readonly="1" string="Project" widget="reference" route="/projects"
-                 reference_id="project" display_field="project_name"/>
+                 reference_id="project" display_field="project_name"
+                 invisible="[('project', '=', None)]"/>
           <field name="environment" readonly="1" string="Environment" widget="reference"
-                 route="/environments" reference_id="environment" display_field="environment_name"/>
+                 route="/environments" reference_id="environment" display_field="environment_name"
+                 invisible="[('environment', '=', None)]"/>
           <field name="host" readonly="1" string="Server" widget="reference" route="/hosts"
-                 reference_id="host" display_field="host_name"/>
+                 reference_id="host" display_field="host_name"
+                 invisible="[('host', '=', None)]"/>
           <field name="during_maintenance" readonly="1" string="During maintenance"
                  invisible="[('during_maintenance', '=', False)]"/>
         </group>
@@ -76,6 +80,7 @@
       <search name="monitoring.incident.filters">
         <field name="subject"/>
         <field name="event_label"/>
+        <field name="environment__client__name"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="severity" string="Severity" context="{'group_by': 'severity'}"/>
         <filter name="event_type" string="Kind" context="{'group_by': 'event_type'}"

@@ -474,13 +474,6 @@
     flex-wrap: nowrap;
   }
 }
-.recordSave {
-  display: flex;
-  align-items: center;
-}
-.recordSave:empty {
-  display: none;
-}
 .panelTop > .recordPager {
   margin-inline-start: auto;
 }

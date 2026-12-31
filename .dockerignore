@@ -1,0 +1,23 @@
+# What the production image is built from: a list of what may go in (deploy/prod/Dockerfile).
+# The last rule that matches wins, so what never goes in stands at the end.
+*
+!platform
+!pyproject.toml
+!LICENSE
+!COPYING
+!NOTICE
+!uv.lock
+!agent/release-key.pub
+!docs/protocol/schemas
+!web
+**/.env*
+**/.git
+**/tests
+platform/conftest.py
+**/__pycache__
+**/.*_cache
+**/.coverage*
+**/htmlcov
+**/node_modules
+web/dist
+web/.shiso

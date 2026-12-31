@@ -16,6 +16,7 @@ from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.scoping import authority_of
 from base.audit import services as audit
 from base.tenancy.models import Environment, Project
+from base.unique_words import rule_sentence
 from base.view_engine.model_api import ModelAPI, model_viewset
 from monitoring.models import AlertMute, AlertRule, MaintenanceWindow, Metric
 
@@ -172,7 +173,9 @@ class AlertMuteSerializer(serializers.ModelSerializer[AlertMute]):
         one_scope(attrs, self.instance)
         scope = {n: attrs.get(n) for n in ("environment", "project")}
         if AlertMute.objects.filter(user=attrs["user"], **scope).exists():
-            raise serializers.ValidationError("You already muted this.")
+            name = next(n for n, value in scope.items() if value)
+            words = rule_sentence(AlertMute, f"alertmute_user_{name}_uniq")
+            raise serializers.ValidationError(words)
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> AlertMute:

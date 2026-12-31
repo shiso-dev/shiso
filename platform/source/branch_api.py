@@ -13,6 +13,7 @@ from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext, visible_environments
 from base.accounts.scoping import authority_of
 from base.tenancy.models import Environment
+from base.unique_words import unique_sentence
 from base.view_engine import access
 from base.view_engine.model_api import ModelAPI, model_viewset, refuse
 from source import commit_problems, reading
@@ -335,8 +336,15 @@ BRANCH_API = ModelAPI(
     filter_params={"repository": "repository_id", "gone_since": "gone_since"},
     ordering=("name", "id"),
     ordering_fields=("id", "name", "gone_since"),
-    search_fields=("name",),
+    search_fields=("name", "repository__address"),
 )
+
+
+def _branch_holds(request: Request, word: str) -> Q:
+    on = BranchCommit.objects.filter(gone=False, branch__name__icontains=word)
+    return Q(pk__in=on.values("commit_id"))
+
+
 COMMIT_API = ModelAPI(
     model="source.Commit",
     prepare=_with_branches,
@@ -352,7 +360,8 @@ COMMIT_API = ModelAPI(
     filter_text={"author": "author", "state": "state"},
     ordering=("-committed_at", "-id"),
     ordering_fields=("id", "committed_at", "author", "state"),
-    search_fields=("title", "author", "number"),
+    search_fields=("title", "author", "number", "repository__address", "branch_names"),
+    search_words={"branch_names": _branch_holds},
 )
 
 
@@ -403,7 +412,8 @@ class EnvironmentBranchSerializer(ActionSerializer[EnvironmentBranch]):
         if not manages(self.authority, value.project_id):
             refuse(self.context["request"], self.context["view"])
         if not self.instance and EnvironmentBranch.objects.filter(environment=value).exists():
-            raise serializers.ValidationError("This environment has a branch already.")
+            field = EnvironmentBranch._meta.get_field("environment")
+            raise serializers.ValidationError(unique_sentence(field))
         return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:

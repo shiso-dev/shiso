@@ -107,12 +107,7 @@ export default function HistoryDialog({
             {changed.detail}
           </p>
         )}
-        {count !== undefined ? (
-          <>
-            <p>{countLine(count)}</p>
-            {count > 0 && <p>{sentence}</p>}
-          </>
-        ) : counted.error || failedBefore(counted) ? (
+        {count === undefined && (counted.error || failedBefore(counted)) ? (
           <ErrorNotice
             error={counted.error}
             asking={failedBefore(counted)}
@@ -121,7 +116,15 @@ export default function HistoryDialog({
             Could not count the entries.
           </ErrorNotice>
         ) : (
-          <p role="status">Counting the entries…</p>
+          <>
+            {count === undefined ? (
+              <p role="status">Counting the entries…</p>
+            ) : (
+              <p>{countLine(count)}</p>
+            )}
+            {/* Its line has its place from the start: the buttons never move under the pointer. */}
+            <p>{count === 0 ? "\u00a0" : sentence}</p>
+          </>
         )}
       </DialogBody>
       <DialogFooter>

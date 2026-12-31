@@ -102,6 +102,21 @@
   "module": "fleet"
  },
  {
+  "id": "<queue>:shiso-get-programs",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "get_programs",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "fleet"
+ },
+ {
   "id": "<queue>:shiso-prune-agent-nonces",
   "workflow": "PruneWorkflow",
   "args": [
@@ -364,6 +379,51 @@
   "timeout": 2400.0,
   "enabled_by": "SHISO_COMMAND_SCHEDULES",
   "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-make-store-passwords",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "make_store_passwords",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 300.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "backup"
+ },
+ {
+  "id": "<queue>:shiso-send-backups",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "send_backups",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "backup"
+ },
+ {
+  "id": "<queue>:shiso-look-at-copies",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "look_at_copies",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 900.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "backup"
  },
  {
   "id": "<queue>:shiso-prune-mail-queue",

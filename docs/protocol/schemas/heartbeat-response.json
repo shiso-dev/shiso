@@ -5,6 +5,7 @@
   "type": "object",
   "required": ["server_time_ms"],
   "properties": {
+    "takes_server": {"type": "boolean"},
     "interval_s": {"type": "integer", "minimum": 30, "maximum": 3600},
     "probes": {
       "type": "array",

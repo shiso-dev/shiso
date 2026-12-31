@@ -11,6 +11,7 @@
   "host_terminal": "Open a command line on the server itself.",
   "initiate_prod_deploy": "Start a deployment to production. It still needs an approval.",
   "mail_clear_history": "Delete all messages, notes, tracked changes and files of a record. A server needs the level All.",
+  "manage_connections": "Test a backup destination from a server, which gives that server the login of the storage.",
   "manage_source": "Change which code repository and branch an environment uses.",
   "overwrite_prod": "Overwrite a production environment with a backup.",
   "postgres_console": "Run queries directly on an environment's database.",
@@ -34,6 +35,7 @@
   "host_terminal": "Host terminal",
   "initiate_prod_deploy": "Deploy production",
   "mail_clear_history": "Clear history",
+  "manage_connections": "Manage connections and secrets",
   "manage_source": "Manage source",
   "overwrite_prod": "Replace production",
   "postgres_console": "Database console",
@@ -48,6 +50,7 @@
  "GROUPS": {
   "Administration": [
    "configure_access",
+   "manage_connections",
    "discover_hosts",
    "adopt_inventory",
    "add_servers",
@@ -86,6 +89,7 @@
   "host_terminal": "Backups and servers",
   "initiate_prod_deploy": "Projects and deployments",
   "mail_clear_history": "Administration",
+  "manage_connections": "Administration",
   "manage_source": "Projects and deployments",
   "overwrite_prod": "Backups and servers",
   "postgres_console": "Backups and servers",
@@ -146,6 +150,10 @@
   "mail_clear_history": [
    "all",
    "assigned",
+   "none"
+  ],
+  "manage_connections": [
+   "all",
    "none"
   ],
   "manage_source": [
@@ -233,6 +241,7 @@
   "approve_prod_change",
   "discover_hosts",
   "mail_clear_history",
+  "manage_connections",
   "manage_source",
   "receive_alerts",
   "view_inventory",
@@ -367,6 +376,16 @@
    [
     "assigned",
     "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "manage_connections": [
+   [
+    "none",
+    "None"
    ],
    [
     "all",
@@ -863,6 +882,38 @@
    "override": null
   },
   {
+   "capability": "manage_connections",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Everything the person has access to.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Test a backup destination from a server, which gives that server the login of the storage.",
+   "label": "Manage connections and secrets",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
    "capability": "discover_hosts",
    "choices": [
     {
@@ -1035,6 +1086,8 @@
    "key": "administrator",
    "mail_clear_history": "all",
    "mail_clear_history_label": "All",
+   "manage_connections": "all",
+   "manage_connections_label": "All",
    "manage_source": "all",
    "manage_source_label": "All",
    "name": "Administrator",
@@ -1089,6 +1142,8 @@
    "key": "developer",
    "mail_clear_history": "none",
    "mail_clear_history_label": "None",
+   "manage_connections": "none",
+   "manage_connections_label": "None",
    "manage_source": "assigned",
    "manage_source_label": "Assigned only",
    "name": "Developer",
@@ -1143,6 +1198,8 @@
    "key": "functional_consultant",
    "mail_clear_history": "none",
    "mail_clear_history_label": "None",
+   "manage_connections": "none",
+   "manage_connections_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Functional consultant",
@@ -1197,6 +1254,8 @@
    "key": "operations",
    "mail_clear_history": "none",
    "mail_clear_history_label": "None",
+   "manage_connections": "none",
+   "manage_connections_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Operations staff",

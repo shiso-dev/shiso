@@ -1,10 +1,15 @@
 from base.http import Controller, route
-from mail import thread_api
+from mail import preferences_api, thread_api
 
 RECORD = "api/v1/mail/threads/<str:model>/<str:record_id>"
 
 
 class Mail(Controller):
+    preferences = route(
+        "api/v1/mail/preferences",
+        name="api-mail-preferences",
+        view=preferences_api.NotificationPreferenceView.as_view(),
+    )
     messages = route(
         f"{RECORD}/messages/", name="api-mail-messages", view=thread_api.MessagesView.as_view()
     )

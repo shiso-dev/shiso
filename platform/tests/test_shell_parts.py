@@ -32,6 +32,7 @@ CORE = Path(settings.BASE_DIR)
 
 ATTENTION_KINDS = (
     "scheduled_work",
+    "tool_missing",
     "waiting_for_approval",
     "failed_operation",
     "operation_needs_attention",
@@ -46,6 +47,7 @@ ATTENTION_KINDS = (
     "same_project_not_approved",
     "open_incident",
     "silent_repository",
+    "agent_update_needed",
     "foreign_backup",
     "enterprise_ended",
     "enterprise_ends_soon",
@@ -54,6 +56,8 @@ ATTENTION_KINDS = (
 )
 URGENT_KINDS = {
     "scheduled_work",
+    "tool_missing",
+    "agent_update_needed",
     "failed_operation",
     "rejected_operation",
     "offline_host",
@@ -123,7 +127,8 @@ def test_every_source_of_a_list_asks_the_list_gate_first(monkeypatch):
     sources = shell_parts.load().attention
     about_shiso_itself = [s for s in sources if s.viewset is None]
     assert [(s.permission, [k.key for k in s.kinds]) for s in about_shiso_itself] == [
-        ("administrator", ["scheduled_work"])
+        ("administrator", ["scheduled_work"]),
+        ("administrator", ["tool_missing"]),
     ]
     monkeypatch.setattr("base.accounts.list_permissions.may_read", lambda request, cls: False)
     response = api_as(make_admin()).get(ATTENTION)

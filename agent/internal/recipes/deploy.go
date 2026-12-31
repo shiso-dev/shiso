@@ -19,6 +19,9 @@ import (
 // checking holds the units that are asked now: each has one request file.
 var checking sync.Map
 
+// jobAnswer turns the lines of a run into the output of the task, or says why they are none.
+type jobAnswer func(deploy.Result) (map[string]any, error, error)
+
 // CheckDeploy leaves a request for the deploy job of one environment, starts it, and reads its answer from the
 // journal to its end. The job changes nothing for it. While the job does something else, the answer is "busy".
 func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll time.Duration) (map[string]any, error) {
@@ -30,9 +33,11 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 type question struct {
 	text func(id string) string
 	mode os.FileMode
-	read func(deploy.Result) (map[string]any, error, error)
+	read jobAnswer
 	// stays: the job cannot delete the request, so a request that is still there says nothing until the journal had time.
 	stays bool
+	// patience is how long the helper may stay away: a setup restarts it.
+	patience time.Duration
 }
 
 // askJob leaves a request, starts the unit, waits, and gathers the lines that answer this request.
@@ -69,16 +74,25 @@ func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wai
 	if q.stays {
 		at = polls - 1
 	}
-	for ended := 0; ; {
+	for ended, away := 0, (time.Time{}); ; {
 		p, err := properties(ctx, h, unit) // before the journal: the last line is written before the unit ends
-		if err != nil {
-			return nil, err
+		var answer map[string]any
+		var why error
+		started := false
+		if err == nil {
+			answer, started, why, err = answerTo(ctx, h, unit, cursor, id, q.read)
 		}
-		answer, started, why, err := answerTo(ctx, h, unit, cursor, id, q.read)
-		if err != nil || answer != nil {
+		if answer != nil {
 			return answer, err
 		}
-		if !running(p) {
+		if err != nil {
+			if away.IsZero() {
+				away = time.Now()
+			}
+			if time.Since(away) >= q.patience {
+				return nil, err
+			}
+		} else if away = (time.Time{}); !running(p) {
 			if _, err := os.Lstat(request); err == nil && again && ended == at && !started { // it was running already when it was started, without our request
 				if err := h.ServiceAction(ctx, "start", unit); err != nil {
 					return nil, err
@@ -91,7 +105,7 @@ func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wai
 			ended++
 		}
 		if ended >= polls || time.Now().After(deadline) {
-			return nil, errors.Join(fmt.Errorf("no answer from the job (%s, exit status %s)", p["Result"], p["ExecMainStatus"]), why)
+			return nil, errors.Join(fmt.Errorf("no answer from the job %s (%s, exit status %s)", unit, p["Result"], p["ExecMainStatus"]), why, err)
 		}
 		select {
 		case <-time.After(poll):
@@ -103,7 +117,7 @@ func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wai
 
 // answerTo looks for the run that answers this request. Without a whole answer yet it gives nil, and why. started says
 // that a run has taken it.
-func answerTo(ctx context.Context, h JobHost, unit, cursor, id string, as func(deploy.Result) (map[string]any, error, error)) (answer map[string]any, started bool, why, err error) {
+func answerTo(ctx context.Context, h JobHost, unit, cursor, id string, as jobAnswer) (answer map[string]any, started bool, why, err error) {
 	var runs []string
 	lines := map[string][]string{}
 	if _, err := read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {

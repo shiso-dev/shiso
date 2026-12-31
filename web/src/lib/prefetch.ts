@@ -179,7 +179,9 @@ export function createPrefetch(
     await queryClient.prefetchQuery({ ...check, staleTime: 0 });
     if (queryClient.getQueryState(check.queryKey)?.status !== "success") return;
     const module = await queryClient.ensureQueryData(clientModuleQuery(tag));
-    await Promise.all(module?.queries?.({ data }, queryClient, search) ?? []);
+    await Promise.all(
+      module?.queries?.({ data, navigation }, queryClient, search) ?? [],
+    );
   };
   return {
     /** A record whose endpoint is known (a list row, a card, the record pager). */

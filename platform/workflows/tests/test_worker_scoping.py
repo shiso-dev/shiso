@@ -143,6 +143,7 @@ def test_no_fixed_prune_queue_name_is_left_in_code():
 @pytest.mark.django_db(transaction=True)
 def test_each_worker_is_built_from_its_declared_lists(monkeypatch, settings):
     monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", "x")
+    monkeypatch.setenv("SHISO_RECOVERY_KEY", "x")
     (main,) = run_serve(worker, monkeypatch, FakeClient())
     (prune,) = run_serve(prune_worker, monkeypatch, FakeClient())
     assert main.kwargs["workflows"] == worker.WORKFLOWS

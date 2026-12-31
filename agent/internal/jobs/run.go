@@ -81,7 +81,7 @@ func (s server) orderFacts(ctx context.Context, l, now List, st deploy.State) (s
 	// A backup that was set up since does not stop a deploy.
 	changed := slices.DeleteFunc(s.changedSince(ctx, l, now), func(field string) bool { return field == "backup_folder" })
 	if len(changed) > 0 {
-		return statement.Server{}, fmt.Errorf("%w (%s): run the command again", errNotAllowed, strings.Join(changed, ", "))
+		return statement.Server{}, fmt.Errorf("%w (%s): set up this environment again in SHISO", errNotAllowed, strings.Join(changed, ", "))
 	}
 	y, err := s.readYes()
 	if err != nil {

@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-router", () => ({
     state: { breadcrumbs: [{ label: "Repositories", href: "/repositories" }] },
   }),
   useNavigate: () => vi.fn(),
-  useRouter: () => ({ history: { replace: vi.fn() } }),
+  useRouter: () => ({ history: { replace: vi.fn(), flush: vi.fn() } }),
 }));
 vi.mock("../PageFrame", () => ({ useRecordFrameHost: () => null }));
 vi.mock("../../lib/commands", async (original) => ({

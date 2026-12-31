@@ -9,6 +9,7 @@ from base.tracking import track
 from .actions_helpers import actor
 from .authority_helpers import world as world
 from .invitations_grants_helpers import api_as, make_admin
+from .mfa_helpers import add_totp
 
 pytestmark = pytest.mark.django_db
 TABS = {
@@ -45,7 +46,8 @@ def test_administrator_has_the_four_settings_tabs_and_the_people_list(world):
     assert views.status_code == 200
     assert views.json()["resource"]["route"] == "/access"
     assert api.get("/api/v1/views/accounts.Role").json()["resource"]["route"] == "/roles"
-    assert api.get("/api/v1/client-actions/service_accounts").status_code == 200
+    accounts = api.get("/api/v1/views/accounts.serviceaccount").json()
+    assert accounts["resource"]["route"] == "/service-accounts"
 
 
 @pytest.mark.parametrize("role", ["developer", "functional_consultant"])
@@ -54,8 +56,7 @@ def test_other_roles_get_no_tab_and_a_404(world, role):
     assert settings_keys(api) == set()
     assert api.get("/api/v1/views/accounts.User").status_code == 404
     assert api.get("/api/v1/views/accounts.Role").status_code == 404
-    for tag in ("service_accounts",):
-        assert api.get(f"/api/v1/client-actions/{tag}").status_code == 404
+    assert api.get("/api/v1/views/accounts.serviceaccount").status_code == 404
 
 
 def test_grant_rows_name_the_person_role_and_scope(world):
@@ -253,6 +254,7 @@ def test_deactivate_and_reactivate_keep_access_audit_and_end_the_session(world):
 
     admin = make_admin("u6a-admin")
     person = staff("leaver")
+    add_totp(person)  # every person has two-step sign-in
     grant = Grant.objects.create(user=person, role=Role.objects.get(key="developer"))
     web = WebClient()
     web.force_login(person)

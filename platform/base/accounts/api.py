@@ -3,11 +3,14 @@
 Also the people, service-account and API-token endpoints (administrator only).
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail, NotAuthenticated
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -20,20 +23,43 @@ from base.accounts.list_views import ListAPIView
 from base.accounts.models import ApiToken, Grant, Role, User
 from base.accounts.read_api import (
     UserSerializer,
+    access_words,
     display_name,
-    scope_label,
 )
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.unique_words import taken_in_database
+from base.view_engine.looks import look
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
-    """Service-level ValidationError becomes a 400 instead of a 500."""
+    """Service-level ValidationError and a taken unique value become a 400 instead of a 500, and a
+    missing value is asked for in a person's words. A request of nobody signed in carries a code,
+    so the web app goes to sign-in instead of saying "not found"."""
+    if isinstance(exc, IntegrityError) and (said := taken_in_database(exc, context.get("view"))):
+        exc = serializers.ValidationError(said)
     if isinstance(exc, DjangoValidationError):
         exc = serializers.ValidationError(
             exc.message_dict if hasattr(exc, "error_dict") else exc.messages
         )
-    return drf_exception_handler(exc, context)
+    if isinstance(exc, serializers.ValidationError):
+        exc.detail = _say_required(exc.detail)
+    response = drf_exception_handler(exc, context)
+    if response is not None and isinstance(exc, NotAuthenticated):
+        response.data["code"] = "not_signed_in"
+    return response
+
+
+def _say_required(detail: Any) -> Any:
+    """DRF's "may not be null" is a programmer's sentence: to a person the field is required. A
+    field's own words ("Choose a client.") stay."""
+    if isinstance(detail, dict):
+        return {name: _say_required(value) for name, value in detail.items()}
+    if isinstance(detail, list):
+        return [_say_required(value) for value in detail]
+    if detail == serializers.Field.default_error_messages["null"]:
+        return ErrorDetail(str(serializers.Field.default_error_messages["required"]), "required")
+    return detail
 
 
 class IsAdministrator(BasePermission):
@@ -65,13 +91,11 @@ class GrantSerializer(ActionSerializer[Grant]):
     role = serializers.SlugRelatedField(slug_field="key", queryset=Role.objects.all())
     user_display_name = serializers.SerializerMethodField()
     role_name = serializers.CharField(source="role.name", read_only=True)
-    scope_label = serializers.SerializerMethodField()
+    scope_label = serializers.CharField(read_only=True)
+    expired = serializers.BooleanField(read_only=True)
 
     def get_user_display_name(self, obj: Grant) -> str:
         return display_name(obj.user)
-
-    def get_scope_label(self, obj: Grant) -> str:
-        return scope_label(obj)
 
     def get_actions(self, obj: Grant) -> dict[str, dict[str, Any]]:
         return actions(delete=action_checks.check_delete_grant(self.authority, obj))
@@ -81,7 +105,7 @@ class GrantSerializer(ActionSerializer[Grant]):
         fields = [
             "id", "user", "role", "client", "project", "environment",
             "expires_at", "created_at", "created_by", "actions", "user_display_name",
-            "role_name", "scope_label",
+            "role_name", "scope_label", "expired",
         ]  # fmt: skip
         read_only_fields = ["id", "created_at", "created_by"]
 
@@ -153,22 +177,38 @@ class PermissionLevelSerializer(serializers.Serializer[Any]):
     level = serializers.CharField()
 
 
+def _grant_lines(holder: User, context: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The access lines on the record of a person or a service account."""
+    rows = grant_queryset().filter(user=holder).order_by("id")
+    return [GrantSerializer(g, context=context).data for g in rows]
+
+
 class PersonSerializer(UserSerializer):
     """One person and their access: the record page of People and access."""
 
+    two_step = serializers.SerializerMethodField()
     grants = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        fields = [*UserSerializer.Meta.fields, "first_name", "last_name", "grants", "permissions"]
+        fields = [
+            *UserSerializer.Meta.fields,
+            "first_name",
+            "last_name",
+            "two_step",
+            "grants",
+            "permissions",
+        ]
         read_only_fields = [
             f for f in fields if f not in ("username", "email", "first_name", "last_name")
         ]
         extra_kwargs = {"email": {"required": True, "allow_blank": False}}
 
+    def get_two_step(self, obj: User) -> str:
+        return "On" if services.has_totp(obj) else "Not set up"
+
     def get_grants(self, obj: User) -> list[dict[str, Any]]:
-        rows = grant_queryset().filter(user=obj).order_by("id")
-        return [GrantSerializer(g, context=self.context).data for g in rows]
+        return _grant_lines(obj, self.context)
 
     @extend_schema_field(PermissionRowSerializer(many=True))
     def get_permissions(self, obj: User) -> list[dict[str, Any]]:
@@ -176,13 +216,49 @@ class PersonSerializer(UserSerializer):
 
 
 class ServiceAccountSerializer(ActionSerializer[User]):
+    # The names the New form sends, the same as `ServiceAccountCreateSerializer` takes.
+    name = serializers.CharField(source="username", max_length=140)
+    owner = serializers.PrimaryKeyRelatedField(
+        source="service_account_owner",
+        queryset=User.objects.filter(is_service_account=False),
+    )
+    owner_name = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    access = serializers.SerializerMethodField()
+
+    def get_access(self, obj: User) -> str:
+        return access_words(obj)
+
+    def get_owner_name(self, obj: User) -> str:
+        owner = obj.service_account_owner
+        return display_name(owner) if owner else ""
+
+    def get_status(self, obj: User) -> str:
+        said = obj.account_status
+        return "Inactive" if said == "Account inactive" else said  # the row is the account
+
     def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
         return actions(deactivate=action_checks.check_deactivate(self.authority, obj))
 
     class Meta:
         model = User
-        fields = ["id", "username", "service_account_owner", "is_active", "date_joined", "actions"]
-        read_only_fields = fields
+        fields = [
+            "id", "username", "service_account_owner", "is_active", "date_joined", "actions",
+            "name", "owner", "owner_name", "status", "access",
+        ]  # fmt: skip
+        read_only_fields = ["id", "username", "service_account_owner", "is_active", "date_joined"]
+
+
+class ServiceAccountDetailSerializer(ServiceAccountSerializer):
+    """One account and its access: the record page."""
+
+    grants = serializers.SerializerMethodField()
+
+    class Meta(ServiceAccountSerializer.Meta):
+        fields = [*ServiceAccountSerializer.Meta.fields, "grants"]
+
+    def get_grants(self, obj: User) -> list[dict[str, Any]]:
+        return _grant_lines(obj, self.context)
 
 
 class ServiceAccountCreateSerializer(serializers.Serializer[Any]):
@@ -197,6 +273,12 @@ class ApiTokenCreateSerializer(serializers.Serializer[Any]):
 
 
 class ApiTokenSerializer(ActionSerializer[ApiToken]):
+    status = serializers.CharField(read_only=True)
+    status_look = serializers.SerializerMethodField()
+
+    def get_status_look(self, obj: ApiToken) -> dict[str, str]:
+        return look("accounts.ApiToken", "status", obj.status)
+
     def get_actions(self, obj: ApiToken) -> dict[str, dict[str, Any]]:
         return actions(revoke=action_checks.check_revoke_token(self.authority, obj))
 
@@ -204,7 +286,7 @@ class ApiTokenSerializer(ActionSerializer[ApiToken]):
         model = ApiToken
         fields = [
             "id", "service_account", "prefix", "created_at", "created_by",
-            "expires_at", "last_used_at", "revoked_at", "actions",
+            "expires_at", "last_used_at", "revoked_at", "actions", "status", "status_look",
         ]  # fmt: skip
         read_only_fields = fields
 

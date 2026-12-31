@@ -26,10 +26,11 @@ from django.db.models.signals import post_delete, pre_delete
 from base.accounts.models import ExternalId
 from base.audit.redaction import scrub_text
 from base.inheritance import Extends
-from mail import clear_history, followers, routing
+from mail import access, clear_history, followers, routing
 from mail.models import Follower, Message, Subtype, TrackingValue
 
 log = logging.getLogger("mail")
+CREATED = "Created"  # the body of a record's first tracking message
 SECRET_WORDS = ("password", "secret", "token", "key", "private", "authorization")
 SAVE_ARGS = ("force_insert", "force_update", "using", "update_fields")  # Model.save, in order
 
@@ -53,6 +54,8 @@ class Open:
             followers.follow(_label(apps.get_model(self.label)), str(self.pk), actor)
         for message in Message.objects.filter(pk__in=self.ids, subtype__isnull=False):
             routing.notify(message)
+        if not self.adding and _label(apps.get_model(self.label)) == access.ACCOUNT:
+            routing.tell_new_address(self.ids, actor)
 
     def settle(self) -> None:
         if not self.claimed:
@@ -142,9 +145,10 @@ def check_tracked(app_configs: Any = None, **kwargs: Any) -> list[checks.Error]:
     errors = []
     views = {label.lower(): view for label, view in VIEWSETS.items()}
     for model in apps.get_models():
-        # A proxy's history is filed under, and shown as, its real model's.
+        # A proxy's history is its real model's, unless it keeps its own (`own_history`).
         view = views.get(model._meta.label_lower)
-        if model._meta.proxy or view is None or not hasattr(model, "tracked_fields"):
+        shared = model._meta.proxy and not getattr(model, "own_history", False)
+        if shared or view is None or not hasattr(model, "tracked_fields"):
             continue
         sent = sent_by(view.api.detail_serializer())
         errors += [
@@ -177,13 +181,28 @@ def _kind(field: Any) -> str:
 
 
 def _label(model: Any) -> str:
-    """The model a history is filed under: a proxy's records are its real model's."""
-    return str(model._meta.concrete_model._meta.label_lower)
+    """The model a history is filed under: a proxy's records are its real model's, unless the
+    proxy has a page and a history of its own (`own_history`)."""
+    own = getattr(model, "own_history", False)
+    return str((model if own else model._meta.concrete_model)._meta.label_lower)
 
 
 def _clean(value: Any) -> Any:
     """A secret pasted into a name by mistake must not outlive its correction."""
     return scrub_text(value) if isinstance(value, str) else value
+
+
+def _same_records(label: str) -> set[str]:
+    """Every label a record of `label` may have history under: the record can be deleted through
+    its real model or through a proxy that keeps a history of its own."""
+    labels = {label}
+    models_: list[Any] = apps.get_models()
+    for model in models_:
+        if model._meta.proxy and getattr(model, "own_history", False):
+            pair = {model._meta.label_lower, str(model._meta.concrete_model._meta.label_lower)}
+            if label in pair:
+                labels |= pair
+    return labels
 
 
 def purge(label: str, ids: Any) -> None:
@@ -193,10 +212,11 @@ def purge(label: str, ids: Any) -> None:
 
 def _purge(label: str, keys: Any) -> None:
     """All or nothing, also for a caller whose own transaction is on another connection."""
+    labels = _same_records(label)
     with transaction.atomic():
-        messages = Message.objects.filter(model=label, record_id__in=keys)
+        messages = Message.objects.filter(model__in=labels, record_id__in=keys)
         clear_history.delete_messages(messages.values_list("pk", flat=True))
-        Follower.objects.filter(model=label, record_id__in=keys).delete()
+        Follower.objects.filter(model__in=labels, record_id__in=keys).delete()
 
 
 def purge_queryset(queryset: Any) -> None:
@@ -241,6 +261,8 @@ class MailThread(Extends):
     # that only as the way to one environment reads no notes here either.
     chatter_of: ClassVar[str] = ""
     record_actions: ClassVar[tuple[Any, ...]] = (clear_history.ACTION,)
+    # True on the extension of a proxy model: its history is read and written under its own name.
+    own_history: ClassVar[bool] = False
 
     def track_subtype(self, changed: set[str]) -> str:
         """The key of the subtype whose followers are told about these changed fields; blank:
@@ -282,7 +304,7 @@ class MailThread(Extends):
         }
         if not adding and not changed:
             return
-        body = "Created" if adding else "Changed: " + ", ".join(f.name for f in changed)
+        body = CREATED if adding else "Changed: " + ", ".join(f.name for f in changed)
         key = self.track_subtype({f.name for f in changed}) if changed else ""
         message = self._write(body, Subtype.objects.filter(key=key).first() if key else None)
         TrackingValue.objects.bulk_create(
@@ -301,8 +323,16 @@ class MailThread(Extends):
             # until `track` does.
             Message.objects.filter(pk=message.pk).update(author=_system_actor())
 
-    def _write(self, body: str, subtype: Subtype | None) -> Message:
+    def log_line(self, actor: Any, text: str) -> None:
+        """A tracking message of its own words, without a changed value: nobody can edit it, and
+        it is told to nobody, as a change without a subtype."""
+        if self.automatic:
+            line = " ".join(_clean(text).split())  # a name in it may hold a line break
+            self._write(line, None, _system_actor() if actor is None else actor)
+
+    def _write(self, body: str, subtype: Subtype | None, author: Any = None) -> Message:
         return Message.objects.create(
+            author=author,
             model=_label(self),
             record_id=str(self.pk),
             kind=Message.Kind.TRACKING,

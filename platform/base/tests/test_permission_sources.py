@@ -36,7 +36,8 @@ WRITE = bool(os.environ.get("SHISO_WRITE_SNAPSHOT"))
 ROLE_VIEWS = Path(__file__).parents[1] / "accounts" / "views" / "accounts_role_views.xml"
 MOVED = {
     "discovery": {"adopt_inventory"},
-    "fleet": {"add_servers", "discover_hosts", "view_logs"},  # P6: fleet reads hosts and logs
+    # fleet reads hosts and logs; manage_servers is new with the setup of a server
+    "fleet": {"add_servers", "discover_hosts", "manage_servers", "view_logs"},
     "monitoring": {"receive_alerts"},  # receive_alerts is new (0170)
     "mail": {"mail_clear_history"},  # new with the chatter
 }
@@ -48,7 +49,7 @@ def layouts(modules: Any = None) -> dict[str, Any]:
 
     def without_source(items: list[tuple[str, Any]]) -> dict[str, Any]:
         # not where a node came from, nor an attribute that came later and is left unset here
-        later = ("confirm_fields", "help_field", "input_field")
+        later = ("confirm_fields", "final", "help_field", "input_field")
         return {k: v for k, v in items if k != "source" and (k not in later or v)}
 
     shape = {
@@ -72,7 +73,8 @@ def test_the_role_form_and_list_equal_the_part_1_snapshot():
 def test_no_permission_text_is_left_in_the_role_views():
     # The list names its columns (one `<key>_label` field each); everything else stays without
     # permission text, and `test_screen_names.py` holds those columns to the records.
-    text = re.sub(r'<field name="\w+_label" string="[^"]*"/>', "", ROLE_VIEWS.read_text("utf-8"))
+    column = r'<field name="\w+_label" string="[^"]*"(?: optional="hide")?/>'
+    text = re.sub(column, "", ROLE_VIEWS.read_text("utf-8"))
     catalogue = permission_files.catalogue()
     leftovers = [
         word
@@ -209,9 +211,11 @@ def test_the_loaded_catalogue_is_unchanged_by_the_move():
     ]
     assert group == [
         "configure_access",
+        "manage_connections",
         "discover_hosts",
         "adopt_inventory",
         "add_servers",
+        "manage_servers",
         "mail_clear_history",
     ]
 
@@ -276,7 +280,8 @@ def test_the_migration_names_every_default_level_record_the_modules_now_ship():
             ):
                 text = (module.path / rel).read_text(encoding="utf-8")
                 shipped.update(dict.fromkeys(re.findall(r'<record id="(\w+)"', text), module.name))
-    assert table == shipped
+    moved = {n: m for n, m in shipped.items() if not n.endswith("_manage_servers")}  # never in base
+    assert table == moved
 
 
 def test_no_enum_of_permission_keys_comes_back_in_base():

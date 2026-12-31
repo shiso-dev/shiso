@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 
@@ -23,7 +24,7 @@ from base.audit.models import AuditEvent
 from base.configuration import declarations, services, values
 from base.configuration.models import Setting, SettingValue
 from base.tenancy.models import Client, Environment, Project
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
 from base.tracking import track
 from fleet.agents.models import Host
 from fleet.tests.agents_helpers import make_host
@@ -317,8 +318,10 @@ def test_attack_08b_an_administrator_without_two_step_sign_in_is_not_one_yet(
     declare()
     env = make_env()
     assert save(admin, env, **{FIELD: SECRET}).status_code == 200
+    require_mfa_for("administrator")  # so the developer in them still sees the page
     late = person("late", env.client)
     Grant.objects.create(user=late, role=Role.objects.get(key="administrator"))
+    Authenticator.objects.filter(user=late).delete()  # the helper gives everyone the app
     text = json.dumps(shown(late, env))
     assert SECRET not in text and "sample__" not in text and "inherited_" not in text
     assert save(late, env, **{FIELD: "5"}).status_code in (400, 403)
@@ -398,7 +401,12 @@ def test_attack_12_an_administrator_who_lost_the_role_is_refused(declare, admin)
 
 
 def test_attack_14_only_the_services_write_values_and_no_data_file_does():
-    writes = re.compile(r"SettingValue\([^m]|SettingValue\.objects[^\n]*\b(create|update|delete)\(")
+    verbs = "create|update|delete|bulk_create|bulk_update|get_or_create|update_or_create"
+    writes = re.compile(
+        rf"SettingValue\([^m]|SettingValue\.objects[^\n]*\b({verbs})\("
+        rf"|Setting\.objects[^\n]*\b({verbs})\("
+        r"|\bsetting\.(value|type_values)(\[[^\]]*\])? = "
+    )
     found = sorted(
         p.relative_to(PLATFORM).as_posix()
         for p in PLATFORM.rglob("*.py")

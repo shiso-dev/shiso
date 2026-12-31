@@ -161,7 +161,7 @@ func (j *Job) Run(ctx context.Context) error {
 	started := time.Now()
 	ctx, release := context.WithTimeoutCause(ctx, j.limit, &copydb.Error{Code: "time_limit"})
 	defer release()
-	ctx, stop := watchCancel(ctx, j.Request, j.InvocationID, cancelPoll)
+	ctx, stop := WatchCancel(ctx, j.Request, j.InvocationID, cancelPoll)
 	defer stop()
 	end, err := j.run(ctx, started)
 	if err != nil {
@@ -834,15 +834,21 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 // InvocationID has the form of systemd's, which names the cancel file of one run of a job.
 var InvocationID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// watchCancel ends ctx with the error "cancelled" when the agent puts cancel-<invocation id> in dir.
+// WatchCancel ends ctx with the error "cancelled" when the agent puts cancel-<invocation id> in dir.
 // The ID is this run's, so a request for an earlier run does nothing. The file is never read.
-func watchCancel(ctx context.Context, dir, id string, every time.Duration) (context.Context, func()) {
+func WatchCancel(ctx context.Context, dir, id string, every time.Duration) (context.Context, func()) {
 	return watch(ctx, every, func() error {
 		if _, err := os.Lstat(filepath.Join(dir, "cancel-"+id)); err == nil && InvocationID.MatchString(id) {
 			return &copydb.Error{Code: "cancelled"}
 		}
 		return nil
 	})
+}
+
+// Cancelled says whether ctx ended because somebody asked for it.
+func Cancelled(ctx context.Context) bool {
+	var e *copydb.Error
+	return errors.As(context.Cause(ctx), &e) && e.Code == "cancelled"
 }
 
 // watch looks now and then, and ends ctx with the first error it is told.

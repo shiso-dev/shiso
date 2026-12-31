@@ -14,9 +14,11 @@ from django.test import Client as WebClient
 from playwright.sync_api import expect
 
 from base.accounts.models import Grant, Role, User
+from base.accounts.services import mfa_enrolment_required
 from base.tenancy.models import Client, Environment, Project
 from base.tests.invitations_grants_helpers import make_admin
 from base.tests.m02_world import ensure_roles
+from base.tests.mfa_helpers import add_totp
 from base.tests.outbox_helpers import committed
 from fleet.operations import services
 
@@ -71,6 +73,7 @@ def ui_world():
     users = {"administrator": admin}
     for role in ("developer", "functional_consultant"):
         user = User.objects.create(username=f"u4a-{role}")
+        add_totp(user)
         Grant.objects.create(user=user, role=Role.objects.get(key=role), client=client)
         users[role] = user
     operations = [
@@ -88,6 +91,9 @@ def ui_world():
 
 
 def authenticate(page: Any, live_server: Any, user: User) -> None:
+    # Whom the gate would stop has the app, or every address shows its set-up page.
+    if mfa_enrolment_required(user):
+        add_totp(user)
     client = WebClient()
     client.force_login(user)
     page.context.add_cookies(

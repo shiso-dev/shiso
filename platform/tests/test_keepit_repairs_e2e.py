@@ -17,6 +17,7 @@ from .test_keepit_e2e import (
     CLIPBOARD,
     ONCE,
     SELECTED,
+    done,
     open_search,
     results,
     visit,
@@ -195,7 +196,7 @@ def test_after_done_the_focus_is_on_the_button_in_its_place(
     dialog = start(page, live_server, ui_world, width)
     dialog.get_by_role("button", name=make, exact=True).click()
     expect(dialog.get_by_role("textbox", name=label, exact=True)).to_be_visible(timeout=ANSWER)
-    dialog.get_by_role("button", name="Done", exact=True).click()
+    done(page, dialog, window)
     expect(dialog).to_have_count(0)
     after = {"invitation": "Create new invitation link", "token": "Issue token"}[window]
     expect(page.get_by_role("button", name=after, exact=True)).to_be_focused()

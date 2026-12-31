@@ -909,8 +909,8 @@ Type=simple
 User=shiso-agent
 Group=shiso-agent
 ExecStart=/usr/local/bin/shiso-agent run --config /etc/shiso-agent/agent.toml
-# Above the agent's worst-case stop: key rotation 30 s + longest task type 150 s + final report 5 s.
-TimeoutStopSec=200
+# Above the agent's worst-case stop: key rotation 30 s + longest task type 360 s (setting up a server) + final report 5 s.
+TimeoutStopSec=420
 Restart=on-failure
 RestartSec=5
 # Exit 3: the platform revoked this agent. Exit 4: wrong host (machine ID changed). Restarting

@@ -19,13 +19,41 @@ import styles from "../views/Views.module.css";
 /** How long the pointer rests before a tooltip opens. */
 export const TOOLTIP_DELAY_MS = 300;
 
+/** The last press, until the pointer has left its spot or Tab moves on. */
+let pressed: { x: number; y: number; at: number } | null = null;
+const SPOT_PX = 8; // a hand is never quite still
+window.addEventListener(
+  "pointerdown",
+  (e) => (pressed = { x: e.clientX, y: e.clientY, at: performance.now() }),
+  true,
+);
+window.addEventListener(
+  "pointermove",
+  (e) => {
+    if (
+      pressed &&
+      Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > SPOT_PX
+    )
+      pressed = null;
+  },
+  true,
+);
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Tab") pressed = null;
+  },
+  true,
+);
+
 /** The space between a window and what it stands beside. */
 const GAP = 4;
 
 /** The one tooltip (decision 0130): react-aria's, with the menu shadow and the theme tokens.
  * It opens on hover and on keyboard focus after a short delay, closes on Escape, and is linked
  * to its trigger by aria-describedby. The child must be a react-aria Button or Link. Help
- * icons and, later, shortcut hints are both this component. */
+ * icons and, later, shortcut hints are both this component. A button drawn where the person has
+ * just pressed (Save, in Edit's place) opens none: it would also take the next Escape. */
 export function Tooltip({
   content,
   children,
@@ -51,12 +79,18 @@ export function Tooltip({
   /** The most height the window may take; what does not fit scrolls inside. */
   room?: number;
 }) {
+  const [open, setOpen] = useState(false);
+  const [drawn] = useState(() => performance.now());
   return (
     <TooltipTrigger
       delay={TOOLTIP_DELAY_MS}
       closeDelay={closeDelay}
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      isOpen={isOpen ?? open}
+      onOpenChange={(next) => {
+        if (next && pressed && pressed.at < drawn) return;
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
     >
       {children}
       <AriaTooltip
@@ -242,7 +276,20 @@ function useColumnHold(
 
 /** The "?" after a label that has help (Odoo's form label help), a Lucide icon with the help
  * in a tooltip. A click or a tap opens it; a second tap, or a tap anywhere else, closes it. */
-export function HelpTip({ text, label }: { text: string; label: string }) {
+export function HelpTip({
+  text,
+  label,
+  placement,
+  skipTab = false,
+}: {
+  text: string;
+  label: string;
+  /** For a help that would cover what it explains where it opens by itself. */
+  placement?: Spot["placement"];
+  /** Beside a field being filled in, the Tab key goes from field to field, as in Odoo; the field
+   * itself is described by the help then. */
+  skipTab?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState<Spot>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -261,7 +308,8 @@ export function HelpTip({ text, label }: { text: string; label: string }) {
       const column = trigger.current?.closest("[role=columnheader]");
       const long =
         text.includes("\n") && window.matchMedia?.(BESIDE_MEDIA).matches;
-      setSpot(long ? longSpot(column) : undefined);
+      const own = placement && { placement };
+      setSpot(own ?? (long ? longSpot(column) : undefined));
     }
     setOpen(next);
   };
@@ -324,6 +372,7 @@ export function HelpTip({ text, label }: { text: string; label: string }) {
     >
       <Button
         ref={trigger}
+        excludeFromTabOrder={skipTab}
         className={styles.helpTip}
         aria-label={`Help: ${label}`}
         onPress={(event) => {

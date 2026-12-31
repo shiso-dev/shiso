@@ -6,7 +6,6 @@ An add-on extends sign-in by subclassing `SignIn` and overriding `login` (call
 
 from allauth.account.views import login as allauth_login
 from allauth.mfa.recovery_codes import views as recovery_code_views
-from allauth.mfa.totp.views import activate_totp
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.cache import never_cache
 
@@ -36,12 +35,14 @@ class Accounts(Controller):
     )
     # allauth's pages that show a secret, never cached.
     set_up_two_step = route(
-        "accounts/2fa/totp/activate/", name="mfa_activate_totp", view=never_cache(activate_totp)
+        "accounts/2fa/totp/activate/",
+        name="mfa_activate_totp",
+        view=never_cache(trust_views.SetUpTwoStepView.as_view()),
     )
     recovery_codes = route(
         "accounts/2fa/recovery-codes/",
         name="mfa_view_recovery_codes",
-        view=never_cache(recovery_code_views.view_recovery_codes),
+        view=never_cache(trust_views.RecoveryCodesView.as_view()),
     )
     new_recovery_codes = route(
         "accounts/2fa/recovery-codes/generate/",

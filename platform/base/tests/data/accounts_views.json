@@ -351,6 +351,20 @@
      "_type": "Filter",
      "domain": [
       [
+       "pending_invitation",
+       "=",
+       true
+      ]
+     ],
+     "key": "invited",
+     "label": "Invited",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
        "inactive",
        "=",
        true
@@ -412,7 +426,7 @@
       {
        "_type": "Button",
        "action": "deactivate",
-       "confirm": "This person can no longer sign in. You can reactivate them later.",
+       "confirm": "This person can no longer sign in, and the service accounts they own stop working. You can reactivate them later.",
        "destructive": true,
        "dialog": "",
        "key": "deactivate",
@@ -774,8 +788,11 @@
    "label": "People and access",
    "permission": "",
    "search": [
+    "display_name",
     "username",
-    "email"
+    "email",
+    "access",
+    "status"
    ],
    "visible": null
   },

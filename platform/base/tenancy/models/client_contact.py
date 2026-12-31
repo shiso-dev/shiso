@@ -16,5 +16,9 @@ class ClientContact(models.Model):
     class Meta:
         ordering = ["id"]
         constraints = [
-            models.UniqueConstraint(fields=["client", "email"], name="clientcontact_email_uniq")
+            models.UniqueConstraint(
+                fields=["client", "email"],
+                name="clientcontact_email_uniq",
+                violation_error_message="This client already has a contact with this email.",
+            )
         ]

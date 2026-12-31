@@ -6,7 +6,7 @@
 #
 # debian: Odoo's default data folder, below the home of its user. ubuntu: a filestore on another disk,
 # through a link. Needs Docker, and Go on the PATH (or BACKUP_UNIT_BIN, a folder with shiso-agent,
-# shiso-agent-helper, host.test and place.test). With old-helper in that folder, an older helper is started on the
+# shiso-agent-helper, host.test and place.test, and optionally restic, which else is downloaded). With old-helper in that folder, an older helper is started on the
 # list that the command wrote. BACKUP_UNIT_RUN names the tests to run, BACKUP_UNIT_PACKAGES what they need besides. The secrets
 # for a job are tested here too, with a small job of its own that has the sandbox of the backup job. The container is privileged, which systemd needs, and is removed at the end.
 set -euo pipefail
@@ -30,6 +30,20 @@ if [ -z "$bin" ]; then
     go test -c -tags realhost -o "$bin/place.test" ./internal/jobs/place)
 fi
 
+# The transfer job sends with the real restic: the publisher's file of the version that SHISO hands to servers, checked
+# against the sum in the same list (PROGRAMS).
+restic=$bin/restic
+if [ ! -e "$restic" ]; then
+  work=${work:-$(mktemp -d)}
+  restic=$work/restic
+  list=platform/fleet/agents/tools.py
+  file=$(grep -o 'restic_[0-9.]*_linux_amd64\.bz2' "$list")
+  version=${file#restic_}
+  curl -fsSL -o "$work/$file" "https://github.com/restic/restic/releases/download/v${version%%_*}/$file"
+  echo "$(grep -A1 "\"$file\"" "$list" | grep -oE '[0-9a-f]{64}')  $work/$file" | sha256sum -c -
+  bunzip2 -c "$work/$file" >"$restic"
+fi
+
 docker build -q --build-arg "BASE_IMAGE=$base" -t "$name-base" deploy/dev/hosts >/dev/null
 printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql git openssh-client ca-certificates %s && rm -rf /var/lib/apt/lists/*\n' "$name-base" "${BACKUP_UNIT_PACKAGES:-}" |
   docker build -q -t "$name" - >/dev/null
@@ -45,6 +59,7 @@ done
 for f in shiso-agent shiso-agent-helper host.test place.test old-helper; do
   [ ! -e "$bin/$f" ] || docker cp "$bin/$f" "$name:/usr/local/bin/$f" >/dev/null
 done
+docker cp "$restic" "$name:/usr/local/bin/shiso-agent-restic" >/dev/null
 docker cp platform/fleet/agents/scripts/install.sh "$name:/root/install.sh" >/dev/null
 docker cp agent/internal/jobs/backup/pg_test.go "$name:/root/pg_test.go" >/dev/null # its small Odoo-like tables
 docker cp agent/internal/jobs/unit.go "$name:/root/unit.go" >/dev/null # the sandbox for the test of the secrets

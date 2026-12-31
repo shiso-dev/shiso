@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
+import { useLeaving } from "../../lib/use-page-location";
 import { useRecordForm, type RecordForm } from "../../lib/use-record-form";
 import { onRecovered } from "../../api/connection";
 import { holdUnsaved, useBeforeUnload } from "../../lib/unsaved";
@@ -11,7 +12,6 @@ import type {
 } from "../../lib/view-types";
 import { useRecordFrameHost } from "../PageFrame";
 import { notify } from "../Toasts";
-import { Icon } from "./Icon";
 import { ShortcutButton } from "../ui/ShortcutButton";
 import { useShortcut } from "../../lib/shortcuts";
 import { GROUP_RECORD, usePageCommands } from "../../lib/commands";
@@ -43,6 +43,8 @@ export function RecordFormHost({
   released,
   saved,
   discard,
+  startOver,
+  emptied,
   children,
 }: {
   config: ModelConfig;
@@ -52,13 +54,19 @@ export function RecordFormHost({
   released?: { current: boolean };
   saved: (record: RecordData) => void;
   discard: () => void;
+  /** New, pressed on a new record: the host sets what it does. */
+  startOver?: { current: () => void };
+  /** What was typed is saved: an empty new record takes its place. */
+  emptied?: () => void;
   children: (form: RecordForm) => ReactNode;
 }) {
   const state = useRecordForm({ config, metadata, record, defaults });
   // A new record's form stays busy after its Save, until the new page replaces it.
   const [made, setMade] = useState(false);
-  const form = made ? { ...state, pending: true } : state;
-  const host = useRecordFrameHost("save");
+  // It takes no input either while a clicked page loads: what is typed then would be lost with it.
+  const leaving = useLeaving();
+  const form = made || leaving ? { ...state, pending: true } : state;
+  const host = useRecordFrameHost("buttons");
   const root = useRef<HTMLFormElement>(null);
   const creating = !record;
   /** The number of the last click that left the record. */
@@ -113,9 +121,16 @@ export function RecordFormHost({
     shouldBlockFn: stableGuard.current,
     enableBeforeUnload: false,
   });
+  // As while editing, New saves first (decision 0122); a record not typed in is already empty.
+  if (startOver)
+    startOver.current = async () => {
+      if (!form.latest.current.dirty || form.busy.current) return;
+      if (await form.save()) emptied?.();
+    };
   const keys = useRef({ commit, leave });
   keys.current = { commit, leave };
   useBeforeUnload(() => form.latest.current.dirty);
+  const savable = (form.dirty || creating) && !form.pending;
   usePageCommands(
     form.dirty || creating
       ? [
@@ -133,8 +148,12 @@ export function RecordFormHost({
     event.preventDefault();
     void keys.current.commit();
   });
+  // Escape loses nothing that was typed, as in Odoo: it ends only an edit that changed nothing,
+  // and otherwise leaves the field (or the line of a table).
   useShortcut("leave", (event) => {
-    if (!ownedByWidget(event)) keys.current.leave();
+    if (ownedByWidget(event)) return;
+    if (!form.latest.current.dirty) keys.current.leave();
+    else if (event.target instanceof HTMLElement) event.target.blur();
   });
   useEffect(() => (form.dirty ? holdUnsaved() : undefined), [form.dirty]);
   // Changes kept while the server could not be reached are saved when it can be again.
@@ -147,6 +166,33 @@ export function RecordFormHost({
     [form.waiting, form.busy],
   );
   useFocusProblems(root, form, creating || "unless typing");
+  // Save and Discard stand where Edit stood (decisions 0122, 0223).
+  const buttons = (
+    <div className={styles.actions}>
+      <div className={styles.action}>
+        <ShortcutButton
+          kind="primary"
+          shortcut="save"
+          aria-label="Save changes"
+          aria-disabled={!savable}
+          onPress={() => savable && void commit()}
+        >
+          Save
+        </ShortcutButton>
+      </div>
+      <div className={styles.action}>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label="Discard changes"
+          aria-disabled={form.pending}
+          onClick={leave}
+        >
+          Discard
+        </button>
+      </div>
+    </div>
+  );
   return (
     <form
       ref={root}
@@ -157,35 +203,7 @@ export function RecordFormHost({
         void commit();
       }}
     >
-      {host &&
-        form.allowed &&
-        createPortal(
-          <div className={styles.saveIcons}>
-            {(form.dirty || creating || form.pending) && (
-              <ShortcutButton
-                iconOnly
-                icon="upload"
-                shortcut="save"
-                aria-disabled={form.pending}
-                onPress={() => void commit()}
-              >
-                Save changes
-              </ShortcutButton>
-            )}
-            {/* Discard shows from the start of editing: an unchanged edit needs a way back. */}
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label="Discard changes"
-              title="Discard changes"
-              aria-disabled={form.pending}
-              onClick={leave}
-            >
-              <Icon name="undo" />
-            </button>
-          </div>,
-          host,
-        )}
+      {form.allowed && (host ? createPortal(buttons, host, "save") : buttons)}
       {!form.allowed && (
         <div role="alert" className={styles.notice}>
           <p>

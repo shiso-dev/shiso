@@ -8,7 +8,6 @@ from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.request import Request
-from rest_framework.validators import UniqueValidator
 
 from base.accounts import action_reasons as reasons
 from base.accounts import inventory_actions
@@ -24,6 +23,7 @@ from base.configuration.record_settings import RecordSettings
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
 from base.tracking import track
+from base.unique_words import rule_sentence
 from base.view_engine.inputs import WholeRow
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
@@ -91,7 +91,7 @@ class ClientSerializer(ActionSerializer[Client]):
             if "id" in line and line["id"] not in own:
                 errors[index]["non_field_errors"] = ["This person is not at this client."]
             elif line["email"] in seen:
-                errors[index]["email"] = ["Another person here already has this email."]
+                errors[index]["email"] = [rule_sentence(ClientContact, "clientcontact_email_uniq")]
             seen.add(line["email"])
         if any(errors):
             raise serializers.ValidationError(errors)
@@ -162,12 +162,6 @@ class ClientSerializer(ActionSerializer[Client]):
         extra_kwargs = {
             "slug": {
                 "error_messages": {"invalid": "Use letters, numbers, underscores or hyphens."},
-                "validators": [
-                    UniqueValidator(
-                        queryset=Client.objects.all(),
-                        message="A client already uses this short name.",
-                    )
-                ],
             }
         }
 
@@ -388,7 +382,7 @@ CLIENT_API = ModelAPI(
     retired=(RetiredRule("is_active", False, list_only=True),),
     filter_params={"id": "id", "is_active": "is_active"},
     ordering_fields=("id", "name", "slug", "email", "phone", "created_at"),
-    search_fields=("name", "slug", "email", "tax_id"),
+    search_fields=("name", "slug", "email", "phone", "tax_id"),
 )
 PROJECT_API = ModelAPI(
     model="tenancy.Project",
@@ -400,7 +394,7 @@ PROJECT_API = ModelAPI(
     filter_params={"client": "client_id"},
     ordering=("name", "id"),
     ordering_fields=("id", "name", "client_id"),
-    search_fields=("name",),
+    search_fields=("name", "client__name"),
 )
 ENVIRONMENT_API = ModelAPI(
     model="tenancy.Environment",
@@ -413,7 +407,7 @@ ENVIRONMENT_API = ModelAPI(
     filter_params={"project": "project_id", "client": "client_id"},
     filter_text={"kind": "kind", "name": "name"},
     ordering_fields=("id", "name", "kind", "project_id", "client_id"),
-    search_fields=("name", "kind", "project__name", "client__name"),
+    search_fields=("name", "kind", "project__name", "client__name", "client__email"),
 )
 
 

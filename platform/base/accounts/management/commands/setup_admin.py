@@ -7,7 +7,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from base.accounts.models import ADMINISTRATOR, AccountToken, Grant, Role, User
-from base.accounts.services import administrator_exists, issue_token
+from base.accounts.services import administrator_exists, issue_token, log_history
 from base.audit import services as audit
 from base.tracking import track
 
@@ -60,7 +60,8 @@ class Command(BaseCommand):
             user.save()
             track(user, None)
             # The only source of administrator authority; inert until the user is active.
-            Grant.objects.create(user=user, role=Role.objects.get(key=ADMINISTRATOR))
+            grant = Grant.objects.create(user=user, role=Role.objects.get(key=ADMINISTRATOR))
+            log_history(user, None, f"{grant.words} granted")
             raw = issue_token(user, AccountToken.Purpose.SETUP)
             audit.record(None, "setup_admin.created", user, detail={"username": user.username})
 

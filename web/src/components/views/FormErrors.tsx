@@ -4,23 +4,52 @@ import type { RecordForm } from "../../lib/use-record-form";
 import { inputId } from "./FieldInput";
 import styles from "./Views.module.css";
 
-/** Edit stays where the person is: the first field in view takes the focus, else the form. */
-function focusInView(form: HTMLElement | null) {
-  if (!form) return;
-  // a record's top line stays over what is under it; a dialog has none
+/** The record's own fields, never a control of a list or a tab; the first is the title field. "Seen" is in sight as a whole, with the word
+ * that stands over it: what is half under a record's top line counts as out of sight. */
+function fieldsOf(form: HTMLElement) {
+  // the top line stays over what is under it; a dialog has none
   const line =
     (form.closest("main") &&
       document.querySelector("[data-page-frame]")?.getBoundingClientRect()
         .bottom) ||
     0;
-  const field = [
-    ...form.querySelectorAll<HTMLElement>("input:not([type=checkbox]), select"),
-  ].find((element) => {
+  const all = [
+    ...form.querySelectorAll<HTMLElement>(
+      "[data-field] :is(input:not([type=checkbox]), textarea)",
+    ),
+  ];
+  const wordOf = (element: HTMLElement) =>
+    element.closest("[data-title-stack]") ??
+    (element as HTMLInputElement | HTMLTextAreaElement).labels?.[0] ??
+    element;
+  const seen = (element: HTMLElement) => {
+    const word = wordOf(element);
     const box = element.getBoundingClientRect();
-    return box.top >= line && box.bottom <= window.innerHeight;
-  });
+    return (
+      Math.min(box.top, word.getBoundingClientRect().top) >= line &&
+      box.bottom <= window.innerHeight
+    );
+  };
+  return { all, seen, wordOf };
+}
+
+/** Edit stays where the person is: the first field in sight (the title field comes first). With
+ * none in sight it is the title field, and the page goes there at the first letter, not before.
+ * Never the form, unless it has no field. */
+function focusInView(form: HTMLElement | null) {
+  if (!form) return;
+  const { all, seen, wordOf } = fieldsOf(form);
+  const field = all.find(seen) ?? all[0];
   if (!field) form.tabIndex = -1;
   (field ?? form).focus({ preventScroll: true });
+  // the browser would bring the field without the word over it
+  field?.addEventListener(
+    "beforeinput",
+    () => {
+      if (!seen(field)) wordOf(field).scrollIntoView?.({ block: "center" });
+    },
+    { once: true },
+  );
 }
 
 /** After a refused save, focus the first invalid field, else the message list. `focusFirst` also
@@ -42,9 +71,8 @@ export function useFocusProblems(
     else if (
       focusFirst === true ||
       (focusFirst && !inField(document.activeElement))
-    )
-      // after `lib/redraw` has put the page back where it was
-      requestAnimationFrame(() => {
+    ) {
+      const give = () => {
         const now = document.activeElement;
         // the person has gone on by then: only the opener and what is around the form give way
         if (
@@ -52,9 +80,17 @@ export function useFocusProblems(
           (now === before && !root.current?.contains(now))
         )
           focusInView(root.current);
-      });
-    // Only a new set of messages (or the first draw) moves focus.
-  }, [form.errors, root, focusFirst]);
+      };
+      // Edit: at once when the title field is in sight, so the next key is in it. Else after
+      // `lib/redraw` has put the page back where it was.
+      const fields = root.current && fieldsOf(root.current);
+      const title = fields?.all[0];
+      if (focusFirst === "unless typing" && title && fields.seen(title)) give();
+      else requestAnimationFrame(give);
+    }
+    // Only a new set of messages (or the first draw) moves focus: `alert` is new with each save,
+    // and stays when a changed field loses its own error.
+  }, [form.errors.alert, root, focusFirst]);
 }
 
 /** The messages of a refused save, each linking to its field. */

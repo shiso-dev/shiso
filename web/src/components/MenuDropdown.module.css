@@ -17,12 +17,14 @@
 }
 .menu {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   min-inline-size: var(--account-width);
   outline: none;
 }
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 .title {
@@ -70,11 +72,28 @@
 }
 .lines {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
   max-inline-size: var(--search-popup-width);
 }
 .description {
   color: var(--text-muted);
   font-size: var(--text-12);
+}
+.parts {
+  display: flex;
+  white-space: pre;
+}
+.parts > span,
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.parts > span:first-child {
+  flex-shrink: 1000;
+}
+.cut {
+  white-space: nowrap;
 }
 .item[aria-disabled="true"] {
   color: var(--text-muted);

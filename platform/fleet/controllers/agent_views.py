@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 
 from base.accounts.permissions import AllowAny
 from base.audit import server_errors
-from fleet.agents import job_secrets, protocol, services, tasks
+from fleet.agents import job_secrets, protocol, services, tasks, tools
 from fleet.agents.authentication import AgentPrincipal, AgentSignatureAuthentication
 from fleet.agents.models import Agent
 from fleet.agents.protocol import ProtocolError
@@ -101,7 +101,7 @@ class AgentView(APIView):
 
     @staticmethod
     def body(request: Request, schema: str) -> dict[str, Any]:
-        document = protocol.parse_json(request.body)
+        document = protocol.parse_json(request.body, nul=False)
         protocol.require_valid(schema, document)
         return dict(document)
 
@@ -129,6 +129,7 @@ class HeartbeatView(AgentView):
             raise ProtocolError("wrong_host", "The machine id differs from the enrolled one.", 403)
         return self.reply(
             agent,
+            takes_server=True,  # an older platform refuses the field, so the agent waits for this
             probes=agent.probe_list(),
             interval_s=agent.sample_interval(),
         )
@@ -209,13 +210,16 @@ DIST_FILES = {
     "shiso-agent-helper-linux-amd64": "application/octet-stream",
     "shiso-agent-linux-arm64": "application/octet-stream",
     "shiso-agent-helper-linux-arm64": "application/octet-stream",
+    **dict.fromkeys(tools.files(), "application/octet-stream"),
 }
 
 
 class DistFileView(PublicFileView):
     def get(self, request: Request, name: str) -> FileResponse:
-        path = Path(settings.SHISO_AGENT_DIST_DIR) / name
-        if name not in DIST_FILES or not path.is_file():
+        path: Path | None = Path(settings.SHISO_AGENT_DIST_DIR) / name
+        if name in tools.files() and (path := tools.kept(name)) is None:
+            tools.wanted()  # a server waits for it
+        if name not in DIST_FILES or path is None or not path.is_file():
             raise ProtocolError("bad_request", "No such file. Has the agent been built?", 404)
         return FileResponse(path.open("rb"), content_type=DIST_FILES[name])
 

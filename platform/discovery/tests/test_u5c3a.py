@@ -10,6 +10,7 @@ from base.accounts.models import Grant, Role, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
+from base.tests.mfa_helpers import add_totp
 from base.tests.u5c3a_helpers import ADOPT, PREVIEW, post
 from discovery import guided, visibility
 from discovery.models import Relation, Resource
@@ -412,6 +413,7 @@ def test_the_consultant_sees_no_foreign_names_in_the_preview(c: Ctx):
             role__key="functional_consultant", capability=capability
         ).update(level=level)
     user = User.objects.create(username="u5c3a-consultant")
+    add_totp(user)
     Grant.objects.create(user=user, role=Role.objects.get(key="functional_consultant"), client=c.a)
     response = post(api_as(user), PREVIEW, resources=ids("acme_main"), environment=c.env_a.pk)
     assert response.status_code == 200, response.content

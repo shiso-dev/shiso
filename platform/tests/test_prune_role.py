@@ -23,6 +23,7 @@ from typing import Any, cast
 import psycopg
 import pytest
 import yaml
+from cryptography.fernet import Fernet
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
 from django.db import connection
@@ -891,6 +892,7 @@ def test_the_prune_worker_needs_the_prune_password_not_the_owners(monkeypatch, s
         roles.check()
 
     monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", "prune-sentinel")
+    monkeypatch.setenv("SHISO_RECOVERY_KEY", Fernet.generate_key().decode())  # the backup jobs'
     roles.check()
     env = roles.environment(job)
     assert env["SHISO_PRUNE_DB_PASSWORD"] == "prune-sentinel"
@@ -914,6 +916,7 @@ def test_the_prune_password_may_come_from_a_file(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "SHISO_PRUNE_DB_PASSWORD"} | {
         "DJANGO_SETTINGS_MODULE": "shiso.settings",
         "SHISO_PRUNE_DB_PASSWORD_FILE": str(tmp_path / "password"),
+        "SHISO_RECOVERY_KEY": Fernet.generate_key().decode(),  # the backup jobs'
     }
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=PLATFORM_DIR, env=env, capture_output=True, text=True
@@ -923,17 +926,24 @@ def test_the_prune_password_may_come_from_a_file(tmp_path):
 
 
 def test_no_production_service_gets_a_password_it_does_not_use():
-    """Every service that runs the platform reads the shared `.env`. One that needs a password of
-    this list (the prune worker, the migrations) becomes an exception here, by name."""
+    """Each service that runs the platform reads the shared `shiso.env` and is given its secrets as
+    files, one by one. Every name of a password of this list is empty in each, so that a value in
+    that file reaches none; the prune worker's two files are the exception."""
     compose = yaml.safe_load((ROOT / "deploy" / "prod" / "compose.yaml").read_text("utf-8"))
     ours = {n: s for n, s in compose["services"].items() if "SHISO_IMAGE" in s.get("image", "")}
     assert "web" in ours
+    read = {n: s for n, s in ours.items() if "env_file" in s}
     names = ("SHISO_PRUNE_DB_PASSWORD", "SHISO_MIGRATE_DB_PASSWORD", "POSTGRES_PASSWORD",
              "TEMPORAL_DB_PASSWORD", "SHISO_RECOVERY_KEY")  # fmt: skip
     held = {
         (service, name)
-        for service, given in ours.items()
+        for service, given in read.items()
         for name in (*names, *(f"{n}_FILE" for n in names))
         if (given.get("environment") or {}).get(name) != ""
     }
-    assert held == set()
+    assert held == {("prune", "SHISO_PRUNE_DB_PASSWORD_FILE"), ("prune", "SHISO_RECOVERY_KEY_FILE")}
+    special = {"db_prune_password", "recovery_key", "db_owner_password", "postgres_password",
+               "temporal_password"}  # fmt: skip
+    files = {(n, secret) for n, s in ours.items() for secret in special & set(s.get("secrets", []))}
+    assert files == {("prune", "db_prune_password"), ("prune", "recovery_key"),
+                     ("migrate", "db_owner_password")}  # fmt: skip

@@ -5,11 +5,16 @@ import uuid
 from typing import Any
 
 import pytest
+from cryptography.fernet import Fernet
 from django.utils import timezone
 
+from backup.models import BackupCopy
 from backup.tests.backup_helpers import begin, odoo, take
+from backup.tests.test_destination_test import Server, ask, destination
+from backup.tests.test_send import backed_up, ready
 from base.accounts import action_reasons as reasons
 from base.audit.models import AuditEvent
+from base.backup_storage import keys
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.operations_helpers import env_target
@@ -22,7 +27,10 @@ from fleet.operations.actions import ACTIONS, agent_step
 from fleet.operations.models import Operation, PlanRevision, ResourceLease
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.u6b1_retry_helpers import agent_operation
+from server_config import services as server_config
 from source.models import Commit, Repository
+from tests import test_server_setup as server_setup
+from tests.deploy_check_helpers import World
 from workflows import activities, discovery_activities
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 from workflows.tests.service_control_helpers import one_connection as one_connection
@@ -32,6 +40,7 @@ S = Operation.State
 KEYS = ("step_id", "task_type", "args", "resource", "host_id")
 # these do their work in the worker and hand no step to an agent
 WITHOUT_STEPS = {"noop.echo", "source.repository.verify", "source.repository.fetch"}
+SERVER_SETUP = {"core.setup.look", "core.setup.apply"}  # they need a world of their own
 
 
 def boss() -> Any:
@@ -172,7 +181,24 @@ def deploy_check(user: Any, environment: Any) -> Operation:
     return services.transition(operation, S.RUNNING)
 
 
-def test_every_action_with_steps_has_them_accepted(world):
+def backup_transfers(world: Any, settings: Any) -> list[Operation]:
+    """A destination test, and the send of a finished backup as the schedule starts it."""
+    settings.SHISO_RECOVERY_KEYS = [Fernet.generate_key().decode()]
+    keys.write_fingerprints()
+    server, sender = Server(world.envs["A1-prod"]), boss()
+    where = destination(server.env.client)
+    tested = ask(sender, server.env, where.pk)
+    accept(tested, begin(tested))
+    backed_up(sender, server)
+    ready()
+    sent = BackupCopy.objects.get().operation
+    assert sent is not None
+    accept(sent, begin(sent))
+    return [tested, sent]
+
+
+def test_every_action_with_steps_has_them_accepted(world, settings, monkeypatch):
+    monkeypatch.setattr("workflows.activities.ANSWER_SECONDS", 0)
     admin = boss()
     accepted: set[str] = set()
 
@@ -201,11 +227,25 @@ def test_every_action_with_steps_has_them_accepted(world):
     accept(operation, begin(operation))
     accepted.add(operation.action_type)
 
+    accepted |= {operation.action_type for operation in backup_transfers(world, settings)}
+
     operation = deploy_check(admin, world.envs["B1-prod"])
     accept(operation, steps.planned(operation))  # its later questions: test_deploy_check_run.py
     accepted.add(operation.action_type)
 
-    assert accepted == set(ACTIONS) - WITHOUT_STEPS  # a new action is proved here too
+    # a new action is proved here too
+    assert accepted == set(ACTIONS) - WITHOUT_STEPS - SERVER_SETUP
+
+
+def test_a_look_at_a_server_and_its_order_have_their_step_accepted(monkeypatch):
+    server_config.replace_key()
+    made = World(monkeypatch)
+    type(made.c.host).objects.filter(pk=made.c.host.pk).update(machine_id="a" * 32)
+    seen = server_setup.looked(made)
+    order = server_setup.applied(made, {"result": "done", "text": []})
+    assert {seen.action_type, order.action_type} == SERVER_SETUP
+    for operation in (seen, order):  # a refused step leaves no task
+        assert AgentTask.objects.filter(operation=operation).exists()
 
 
 def test_a_kind_that_shiso_no_longer_knows_is_refused_not_a_crash():

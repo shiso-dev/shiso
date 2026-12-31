@@ -103,7 +103,7 @@ Check that models and migrations agree (CI runs the same command): `uv run pytho
 
 `/readyz` checks the platform database, applied migrations (not Temporal: the web tier only writes to the outbox). It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
 
-Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a reverse proxy; set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and `SHISO_DB_POOL_MAX_SIZE` (see `.env.example`).
+Production: `deploy/prod/compose.yaml` runs the whole stack behind a reverse proxy of the server ([The production stack](#the-production-stack)); set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and, if needed, `SHISO_DB_POOL_MAX_SIZE` in `/etc/shiso/shiso.env`.
 
 SHISO does not start with open settings, and names every wrong one:
 
@@ -134,6 +134,34 @@ SHISO_DB_NAME=shiso_base_only uv run pytest --ds=tests.base_only_settings platfo
 Those settings set `SHISO_LOAD_ADDONS=none`, which loads only `base` and does not ask the database which modules are installed. It is for tests and for building an image: a real installation refuses to start with `none` or `all`.
 
 `lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
+
+## The production image
+
+`deploy/prod/Dockerfile` builds the one image of an installation; `.dockerignore` lists what may go
+into it. It takes the agent's signed files as a named context and stops without
+`manifest.json.sig`:
+
+```sh
+docker build -f deploy/prod/Dockerfile --build-context agent-dist=<folder> -t shiso .
+```
+
+Its static files are collected while it is built (`SHISO_STATIC_COLLECTED=1`,
+`SHISO_STATIC_ROOT`). The browser bundle is in `SHISO_WEB_DIST`. The CI job `stack` builds and
+tries it (`scripts/acceptance/prod_image.sh`).
+
+## The production stack
+
+`deploy/prod/compose.yaml` is the one Compose file of an installation: PostgreSQL, Temporal, every
+SHISO process and the Git service, all from empty folders. Its head says which files and folders it
+needs on the server and in which order a first start runs the one-shots; `deploy/prod/start.sh` reads
+a secret file for the programs that know no `_FILE`. Only 8000 (web) and 8001 (held requests) are
+published, both on 127.0.0.1 only. A proxy in a container of its own joins the network `shiso-proxy`.
+
+`migrate` puts the image's browser bundle into `/var/lib/shiso/web/<version>` when the one there is from another
+image. An add-on cannot be installed in this stack yet. The memory limits and `max_connections` are
+not measured.
+
+The CI job `stack` starts it from empty folders and tries it (`scripts/acceptance/prod_stack.sh`).
 
 ## Load tests
 
@@ -191,7 +219,7 @@ There is no public sign-up. An administrator invites a user with `POST /api/v1/m
 
 Login, TOTP and recovery codes come from django-allauth (`allauth.account`, `allauth.mfa`), mounted under `/accounts/`: sign in at `/accounts/login/` with username and password. Public sign-up is closed (`base.accounts.adapters.AccountAdapter`); accounts still come only from setup and invitation links.
 
-A grant of a role listed in the setting Roles that must use two-step sign-in (`base.mfa_required_roles`, role codes, default `administrator`) counts only while its user has a TOTP authenticator, so the rule is checked on every request: resetting a user's MFA removes their authority from sessions that are already open. Until the user enrols, a middleware redirects every page to `/accounts/2fa/totp/activate/` (allauth asks for the password once more first) and answers `/api/` with 403 JSON; allauth's own MFA pages, logout, `/static/`, `/healthz` and `/readyz` stay reachable. Enrolling TOTP also issues the recovery codes.
+Every person needs two-step sign-in, with or without a role: the setting Who must use two-step sign-in (`base.mfa_required_roles`) is `everyone` by default, and an empty value means the same. It can instead list role codes, `administrator` always among them, to ask only the holders of those roles. A grant of a person who must use it counts only while they have a TOTP authenticator, so the rule is checked on every request: resetting a user's MFA removes their authority from sessions that are already open. Until the user enrols, a middleware redirects every page to `/accounts/2fa/totp/activate/` (allauth asks for the password once more first) and answers `/api/` with 403 and the code `two_step_required`, on which the web app loads the set-up page; allauth's own MFA pages, logout, `/static/`, `/healthz` and `/readyz` stay reachable. Enrolling TOTP also issues the recovery codes, and ends every other session and trusted browser of that person. The password alone is enough to add the first app: if somebody is asked for a code but never set one up, reset their sign-in. Service accounts are never asked; one has no more than its owner, so it has nothing while its owner is not set up.
 
 ### Password rules
 

@@ -70,7 +70,7 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
                     "grant": g.pk,
                     "role": g.role.name,
                     "role_level": role_level,
-                    # as `effective_level` reads this line
+                    # as `authority.Reading` reads this line
                     "effective_level": role_level if g.fixed else override or role_level,
                 }
             )

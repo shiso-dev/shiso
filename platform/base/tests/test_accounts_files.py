@@ -56,13 +56,17 @@ ROLE_COLUMNS = (
     ("discover_hosts_label", "Run scans"),
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
+    ("manage_servers_label", "Manage servers"),
+    ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
 ROLE_COLUMNS_HIDDEN = (
     "manage_source_label",
     "add_servers_label",
+    "manage_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
+    "manage_connections_label",
     "mail_clear_history_label",
 )
 
@@ -83,6 +87,25 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
             "visible": None,
         }
     )
+    # Two-step sign-in is for everyone (0181): the list filters on who has not set it up.
+    expected["accounts.User"]["filters"]["children"].append(
+        {
+            "_type": "Filter",
+            "domain": [["two_step_missing", "=", True]],
+            "key": "two_step_missing",
+            "label": "Two-step sign-in not set up",
+            "groups": "",
+            "visible": None,
+        }
+    )
+    # The person's form says whether two-step sign-in is set up (0181); it follows the status.
+    for children in _lists(expected["accounts.User"]["form"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "status" in keys:
+            two_step = dict(children[keys.index("status")])
+            two_step.update(field="two_step", key="two_step", label="Two-step sign-in")
+            two_step.update(widget="text", start="Not set up")
+            children.insert(keys.index("status") + 1, two_step)
     # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]
@@ -141,6 +164,29 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "A server needs the level All.",
             )
             children.insert(keys.index("add_servers") + 1, clear)
+            # `manage_connections` is new with the test of a destination from a server (0121).
+            connections = dict(
+                clear,
+                field="manage_connections",
+                key="manage_connections",
+                label="Manage connections and secrets",
+                help="Test a backup destination from a server, which gives that server the login "
+                "of the storage.",
+            )
+            children.insert(keys.index("discover_hosts"), connections)
+    # `manage_servers` is new with the server setup; it stands after `add_servers`.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "add_servers" in keys:
+            manage = dict(children[keys.index("add_servers")])
+            manage.update(
+                field="manage_servers",
+                key="manage_servers",
+                label="Manage servers",
+                help="Check and set up what a server does for SHISO. What a server says names "
+                "everything on it, of every client.",
+            )
+            children.insert(keys.index("add_servers") + 1, manage)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"
@@ -148,6 +194,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     assert {p.name for p in (accounts / "views").glob("*.xml")} == {
         "accounts_user_views.xml",
         "accounts_role_views.xml",
+        "accounts_serviceaccount_views.xml",
         "accounts_menus.xml",
     }
 

@@ -21,7 +21,7 @@ from django.core.management import CommandError, call_command
 from django.db import InternalError
 
 from base.accounts.models import IdempotencyRecord
-from base.tests.authority_helpers import make_user
+from base.tests.invitations_grants_helpers import make_user_without_two_step as make_user
 from base.vault import crypto
 from base.vault.management.commands import rotate_secret_keys
 from base.vault.models import Secret

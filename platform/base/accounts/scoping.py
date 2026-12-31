@@ -12,6 +12,7 @@ from typing import Any, ClassVar
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import QuerySet
 from django.db.models.deletion import ProtectedError
+from django.http import HttpRequest
 from rest_framework import mixins
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import SAFE_METHODS
@@ -26,13 +27,29 @@ from base.accounts.idempotency import idempotent
 from base.accounts.permissions import IsAuthenticated
 
 
-def authority_of(request: Request) -> AuthorityContext:
-    """The request's context, built on first use and then reused for that request only."""
-    ctx: AuthorityContext | None = getattr(request, "authority", None)
-    if ctx is None:
-        ctx = AuthorityContext.for_user(request.user)
-        request.authority = ctx  # type: ignore[attr-defined]
-    return ctx
+def authority_of(
+    request: Request | HttpRequest,
+    permission: str | None = None,
+    levels: frozenset[str] | None = None,
+    *,
+    fresh_in_writes: bool = False,
+) -> AuthorityContext:
+    """`AuthorityContext.for_user` of the person asking, the one place that remembers it: for this
+    request and this person only. A read request reads the grants once for all its questions.
+
+    A write keeps the answer of each question, but reads afresh for a new one, so it sees what it
+    has changed; `fresh_in_writes` is for a question about the rows as they are after the change.
+    """
+    http: HttpRequest = getattr(request, "_request", request)  # a probe's copy shares it
+    reading = getattr(http, "method", None) in SAFE_METHODS  # no method: ask as for a write
+    if fresh_in_writes and not reading:
+        return AuthorityContext.for_user(request.user, permission, levels)
+    found: dict[Any, AuthorityContext] = http.__dict__.setdefault("_authority", {})
+    key = (request.user.pk, permission, levels)
+    if key not in found:
+        readings = http.__dict__.setdefault("_readings", {}) if reading else None
+        found[key] = AuthorityContext.for_user(request.user, permission, levels, readings=readings)
+    return found[key]
 
 
 class AdministratorWritesOnly(IsAdministrator):

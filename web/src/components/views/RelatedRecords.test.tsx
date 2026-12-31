@@ -183,9 +183,10 @@ it("asks nobody to add what they may not add", async () => {
   expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
 });
 
-it("a project that is not saved yet has no such tab", () => {
+it("a project that is not saved yet has no tab of saved records, and asks for nothing", () => {
   mount({ creating: true });
-  expect(screen.queryByText("Repositories")).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Repositories" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   expect(read).not.toHaveBeenCalled();
 });
 

@@ -36,7 +36,7 @@ Authority model: the platform decides, the agent verifies and executes. The agen
 
 - HTTPS only, server-authenticated TLS (no client certificates). The agent MUST verify the platform certificate with the system trust store.
 - HTTP/1.1 semantics. JSON bodies are UTF-8, `Content-Type: application/json` on requests with a body. A request with another content type is `400 bad_request`.
-- Request bodies are at most 256 KiB (`413 payload_too_large`). A task envelope is at most 128 KiB serialised; canonical `args` at most 64 KiB; a result `output` at most 64 KiB. Schemas also bound nesting by size, not depth; receivers MUST refuse nesting deeper than 16 levels (`400 schema_invalid` / `rejected` with `schema_invalid`).
+- Request bodies are at most 256 KiB (`413 payload_too_large`). A task envelope is at most 128 KiB serialised; canonical `args` at most 64 KiB; a result `output` at most 64 KiB. Schemas also bound nesting by size, not depth; receivers MUST refuse nesting deeper than 16 levels (`400 schema_invalid` / `rejected` with `schema_invalid`). The platform also refuses a NUL character in any string or key of what it stores: enrolment, heartbeat, task result and key rotation.
 - Platform responses carry `Shiso-Agent-Protocol: <selected version>` and, for errors, an [error body](#9-errors-and-error-codes).
 - The reverse proxy in front of Django MUST pass the request path and query string to the application byte for byte (no normalisation, no re-encoding), because the request target is signed (section 4). It need not preserve `Host`, `X-Forwarded-*` or scheme: they are not signed (see the note in section 4.1).
 
@@ -221,6 +221,7 @@ Request body ([heartbeat.json](schemas/heartbeat.json)):
 | `clock_skew_ms` | Integer, -31536000000 to 31536000000. Server time minus agent clock, measured (section 7); positive means the agent's clock is behind. `0` before the first measurement | `-42` |
 | `unfinished` | Array of at most 1000 `{task_id, state, journal_seq}`: journal entries whose latest state is non-terminal, or terminal but not yet acknowledged by the platform. `state` is any of the five task states | `[{"task_id": "...", "state": "started", "journal_seq": 2}]` |
 | `samples` | Optional. At most 10 [samples](schemas/sample.json): `{at_ms, values}`, `at_ms` the agent's own clock in ms, `values` at most 30 numbers named `host.<metric>` or `<probe id>.<metric>` from the fixed lists in `sample.json` (appendix E.5). Numbers only, never a string. The agent sends it only after the platform has answered a heartbeat with `interval_s`, since an older platform refuses fields it does not know | `[{"at_ms": 1792584000000, "values": {"host.cpu_permille": 120}}]` |
+| `server` | Optional. `{"approval_keys": [...]}`: the keys of the server's yes (`/etc/shiso-agent/server.json`), at most 2; empty when no order counts on this server. With a yes also `since`, the time of that file: another one than before means that the yes was given again. For people to read: nothing is decided from it. The agent sends it only after the platform has answered a heartbeat with `takes_server`, and leaves it out when it cannot tell. Absent changes nothing on the platform | `{"approval_keys": []}` |
 | `dropped` | Optional. How many samples the agent threw away because its queue (10) was full; the platform may show a gap | `5` |
 
 Response `200`:
@@ -228,6 +229,8 @@ Response `200`:
 ```json
 {"agent_id": "00000000-0000-4000-8000-00000000000a", "server_time_ms": 1792584000123, "protocol": {"min": 1, "max": 1}}
 ```
+
+The response may also carry `takes_server` (boolean): the platform takes `server`. An older platform sends none and refuses the field; an agent that meets a `400` with it leaves it out again.
 
 Cadence: at start, after every reconnect, then every 30 seconds with ±20 % jitter. The platform treats an agent with no authenticated request for 90 seconds as stale or offline (configurable on the platform). A stale agent receives no authority from anything queued earlier: tasks are issued only when asked for by a live agent and expire (section 10).
 
@@ -402,7 +405,7 @@ Transient failures (network errors, 429, 5xx) are retried with exponential backo
 
 1. The platform issues no task to the agent and offers none (`issue_task` refuses a revoked agent; a step on a host with no active agent fails without making a task), and it accepts no result from it: every signed request is `401 agent_revoked` (section 4.4, step 8).
 2. The agent polls no more and takes no new task. It logs why and stops sending requests.
-3. A task whose effect is **running** is given the shutdown grace (150 s today: the longest task timeout, `shutdownGrace` in `agent/internal/agentcmd/agentcmd.go`). If it finishes inside the grace it is journalled `succeeded` or `failed` as usual; its result is never delivered (the platform refuses it), so the platform's record stays at the last state it had. If it does not finish, the process exits at the end of the grace and the effect is abandoned: the journal still says `started`, no effect file is half written (the task types write atomically), and the **next start** journals it `failed` / `interrupted` before the first request. A task that was only `accepted` is not started.
+3. A task whose effect is **running** is given the shutdown grace (360 s today: the longest task timeout, `shutdownGrace` in `agent/internal/agentcmd/agentcmd.go`). If it finishes inside the grace it is journalled `succeeded` or `failed` as usual; its result is never delivered (the platform refuses it), so the platform's record stays at the last state it had. If it does not finish, the process exits at the end of the grace and the effect is abandoned: the journal still says `started`, no effect file is half written (the task types write atomically), and the **next start** journals it `failed` / `interrupted` before the first request. A task that was only `accepted` is not started.
 4. The journal, key, state directory and markers are left untouched (nothing is deleted); the process exits with status 3. The unit has `RestartPreventExitStatus=3 4`, so systemd does not restart it. A restart by hand (or a reboot) runs the same sequence again and exits 3 at its first request.
 5. The host is used again only by enrolling a new host with a new token. The old journal stays on disk for the operator.
 
@@ -678,7 +681,7 @@ A service the helper does not have as adopted on this host (its `allow_units` or
 
 ### E.8 `core.backup.start`, `core.backup.status`, `core.backup.cancel` (`type_version` 1)
 
-A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`, which the server's administrator installs and allows with `shiso-agent job allow backup`. SHISO can start that unit and nothing more: the database, the files and the folder are written in the unit. No task waits for the backup.
+A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`, which a setup of the environment installs and allows (a signed order, after the administrator's yes for the server). SHISO can start that unit and nothing more: the database, the files and the folder are written in the unit. No task waits for the backup.
 
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
@@ -795,7 +798,31 @@ The facts job of one environment, `shiso-job-facts-e<environment id>.service`, s
 
 **Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`, with `--addons-path` and `--data-dir` when the service's start command has them: they count over `odoo.conf`. For a database server elsewhere the command also has `--database-addresses`: what its name had at the administrator's yes. The unit reaches these only, and the job connects to the first that answers, with no name server; where none does, a `modules` question answers `refused` with a sentence that names the way out. No other option of the start command is passed on; the role and the port of the database come from the list. The setup takes both from the `ExecStart` line of the unit: an interpreter and a script by their full paths, or a script alone whose first line names a Python. It refuses a start with `python -m` and says what to write instead.
 
-### E.12 `core.place.start`, `core.place.status` (`type_version` 1)
+### E.12 `core.transfer.test`, `send`, `status`, `cancel` (`type_version` 1)
+
+The test of one backup destination from a client's server, by a job of its own (`shiso-job-transfer-e<environment id>.service`, user `shiso-transfer-<environment id>`). The `resource` of the start is the server's turn for jobs (`jobs:<host id>`).
+
+| Type | `args` | Mutation | Output |
+|---|---|---|---|
+| `core.transfer.test` | `unit`, `kind` (`s3` or `local`) and, for `local`, `folder` | yes | `result` `started`, `invocation_id`, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, `job_not_allowed` or `busy` |
+| `core.transfer.send` | as the test, and `backup_unit` (the backup job of the same environment), `backup` (the finished backup's name), `manifest` (its SHA-256), `store` (the store's path), `new` `true` when no backup was ever stored in it, `limit_kbs` when the upload speed is limited | yes | as the test |
+| `core.transfer.cancel` | `unit`, `invocation_id` | yes | `result` `asked` |
+| `core.transfer.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, the new `cursor`; when `done` and the bucket's lock keeps the small test file, `until`, a date; when `failed`, `error`, a word, and for `storage` also `code`: `login_refused`, `no_bucket`, `full`, `clock` or `http_<status>`; a send that is `done` has `snapshot` |
+
+A send takes `STORE_PASSWORD` and, for `s3`, the three values below. Before anything is sent the job compares the manifest with SHISO's SHA-256 and the dump with the manifest. It says `done` only after restic gave back dump and manifest with those numbers and checked the store; otherwise it removes the snapshot it wrote. The backup is marked in its backup job's request folder while it is sent. `cancel` leaves `cancel-<invocation id>` in the job's request folder, and the run ends with `cancelled`. A send may run 12 hours.
+
+For `s3` the job takes three values (6.6) and no other: `STORAGE_KEY_ID`, `STORAGE_SECRET` and `STORAGE_PLACE`, the JSON object `{"endpoint", "region", "bucket", "folder", "allow_private"}`. It looks the storage's name up once, refuses the server itself and its network link, private addresses unless allowed, and any redirect, and reads at most 64 KB of an answer. It writes a small file, reads it back, compares and removes it, then asks restic to open a store that is not there, through a forwarder that leads to the same address. A request for another environment than the unit's is refused (`other_environment`). For `local` the folder has to be on the server's own list for this environment, its parents writable by root only. No word of the storage or of restic leaves the server.
+
+### E.13 `core.setup.look` (observation) and `core.setup.apply` (mutation), `type_version` 1
+
+The setup job of a server, `shiso-job-setup-server.service`, makes what an order of kind `setup` asks for ([statement-v1.md](statement-v1.md)).
+
+- `core.setup.look`, args `{"environment", "environment_kind", "setup"}`: the fields of an order, with `seen` empty. Nothing changes on the server.
+- `core.setup.apply`, args `{"environment"}`. The signed order is not in the task: the agent asks for it as the job's secrets (section 6.6): `signature` and the text in `statement_0`, `statement_1` and so on, each at most 8192 bytes, to be joined in this order.
+
+The output of both is `{"result"}`, with `reason` beside `refused` and `failed`, `text`, the lines a person reads, and for a look at deploys `others`, how many things beyond the environment its code would reach (a number, no names; 0 to 1024). A look ends `ready`, `nothing` or `refused`; a set-up `done`, `changed`, `nothing`, `refused`, `busy` or `failed`. The platform trusts neither: at most 1,024 lines of 8,192 characters, 60 KB together, printable characters only, or nothing of the answer is shown. It computes the SHA-256 of the lines itself. The words of the server are read by who manages servers, and are kept in the task's result only.
+
+### E.14 `core.place.start`, `core.place.status` (`type_version` 1)
 
 The place job of one environment, `shiso-job-place-e<id>.service`, puts a fetched commit in place as a release, `/opt/shiso/envs/<id>/releases/<name>`. It runs as root, with the one right to read what others own, without a network, starts no program, and alone creates and deletes release folders. No task waits for its end. The folder `/opt/shiso/envs/<id>` is `0750`, of root and the group of the Odoo service; setting up the deploys makes it so, and the unit does it again before each run.
 

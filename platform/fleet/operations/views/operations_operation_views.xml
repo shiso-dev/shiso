@@ -16,7 +16,7 @@
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
       <list name="operations.list" string="Operations">
-        <field name="summary" string="Operation"/>
+        <field name="summary" string="Operation" context="project_name"/>
         <field name="status" string="Status" widget="status" ordering="status"/>
         <field name="targets" string="Applies to" widget="reference"/>
         <field name="created_at" string="Requested" widget="time" ordering="created_at"/>
@@ -29,7 +29,7 @@
     <field name="name">operations.form</field>
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
-      <form name="operations.form" string="Operation" title="title">
+      <form name="operations.form" string="Operation" title="title" title_context="project_name">
         <header>
           <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
                   invisible="['|', ('state', 'not in', ['waiting_for_approval', 'queued']),
@@ -48,7 +48,9 @@
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
         <group name="details" string="Operation">
-          <field name="targets" readonly="1" string="Applies to" widget="reference"/>
+          <field name="environment" readonly="1" string="Environment" widget="reference"/>
+          <field name="targets" readonly="1" string="Applies to" widget="reference"
+                 invisible="[('environment', '!=', None)]"/>
         </group>
         <group name="timing">
           <field name="requester" readonly="1" string="Requested by" widget="person"/>
@@ -93,7 +95,9 @@
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
       <search name="operations.filters">
+        <field name="summary"/>
         <field name="targets"/>
+        <field name="requester"/>
         <filter name="status" string="Status" context="{'group_by': 'status'}"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="action_type" string="Operation type" context="{'group_by': 'action_type'}"/>

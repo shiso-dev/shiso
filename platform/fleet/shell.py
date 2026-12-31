@@ -1,12 +1,17 @@
 """What fleet brings to the shell (`base/shell_parts.py`): servers and operations."""
 
 from collections.abc import Iterable
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any, cast
 
 from django.db.models import Q, QuerySet
 from rest_framework.request import Request
 from rest_framework.serializers import ListSerializer
 
+from base.accounts.authority import visible_environments
+from base.accounts.models import ADMINISTRATOR
+from base.accounts.scoping import authority_of
 from base.shell_parts import (
     SOON,
     URGENT,
@@ -19,9 +24,10 @@ from base.shell_parts import (
 )
 from base.view_engine.looks import look
 from fleet.agents import services as agent_services
+from fleet.agents import tools
 from fleet.agents.api import HostViewSet, latest_agent
 from fleet.controllers import agent_views
-from fleet.operations import decisions
+from fleet.operations import decisions, record_filters
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import Operation, OperationTarget
 
@@ -30,6 +36,16 @@ _OPERATION_KINDS = {
     "needs_attention": "operation_needs_attention",
     "rejected": "rejected_operation",
 }
+
+
+def _named_clients(request: Request, operations: list[Any]) -> set[tuple[Any, int]]:
+    """(operation, client) of the environment that an operation on a server is for, for who sees
+    that environment."""
+    steps = record_filters.first_steps(operations)
+    of = record_filters.environments_of(operations, steps)
+    seen = visible_environments(authority_of(request)).filter(pk__in=of.values())
+    clients = dict(seen.values_list("pk", "client_id"))
+    return {(operation, clients[pk]) for operation, pk in of.items() if pk in clients}
 
 
 def _operation_targets(operations: list[Any]) -> tuple[dict[Any, set[int]], set[Any]]:
@@ -55,24 +71,27 @@ def _waiting_operations(request: Request, view: Any) -> QuerySet[Operation]:
 
 
 def _operation_clients(request: Request, view: Any) -> Iterable[int | None]:
-    targets = OperationTarget.objects.filter(operation__in=_waiting_operations(request, view))
-    pairs = targets.values_list("operation_id", "client_id").distinct()
-    return [client for _, client in pairs]
+    operations = list(_waiting_operations(request, view))
+    targets = OperationTarget.objects.filter(operation__in=operations)
+    pairs = set(targets.values_list("operation_id", "client_id"))
+    return [client for _, client in pairs | _named_clients(request, operations)]
 
 
 def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
     operations = list(_waiting_operations(request, view))
     clients, production = _operation_targets(operations)
-    serializer = OperationSerializer(operations, many=True, context={"request": request})
+    for operation, client in _named_clients(request, operations):
+        clients.setdefault(operation, set()).add(client)
+    titles = _operation_names(request, operations)
     reasons = decisions.rejection_reasons(operations)
     items = []
-    for obj, data in zip(operations, serializer.data, strict=True):
+    for obj, title in zip(operations, titles, strict=True):
         reason = reasons.get(str(obj.pk))
         items.append(
             attention_item(
                 _OPERATION_KINDS.get(obj.state, obj.state),
                 obj,
-                data["title"],
+                title,
                 obj.updated_at,
                 f"/operations/{obj.pk}",
                 clients.get(obj.pk, set()),
@@ -109,7 +128,30 @@ def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _tool_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    """SHISO's own health: it could not get a program that servers need."""
+    return [
+        attention_item(
+            "tool_missing",
+            SimpleNamespace(pk=program),
+            program,
+            datetime.fromtimestamp(tools.failed_at(), UTC),
+            "/servers",
+            set(),
+            detail=tools.problem(program),
+        )
+        for program in tools.PROGRAMS
+        if tools.failure(program)
+    ]
+
+
 ATTENTION = [
+    AttentionSource(
+        _tool_items,
+        (AttentionKind("tool_missing", "Not downloaded", URGENT, "danger", "cross"),),
+        permission=ADMINISTRATOR,
+        clients=no_clients,
+    ),
     AttentionSource(
         _operation_items,
         (

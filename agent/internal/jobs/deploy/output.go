@@ -37,7 +37,7 @@ var FactsLists = []string{"folders", "modules"}
 const Text = "text"
 
 // Every key a result can have, in the order it is written.
-var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "database", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", "version", "fingerprint", "may_copy", "next", "folder", Releases, Text}, slices.Concat(Lists, FactsLists)...)
+var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "database", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", "version", "fingerprint", "may_copy", "next", "others", "folder", Releases, Text}, slices.Concat(Lists, FactsLists)...)
 
 // line is one line of the job's output. A result does not fit in one, so it comes in numbered parts, and the last line
 // says how many there were.

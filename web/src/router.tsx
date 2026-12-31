@@ -34,6 +34,20 @@ export interface RouterContext {
 }
 
 export function makeRouter(history?: RouterHistory) {
+  // A reload keeps the state of the entry it stood on: the spare entries of layers that are gone
+  // with the old page are left at once (lib/back-layers.ts).
+  const { __layer: spare, ...state } = window.history.state ?? {};
+  if (spare) {
+    // The entry below may be older: a replace under a layer wrote the spare entry only.
+    const href = window.location.href;
+    window.addEventListener(
+      "popstate",
+      () =>
+        History.prototype.replaceState.call(window.history, state, "", href),
+      { once: true, capture: true },
+    );
+    window.history.go(-spare);
+  }
   const root = createRootRouteWithContext<RouterContext>()({
     validateSearch: (search: Record<string, unknown>) =>
       Object.fromEntries(
@@ -117,16 +131,15 @@ export function makeRouter(history?: RouterHistory) {
       path: "/",
       ...plain(() => import("./components/actions/StartPage")),
     }),
-    ...["/attention", "/preferences", "/security", "/service-accounts"].map(
-      (path) =>
-        createRoute({
-          getParentRoute: () => root,
-          path,
-          component: lazyRouteComponent(
-            () => import("./components/actions/ClientActionPage"),
-          ),
-          loader: clientLoader,
-        }),
+    ...["/attention", "/preferences", "/security"].map((path) =>
+      createRoute({
+        getParentRoute: () => root,
+        path,
+        component: lazyRouteComponent(
+          () => import("./components/actions/ClientActionPage"),
+        ),
+        loader: clientLoader,
+      }),
     ),
     createRoute({
       getParentRoute: () => root,

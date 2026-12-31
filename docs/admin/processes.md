@@ -16,7 +16,17 @@ SHISO also needs PostgreSQL and a Temporal service. Run each worker command as a
 
 `run_background_worker` gets the same settings as `run_worker`, and no password that `run_worker` does not have. Only `run_prune_worker` may have `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`. None of these programs needs `SHISO_MIGRATE_DB_PASSWORD`, the password of the owner of the database.
 
+Give `run_worker` the folder of the attached files too (`SHISO_FILESTORE_DIR`), for reading. It sends the emails, and without the folder an email holds links instead of files.
+
+One person or service account causes at most as many emails about messages and changes in 60 minutes as the setting **Emails one person can cause in an hour, at most** says (500). The others are told in SHISO only, and the audit log says so once an hour. When an administrator changes an account's email address, SHISO sends an email to the address it had; it names no new address and holds no link.
+
 `run_worker` and `run_background_worker` each open up to `SHISO_WORKER_ACTIVITY_SLOTS` database connections and one more. Add up all programs, and keep the sum below `max_connections` of PostgreSQL.
+
+## In containers
+
+`deploy/prod/compose.yaml` runs each program in a container of its own: `web`, `live` (held requests), `dispatcher`, `worker`, `background` and `prune`. Docker starts again what has stopped.
+
+Each worker and the dispatcher take `--check`: it connects to PostgreSQL and Temporal, starts and sends nothing, and ends with 0, or with 1 and one sentence that says what does not answer. The containers run it every minute. After three failures in a row the container shows as unhealthy (`docker compose ps`); nothing ends it, because a restart would not bring PostgreSQL or Temporal back. A program that has ended is started again. The check is a program of its own, so it shows that PostgreSQL and Temporal can be reached, not that the worker itself still takes work.
 
 ## When automatic scans do not run
 

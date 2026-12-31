@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from django.core.exceptions import FieldDoesNotExist
@@ -12,7 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 
 from base.accounts.list_permissions import may_read
-from base.view_engine.declarations import Field, ModelViews
+from base.view_engine.declarations import Field, ModelViews, walk
 from base.view_engine.domains import leaves, parse, to_q
 from base.view_engine.registry import declarations
 
@@ -31,6 +32,7 @@ LABELS = {
     "project": "Project",
     "client": "Client",
     "host_name": "Server",
+    "owner_name": "Owner",
     "event_label": "Kind",
     "project__name": "Project",
     "client__name": "Client",
@@ -42,7 +44,17 @@ def shown_as(lookup: str) -> str:
     return lookup.replace("__", "_")
 
 
-def query_field(model: Any, lookup: str) -> Any:
+def column_of(lookup: str, fields: Mapping[str, Any], visible: Collection[str]) -> str:
+    """The visible column that shows a search lookup, "" for none: by its name, or by its
+    `source` (`incident__subject` is read as `subject`)."""
+    name = shown_as(lookup)
+    if name in visible:
+        return name
+    source = lookup.replace("__", ".")
+    return next((n for n in visible if n in fields and fields[n].source == source), "")
+
+
+def query_field(model: Any, lookup: str, follow: bool = True) -> Any:
     field: Any = None
     for part in lookup.split("__"):
         try:
@@ -51,7 +63,24 @@ def query_field(model: Any, lookup: str) -> Any:
             field = model._meta.get_field(part.removesuffix("_id"))  # the `project_id` of a link
         if field.is_relation:
             model = field.related_model
-    return field.target_field if isinstance(field, models.ForeignKey) else field
+    return field.target_field if follow and isinstance(field, models.ForeignKey) else field
+
+
+def field_label(declaration: ModelViews, model: Any, key: str, lookup: str, shown: str) -> str:
+    """What a filter's field is called: as its column does, else as the form does, else as its
+    model does. A label with "_" is a raw name that nobody wrote for a person."""
+    for label in (
+        shown,
+        *(
+            str(node.label)
+            for node in walk(declaration.form)
+            if isinstance(node, Field) and node.field in (key, f"{key}_label")
+        ),
+    ):
+        if label and "_" not in label:
+            return label
+    named = query_field(model, lookup.split("__")[0], follow=False)
+    return str(named.verbose_name).removeprefix("is ").capitalize()
 
 
 def filter_options(declaration: ModelViews, request: Request) -> list[dict[str, Any]]:
@@ -99,7 +128,14 @@ def filter_options(declaration: ModelViews, request: Request) -> list[dict[str, 
         options.append(
             {
                 "key": key,
-                "label": LABELS.get(key, column.label if column else key),
+                "label": LABELS.get(key)
+                or field_label(
+                    declaration,
+                    serializer.Meta.model,
+                    key,
+                    lookup,
+                    column.label if column else "",
+                ),
                 "type": kind,
                 "operators": [
                     *EQUALITY,

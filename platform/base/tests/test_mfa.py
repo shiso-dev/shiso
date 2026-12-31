@@ -20,15 +20,9 @@ from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
 pytestmark = pytest.mark.django_db
 
-REAUTHENTICATE = "/accounts/reauthenticate/"
-
 
 def open_activation(client: WebClient):
-    """allauth asks for the password once more before adding an authenticator."""
-    response = client.get(ACTIVATE)
-    assert (response.status_code, response["Location"].split("?")[0]) == (302, REAUTHENTICATE)
-    assert client.get(response["Location"]).status_code == 200
-    assert client.post(response["Location"], {"password": PASSWORD}).status_code == 302
+    """Right after signing in, the set-up page opens without the password again."""
     return client.get(ACTIVATE)
 
 
@@ -184,6 +178,7 @@ def test_existing_session_loses_admin_access_when_mfa_is_reset(admin):
 
 def test_roles_outside_the_setting_work_without_mfa_until_added_to_it():
     acme = Client.objects.create(name="Acme", slug="acme")
+    require_mfa_for("administrator")
     dev = make_user("dev", "developer", acme)
     client = login(dev)
     assert client.get("/api/v1/roles").status_code == 200
@@ -201,6 +196,7 @@ def test_roles_outside_the_setting_work_without_mfa_until_added_to_it():
 
 
 def test_a_user_with_no_required_grant_is_never_sent_to_enrolment():
+    require_mfa_for("administrator")  # with everyone, the default, a person with no role is asked
     plain = User.objects.create_user("plain", "plain@example.com", PASSWORD)
     client = login(plain)
     assert client.get("/accounts/no-such/").status_code == 404

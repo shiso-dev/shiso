@@ -1,4 +1,5 @@
 import { isFiltered } from "../../lib/filtered";
+import { ClearSearch, clearerOf } from "./EmptyState";
 import { usePageLocation } from "../../lib/use-page-location";
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -151,7 +152,10 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   useFoldedTitle(
     matchesRoute && !id && !refused(metadata.error) ? label : null,
   );
-  function change(values: Record<string, string | undefined>) {
+  function change(
+    values: Record<string, string | undefined>,
+    replace?: boolean,
+  ) {
     // While the last change still loads, the screen shows the address before it (0175): build on
     // the newest address of this list, so a filter and then a sort both stay.
     const latest = router.latestLocation;
@@ -181,6 +185,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     }
     void navigate({
       to: config.route,
+      replace,
       search: () => Object.fromEntries(next),
       state: {
         ...location.state,
@@ -325,6 +330,8 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       </>
     );
   }
+  // of the address whose rows are shown, so the sentence and its button arrive together
+  const clearSearch = clearerOf(params, change);
   return (
     <section>
       <ListHeader
@@ -393,67 +400,74 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           selection={selection}
           label={metadata.data.list.bulk?.label ?? ""}
         />
-        {/* A list is its own white card below the bar; cards sit on the page. */}
-        <div className={card || !loaded || pending ? undefined : styles.card}>
-          {!loaded ? (
-            <RequestState error={error} retry={() => void failing?.refetch()} />
-          ) : pending ? null : grouped ? (
-            groups?.data && (
-              <Suspense fallback={null}>
-                <GroupedList
-                  card={metadata.data.card}
-                  view={view}
-                  columnControl={
-                    (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                      <ColumnOptions
-                        model={config.model}
-                        columns={metadata.data.list.children ?? []}
-                        selected={
-                          list?.children?.map((column) => column.key) ?? []
-                        }
-                      />
-                    ) : undefined
-                  }
-                  recordField={metadata.data.list.children?.[0]?.field}
-                  node={list!}
-                  page={groups.data}
-                  params={params}
-                  route={config.route}
-                  endpoint={config.endpoint}
-                  change={change}
-                  open={open}
-                  prefetch={prefetch}
-                  selection={selection}
-                  filtered={filtered}
-                />
-              </Suspense>
-            )
-          ) : (
-            <CollectionView
-              card={metadata.data.card}
-              view={view}
-              columnControl={
-                (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                  <ColumnOptions
-                    model={config.model}
-                    columns={metadata.data.list.children ?? []}
-                    selected={list?.children?.map((column) => column.key) ?? []}
+        <ClearSearch value={clearSearch}>
+          {/* A list is its own white card below the bar; cards sit on the page. */}
+          <div className={card || !loaded || pending ? undefined : styles.card}>
+            {!loaded ? (
+              <RequestState
+                error={error}
+                retry={() => void failing?.refetch()}
+              />
+            ) : pending ? null : grouped ? (
+              groups?.data && (
+                <Suspense fallback={null}>
+                  <GroupedList
+                    card={metadata.data.card}
+                    view={view}
+                    columnControl={
+                      (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                        <ColumnOptions
+                          model={config.model}
+                          columns={metadata.data.list.children ?? []}
+                          selected={
+                            list?.children?.map((column) => column.key) ?? []
+                          }
+                        />
+                      ) : undefined
+                    }
+                    recordField={metadata.data.list.children?.[0]?.field}
+                    node={list!}
+                    page={groups.data}
+                    params={params}
+                    route={config.route}
+                    endpoint={config.endpoint}
+                    change={change}
+                    open={open}
+                    prefetch={prefetch}
+                    selection={selection}
+                    filtered={filtered}
                   />
-                ) : undefined
-              }
-              recordField={metadata.data.list.children?.[0]?.field}
-              filtered={filtered}
-              node={list!}
-              rows={page?.data?.results ?? []}
-              route={config.route}
-              ordering={params.get("ordering") ?? ""}
-              sort={(ordering) => change({ ordering })}
-              open={open}
-              prefetch={prefetch}
-              selection={selection}
-            />
-          )}
-        </div>
+                </Suspense>
+              )
+            ) : (
+              <CollectionView
+                card={metadata.data.card}
+                view={view}
+                columnControl={
+                  (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                    <ColumnOptions
+                      model={config.model}
+                      columns={metadata.data.list.children ?? []}
+                      selected={
+                        list?.children?.map((column) => column.key) ?? []
+                      }
+                    />
+                  ) : undefined
+                }
+                recordField={metadata.data.list.children?.[0]?.field}
+                filtered={filtered}
+                node={list!}
+                rows={page?.data?.results ?? []}
+                route={config.route}
+                ordering={params.get("ordering") ?? ""}
+                sort={(ordering) => change({ ordering })}
+                open={open}
+                prefetch={prefetch}
+                selection={selection}
+              />
+            )}
+          </div>
+        </ClearSearch>
       </div>
     </section>
   );

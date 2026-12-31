@@ -65,8 +65,9 @@ COUNTS = [
     "base.list_page_size", "base.export_row_limit", "fleet.max_targets_per_operation",
     "monitoring.database_size_limit_mb", "base.mail_max_attempts",
     "source.new_repositories_per_day",
-    "mail.attachment_max_mb", "source.largest_repository_gb", "source.largest_manifest_mb",
-    "source.commits_per_branch", "source.most_branches",
+    "mail.attachment_max_mb", "mail.email_max_mb", "mail.email_hourly_limit",
+    "source.largest_repository_gb", "source.largest_manifest_mb",
+    "source.commits_per_branch", "source.most_branches", "backup.upload_limit",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},
@@ -222,7 +223,7 @@ def test_the_administrator_role_cannot_be_dropped_from_the_two_step_roles(raw):
         services.change(make_user("plain"), row, raw)
     response = patch(api_as(make_admin("setting-admin")), "base.mfa_required_roles", raw)
     assert response.status_code == 400 and "administrator" in json.dumps(response.json())
-    assert settings_value("base.mfa_required_roles") == "administrator"
+    assert settings_value("base.mfa_required_roles") == "everyone"
 
 
 @pytest.mark.parametrize(

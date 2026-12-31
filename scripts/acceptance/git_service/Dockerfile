@@ -1,7 +1,7 @@
 # The stack of scripts/acceptance/git_service.sh: the versions of Git and OpenSSH the dev image has.
 # `ssh` is wrapped: for an address that says "probe" it first runs probe.py. That is what a program
 # started by a flaw in Git can see and reach. The service itself holds nothing for the test.
-FROM python:3.12.15-slim-bookworm
+FROM python:3.12.16-slim-bookworm
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git openssh-client openssh-server \
  && rm -rf /var/lib/apt/lists/* \

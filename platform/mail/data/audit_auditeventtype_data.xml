@@ -22,6 +22,10 @@
       <field name="action">mail.follower_removed</field>
       <field name="detail_keys" eval="['person']"/>
     </record>
+    <record id="audit_auditeventtype_mail_email_limit_reached" model="audit.AuditEventType">
+      <field name="action">mail.email_limit_reached</field>
+      <field name="detail_keys" eval="['limit']"/>
+    </record>
     <record id="audit_auditeventtype_retention_notifications_pruned" model="audit.AuditEventType">
       <field name="action">retention.notifications_pruned</field>
       <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>

@@ -15,13 +15,15 @@ import logging
 import smtplib
 import socket
 import ssl
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from email.utils import formataddr
+from typing import Any, NamedTuple
 
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.core.mail.backends.smtp import EmailBackend
 
+from base.audit.redaction import scrub_error_text
 from base.deadline import Tether, run_within
 from base.mail_server.models import MailServer
 
@@ -36,15 +38,16 @@ NO_SERVER = "No outgoing mail server is set up."
 ADDRESS_CHANGED = "The address was changed just now. Nothing was sent."
 MAY_HAVE_ARRIVED = "The server took the message but did not confirm it: it may have been delivered."
 END_OF_DATA = b"\r\n.\r\n"
+CHUNK = 64 * 1024  # bytes written at once: the timeout counts for each, not for a whole file
 
 # What a person reads when a send fails; the raw error goes to the server log only.
-TIMED_OUT = "Timed out."
+TIMED_OUT = "Timed out. Check the host, the port and the firewall."
 SIGN_IN_REFUSED = "The server refused the sign-in{}. Check the user and the password."
 # The first match wins: the narrow classes stand before `OSError`, which they all are.
 SENTENCES: tuple[tuple[type[Exception], str], ...] = (
     (ssl.SSLCertVerificationError, "The server's certificate could not be verified."),
     (ssl.SSLError, "The secure connection failed. Check Security and the port."),
-    (socket.gaierror, "The host name was not found."),
+    (socket.gaierror, "The host name was not found. Check the spelling of the host."),
     (ConnectionRefusedError, "The server refused the connection. Check the host and the port."),
     (smtplib.SMTPServerDisconnected, "The server closed the connection."),
     (smtplib.SMTPNotSupportedError, "The server does not offer this security or sign-in."),
@@ -57,6 +60,12 @@ NOT_SENT = "The mail could not be sent. The server log has the details."
 class Sent:
     ok: bool
     error: str = ""  # short; the caller scrubs it before it is stored
+
+
+class File(NamedTuple):
+    name: str
+    content: bytes
+    type: str
 
 
 def is_this_machine(host: str) -> bool:
@@ -103,7 +112,12 @@ class _Tethered(smtplib.SMTP):
 
     def send(self, s: Any) -> None:
         self.tether.check()
-        if isinstance(s, bytes) and s.endswith(END_OF_DATA):
+        ends = isinstance(s, bytes) and s.endswith(END_OF_DATA)
+        while isinstance(s, bytes) and len(s) > CHUNK:
+            super().send(s[:CHUNK])
+            s = s[CHUNK:]
+            self.tether.check()
+        if ends:
             self.tether.handed_over = True  # the server may accept the message from here on
         super().send(s)
 
@@ -169,7 +183,7 @@ def _answer(exc: Exception) -> tuple[Any, str]:
 def _scrub(text: str, secrets: tuple[str, ...]) -> str:
     for secret in filter(None, secrets):
         text = text.replace(secret, "***")
-    return text[:MAX_ERROR]
+    return scrub_error_text(text)[:MAX_ERROR]  # masked before it is cut
 
 
 def _sentence(exc: Exception, password: str, private: tuple[str, ...]) -> str:
@@ -212,8 +226,13 @@ def deliver(
     subject: str,
     body: str,
     headers: Mapping[str, str] | None = None,
+    *,
+    html: str = "",
+    sender: str = "",
+    files: Sequence[File] = (),
 ) -> Sent:
-    """Sends now. Only the queue (`queue.py`) and `send_test` call it."""
+    """Sends now. Only the queue (`queue.py`) and `send_test` call it. `sender`: the name shown
+    in From; its address is always the server's own."""
     password = server.read_password()
     if sends_password_in_clear(server.host, server.security, bool(password)):
         return Sent(ok=False, error="A password needs STARTTLS or SSL.")
@@ -239,15 +258,22 @@ def deliver(
         timeout=timeout,
         fail_silently=False,
     )
+    headers = dict(headers or {})
+    if sender:
+        headers["From"] = formataddr((sender, server.from_address))
     try:
-        message = EmailMessage(
+        message = EmailMultiAlternatives(
             subject,
             body,
             server.from_address,
             [address],
-            headers=dict(headers or {}),
+            headers=headers,
             connection=backend,
         )
+        if html:
+            message.attach_alternative(html, "text/html")
+        for file in files:
+            message.attach(file.name, file.content, file.type)
         run_within(total_seconds(timeout), tether, message.send)
     except Exception as exc:  # a mail server's refusal can be any smtplib or socket error
         if not backend.accepted:

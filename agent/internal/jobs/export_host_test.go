@@ -36,6 +36,35 @@ func AllowDeploy(answer string, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// AllowBackup runs what the setup job runs for a backup, and answers its question: nobody types this command any
+// more.
+func AllowBackup(answer string, args ...string) (string, error) {
+	os.Setenv("PATH", systemPath)
+	ctx := context.Background()
+	var u backupUnit
+	var environment string
+	f := flag.NewFlagSet("job", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	f.StringVar(&u.Name, "name", "", "")
+	f.StringVar(&environment, "environment", "", "")
+	f.StringVar(&u.Service, "unit", "", "")
+	f.StringVar(&u.Database, "database", "", "")
+	f.StringVar(&u.Folder, "folder", "", "")
+	if err := f.Parse(args); err != nil || !jobName.MatchString(u.Name) {
+		return "", fmt.Errorf("arguments of the test: %v, name %q", err, u.Name)
+	}
+	conf, err := ready(ctx, u.unit())
+	if err != nil {
+		return "", err
+	}
+	var out bytes.Buffer
+	err = here.allowBackup(ctx, u, environment, conf.AgentUser, strings.NewReader(answer+"\n"), &out)
+	if err != nil {
+		out.WriteString(onTerminal(err))
+	}
+	return out.String(), err
+}
+
 // Trial is what root's job hears of the private check of this list.
 func Trial(name string) (string, error) {
 	os.Setenv("PATH", systemPath)

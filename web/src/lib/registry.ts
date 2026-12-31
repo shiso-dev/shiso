@@ -17,12 +17,13 @@ export function createRegistry<T>() {
 
 /** Every lookup table of the browser (decision 0168): `registry.category("fields")` returns the
  * same registry every time, like Odoo's `registry.category`. A module extends `fields`,
- * `view_widgets`, `actions` and `systray`; the rest are the core's own lookups. */
+ * `view_widgets`, `actions`, `systray` and `preferences`; the rest are the core's own lookups. */
 export type Category =
   | "fields"
   | "view_widgets"
   | "actions"
   | "systray"
+  | "preferences"
   | "view_types"
   | "views"
   | "creators"

@@ -312,6 +312,8 @@ def open_surface(page: Page, live_server, surface: Surface, ui_world) -> str:
     spare = ui_world.get("spare") or ui_world["envs"][0]
     route = surface.route.replace("{env}", str(spare.pk))
     page.goto(live_server.url + route)
+    # a gate (set-up of two-step, sign-in) in the place of every page must not count as a walk
+    assert "/accounts/" not in page.url, (surface.name, surface.mode, page.url)
     try:
         page.wait_for_selector("main h1", timeout=15000)
     except Exception:
@@ -332,7 +334,7 @@ def open_surface(page: Page, live_server, surface: Surface, ui_world) -> str:
             return "absent: no enabled Edit on this record for this role"
         edit.click()
         page.locator(
-            "main article :is(input, [role=combobox], button[aria-haspopup])"
+            "main article :is(input, textarea, [role=combobox], button[aria-haspopup])"
         ).first.wait_for()
     if surface.name == "dialog:add-server":
         add = page.get_by_role("button", name="New", exact=True)

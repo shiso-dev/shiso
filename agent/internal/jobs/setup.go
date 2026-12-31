@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,13 +106,17 @@ func (s server) lookAt(ctx context.Context, environment int64, l setup.Look) dep
 	if kept := s.keepLast(environment, l.Setup, &shown, err); kept != nil {
 		return refused(fmt.Errorf("the text cannot be kept on the server: %w", kept))
 	}
-	switch {
-	case err != nil:
+	if err != nil {
 		return refused(err)
-	case ready:
-		return deploy.Result{"result": {"ready"}, deploy.Text: shown.lines()}
 	}
-	return deploy.Result{"result": {"nothing"}, deploy.Text: shown.lines()}
+	answer := deploy.Result{"result": {"nothing"}, deploy.Text: shown.lines()}
+	if ready {
+		answer["result"] = []string{"ready"}
+	}
+	if shown.others != "" {
+		answer["others"] = []string{shown.others}
+	}
+	return answer
 }
 
 func (s server) obey(ctx context.Context, r setup.Request) deploy.Result {
@@ -217,6 +222,9 @@ func (s server) backupPart(ctx context.Context, environment int64, o statement.S
 	}
 	s.ticks = &o
 	if o.Action == "remove" {
+		if !s.hasUnit(u.unit()) {
+			return s.allowService(ctx, environment, o, out)
+		}
 		there := slices.ContainsFunc(s.installed(), func(j installedJob) bool {
 			return j.unit == u.unit() && j.description == Owner(o.Unit)+" database "+u.Database
 		})
@@ -290,7 +298,8 @@ func (s server) identity() (agentID, machineID string, err error) {
 	return who.AgentID, who.MachineID, nil
 }
 
-// useUp writes the number of the order down, so that it counts once. A deploy job that runs has the records.
+// useUp writes the number of the order down, so that it counts once. A deploy may have taken a higher number since the
+// order was checked: then this one does not count (deploy.State.Use).
 func (s server) useUp(order statement.Statement) error {
 	l := List{Environment: order.Environment}
 	lock, err := s.lockRecords(l)
@@ -298,22 +307,79 @@ func (s server) useUp(order statement.Statement) error {
 		return err
 	}
 	defer lock.Close()
-	state, err := s.readState(l)
-	if errors.Is(err, fs.ErrNotExist) {
-		state = deploy.NoState()
-	} else if err != nil {
+	state, err := s.recordedState(l)
+	if err != nil {
 		return err
 	}
 	// Again: a deploy may have taken a higher number since the order was checked.
 	if state, err = state.Use(order.Number, s.now()); err != nil {
 		return err
 	}
+	return s.writeState(l, state)
+}
+
+// typed says that a person runs this command: no setup under an order, and not `job remove server`.
+func (s server) typed() bool { return s.ticks == nil && !s.taking }
+
+// removedByHand ends every order that was signed before a typed removal: it could set up again what goes now. A setup
+// that takes something away, and `job remove server`, which takes the yes, are not typed removals.
+func (s server) removedByHand(environment int64) error {
+	if !s.typed() {
+		return nil
+	}
+	return s.useNumber(environment, s.now().UnixMilli())
+}
+
+// removedByHandOf is removedByHand for the number as a job's name or description has it. One that was allowed by
+// hand may name no number, and no order was signed for it.
+func (s server) removedByHandOf(environment string) error {
+	id, err := strconv.ParseInt(environment, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return s.removedByHand(id)
+}
+
+// useNumber raises the environment's last number under the lock of its records. A deploy job that runs has it.
+func (s server) useNumber(environment, number int64) error {
+	l := List{Environment: environment}
+	lock, err := s.lockRecords(l)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	return s.writeNumber(l, number)
+}
+
+// writeNumber is useNumber for who holds that lock. It never lowers the number.
+func (s server) writeNumber(l List, number int64) error {
+	state, err := s.recordedState(l)
+	if err != nil {
+		return err
+	}
+	state.LastNumber = max(state.LastNumber, number)
+	return s.writeState(l, state)
+}
+
+// recordedState is the environment's state, or that of one which has none yet.
+func (s server) recordedState(l List) (deploy.State, error) {
+	state, err := s.readState(l)
+	if errors.Is(err, fs.ErrNotExist) {
+		return deploy.NoState(), nil
+	}
+	return state, err
+}
+
+func (s server) writeState(l List, state deploy.State) error {
 	return writeFile(s.at(l.stateFolder()+"/"+deploy.StateFile), state.Text(), 0o600)
 }
 
 // screen is what a function shows. A line that an administrator could paste is for the server alone: whoever takes over
 // SHISO could show one of his own in its place.
-type screen struct{ full, sent bytes.Buffer }
+type screen struct {
+	full, sent bytes.Buffer
+	others     string // how many things beyond the environment its code reaches; "" when nothing looked
+}
 
 func (s *screen) Write(b []byte) (int, error) {
 	s.full.Write(b)

@@ -101,11 +101,13 @@ class _Forwarder(socketserver.ThreadingTCPServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self, place: Place, address: str, tether: Tether) -> None:
+    def __init__(
+        self, place: Place, address: str, tether: Tether, most: int, over: threading.Event
+    ) -> None:
         super().__init__(("127.0.0.1", 0), _Link)
         self.wanted = f"CONNECT {place.host}:{place.port} HTTP/1.".encode()
         self.address, self.port, self.tether = address, place.port, tether
-        self.room, self.counting = BYTES_FROM_STORAGE, threading.Lock()
+        self.room, self.counting, self.over = most, threading.Lock(), over
 
     def take(self, size: int) -> bool:
         """Count what the storage sends, over all connections; too much cuts them all."""
@@ -113,6 +115,7 @@ class _Forwarder(socketserver.ThreadingTCPServer):
             self.room -= size
             if self.room >= 0:
                 return True
+        self.over.set()
         self.tether.cut()
         return False
 
@@ -142,8 +145,16 @@ class _Link(socketserver.BaseRequestHandler):
 
 
 @contextlib.contextmanager
-def forwarder(place: Place, *, allow_private: bool, seconds: float) -> Iterator[int]:
-    """The port on this machine that leads to `place`, for at most `seconds` with the lookup."""
+def forwarder(
+    place: Place,
+    *,
+    allow_private: bool,
+    seconds: float,
+    most: int | None = None,
+    over: threading.Event | None = None,
+) -> Iterator[int]:
+    """The port on this machine that leads to `place`, for at most `seconds` with the lookup, and
+    for at most `most` bytes from the storage (else `BYTES_FROM_STORAGE`); more sets `over`."""
     end_at = time.monotonic() + seconds
     try:
         lookup = partial(checked_address, place, allow_private=allow_private)
@@ -151,7 +162,8 @@ def forwarder(place: Place, *, allow_private: bool, seconds: float) -> Iterator[
     except TimeoutError:
         raise StorageError(NOT_FOUND_IN_TIME) from None
     tether = Tether()
-    server = _Forwarder(place, address, tether)
+    most = BYTES_FROM_STORAGE if most is None else most
+    server = _Forwarder(place, address, tether, most, over or threading.Event())
     end = threading.Timer(max(0.0, end_at - time.monotonic()), tether.cut)
     end.daemon = True
     end.start()

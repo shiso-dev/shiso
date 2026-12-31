@@ -45,21 +45,20 @@ Layout: `internal/helper` (the helper server and its client), `internal/agentcmd
 
 ## Backup jobs
 
-A backup runs in a unit of its own, as the Odoo service's user, without network, and with one folder it can write to. The server's administrator installs that unit, once for each environment; SHISO can then start it and change nothing about it.
+A backup runs in a unit of its own, as the Odoo service's user, without network, and with one folder it can write to. The unit is made once for each database, by the set-up of the environment in SHISO, which the server's administrator allowed with `job allow server`; SHISO can then start it and change nothing about it.
 
 ```
-sudo shiso-agent job allow backup --name acme-prod --environment 41 --unit odoo-17.service --database prod --folder /var/backups/shiso/acme-prod
 sudo shiso-agent job list
 sudo shiso-agent job remove backup --name acme-prod
 ```
 
-`job allow` reads the user, the data folder and the database settings from the running Odoo service, prints everything it is going to do and the whole unit, and changes nothing before the answer `yes`. It makes:
+The set-up reads the user, the data folder and the database settings from the running Odoo service, shows everything it is going to do and the whole unit, and changes nothing before it is approved. It makes:
 
 - the unit `shiso-job-backup-<name>.service`, and its name in `allow_units` and `allow_log_units` of `helper.toml`;
 - the backup folder, for Odoo's user and the group `shiso-transfer-<environment>`;
 - the folder `/var/lib/shiso-jobs/<unit name>`, where the agent asks a run to stop, and a drop-in that lets the agent's own unit write there.
 
-It then restarts the helper, and the first time the agent. Run it again after Odoo's data folder, user or database settings change. `job remove` leaves the backups, their user and their group.
+It then restarts the helper, and the first time the agent. Set it up again after Odoo's data folder, user or database settings change. `job remove` leaves the backups, their user and their group.
 
 It works for an Odoo service of systemd with a user of its own, started with `-c /full/path/odoo.conf`, and a PostgreSQL on the same server that lets this user in through its socket without a password. Tests on a real systemd: `scripts/acceptance/backup_unit.sh debian|ubuntu`. For the server's administrator: [let SHISO back up an Odoo](../docs/admin/allow-backups.md).
 

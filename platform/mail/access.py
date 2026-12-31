@@ -5,7 +5,7 @@ A client or project, and a record of one (`chatter_of`), takes a grant that cove
 Every route goes through `readable`; the mention list, adding a follower and every notification
 through `readers`, the same question about many people."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from django.apps import apps
@@ -19,6 +19,8 @@ from base.tenancy.models import Client, Project
 from base.view_engine import access
 from base.view_engine.declarations import Chatter
 from base.view_engine.registry import declarations
+
+ACCOUNT = "accounts.user"  # the record label of a person's own account
 
 
 def chatter_api(label: str) -> Any | None:
@@ -58,9 +60,11 @@ def has_chatter(ctx: AuthorityContext, record: Any) -> bool:
     return not isinstance(_owner(record), (Client, Project)) or covered(ctx, record)
 
 
-def readable(api: Any, user: Any, record_id: str) -> Any | None:
-    """The record, for a person who may open its chatter."""
-    ctx = AuthorityContext.for_user(user, api.capability)
+def readable(
+    api: Any, user: Any, record_id: str, ctx: AuthorityContext | None = None
+) -> Any | None:
+    """The record, for a person who may open its chatter. `ctx`: theirs, if already asked."""
+    ctx = ctx or AuthorityContext.for_user(user, api.capability)
     try:
         record = readable_rows(api, user, ctx).filter(pk=record_id).first()
     except (ValueError, ValidationError):  # not a key of this model
@@ -101,16 +105,19 @@ def covered(held: AuthorityContext, record: Any) -> bool:
     return access.load().scoped(record._meta.label, held).filter(pk=record.pk).exists()
 
 
-def may_write(ctx: AuthorityContext, record: Any) -> bool:
+def may_write(
+    ctx: AuthorityContext, record: Any, held_of: Callable[[str | None], AuthorityContext]
+) -> bool:
     """Write access to this record: a grant that gives the model's write row must itself cover the
-    record, so writing for one client changes nothing at another's."""
+    record, so writing for one client changes nothing at another's. `held_of` is the person's
+    authority for a permission."""
     rules = access.load()
     if ctx.is_administrator:
         return rules.refusal(record._meta.label, "write", ctx) is None
     for row in rules.rows.get(record._meta.label, ()):
         if "write" in row.flags and row.permission:  # a row for everyone makes nobody a manager
             permission = row.permission if row.permission in LEVELS else None
-            held = AuthorityContext.for_user(ctx.user(), permission)
+            held = held_of(permission)
             if access.who_passes(row.permission, row.level, held) and covered(held, record):
                 return True
     return False
@@ -149,3 +156,8 @@ def readers(api: Any, record_id: str, among: Iterable[int] | None = None) -> lis
 
 def person_name(person: User) -> str:
     return person.get_full_name() or person.username
+
+
+def author_name(author: User | None) -> str:
+    """Who wrote; "System" where no person is named, as the system actor itself is called."""
+    return person_name(author) if author else "System"

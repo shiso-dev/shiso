@@ -48,11 +48,18 @@ export interface ReferencePickerProps {
   disabled?: boolean;
   describedBy?: string;
   invalid?: boolean;
+  /** A long name wraps while the field is not typed in, as it does while read. */
+  wrap?: boolean;
   onChange: (value: string | number | null) => void;
 }
 interface Option {
   id: string;
   name: string;
+}
+/** What a row is called: its `display_name` where the model has one (a person), else `name`. */
+export function rowName(row: object) {
+  const named = row as { display_name?: unknown; name?: unknown };
+  return String(named.display_name ?? named.name ?? "");
 }
 const ReferenceSearch = lazy(later(() => import("./ReferenceSearch")));
 const SEARCH_MORE = "search-more";
@@ -95,6 +102,7 @@ export default function ReferencePicker({
   disabled,
   describedBy,
   invalid,
+  wrap,
   onChange,
 }: ReferencePickerProps) {
   const [input, setInput] = useState(initialLabel);
@@ -150,14 +158,16 @@ export default function ReferencePicker({
   const named = useQuery({
     queryKey: ["reference-name", endpoint, String(value)],
     queryFn: () =>
-      readJSON<{ name?: unknown }>(recordPath(endpoint, String(value))),
+      readJSON<{ name?: unknown; display_name?: unknown }>(
+        recordPath(endpoint, String(value)),
+      ),
     enabled:
       value != null && !initialLabel && !selectedLabel.current && !disabled,
     retry: false,
   });
   useEffect(() => {
-    const name = named.data?.name;
-    if (typeof name === "string" && !selectedLabel.current) {
+    const name = named.data && rowName(named.data);
+    if (name && !selectedLabel.current) {
       selectedLabel.current = name;
       if (typedText.current) return; // what was typed meanwhile stays
       typedText.current = name;
@@ -184,7 +194,7 @@ export default function ReferencePicker({
   });
   const option = (row: ListPage["results"][number]) => ({
     id: String(row.id),
-    name: String(row.name ?? ""),
+    name: rowName(row),
   });
   const found = (query.data?.results ?? []).map(option);
   // the results on screen are those of what is in the box
@@ -316,7 +326,7 @@ export default function ReferencePicker({
           }
         }}
       >
-        <span data-picker>
+        <span data-picker data-words={wrap ? input : undefined}>
           <PickerInput
             field={field}
             ref={box}

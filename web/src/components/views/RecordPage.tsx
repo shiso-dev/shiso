@@ -1,4 +1,4 @@
-import { usePageLocation } from "../../lib/use-page-location";
+import { useLeaving, usePageLocation } from "../../lib/use-page-location";
 import { reportError, later } from "../../lib/error-routing";
 import {
   lazy,
@@ -15,7 +15,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
 import { useErrorDialog } from "../../lib/error-dialog";
 import { recordInterval } from "../../lib/live";
-import { recordQuery } from "../../lib/view-data";
+import { recordQuery, smartButtonSearch } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { usePageCommands } from "../../lib/commands";
 import { evaluateDomain } from "../../lib/domains";
@@ -29,10 +29,11 @@ import type {
 } from "../../lib/view-types";
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
+import { loadRecordForm } from "./record-form-code";
 import { RecordActions } from "./RecordActions";
 import { RecordNew } from "./CreateButton";
-import { FieldGroup, FieldRow, loadLines, loadPicker } from "./FieldInput";
-import { FieldValue, text, views } from "./Fields";
+import { FieldGroup, FieldRow } from "./FieldInput";
+import { askedLine, FieldValue, text, views } from "./Fields";
 import { ErrorNotice } from "./ErrorNotice";
 import { refused, RequestState, useToldFailure } from "./RequestState";
 import { NotFound } from "../NotFound";
@@ -57,18 +58,16 @@ import {
 /** The record says that an operation on it (Verify, Fetch now) or its reading is not over yet. */
 const atWork = (record?: RecordData) =>
   Boolean(record?.verifying || record?.fetching || record?.reading);
-const RecordFormHost = lazy(
-  later(() =>
-    Promise.all([import("./RecordForm"), loadPicker(), loadLines()]).then(
-      ([module]) => ({ default: module.RecordFormHost }),
-    ),
-  ),
-);
+const RecordFormHost = lazy(later(loadRecordForm));
 const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
 const AdoptDialog = lazy(later(() => import("./AdoptDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
 const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
 const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
+const ServerSetupDialog = lazy(later(() => import("./ServerSetupDialog")));
+const AllowOperationsDialog = lazy(
+  later(() => import("./AllowOperationsDialog")),
+);
 
 /** The confirmed verbs that offer Undo, each with the verb that takes it back. */
 const REVERSE: Record<string, string> = {
@@ -142,16 +141,20 @@ export function RecordPage({
 }) {
   const services = useServices();
   const location = usePageLocation();
+  const leaving = useLeaving();
   const router = useRouter();
   const navigate = useNavigate();
   const openCreate = useOpenCreate();
   // A new record is the same declared form, empty and editable, at the record route (0122).
   const creating = id === "new";
   const [editing, setEditing] = useState(creating);
+  // New, pressed on a new record, saves it and draws the next one over an empty form.
+  const startOver = useRef(() => {});
+  const [round, setRound] = useState(0);
   useLayoutEffect(releasePage, [editing]);
   useLayoutEffect(() => forgetPage, []);
   const [dialog, setDialog] = useState<
-    "confirm" | "adopt" | "invite" | "operation" | "module" | "history" | null
+    "confirm" | "adopt" | "invite" | NonNullable<ViewNode["dialog"]> | null
   >(null);
   // The button waiting for its confirmation (decision 0176, Q8), and the record as the page showed
   // it then: that is what the person confirms, whatever is read while the dialog is open.
@@ -283,7 +286,27 @@ export function RecordPage({
     compactTitle,
     short,
   ]);
-  async function run(verb: string) {
+  /** New was saved by one of its buttons: the record takes its place, and the button opens from it. */
+  async function openFromNew(verb: string, result: RecordData, label: string) {
+    const action = metadata.actions.find((item) => item.key === verb);
+    if (!action) return;
+    const trail = await saved(result);
+    const { parameters, search } = smartButtonSearch(action, result);
+    void navigate({
+      to: action.route,
+      search: () => parameters,
+      state: {
+        pointer: false,
+        navigationKind: "breadcrumb",
+        breadcrumbs: breadcrumbTrail(trail, {
+          label,
+          href: action.route + search,
+        }),
+      },
+    });
+  }
+  async function run(verb: string, fromNew?: RecordData, label = "") {
+    if (fromNew) return openFromNew(verb, fromNew, label);
     const openAction = metadata.actions.find((action) => action.key === verb);
     if (data && openAction) {
       if (openAction.view === "create") openCreate(openAction, data);
@@ -309,9 +332,20 @@ export function RecordPage({
     }
     if (!data || !data.actions?.[verb]?.allowed || pending.current) return;
     if (verb === "edit") {
-      // a transition: the sheet stays while the form's code is on its way
+      // the click that leaves the page wins: no form opens on the one being left
+      if (leaving) return;
+      askedLine.field = label; // "" for Edit itself
       holdPage();
-      startTransition(() => setEditing(true));
+      // With the form's code in (it comes with the page) the form is drawn now, before the next
+      // key (`kept` answers `then` at once). Else a transition: the sheet stays meanwhile.
+      let ready = false;
+      // A load that fails is left to `later`, which draws the form and asks again.
+      void loadRecordForm().then(
+        () => (ready = true),
+        () => {},
+      );
+      if (ready) setEditing(true);
+      else startTransition(() => setEditing(true));
       return;
     }
     if (verb === "send_invitation" || verb === "send_invitation_again") {
@@ -418,7 +452,8 @@ export function RecordPage({
         },
       });
     }
-    const reverse = REVERSE[verb];
+    const final = buttonFor(metadata.form, verb, data)?.final;
+    const reverse = final ? undefined : REVERSE[verb];
     if (reverse)
       notifyUndo(message, {
         undo: () =>
@@ -452,36 +487,35 @@ export function RecordPage({
     focusNextEdit();
     setEditing(false);
   }
-  function saved(result: RecordData) {
+  /** Shows the saved record; of a new one, returns the trail that leads to it. */
+  async function saved(result: RecordData) {
     if (!creating) {
       stopEditing();
       notify("Changes saved.");
-      return;
+      return [];
     }
     // not from a person who has gone to a menu of the shell meanwhile
     const at = document.activeElement;
     if (at === document.body || at?.closest("main")) focusNextEdit();
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
     const owner = parent && result[parent.parent_filter];
-    let arrived;
+    let trail = crumbs;
+    let href = "";
     if (parent && owner != null)
-      arrived = leave(
-        `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`,
-        { breadcrumbs: crumbs },
-      );
+      href = `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`;
     else {
-      const href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
-      arrived = leave(href, {
-        breadcrumbs: [
-          ...(crumbs.length
-            ? crumbs
-            : [{ label: config.label, href: config.route }]),
-          { label: recordName(result, metadata.form.title ?? "name"), href },
-        ],
-      });
+      href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
+      trail = [
+        ...(crumbs.length
+          ? crumbs
+          : [{ label: config.label, href: config.route }]),
+        { label: recordName(result, metadata.form.title ?? "name"), href },
+      ];
     }
+    await leave(href, { breadcrumbs: trail });
     // said when the new page is drawn, not over the form that made it
-    void arrived.then(() => notify("Record created."));
+    notify("Record created.");
+    return trail;
   }
   function discard() {
     if (!creating) {
@@ -531,7 +565,7 @@ export function RecordPage({
       node={metadata.form}
       record={data}
       declaredActions={metadata.actions}
-      run={(verb) => void run(verb)}
+      run={(...args) => void run(...args)}
       form={state}
       creating={creating}
       model={config.model}
@@ -539,8 +573,12 @@ export function RecordPage({
   );
   return (
     <>
-      {showNew && !creating && (
-        <RecordNew config={config} metadata={metadata} />
+      {showNew && (
+        <RecordNew
+          config={config}
+          metadata={metadata}
+          press={creating ? () => startOver.current() : undefined}
+        />
       )}
       {dialog === "confirm" && confirming && (
         <Suspense fallback={null}>
@@ -613,6 +651,31 @@ export function RecordPage({
           />
         </Suspense>
       )}
+      {dialog === "allow_operations" && (
+        <Suspense fallback={null}>
+          <AllowOperationsDialog
+            endpoint={config.endpoint}
+            record={data}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "server_setup" && (
+        <Suspense fallback={null}>
+          <ServerSetupDialog
+            endpoint={config.endpoint}
+            verb={operationVerb}
+            record={data}
+            close={() => {
+              setDialog(null);
+              // a set-up writes its line while the window is open
+              void services.queryClient.invalidateQueries({
+                queryKey: ["chatter"],
+              });
+            }}
+          />
+        </Suspense>
+      )}
       {dialog === "operation" && (
         <Suspense fallback={null}>
           <OperationDialog
@@ -638,6 +701,12 @@ export function RecordPage({
       <Suspense fallback={null}>
         {editing ? (
           <RecordFormHost
+            key={round}
+            startOver={creating ? startOver : undefined}
+            emptied={() => {
+              notify("Record created.");
+              setRound((last) => last + 1);
+            }}
             config={config}
             metadata={metadata}
             record={creating ? undefined : data}

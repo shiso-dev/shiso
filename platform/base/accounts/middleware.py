@@ -1,13 +1,15 @@
-"""Keep users who hold an MFA-required grant inside TOTP enrolment until they have enrolled."""
+"""Keep people who must use two-step sign-in inside TOTP enrolment until they have enrolled."""
 
 from collections.abc import Callable
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
 
 from base.accounts import services, session_timeout
 from base.accounts.models import User
+from base.accounts.trust_views import WANTED_KEY
 
 
 class RequireMfaEnrolmentMiddleware:
@@ -17,8 +19,17 @@ class RequireMfaEnrolmentMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         if self._must_enrol(request):
             if request.path.startswith("/api/"):
-                return JsonResponse({"detail": "MFA enrolment required."}, status=403)
-            return HttpResponseRedirect(reverse("mfa_activate_totp"))
+                # The web app loads the set-up page on this code.
+                return JsonResponse(
+                    {"code": "two_step_required", "detail": "MFA enrolment required."}, status=403
+                )
+            if request.method == "GET" and request.path != "/":
+                # "Open SHISO" leads here after set-up (trust_views.SetUpTwoStepView).
+                request.session[WANTED_KEY] = request.get_full_path()
+            response = HttpResponseRedirect(reverse("mfa_activate_totp"))
+            # Or Back after set-up finds this redirect in the browser's cache, and loops.
+            add_never_cache_headers(response)
+            return response
         return self.get_response(request)
 
     @staticmethod
@@ -35,3 +46,16 @@ class RequireMfaEnrolmentMiddleware:
             return False
         assert isinstance(request.user, User)
         return services.mfa_enrolment_required(request.user)
+
+
+def two_step_context(request: HttpRequest) -> dict[str, Callable[[], bool]]:
+    """What the sign-in pages say about two-step; a template asks only when it uses it."""
+
+    def must_set_up() -> bool:
+        user = request.user
+        return isinstance(user, User) and services.mfa_enrolment_required(user)
+
+    return {
+        "two_step_for_everyone": services.mfa_for_everyone,
+        "must_set_up_two_step": must_set_up,
+    }

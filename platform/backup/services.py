@@ -10,8 +10,8 @@ from django.db.models import Exists, OuterRef, Q, QuerySet, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
 
-from backup import actions, answers
-from backup.models import Backup
+from backup import actions, answers, send
+from backup.models import Backup, BackupCopy
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client, Environment
@@ -28,6 +28,8 @@ JOB_MEMORY_MB = 2048  # of one job; the unit on the server allows no more than t
 
 S = Backup.State
 OS = Operation.State
+# A copy in one of these may lie on its destination.
+HOLDS_IT = (BackupCopy.State.STORED, BackupCopy.State.SENDING, BackupCopy.State.UNHEARD)
 UNDER_WAY = (OS.RUNNING, OS.CANCELING)
 ENDS = (AgentTask.State.SUCCEEDED, AgentTask.State.FAILED, AgentTask.State.REJECTED)
 # The job may have ended well all the same: the start or the end was not heard, or the server lost
@@ -229,6 +231,8 @@ def _capture(row: Backup, fields: dict[str, Any], doubt: bool) -> None:
     row.error, row.expires_at = "", None  # of one whose end was lost
     row.save()
     _judge(row)
+    if row.state in (S.CAPTURED, S.UNSURE):
+        send.wait_for_copies(row)
 
 
 def _fail(row: Backup, error: str) -> None:
@@ -242,7 +246,8 @@ def _judge(row: Backup) -> None:
     """What the later runs left of the finished backups of this database. As the job does after its
     last word: a complete one takes the place of all older ones, another only of those that are not
     complete either. Where SHISO cannot know, it says so. Stored, because the rows of failed runs
-    are pruned; one with a copy elsewhere (usable) stays."""
+    are pruned; one with a copy elsewhere (usable) stays, and one with a copy that is or may be
+    there: its row is the only record of it."""
     if row.database_id is None:
         return
     # one at a time: of two that end together, neither would see the other
@@ -259,9 +264,9 @@ def _judge(row: Backup) -> None:
         else:  # each run deletes it first when it needs the room
             replaced = later.filter(complete__isnull=False)
             may_be = later.filter(unknown | ~Q(run=""))
-        if replaced.exists():
+        if replaced.exists() and not old.copies.filter(state__in=HOLDS_IT).exists():
             same.filter(pk=old.pk).update(state=S.EXPIRED, expires_at=timezone.now())
-        elif old.foreign_run or may_be.exists():
+        elif replaced.exists() or old.foreign_run or may_be.exists():
             same.filter(pk=old.pk).update(state=S.UNSURE)
 
 

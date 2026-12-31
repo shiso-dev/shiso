@@ -22,8 +22,9 @@ from rest_framework.response import Response
 from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.action_serializers import ActionSerializer, actions
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
 from base.accounts.scoping import authority_of
+from base.audit.redaction import scrub_error_text
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from discovery import adoption, visibility
 from discovery import guided as guided_adoption
@@ -31,6 +32,7 @@ from discovery.capabilities import capabilities
 from discovery.guided_api import run_service
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from discovery.observation import observation, with_observation
+from discovery.permission_keys import ADOPT_INVENTORY
 from discovery.read_serializers import (
     ObservationSerializer,
     ResourceStatusSerializer,
@@ -56,6 +58,12 @@ class ScanSerializer(ActionSerializer[Scan]):
             if getattr(obj, "succeeded_scans_count", 0) == 1:
                 return f"/hosts/{obj.host_id}?view=workspace"
         return None
+
+    def to_representation(self, instance: Scan) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if data.get("reason"):  # a row stored before texts were masked
+            data["reason"] = scrub_error_text(data["reason"])
+        return data
 
     class Meta:
         model = Scan
@@ -168,12 +176,8 @@ class ProposalSerializer(ActionSerializer[DriftProposal]):
 
 
 def adopt_authority(request: Request) -> AuthorityContext:
-    """The caller's adoption authority, built once per request."""
-    ctx: AuthorityContext | None = getattr(request, "adoption_authority", None)
-    if ctx is None:
-        ctx = adoption.adopt_context(request.user)
-        request.adoption_authority = ctx  # type: ignore[attr-defined]
-    return ctx
+    """The caller's adoption authority (`adoption.adopt_context`)."""
+    return authority_of(request, ADOPT_INVENTORY, CAPABILITY_LEVELS)
 
 
 def adopter(ctx: AuthorityContext) -> AuthorityContext:
@@ -236,7 +240,8 @@ SCAN_API = ModelAPI(
     filter_text={"state": "state"},
     ordering=("-id",),
     ordering_fields=("id", "state", "started_at", "host_id"),
-    search_fields=("state", "reason"),
+    # not "reason": it is masked when read, and a search would still match the stored text
+    search_fields=("state",),
 )
 ScanViewSet = model_viewset(SCAN_API, standalone=True)
 
@@ -344,7 +349,7 @@ RESOURCE_API = ModelAPI(
     filter_params={"host": "host_id", "environment": "environment_id"},
     filter_text={"kind": "kind", "state": "state"},
     ordering_fields=("id", "name", "kind", "state", "first_seen"),
-    search_fields=("name", "identity", "kind", "flavor"),
+    search_fields=("name", "identity", "kind", "flavor", "host__name"),
     **INVENTORY,
 )
 ResourceViewSet = model_viewset(RESOURCE_API, **shaped(resource_shape))

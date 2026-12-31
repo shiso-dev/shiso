@@ -14,6 +14,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
+from base.accounts.scoping import authority_of
 from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from monitoring import incidents
@@ -73,6 +74,15 @@ class IncidentSerializer(ActionSerializer[Incident]):
         source="acknowledged_by.username", read_only=True, allow_null=True
     )
     severity_look = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
+
+    def get_title(self, obj: Incident) -> str:
+        """What is wrong and where. The page shows the project before it, so a place that already
+        starts with the project's name gives that start up."""
+        place = obj.subject
+        if obj.environment:
+            place = place.removeprefix(f"{obj.environment.project.name} / ")
+        return f"{obj.rule.label} on {place}"
 
     @extend_schema_field(
         inline_serializer(
@@ -89,7 +99,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
 
     @cached_property
     def receiving(self) -> AuthorityContext:
-        return receive_context(self.context["request"].user)
+        return authority_of(self.context["request"], RECEIVE_ALERTS, fresh_in_writes=True)
 
     def get_actions(self, obj: Incident) -> dict[str, dict[str, Any]]:
         return actions(acknowledge=judge_acknowledge(self.receiving, obj))
@@ -101,7 +111,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
             "opened_at", "last_seen_at", "environment", "environment_name", "project",
             "project_name", "client", "client_name", "host", "host_name", "acknowledged_by_name",
             "acknowledged_at", "acknowledged_note", "recovered_at", "during_maintenance", "actions",
-            "severity_look",
+            "severity_look", "title",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -147,6 +157,6 @@ INCIDENT_API = ModelAPI(
     },
     ordering=("worst", "-id"),
     ordering_fields=("id", "state", "severity", "worst", "count", "opened_at", "last_seen_at"),
-    search_fields=("subject", "event_label", "rule__event_type"),
+    search_fields=("subject", "event_label", "rule__event_type", "environment__client__name"),
 )
 IncidentViewSet = model_viewset(INCIDENT_API)

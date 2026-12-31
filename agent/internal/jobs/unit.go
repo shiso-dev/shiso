@@ -15,7 +15,7 @@ import (
 )
 
 // kinds of jobs. A kind has no hyphen, or two jobs could get the same unit name.
-var kinds = []string{"backup", "deploy", "fetch", "place", "restoretest"}
+var kinds = []string{"backup", "deploy", "fetch", "place", "restoretest", "transfer"}
 
 const (
 	unitDir    = "/etc/systemd/system"
@@ -90,7 +90,7 @@ func (u backupUnit) check() error {
 			return err
 		}
 	}
-	for what, p := range map[string]string{"the socket folder": u.Socket, "the configuration": u.Conf, "the data folder": u.FilesRoot, "--folder": u.Folder} {
+	for what, p := range map[string]string{"the socket folder": u.Socket, "the configuration": u.Conf, "the data folder": u.FilesRoot, theFolder: u.Folder} {
 		if err := checkPath(what, p); err != nil {
 			return err
 		}
@@ -114,7 +114,7 @@ func (u backupUnit) render() string {
 // A value in the client's database can be up to 1 GB, so the job's memory has a limit, and on a server
 // that is short of memory the job ends before anybody's Odoo or PostgreSQL. /run and /var
 // are empty but for what is listed, so there is no socket of Docker, D-Bus or the helper.
-var backupTemplate = template.Must(template.New("backup").Parse(`# Made by "shiso-agent job allow backup". Run that command again to change it.
+var backupTemplate = template.Must(template.New("backup").Parse(`# Made by the setup of this environment in SHISO. Set it up there again to change it.
 [Unit]
 Description={{.Owner}} database {{.U.Database}}
 

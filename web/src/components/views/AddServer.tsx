@@ -1,8 +1,7 @@
 import { reportError } from "../../lib/error-routing";
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
-import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
 import { useBeforeUnload } from "../../lib/unsaved";
 import type {
@@ -10,7 +9,7 @@ import type {
   RecordData,
   ViewMetadata,
 } from "../../lib/view-types";
-import { notify } from "../Toasts";
+import { CommandBox } from "./CopyValue";
 import { text } from "./Fields";
 import DialogForm from "./DialogForm";
 import {
@@ -28,6 +27,18 @@ interface Issued {
   platform_url: string;
   /** The public key the installer checks the release signature against (one, or two joined by a comma). */
   release_key: string | null;
+  /** SHISO's key for orders: with it the installer asks for the yes of the server's admin. */
+  approval_key: string | null;
+}
+
+export function installCommand(
+  issued: Pick<Issued, "platform_url" | "release_key" | "approval_key">,
+) {
+  const { platform_url: url, release_key, approval_key } = issued;
+  const keys = Object.entries({ release: release_key, approval: approval_key })
+    .map(([name, key]) => (key ? ` --${name}-key ${key}` : ""))
+    .join("");
+  return `curl -fsSL ${url}/agent/v1/install.sh | sudo sh -s -- --url ${url}${keys}`;
 }
 
 /** Add server: the engine's create form, then the one-line install command (decision 0029:
@@ -65,20 +76,8 @@ export default function AddServer({
       setPending(false);
     }
   }
-  const command = issued
-    ? `curl -fsSL ${issued.platform_url}/agent/v1/install.sh | sudo sh -s -- --url ${issued.platform_url}${issued.release_key ? ` --release-key ${issued.release_key}` : ""}`
-    : "";
+  const command = issued ? installCommand(issued) : "";
   useBeforeUnload(() => Boolean(issued));
-  const commandShown = useRef<HTMLElement>(null);
-  const tokenShown = useRef<HTMLElement>(null);
-  async function copy(
-    value: string,
-    shown: RefObject<HTMLElement | null>,
-    what: string,
-  ) {
-    if (await copyText(value, shown.current, what.toLowerCase()))
-      notify(`${what} copied.`);
-  }
   // the form asks about unsaved input; after it there is none
   const leave = host
     ? close
@@ -118,29 +117,19 @@ export default function AddServer({
             {issued ? (
               <>
                 <p>Run this on the server as root:</p>
-                <div className={styles.command}>
-                  <code ref={commandShown} data-install-command>
-                    {command}
-                  </code>
-                  <Button
-                    onPress={() => void copy(command, commandShown, "Command")}
-                  >
-                    Copy command
-                  </Button>
-                </div>
+                <CommandBox
+                  value={command}
+                  what="Command"
+                  data-install-command
+                />
                 <p>
                   The installer asks for this token. Paste it at the prompt:
                 </p>
-                <div className={styles.command}>
-                  <code ref={tokenShown} data-install-token>
-                    {issued.token}
-                  </code>
-                  <Button
-                    onPress={() => void copy(issued.token, tokenShown, "Token")}
-                  >
-                    Copy token
-                  </Button>
-                </div>
+                <CommandBox
+                  value={issued.token}
+                  what="Token"
+                  data-install-token
+                />
                 <p className={styles.muted}>
                   The token works once and expires at{" "}
                   <time dateTime={issued.expires_at}>
@@ -150,6 +139,13 @@ export default function AddServer({
                   </time>
                   . It is not shown again.
                 </p>
+                {issued.approval_key && (
+                  <p>
+                    The installer then asks whether SHISO may run operations
+                    here. You can say no and allow it later on the server&apos;s
+                    page.
+                  </p>
+                )}
               </>
             ) : (
               <p role="status">

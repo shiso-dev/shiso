@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from django.apps import apps
 from django.contrib.sessions.models import Session
+from django.core.cache import caches
 from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -17,7 +18,8 @@ from base.audit.models import AuditEvent, AuditEventType
 
 from .invitations_grants_helpers import api_as, make_admin
 from .mfa_flow_helpers import make_user
-from .mfa_trust_helpers import sign_in
+from .mfa_helpers import add_totp
+from .mfa_trust_helpers import asks_for_code, enter_code, sign_in
 
 pytestmark = pytest.mark.django_db
 
@@ -36,8 +38,10 @@ def user_session() -> Any:
 
 def browser_for(user: User, agent: str = CHROME) -> APIClient:
     browser = APIClient(HTTP_USER_AGENT=agent)
-    response = sign_in(browser, user)
-    assert response.status_code == 302, response.content
+    secret = add_totp(user)  # keeps the one the person has
+    caches["default"].clear()  # a second sign-in in the same half minute uses the same code
+    assert asks_for_code(sign_in(browser, user))
+    enter_code(browser, secret, steps=0)
     return browser
 
 

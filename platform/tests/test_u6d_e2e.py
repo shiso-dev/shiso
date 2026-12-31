@@ -22,7 +22,7 @@ from .ui_select import select_button
 pytestmark = [pytest.mark.e2e, committed]
 OUT = Path(__file__).resolve().parents[2] / ".tmp/u6d"
 WIDTHS = [1280]
-EDITABLE = "main article :is(input, [role=combobox], button[aria-haspopup])"
+EDITABLE = "main article :is(input, textarea, [role=combobox], button[aria-haspopup])"
 
 FORMS = {
     "environment": lambda w: f"/environments/{w['prod'].pk}",  # a select and a reference
@@ -99,7 +99,7 @@ def test_captures(page, live_server, ui_world, named):
             settled(page)
             page.screenshot(path=str(OUT / f"{form}-read-{width}.png"))
             page.get_by_role("button", name="Edit", exact=True).click()
-            page.locator("main article :is(input, [role=combobox])").first.wait_for()
+            page.locator("main article :is(input, textarea, [role=combobox])").first.wait_for()
             page.mouse.move(0, 0)
             page.wait_for_timeout(400)
             page.screenshot(path=str(OUT / f"{form}-edit-{width}.png"))
