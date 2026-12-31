@@ -29,7 +29,12 @@ class CopySerializer(serializers.ModelSerializer[BackupCopy]):
             sentence = texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"])
             return texts.CODES.get(obj.code, sentence)
         if obj.state == BackupCopy.State.WAITING and obj.error:
-            return texts.COPY_RETRY
+            if obj.error == "restic_missing":
+                return texts.COPY_RETRY
+            return texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"]) + texts.AGAIN
+        unseen = obj.seen_at is None and obj.destination.kind != "local"
+        if obj.state == BackupCopy.State.STORED and unseen:
+            return texts.AS_SAID
         return {
             BackupCopy.State.WAITING: texts.COPY_WAITING,
             BackupCopy.State.SENDING: texts.COPY_SENDING,
@@ -64,8 +69,8 @@ class BackupSerializer(ActionSerializer[Backup]):
         return list(CopySerializer(obj.copies.all(), many=True).data)
 
     def get_server_copy_removable(self, obj: Backup) -> bool:
-        """Only when a copy elsewhere was read back. SHISO removes nothing by this."""
-        return any(copy.state == BackupCopy.State.STORED for copy in obj.copies.all())
+        """Only when SHISO saw a copy that counts. SHISO removes nothing by this."""
+        return any(copy.seen_at and copy.counts for copy in obj.copies.all())
 
     def get_text(self, obj: Backup) -> str:
         """What this backup is worth, or why there is none."""
@@ -122,7 +127,7 @@ class BackupDetailSerializer(BackupSerializer):
 def _prepare(rows: QuerySet[Backup], ctx: AuthorityContext, action: str | None) -> QuerySet[Backup]:
     return (
         rows.select_related("environment", "database__host", "operation")
-        .prefetch_related("copies__destination")
+        .prefetch_related("copies__destination", "copies__repository")
         .order_by("-created_at", "-id")
     )
 

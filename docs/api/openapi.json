@@ -12939,7 +12939,7 @@
                     },
                     "server_copy_removable": {
                         "type": "boolean",
-                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "description": "Only when SHISO saw a copy that counts. SHISO removes nothing by this.",
                         "readOnly": true
                     }
                 },
@@ -13188,7 +13188,7 @@
                     },
                     "server_copy_removable": {
                         "type": "boolean",
-                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "description": "Only when SHISO saw a copy that counts. SHISO removes nothing by this.",
                         "readOnly": true
                     }
                 },
