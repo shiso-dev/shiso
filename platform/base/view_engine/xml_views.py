@@ -797,15 +797,17 @@ def list_and_form(
         if "key" not in attrs:
             raise fail(root, f"<{root.tag}> needs a name")
     form_children = tuple(n for child in form_el for n in nodes(child, ctx))
-    # The tab Settings is the last tab and the chatter comes last, whatever an add-on appended to
-    # the form after them. A level without any setting has no tab.
-    kept = [
-        n for n in form_children if n.key != SETTINGS_TAB or (isinstance(n, Group) and n.children)
-    ]
-    form_children = tuple(
-        sorted(kept, key=lambda n: (isinstance(n, Chatter), n.key == SETTINGS_TAB))
-    )
-    return list_attrs, list_children, form_attrs, form_children
+    return list_attrs, list_children, form_attrs, last_parts(form_children)
+
+
+def last_parts(children: tuple[Node, ...]) -> tuple[Node, ...]:
+    """The tab Settings behind the other tabs and the chatter at the end, whatever an add-on
+    appended to the form after them. A level without any setting has no tab."""
+    own = [n for n in children if n.key == SETTINGS_TAB and isinstance(n, Group) and n.children]
+    rest = [n for n in children if n.key != SETTINGS_TAB]
+    after_tabs = max((i + 1 for i, n in enumerate(rest) if isinstance(n, Tab)), default=len(rest))
+    rest[after_tabs:after_tabs] = own
+    return tuple(sorted(rest, key=lambda n: isinstance(n, Chatter)))
 
 
 def window_of(model: str, rec: Registry, first: etree._Element) -> Record:
