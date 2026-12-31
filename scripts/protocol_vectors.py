@@ -1337,7 +1337,7 @@ def statements_against_the_server() -> list[dict]:
         no("another-service", "wrong_environment", {"service": "systemd:odoo-prod.service"}),
         no("container-of-that-name", "wrong_environment", {"service": "docker:odoo-17.service"}),
         no("a-database-that-is-not-on-the-list", "wrong_database",
-           {"deploy.databases": ["acme", "other_client"]}),
+           {"deploy.databases": ["acme", "other_client"], "deploy.backups": []}),
         no("the-database-is-off-the-list", "wrong_database", server={"databases": ["acme_test"]}),
         no("says-staging-on-a-production", "wrong_kind", {**staging, **person}),
         no("says-staging-on-a-production-with-code", "wrong_kind", staging),
