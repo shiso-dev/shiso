@@ -175,10 +175,11 @@ def field(admin: User, address: str, name: str) -> dict[str, Any]:
 
 def test_the_fields_come_in_the_order_of_their_numbers_then_keys(admin):
     Setting.objects.filter(key="source.new_repositories_per_day").update(sequence=10)
-    (group,) = form(admin, CODE)
-    assert group["heading"] == ""
-    rows = Setting.objects.filter(section="code").order_by("sequence", "key")
-    assert [f["name"] for f in group["fields"]] == [r.key.replace(".", "__") for r in rows]
+    group, _ = form(admin, CODE)
+    assert group["heading"] == "Repositories"
+    rows = Setting.objects.filter(section="code", heading="Repositories")
+    named = [r.key.replace(".", "__") for r in rows.order_by("sequence", "key")]
+    assert [f["name"] for f in group["fields"]] == named
     assert [f["name"] for f in group["fields"]][:3] == [
         "source__largest_repository_gb",
         "source__new_repositories_per_day",
@@ -190,11 +191,11 @@ def test_the_headings_come_in_order_with_their_fields(admin):
     def shown() -> list[tuple[str, list[str]]]:
         return [(g["heading"], [f["name"] for f in g["fields"]]) for g in form(admin, BACKUPS)]
 
-    enterprise = ("Odoo Enterprise", ["backup__enterprise_notice_days"])
-    assert shown()[0] == enterprise
-    assert [heading for heading, _ in shown()][-1] == "Storage"
-    Setting.objects.filter(key="backup.upload_limit").update(sequence=1)
-    assert shown()[0][0] == "Storage"
+    notice = ("Subscription", ["backup__enterprise_notice_days"])
+    assert shown()[-1] == notice
+    assert [heading for heading, _ in shown()][0] == "Storage"
+    Setting.objects.filter(key="backup.enterprise_notice_days").update(sequence=1)
+    assert shown()[0][0] == "Subscription"
     named = {name for _, names in shown() for name in names}
     rows = Setting.objects.filter(section="backups")
     assert named == {row.key.replace(".", "__") for row in rows}
