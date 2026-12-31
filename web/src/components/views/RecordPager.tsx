@@ -71,7 +71,9 @@ export function RecordPager({ titleField }: { titleField: string }) {
       if (!record) return;
       let href = rowHref(trail, record);
       const view = new URLSearchParams(location.searchStr).get("view");
-      if (view && !href.includes("?")) href += `?view=${view}`;
+      // a row that brings its own address is opened as by a click
+      if (view && !trail.routeField && !href.includes("?"))
+        href += `?view=${view}`;
       const live = location.state.breadcrumbs?.slice(0, -1);
       const crumbs = trail.crumbs
         ? pagedCrumbs(trail.crumbs, live ?? [])

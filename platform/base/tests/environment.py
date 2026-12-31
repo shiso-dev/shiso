@@ -6,7 +6,7 @@ PLATFORM_DIR = Path(__file__).resolve().parents[2]
 
 # Valid but fake configuration for subprocess tests, so they never depend on the real .env.
 FAKE_ENV = {
-    "SHISO_SECRET_KEY": "sentinel-secret-key-0123456789",
+    "SHISO_SECRET_KEY": "sentinel-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz",  # fake
     "SHISO_ALLOWED_HOSTS": "localhost",
     "SHISO_DB_HOST": "db.invalid",
     "SHISO_DB_NAME": "sentinel_db",
