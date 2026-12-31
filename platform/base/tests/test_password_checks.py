@@ -158,7 +158,9 @@ def at_a_change() -> Opened:
     web = WebClient()
     web.post("/accounts/login/", {"login": "ana", "password": GOOD_PASSWORD})
     with clock():  # and the code step: every person has two-step sign-in
-        web.get(web.post("/accounts/2fa/authenticate/", {"code": code_at(add_totp(person))}).url)
+        web.get(
+            web.post("/accounts/2fa/authenticate/", {"code": code_at(add_totp(person))})["Location"]
+        )
 
     def send(password: str) -> Any:
         data = {"oldpassword": GOOD_PASSWORD, "password1": password, "password2": password}

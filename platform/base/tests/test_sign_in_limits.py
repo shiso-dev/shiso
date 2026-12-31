@@ -13,7 +13,7 @@ from base.accounts.models import User
 from base.configuration.models import Setting
 from base.configuration.values import forget
 
-from .invitations_grants_helpers import make_user
+from .invitations_grants_helpers import make_user_without_two_step as make_user
 from .mfa_flow_helpers import AUTHENTICATE, logged_in
 from .mfa_helpers import add_totp, clock, code_at
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD

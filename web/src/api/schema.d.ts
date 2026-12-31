@@ -4831,6 +4831,7 @@ export interface components {
             readonly is_active: boolean;
             /** @description Deactivated after signing in: what the Inactive filter selects. */
             readonly inactive: boolean;
+            readonly two_step_missing: boolean;
             readonly is_archived: boolean;
             readonly is_service_account: boolean;
             /** Format: date-time */
@@ -5726,6 +5727,7 @@ export interface components {
             readonly is_active: boolean;
             /** @description Deactivated after signing in: what the Inactive filter selects. */
             readonly inactive: boolean;
+            readonly two_step_missing: boolean;
             readonly is_archived: boolean;
             readonly is_service_account: boolean;
             /** Format: date-time */

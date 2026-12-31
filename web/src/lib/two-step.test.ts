@@ -1,7 +1,7 @@
 // TS2 E3: a gated answer loads the set-up page, once, and is never shown as "Not allowed".
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, readJSON, signIn, writeJSON } from "./client";
-import { routeError } from "../lib/error-routing";
+import { ApiError, readJSON, signIn, writeJSON } from "../api/client";
+import { routeError } from "./error-routing";
 
 const REFUSED = {
   code: "two_step_required",
