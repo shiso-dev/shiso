@@ -16,12 +16,15 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { FieldGroup, FieldRow } from "./FieldInput";
-import { object, Status, text, type FieldProps } from "./Fields";
+import { object, Status, text, Time, type FieldProps } from "./Fields";
 import { failedBefore, RequestState } from "./RequestState";
 import styles from "./Views.module.css";
 import layout from "./MobileRows.module.css";
 
 type Row = Record<string, unknown>;
+
+/** The server's words for a token that still is, or again becomes, of use. */
+const REVOCABLE = new Set(["Active", "Owner inactive"]);
 
 function day(value: unknown) {
   return value
@@ -111,8 +114,8 @@ function IssueToken({
           </>
         ) : (
           <p>
-            This makes a new token for {text(account.name)}. It stops working
-            when it expires.
+            This makes a new token for {text(account.name)}. The next window
+            shows the token once, and until when it works.
           </p>
         )}
       </DialogBody>
@@ -167,11 +170,19 @@ export default function ApiTokens({ record }: FieldProps) {
         `${modelRoute("accounts.apitoken")}?service_account=${record.id}&page_size=100&ordering=-id`,
       ),
   });
-  const changed = () => queryClient.invalidateQueries({ queryKey });
+  // the history gets a line for each token
+  const changed = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: ["chatter"] }),
+    ]).then(() => {});
   const results = object(tokens.data).results;
   const list = Array.isArray(results) ? results.map(object) : [];
   const total = Number(object(tokens.data).count);
-  const noAccess = Array.isArray(record.grants) && record.grants.length === 0;
+  const noAccess =
+    Array.isArray(record.grants) &&
+    record.grants.every((line) => object(line).expired === true);
+  const ownerGone = record.status === "Owner inactive";
   return (
     <div>
       {!tokens.data ? (
@@ -181,7 +192,7 @@ export default function ApiTokens({ record }: FieldProps) {
           retry={() => tokens.refetch()}
         />
       ) : list.length === 0 ? (
-        <p className={styles.muted}>No tokens yet.</p>
+        <p className={styles.muted}>No tokens.</p>
       ) : (
         <div
           className={`${styles.frame} ${layout.stacked}`}
@@ -212,15 +223,19 @@ export default function ApiTokens({ record }: FieldProps) {
                   </td>
                   <td>
                     <span className="phone-label">Created</span>
-                    {day(token.created_at)}
+                    <Time value={token.created_at} />
                   </td>
                   <td>
                     <span className="phone-label">Expires</span>
-                    {day(token.expires_at)}
+                    <Time value={token.expires_at} />
                   </td>
                   <td>
                     <span className="phone-label">Last used</span>
-                    {day(token.last_used_at) || "Never"}
+                    {token.last_used_at ? (
+                      <Time value={token.last_used_at} />
+                    ) : (
+                      "Never"
+                    )}
                   </td>
                   <td>
                     <span className="phone-label">Status</span>
@@ -228,10 +243,16 @@ export default function ApiTokens({ record }: FieldProps) {
                       value={token.status}
                       look={token.status_look as Look | undefined}
                     />
+                    {token.status === "Revoked" && token.revoked_at ? (
+                      <>
+                        {", "}
+                        <Time value={token.revoked_at} detail />
+                      </>
+                    ) : null}
                   </td>
                   <td>
                     {object(object(token.actions).revoke).allowed === true &&
-                      !token.revoked_at && (
+                      REVOCABLE.has(text(token.status)) && (
                         <button
                           type="button"
                           className={styles.button}
@@ -253,10 +274,15 @@ export default function ApiTokens({ record }: FieldProps) {
           {list.length} of {total}
         </p>
       )}
-      {record.is_active === true && noAccess && (
-        <p>This account has no access yet. Give it a role under Access.</p>
+      {ownerGone ? (
+        <p>The owner is inactive, so this account does nothing.</p>
+      ) : (
+        record.is_active === true &&
+        noAccess && (
+          <p>This account has no access yet. Give it a role under Access.</p>
+        )
       )}
-      {record.is_active === true && (
+      {record.is_active === true && !ownerGone && (
         <p>
           <button
             type="button"

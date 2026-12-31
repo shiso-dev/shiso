@@ -13,6 +13,8 @@ idempotency record keeps it encrypted, and no read serializer has a field for it
 from typing import Any
 
 from django.conf import settings
+from django.db.models import Value
+from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -302,7 +304,21 @@ SERVICE_ACCOUNT_API = ModelAPI(
     delete=lambda ctx, obj: reasons.READ_ONLY,
     list_serializer=ServiceAccountSerializer,
     detail_serializer=ServiceAccountDetailSerializer,
-    prepare=lambda rows, ctx, action: rows.select_related("service_account_owner"),
+    prepare=lambda rows, ctx, action: (
+        rows.select_related("service_account_owner")
+        .prefetch_related(
+            "grants__role", "grants__client", "grants__project", "grants__environment"
+        )
+        .annotate(  # what the search by owner reads: every name the owner goes by
+            owner_name=Concat(
+                "service_account_owner__first_name",
+                Value(" "),
+                "service_account_owner__last_name",
+                Value(" "),
+                "service_account_owner__username",
+            )
+        )
+    ),
     grouped=False,
     actions=(
         ModelAction(
@@ -313,7 +329,7 @@ SERVICE_ACCOUNT_API = ModelAPI(
     ),
     filter_params={"owner": "service_account_owner_id", "is_active": "is_active"},
     ordering_fields=("id", "username", "date_joined"),
-    search_fields=("username",),
+    search_fields=("username", "owner_name"),
 )
 
 

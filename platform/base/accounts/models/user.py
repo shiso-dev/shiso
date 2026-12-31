@@ -41,6 +41,14 @@ class User(Trackable, AbstractUser):
         }
     }
 
+    @property
+    def account_status(self) -> str:
+        """Why a service account does nothing, or "Active": the words of its list and tokens."""
+        if not self.is_active:
+            return "Account inactive"
+        owner = self.service_account_owner
+        return "Active" if owner is not None and owner.is_active else "Owner inactive"
+
     class Meta(AbstractUser.Meta):
         constraints = [
             models.CheckConstraint(

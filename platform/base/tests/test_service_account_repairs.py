@@ -118,7 +118,7 @@ def test_the_record_gives_access_and_never_more_than_the_owner_can_see(admin, ow
     line = {"user": account["id"], "role": "developer", "client": client.pk}
     refused = api_as(admin).post(GRANTS, line, format="json")
     assert refused.status_code == 400, refused.content
-    assert "where its owner has access" in refused.content.decode()
+    assert "The owner, owner, has no access to Acme." in refused.content.decode()
     mine = {**line, "user": owner.pk}
     assert api_as(admin).post(GRANTS, mine, format="json").status_code == 201
     given = api_as(admin).post(GRANTS, line, format="json")
@@ -140,7 +140,7 @@ def test_the_screens_say_what_it_is_and_hold_its_access(admin):
         "token. Saved with svc- in front; the name cannot be changed later."
     )
     assert meta["list"]["children"][0]["help"] == about
-    assert meta["form"]["title_placeholder"] == "e.g. deploy-pipeline"
+    assert meta["form"]["title_placeholder"] == "e.g. status-export"
     fields = {n["field"]: n for n in walk(meta["form"]) if n.get("field")}
     assert fields["name"]["help"] == about
     assert fields["owner"]["help"] == (
@@ -149,7 +149,8 @@ def test_the_screens_say_what_it_is_and_hold_its_access(admin):
     )
     assert fields["grants"]["help"] == (
         "The account never gets more than its owner has: a role the owner lacks starts to work "
-        "when the owner gets it."
+        "when the owner gets it.\nIt cannot run operations, manage repositories or read logs, "
+        "whatever its role."
     )
     assert fields["grants"]["widget"] == "access"
     assert "permissions" not in fields

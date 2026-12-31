@@ -3305,6 +3305,7 @@ export interface components {
             readonly user_display_name: string;
             readonly role_name: string;
             readonly scope_label: string;
+            readonly expired: boolean;
         };
         GrantRequest: {
             user: number;
@@ -3847,13 +3848,16 @@ export interface components {
             readonly id: number;
             readonly kind: components["schemas"]["ChatterEntryKindEnum"];
             readonly author: components["schemas"]["ChatterPerson"] | null;
-            /** @description A tracking message's own text holds raw field names; `changes` says it in words. */
+            /**
+             * @description A tracked change's own text holds raw field names, and `changes` says it in words;
+             *     a line without a changed value is written in words already.
+             */
             readonly body: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly edited_at: string | null;
-            /** @description The record's "Created" entry: a tracking message with no changed value. */
+            /** @description The record's "Created" entry. */
             readonly created: boolean;
             readonly changes: components["schemas"]["Change"][];
             readonly attachments: components["schemas"]["Attachment"][];
@@ -4952,7 +4956,6 @@ export interface components {
              */
             email: string;
             readonly status: string;
-            /** @description Live roles and where they apply, for example "Developer on Acme (client)". */
             readonly access: string;
             /**
              * Active
@@ -5708,6 +5711,7 @@ export interface components {
             owner: number;
             readonly owner_name: string;
             readonly status: string;
+            readonly access: string;
         };
         ServiceAccountCreateRequest: {
             name: string;
@@ -5742,6 +5746,7 @@ export interface components {
             owner: number;
             readonly owner_name: string;
             readonly status: string;
+            readonly access: string;
             readonly grants: {
                 [key: string]: unknown;
             }[];
@@ -5892,7 +5897,6 @@ export interface components {
              */
             readonly email: string;
             readonly status: string;
-            /** @description Live roles and where they apply, for example "Developer on Acme (client)". */
             readonly access: string;
             /**
              * Active

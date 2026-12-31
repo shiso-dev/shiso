@@ -16545,12 +16545,17 @@
                     "scope_label": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "expired": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "created_at",
                     "created_by",
+                    "expired",
                     "id",
                     "role",
                     "role_name",
@@ -18679,7 +18684,7 @@
                     },
                     "body": {
                         "type": "string",
-                        "description": "A tracking message's own text holds raw field names; `changes` says it in words.",
+                        "description": "A tracked change's own text holds raw field names, and `changes` says it in words;\na line without a changed value is written in words already.",
                         "readOnly": true
                     },
                     "created_at": {
@@ -18695,7 +18700,7 @@
                     },
                     "created": {
                         "type": "boolean",
-                        "description": "The record's \"Created\" entry: a tracking message with no changed value.",
+                        "description": "The record's \"Created\" entry.",
                         "readOnly": true
                     },
                     "changes": {
@@ -22028,7 +22033,6 @@
                     },
                     "access": {
                         "type": "string",
-                        "description": "Live roles and where they apply, for example \"Developer on Acme (client)\".",
                         "readOnly": true
                     },
                     "is_active": {
@@ -24772,9 +24776,14 @@
                     "status": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "access",
                     "actions",
                     "date_joined",
                     "id",
@@ -24896,6 +24905,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "grants": {
                         "type": "array",
                         "items": {
@@ -24906,6 +24919,7 @@
                     }
                 },
                 "required": [
+                    "access",
                     "actions",
                     "date_joined",
                     "grants",
@@ -25396,7 +25410,6 @@
                     },
                     "access": {
                         "type": "string",
-                        "description": "Live roles and where they apply, for example \"Developer on Acme (client)\".",
                         "readOnly": true
                     },
                     "is_active": {

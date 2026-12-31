@@ -23,8 +23,8 @@ from base.accounts.list_views import ListAPIView
 from base.accounts.models import ApiToken, Grant, Role, User
 from base.accounts.read_api import (
     UserSerializer,
+    access_words,
     display_name,
-    scope_label,
 )
 from base.audit import services as audit
 from base.audit.models import AuditEvent
@@ -87,13 +87,11 @@ class GrantSerializer(ActionSerializer[Grant]):
     role = serializers.SlugRelatedField(slug_field="key", queryset=Role.objects.all())
     user_display_name = serializers.SerializerMethodField()
     role_name = serializers.CharField(source="role.name", read_only=True)
-    scope_label = serializers.SerializerMethodField()
+    scope_label = serializers.CharField(read_only=True)
+    expired = serializers.BooleanField(read_only=True)
 
     def get_user_display_name(self, obj: Grant) -> str:
         return display_name(obj.user)
-
-    def get_scope_label(self, obj: Grant) -> str:
-        return scope_label(obj)
 
     def get_actions(self, obj: Grant) -> dict[str, dict[str, Any]]:
         return actions(delete=action_checks.check_delete_grant(self.authority, obj))
@@ -103,7 +101,7 @@ class GrantSerializer(ActionSerializer[Grant]):
         fields = [
             "id", "user", "role", "client", "project", "environment",
             "expires_at", "created_at", "created_by", "actions", "user_display_name",
-            "role_name", "scope_label",
+            "role_name", "scope_label", "expired",
         ]  # fmt: skip
         read_only_fields = ["id", "created_at", "created_by"]
 
@@ -211,13 +209,18 @@ class ServiceAccountSerializer(ActionSerializer[User]):
     )
     owner_name = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    access = serializers.SerializerMethodField()
+
+    def get_access(self, obj: User) -> str:
+        return access_words(obj)
 
     def get_owner_name(self, obj: User) -> str:
         owner = obj.service_account_owner
         return display_name(owner) if owner else ""
 
     def get_status(self, obj: User) -> str:
-        return "Active" if obj.is_active else "Inactive"
+        said = obj.account_status
+        return "Inactive" if said == "Account inactive" else said  # the row is the account
 
     def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
         return actions(deactivate=action_checks.check_deactivate(self.authority, obj))
@@ -226,7 +229,7 @@ class ServiceAccountSerializer(ActionSerializer[User]):
         model = User
         fields = [
             "id", "username", "service_account_owner", "is_active", "date_joined", "actions",
-            "name", "owner", "owner_name", "status",
+            "name", "owner", "owner_name", "status", "access",
         ]  # fmt: skip
         read_only_fields = ["id", "username", "service_account_owner", "is_active", "date_joined"]
 

@@ -52,7 +52,4 @@ class ApiToken(models.Model):
             return "Revoked"
         if self.expires_at <= timezone.now():
             return "Expired"
-        if not self.service_account.is_active:
-            return "Account inactive"
-        owner = self.service_account.service_account_owner
-        return "Active" if owner is not None and owner.is_active else "Owner inactive"
+        return self.service_account.account_status

@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogShell,
 } from "./DialogFrame";
-import { object, text, type FieldProps } from "./Fields";
+import { object, Status, text, type FieldProps } from "./Fields";
 import { rowName } from "./ReferencePicker";
 import PermissionsSection from "./PermissionsSection";
 import styles from "./Views.module.css";
@@ -43,6 +43,7 @@ const SCOPES = [
     path: "tenancy.environment",
   },
 ] as const;
+const EXPIRED = { label: "Expired", tone: "neutral", icon: "clock" } as const;
 const FIELDS = new Set([
   "role",
   "client",
@@ -151,6 +152,11 @@ function GrantDialog({
     queryKey: ["access", "roles"],
     queryFn: () => readJSON<unknown>("/api/v1/roles?page_size=100"),
   });
+  // A service account can never hold the administrator role.
+  const offered = options(roles.data, "key", "name").filter(
+    (option) =>
+      !("service_account_owner" in person && option.value === ADMINISTRATOR),
+  );
   // The administrator role is granted without a limit; every other role needs one.
   const everything = role === ADMINISTRATOR;
   const kind = everything ? undefined : SCOPES.find((s) => s.value === scope);
@@ -231,7 +237,7 @@ function GrantDialog({
                 setRole(value);
                 setTarget("");
               }}
-              options={options(roles.data, "key", "name")}
+              options={offered}
               invalid={Boolean(errors.role)}
               busy={roles.isPending}
               disabled={roles.isPending}
@@ -311,6 +317,8 @@ function Grants({ value, record }: FieldProps) {
   >(null);
   if (String(record.id) === "new" || !Array.isArray(value)) return null;
   const lines = value.map(object);
+  // A service account that is switched off stays off: nothing new can be given to it.
+  const off = "service_account_owner" in record && record.is_active === false;
   return (
     <div>
       {lines.length === 0 ? (
@@ -356,6 +364,12 @@ function Grants({ value, record }: FieldProps) {
                             { dateStyle: "medium" },
                           )
                         : "Never"}
+                      {line.expired === true && (
+                        <>
+                          {" "}
+                          <Status value="Expired" look={EXPIRED} />
+                        </>
+                      )}
                     </td>
                     <td>
                       {!state.hidden && (
@@ -394,16 +408,18 @@ function Grants({ value, record }: FieldProps) {
           </table>
         </div>
       )}
-      <p>
-        <button
-          type="button"
-          className={styles.button}
-          data-kind="secondary"
-          onClick={() => setDialog({ kind: "grant" })}
-        >
-          Grant access
-        </button>
-      </p>
+      {!off && (
+        <p>
+          <button
+            type="button"
+            className={styles.button}
+            data-kind="secondary"
+            onClick={() => setDialog({ kind: "grant" })}
+          >
+            Grant access
+          </button>
+        </p>
+      )}
       {dialog?.kind === "grant" && (
         <GrantDialog person={record} close={() => setDialog(null)} />
       )}

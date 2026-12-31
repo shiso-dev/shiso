@@ -30,6 +30,7 @@ from mail import access, clear_history, followers, routing
 from mail.models import Follower, Message, Subtype, TrackingValue
 
 log = logging.getLogger("mail")
+CREATED = "Created"  # the body of a record's first tracking message
 SECRET_WORDS = ("password", "secret", "token", "key", "private", "authorization")
 SAVE_ARGS = ("force_insert", "force_update", "using", "update_fields")  # Model.save, in order
 
@@ -303,7 +304,7 @@ class MailThread(Extends):
         }
         if not adding and not changed:
             return
-        body = "Created" if adding else "Changed: " + ", ".join(f.name for f in changed)
+        body = CREATED if adding else "Changed: " + ", ".join(f.name for f in changed)
         key = self.track_subtype({f.name for f in changed}) if changed else ""
         message = self._write(body, Subtype.objects.filter(key=key).first() if key else None)
         TrackingValue.objects.bulk_create(
@@ -322,8 +323,15 @@ class MailThread(Extends):
             # until `track` does.
             Message.objects.filter(pk=message.pk).update(author=_system_actor())
 
-    def _write(self, body: str, subtype: Subtype | None) -> Message:
+    def log_line(self, actor: Any, text: str) -> None:
+        """A tracking message of its own words, without a changed value: nobody can edit it, and
+        it is told to nobody, as a change without a subtype."""
+        if self.automatic:
+            self._write(_clean(text), None, _system_actor() if actor is None else actor)
+
+    def _write(self, body: str, subtype: Subtype | None, author: Any = None) -> Message:
         return Message.objects.create(
+            author=author,
             model=_label(self),
             record_id=str(self.pk),
             kind=Message.Kind.TRACKING,

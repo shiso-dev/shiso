@@ -29,7 +29,11 @@ const token = {
 function mount(
   tokens: unknown[] = [token],
   active = true,
-  { count = tokens.length, grants = [{ id: 1 }] as unknown[] } = {},
+  {
+    count = tokens.length,
+    grants = [{ id: 1 }] as unknown[],
+    status = "Active",
+  } = {},
 ) {
   const services = createServices(startData);
   const read = vi.fn(async () => ({ results: tokens, count }));
@@ -45,7 +49,13 @@ function mount(
         <main>
           <ApiTokens
             value={9}
-            record={{ id: 9, name: "svc-ci", is_active: active, grants }}
+            record={{
+              id: 9,
+              name: "svc-ci",
+              is_active: active,
+              status,
+              grants,
+            }}
             node={{} as never}
           />
         </main>
@@ -61,8 +71,9 @@ it("lists the tokens of the account and revokes one", async () => {
   expect(read).toHaveBeenCalledWith(
     expect.stringContaining("accounts.apitoken/?service_account=9"),
   );
-  for (const words of ["ab12cd34…", "10 Nov 2026", "Never", "Active"])
+  for (const words of ["ab12cd34…", "Never", "Active"])
     expect(within(table).getByText(words)).toBeTruthy();
+  expect(within(table).getByTitle(/^10 Nov 2026, /)).toBeTruthy();
   expect((await axe.run(container)).violations).toEqual([]);
   await user.click(within(table).getByRole("button", { name: "Revoke" }));
   const dialog = await screen.findByRole("dialog", { name: "Revoke token?" });
@@ -77,7 +88,7 @@ it("lists the tokens of the account and revokes one", async () => {
 
 it("shows a new token once, also while the list is read again", async () => {
   const { user, services, read, container } = mount([]);
-  expect(await screen.findByText("No tokens yet.")).toBeTruthy();
+  expect(await screen.findByText("No tokens.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Issue token" }));
   await user.click(await screen.findByRole("button", { name: "Issue" }));
   const field = (await screen.findByRole("textbox", {
@@ -112,7 +123,7 @@ it("shows a new token once, also while the list is read again", async () => {
 
 it("offers no token for an inactive account", async () => {
   mount([], false);
-  expect(await screen.findByText("No tokens yet.")).toBeTruthy();
+  expect(await screen.findByText("No tokens.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Issue token" })).toBeNull();
 });
 
@@ -185,4 +196,66 @@ it("still asks after only a part of the token was copied", async () => {
   fireEvent.copy(field);
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it.each([
+  ["Active", 1],
+  ["Owner inactive", 1],
+  ["Revoked", 0],
+  ["Expired", 0],
+  ["Account inactive", 0],
+])("offers Revoke where it can stop something: %s", async (status, buttons) => {
+  mount([{ ...token, status, status_look: undefined }]);
+  await screen.findByRole("region", { name: "Tokens" });
+  expect(screen.queryAllByRole("button", { name: "Revoke" })).toHaveLength(
+    buttons,
+  );
+});
+
+it("says when a token was revoked, with the time", async () => {
+  const revoked = {
+    ...token,
+    status: "Revoked",
+    status_look: undefined,
+    revoked_at: "2026-11-12T12:00:00Z",
+  };
+  mount([revoked]);
+  const table = await screen.findByRole("region", { name: "Tokens" });
+  expect(within(table).getByText(/\(12 Nov 2026, \d\d:\d\d\)/)).toBeTruthy();
+});
+
+const NO_ACCESS =
+  "This account has no access yet. Give it a role under Access.";
+
+it("counts only access that has not expired", async () => {
+  mount([], true, { grants: [{ id: 1, expired: true }] });
+  expect(await screen.findByText(NO_ACCESS)).toBeTruthy();
+});
+
+it("says that an account of an inactive owner does nothing", async () => {
+  mount([], true, { grants: [], status: "Owner inactive" });
+  expect(
+    await screen.findByText(
+      "The owner is inactive, so this account does nothing.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(NO_ACCESS)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Issue token" })).toBeNull();
+});
+
+it("says in the window that the token is shown once, with its end", async () => {
+  const { user } = mount([]);
+  await user.click(await screen.findByRole("button", { name: "Issue token" }));
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    "The next window shows the token once, and until when it works.",
+  );
+});
+
+it("reads the history again after a token was issued", async () => {
+  const { user, services } = mount([]);
+  const read = vi.spyOn(services.queryClient, "invalidateQueries");
+  await issue(user);
+  await waitFor(() =>
+    expect(read).toHaveBeenCalledWith({ queryKey: ["chatter"] }),
+  );
 });

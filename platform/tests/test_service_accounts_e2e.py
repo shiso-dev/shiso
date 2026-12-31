@@ -148,7 +148,7 @@ def test_access_is_given_on_the_record_and_never_beyond_the_owner(page, live_ser
     give = dialog.get_by_role("button", name="Grant access", exact=True)
     give.click()
     refused = page.get_by_role("dialog", name="Could not do that")
-    expect(refused).to_contain_text("only be given access where its owner has access")
+    expect(refused).to_contain_text("The owner, svc-owner, has no access to Owned.")
     refused.get_by_role("button", name="Close", exact=True).last.click()
     expect(refused).to_have_count(0)
     accounts.create_grant(admin, owner, Role.objects.get(key="developer"), client)

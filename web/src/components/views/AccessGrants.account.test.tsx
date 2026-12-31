@@ -73,3 +73,80 @@ it("says why the roles did not load", async () => {
   ).toBeTruthy();
   vi.unstubAllGlobals();
 }, 15_000);
+
+const ROLES = {
+  results: [
+    { key: "administrator", name: "Administrator" },
+    { key: "developer", name: "Developer" },
+  ],
+};
+
+function show(record: Record<string, unknown>, value: unknown[] = []) {
+  const services = createServices(startData);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(ROLES)),
+  );
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <AccessGrants
+          value={value}
+          record={{ id: 9, ...record }}
+          node={{} as never}
+        />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  return userEvent.setup();
+}
+
+it.each([
+  [{ name: "svc-ci", service_account_owner: 2, is_active: true }, 0],
+  [{ username: "omar", is_active: true }, 1],
+])(
+  "offers the administrator role to a person only",
+  async (record, offered) => {
+    const user = show(record);
+    await user.click(screen.getByRole("button", { name: "Grant access" }));
+    await user.click(await screen.findByRole("button", { name: /Role$/ }));
+    expect(
+      await screen.findByRole("option", { name: "Developer" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryAllByRole("option", { name: "Administrator" }),
+    ).toHaveLength(offered);
+    vi.unstubAllGlobals();
+  },
+);
+
+it("offers no new access to an inactive account, and keeps Revoke", () => {
+  const line = {
+    id: 7,
+    role_name: "Developer",
+    scope_label: "Acme (client)",
+    expires_at: null,
+    actions: { delete: { allowed: true } },
+  };
+  show({ service_account_owner: 2, is_active: false }, [line]);
+  expect(screen.queryByRole("button", { name: "Grant access" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Revoke" })).toBeTruthy();
+});
+
+it("still offers access to an inactive person", () => {
+  show({ username: "omar", is_active: false });
+  expect(screen.getByRole("button", { name: "Grant access" })).toBeTruthy();
+});
+
+it("marks access that has expired", () => {
+  const line = {
+    id: 7,
+    role_name: "Developer",
+    scope_label: "Acme (client)",
+    expires_at: "2026-11-12T12:00:00Z",
+    expired: true,
+    actions: { delete: { allowed: true } },
+  };
+  show({ username: "omar", is_active: true }, [line]);
+  expect(screen.getByText("Expired")).toBeTruthy();
+});

@@ -35,7 +35,7 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.mail_server import queue
 from base.tenancy.models import Client, Environment, Project
-from base.tracking import track
+from base.tracking import log, track
 
 Scope = Client | Project | Environment | None
 
@@ -342,6 +342,7 @@ def create_grant(
     grant = Grant.objects.create(
         user=user, role=role, expires_at=expires_at, created_by=actor, **scoped
     )
+    log_history(user, actor, f"{grant.words} granted")
     audit.record(
         actor,
         "grant.created",
@@ -372,12 +373,22 @@ def revoke_grant(actor: User, grant: Grant) -> None:
         grant,
         detail={"role": grant.role.key, "user_id": grant.user_id, **audit.scope_detail(scope)},
     )
+    log_history(grant.user, actor, f"{grant.words} revoked")
     grant.delete()
+
+
+def log_history(user: User, actor: User | None, line: str) -> None:
+    """A line in the history a person or a service account reads on their own page."""
+    record = ServiceAccount(pk=user.pk) if user.is_service_account else user
+    log(record, actor, line)
 
 
 def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
     from base.accounts.authority import AuthorityContext  # deferred: authority imports this module
+    from base.accounts.read_api import display_name  # deferred: read_api imports this module
 
+    if not sa.is_active:
+        raise ValidationError("An inactive service account cannot be given access.")
     if role.key == ADMINISTRATOR:
         raise ValidationError("A service account cannot hold the administrator role.")
     owner = AuthorityContext.for_user(sa.service_account_owner)
@@ -387,7 +398,11 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
         Environment: owner.environment_ids,
     }
     if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
-        message = "A service account can only be given access where its owner has access."
+        message = (
+            f"The owner, {display_name(sa.service_account_owner)}, has no access to "  # type: ignore[arg-type]
+            f"{scope.name}. Give the owner access there first, or choose something the owner "
+            "can see."
+        )
         if mfa_enrolment_required(sa.service_account_owner):  # type: ignore[arg-type]
             message = (
                 "The owner of this account has not set up two-step sign-in, so not all of their "
@@ -460,6 +475,8 @@ def issue_api_token(
             "expires_at": token.expires_at.isoformat(),
         },
     )
+    until = timezone.localtime(token.expires_at)
+    log_history(sa, actor, f"Token {prefix}… issued, works until {until.day} {until:%b %Y}")
     return token, raw
 
 
@@ -471,7 +488,8 @@ def revoke_api_token(actor: User, token: ApiToken) -> None:
 
     if reason := action_checks.check_revoke_token(AuthorityContext.for_user(actor), token):
         raise PermissionDenied(reason)
-    if token.revoked_at is None:
+    # A token that is already dead keeps its reason: "Expired" never turns into "Revoked".
+    if token.status in ("Active", "Owner inactive"):
         token.revoked_at = timezone.now()
         token.save(update_fields=["revoked_at"])
         audit.record(
@@ -480,6 +498,7 @@ def revoke_api_token(actor: User, token: ApiToken) -> None:
             token,
             detail={"service_account_id": token.service_account_id, "prefix": token.prefix},
         )
+        log_history(token.service_account, actor, f"Token {token.prefix}… revoked")
 
 
 @audit.audit_denial("service_account.deactivated", "accounts.serviceaccount")
