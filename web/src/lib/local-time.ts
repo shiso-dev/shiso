@@ -1,5 +1,13 @@
 const MS_PER_MINUTE = 60_000;
 
+/** A moment with its date and time, in the person's time zone: "31 Dec 2026, 14:05". */
+export function exactTime(date: Date): string {
+  return date.toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 /** A stored moment as the value of a `datetime-local` box: the person's own time to the minute,
  * without a zone. */
 export function toLocalInput(value: unknown): string {
