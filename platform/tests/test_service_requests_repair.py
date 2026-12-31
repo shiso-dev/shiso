@@ -106,11 +106,12 @@ def test_an_open_alarm_is_judged_on_through_a_start(world):
     assert (after.pk, after.state) == (before.pk, "open") and after.count > before.count
 
 
+@pytest.mark.parametrize("verb", ["start", "restart"])
 @pytest.mark.parametrize("end", [S.FAILED, S.NEEDS_ATTENTION])
-def test_a_start_that_ran_ends_the_quiet_time_whatever_became_of_it(world, end):
+def test_a_start_that_ran_ends_the_quiet_time_whatever_became_of_it(world, verb, end):
     odoo = Odoo(world)
     odoo.did("stop", 0)
-    odoo.did("start", 1, end=end)
+    odoo.did(verb, 1, end=end)
     if end == S.NEEDS_ATTENTION:  # it has no end yet
         Operation.objects.filter(state=end).update(finished_at=None)
     odoo.samples(2, 4, BAD)

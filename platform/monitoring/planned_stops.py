@@ -18,8 +18,8 @@ from monitoring.ingest import environment_uuid
 from monitoring.models.metric import SubjectKind
 from monitoring.models.probe_slot import ProbeSlot
 
-START, STOP = "core.service.start", "core.service.stop"
-SERVICE_ACTIONS = ("core.service.restart", START, STOP)
+STARTS, STOP = ("core.service.restart", "core.service.start"), "core.service.stop"
+SERVICE_ACTIONS = (*STARTS, STOP)
 HTTP_ERROR = 400
 # shortcut: a good sample older than this is not seen; an Odoo that ran again and went down has
 # its incident, which is judged on, long before.
@@ -40,13 +40,13 @@ class Event(NamedTuple):
 
 def _events() -> list[Event]:
     """What says something, oldest first: each service operation that succeeded, and each start
-    that ran and came to another end."""
+    or restart that ran and came to another end."""
     done = Q(
         state=Operation.State.SUCCEEDED,
         action_type__in=SERVICE_ACTIONS,
         finished_at__isnull=False,
     )
-    ran = Q(action_type=START, started_at__isnull=False) & ~Q(state__in=services.RUNNING_STATES)
+    ran = Q(action_type__in=STARTS, started_at__isnull=False) & ~Q(state__in=services.RUNNING_STATES)
     found = Operation.objects.filter(done | ran)
     rows = list(found.values_list("pk", "action_type", "state", "started_at", "finished_at"))
     if not any(action == STOP for _, action, *_ in rows):
