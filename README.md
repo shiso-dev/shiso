@@ -38,10 +38,14 @@ What works today, on the development stack:
 | **Clients and projects** | Keep each client's projects and environments (production, staging, development) apart. People only see the clients they've been given. |
 | **Servers and agents** | Install a small signed agent on a server with one command. It scans what runs there (Odoo services, PostgreSQL, the web proxy) and you adopt what you want SHISO to manage. |
 | **Monitoring** | Health and metrics per server and environment, incidents that open and close themselves, and an Attention page listing what needs you right now. |
+| **Logs and service control** | Read the logs of an environment from its page, and start, stop or restart its Odoo services. On production an administrator confirms with a sign-in code. |
+| **Backups (API only)** | Back up an Odoo database that the server's administrator has allowed. The backup stays on that server. |
+| **Git repositories** | Connect a project's repositories with a read-only key, and see which branch and commit each environment follows. |
+| **Notifications** | A bell and an inbox for mentions and for what happens on the records you follow. |
 | **Approvals and audit** | Every action is planned first, production changes wait for approval, and everything goes into an audit log. |
 | **People and access** | Roles, invitations, two-step sign-in, API tokens and per-client access. |
 
-SHISO can't change anything on an Odoo server yet. That comes with deploys and backups, below.
+On an Odoo server, SHISO can start, stop and restart Odoo services and take a backup. It can't deploy, restore or make a staging copy yet.
 
 <br>
 
@@ -54,8 +58,8 @@ The live plan, with dates and progress, is on the [SHISO roadmap](https://github
 | Module | What it does | Status |
 |---|---|---|
 | Monitoring, logs, service control | Alerts by email and webhook, live logs, restart a service | In progress |
-| Backup and restore test | Scheduled backups, plus a regular restore into an isolated copy that proves the backup works | Next |
-| Source and deploy | Deploy your modules from git, with an approval step for production | Planned |
+| Backup and restore test | Scheduled backups, plus a regular restore into an isolated copy that proves the backup works | In progress |
+| Source and deploy | Deploy your modules from git, with an approval step for production | In progress |
 | Staging | Copy production to staging in one step, with outgoing mail, scheduled jobs and payment providers switched off | Planned |
 | Installer and updates | Install SHISO in a few commands. The aim: it backs itself up, updates in place and rolls back if an update fails | Planned |
 
@@ -79,7 +83,7 @@ Before the beta tag, SHISO also gets a self-run penetration test and an upgrade 
 
 - **The agent connects out to SHISO.** You don't open any port on the client server. Every request is signed, and an agent can be revoked in one click.
 - **Updates are signed.** An agent only installs an update signed by the release key. It rolls back on its own if the new version fails its health check.
-- **Modules work like Odoo's.** Features come as modules you switch on from the Modules screen, and partners can write their own the way they already extend Odoo.
+- **Modules work like Odoo's.** The core modules are always on. Partners can write add-ons the way they already extend Odoo, and install them from the Modules screen.
 
 <br>
 
@@ -92,7 +96,7 @@ cp .env.example .env    # then set the passwords in .env
 docker compose -f deploy/dev/compose.yaml up -d
 ```
 
-Open http://localhost:8000 and create the first administrator as described in [docs/development.md](docs/development.md). That page covers the dev container, tests, the agent and everything else a developer needs.
+The compose file publishes no port on your machine. Open the folder in VS Code, choose "Reopen in Container" and forward port 8000. Then open http://localhost:8000 and create the first administrator as described in [docs/development.md](docs/development.md#create-the-first-administrator). That page covers the dev container, tests, the agent and everything else a developer needs.
 
 <br>
 
@@ -107,7 +111,7 @@ Open http://localhost:8000 and create the first administrator as described in [d
 
 ## Contributing
 
-Ideas and bugs go in [issues](https://github.com/shiso-dev/shiso/issues). Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md): every commit needs a sign-off. Report security problems privately as described in [SECURITY.md](https://github.com/shiso-dev/shiso/blob/development/SECURITY.md), not in a public issue.
+Ideas and bugs go in [issues](https://github.com/shiso-dev/shiso/issues). SHISO does not accept outside code contributions yet: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](https://github.com/shiso-dev/shiso/blob/development/SECURITY.md), not in a public issue.
 
 ## Licence
 
