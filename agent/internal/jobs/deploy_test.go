@@ -1053,7 +1053,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	here = w.s
-	if jobs := here.installed(); len(jobs) != 6 || slices.ContainsFunc(jobs, func(j installedJob) bool { return j.folder != "" }) { // the deploy, the facts and its question about modules, the fetch, the place and the check
+	if jobs := here.installed(); len(jobs) != 7 || slices.ContainsFunc(jobs, func(j installedJob) bool { return j.folder != "" }) { // the deploy, the facts and its question about modules, the fetch, the place, the check and the copy
 		t.Fatalf("%+v", jobs)
 	}
 	u := good()
