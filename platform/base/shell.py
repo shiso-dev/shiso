@@ -10,8 +10,8 @@ from django.utils import timezone
 from rest_framework.request import Request
 
 from base import scheduling
+from base.accounts.authority import AuthorityContext
 from base.accounts.models import ADMINISTRATOR
-from base.accounts.scoping import AuthorityContext
 from base.configuration.api import SettingViewSet
 from base.configuration.models import Setting
 from base.configuration.record_settings import field_name
