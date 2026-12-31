@@ -424,6 +424,84 @@ def test_the_order_of_versions(repo, tmp_path, version, installed, older):
         assert done.returncode == 0, done.stderr
 
 
+# --- the check against a hostile folder or caller ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "installed",
+    ["1.1.0\n9.0.0", "1.2.9\njunk", "junk\n9.0.0", "1.1.0\n"],
+    ids=["two-versions", "junk-after", "junk-first", "line-break-at-the-end"],
+)
+def test_an_installed_version_of_more_than_one_line_is_refused(release, installed):
+    refused(release.check(installed), "not a version")
+
+
+def test_a_number_too_long_to_compare_is_refused(repo, tmp_path):
+    release = Release(repo, tmp_path, "1.2.0-rc.1")
+    refused(release.check("1.2.0-rc.99999999999999999999"), "cannot compare")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["install.sh", "shiso-1.2.0-amd64.oci.tar", ".hidden", "..hidden", "release.json\nevil"],
+)
+def test_a_file_that_release_json_does_not_name_is_refused(release, name):
+    (release.folder / name).write_text("evil\n")
+    refused(release.check(), "does not name")
+
+
+def test_a_folder_inside_the_release_is_refused(release):
+    (release.folder / "more").mkdir()
+    refused(release.check(), "does not name")
+
+
+@pytest.mark.parametrize("where", ["release-key.pub", "sub/release-key.pub", "link"])
+def test_a_key_file_inside_the_release_is_refused(release, tmp_path, where):
+    inside = release.folder / ("release-key.pub" if where == "link" else where)
+    inside.parent.mkdir(exist_ok=True)
+    inside.write_text(release.keys.read_text())
+    given = inside
+    if where == "link":
+        given = tmp_path / "link.pub"
+        given.symlink_to(inside)
+    refused(run("sh", CHECK, release.folder, given), "inside the release")
+
+
+@pytest.mark.parametrize(
+    "name", ["release.json", "release.json.sig", "shiso-1.2.0-deploy.tar.gz"]
+)
+def test_a_link_is_refused(release, tmp_path, name):
+    (release.folder / name).rename(tmp_path / "real")
+    (release.folder / name).symlink_to(tmp_path / "real")
+    refused(release.check(), "is a link")
+
+
+def test_a_document_changed_after_its_signature_was_checked_is_not_read(release, tmp_path):
+    """A made-up `openssl` swaps the archive and release.json right after the real one said yes."""
+    name = "shiso-1.2.0-deploy.tar.gz"
+    evil = tmp_path / "evil"
+    evil.mkdir()
+    (evil / name).write_bytes(b"evil\n")
+    text = (release.folder / "release.json").read_text()
+    entry = json.dumps({"name": name, "sha256": hashlib.sha256(b"evil\n").hexdigest(), "size": 5})
+    (evil / "release.json").write_text(re.sub(rf'\{{"name": "{name}"[^}}]*\}}', entry, text))
+    openssl = shutil.which("openssl")
+    fake(
+        tmp_path / "bin",
+        "openssl",
+        f'{openssl} "$@"; rc=$?\n'
+        f'case "$*" in *release.json*) cp {evil}/* {release.folder}/ ;; esac\nexit $rc',
+    )
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"}
+    done = run("sh", CHECK, release.folder, release.keys, env=env)
+    assert (release.folder / name).read_bytes() == b"evil\n"  # the swap happened
+    refused(done, name)
+
+
+def test_the_header_says_who_may_write_to_the_folder():
+    assert "writable by root only" in CHECK.read_text(encoding="utf-8")
+
+
 # --- rule 5: the image has the licence texts --------------------------------------------------
 
 
@@ -543,6 +621,13 @@ def test_the_script_checks_the_image_it_built():
         assert part in text, part
 
 
+def test_the_image_and_the_key_of_a_test_release_lie_beside_it():
+    text = TEST_RELEASE.read_text(encoding="utf-8")
+    assert "EXTRA=$OUT-extra" in text
+    assert "OCI=$EXTRA/" in text and '"$EXTRA/release-key.pub"' in text
+    assert "$OUT/release-key.pub" not in text
+
+
 # --- rule 10: both processor types on GitHub --------------------------------------------------
 
 JOBS = yaml.safe_load(read(".github/workflows/ci.yml"))["jobs"]
@@ -567,3 +652,59 @@ def test_shellcheck_is_clean():
         pytest.skip("no shellcheck here")
     done = run("shellcheck", "--severity=warning", CHECK, SECURITY, TEST_RELEASE)
     assert done.returncode == 0, done.stdout
+
+
+@pytest.mark.parametrize("name", ["stack", "stack-arm"])
+def test_the_key_of_the_check_on_github_is_outside_the_release(name):
+    runs = "\n".join(step.get("run", "") for step in JOBS[name]["steps"])
+    checks = [line.split() for line in runs.splitlines() if "deploy/prod/check-release.sh" in line]
+    assert checks
+    for words in checks:
+        assert words[2] == '"$RUNNER_TEMP/release"'
+        assert words[3] == '"$RUNNER_TEMP/release-extra/release-key.pub"'
+
+
+# --- the other version that `stack-arm` asks for ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("project", "tags", "asked"),
+    [
+        ("0.0.0", (), "0.0.1"),
+        ("1.0.0-alpha.1", ("1.0.0-alpha.1",), "1.0.1"),
+        ("1.0.0-beta.1", ("1.0.0-alpha.1", "1.0.0-beta.1"), "1.0.1"),
+        ("1.0.0", ("1.2.3", "1.10.0-rc.1", "not-a-version"), "1.10.1"),
+        ("2.0.0", ("1.0.0",), "2.0.1"),
+    ],
+)
+def test_the_version_asked_for_is_newer_than_the_projects_and_every_tag(
+    tmp_path, project, tags, asked
+):
+    repo = tmp_path / "repo"
+    for name in ("next_version.py", "prepare.py", "notes.py"):
+        source = REPO / "scripts" / "release" / name
+        if source.exists():
+            write(repo, f"scripts/release/{name}", source.read_text(encoding="utf-8"))
+    write(repo, "pyproject.toml", f'[project]\nversion = "{project}"\n')
+    write(repo, ".gitignore", "__pycache__/\n")
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "c")
+    for tag in tags:
+        git(repo, "tag", tag)
+    done = run(sys.executable, repo / "scripts/release/next_version.py")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == asked
+    # prepare.py itself accepts it
+    check = "import sys, prepare; prepare.check(sys.argv[1])"
+    done = run(sys.executable, "-c", check, asked, cwd=repo / "scripts/release")
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_second_job_asks_for_a_newer_version_and_sees_the_tags():
+    steps = JOBS["stack-arm"]["steps"]
+    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    runs = "\n".join(step.get("run", "") for step in steps)
+    assert "version=$(uv run python scripts/release/next_version.py)" in runs
+    assert "1.0.0-alpha.1" not in runs
