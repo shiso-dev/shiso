@@ -47,6 +47,7 @@ from base.view_engine.registry import VIEWSETS, declarations
 from fleet.agents.models import Host
 from fleet.operations.actions import ACTIONS
 from monitoring.recipients import recipients_for
+from server_config.services import replace_key
 from tests import rules_world
 
 FILE = Path(__file__).parent / "data" / "access_fleet_discovery.json"
@@ -144,6 +145,7 @@ def adder(world: Any) -> Any:
 
 
 def access_snapshot(world: Any) -> dict[str, Any]:
+    replace_key()  # an earlier test's flush takes the migration's key: the answers must not differ
     who = rules_world.people(world)
     built = rules_world.build(world, who)
     who["adder"] = adder(world)
