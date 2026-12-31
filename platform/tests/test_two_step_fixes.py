@@ -192,9 +192,9 @@ def test_the_first_recovery_codes_show_only_download_and_open_shiso():
     assert page.index("Authenticator app activated") < page.index("Save your recovery codes")
     assert page.count("Authenticator app activated") == 1
     assert "Download codes" in page and "Open SHISO" in page
-    assert "Generate new codes" not in page and 'href="/preferences"' not in page
+    assert "Generate new codes" not in page and 'href="/preferences' not in page
     later = client.get(CODES).content.decode()
-    assert "Generate new codes" in later and 'href="/preferences"' in later
+    assert "Generate new codes" in later and 'href="/preferences#tab=security"' in later
 
 
 # rule 8
