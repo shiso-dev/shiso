@@ -22,6 +22,7 @@ from base.tenancy.models import Client, Environment, Project
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.permission_surface_helpers import principal
+from base.tracking import track
 from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
@@ -30,6 +31,8 @@ from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_host, make_operation
+from mail import followers
+from mail.models import Follower, Subtype
 from monitoring.tests.alerts_helpers import make_incident
 from tests.test_inbox import mention
 
@@ -288,6 +291,26 @@ def test_an_old_scan_reason_is_read_without_its_password(world) -> None:
     Scan.objects.filter(pk=scan.pk).update(reason="could not connect: password=hunter2")
     [shown] = _rows(api_as(admin), "discovery.scan", "")
     assert shown["reason"] == "could not connect: password=***"
+    for word in ("hunter2", "password=h"):  # nor can it be guessed through the search
+        assert _rows(api_as(admin), "discovery.scan", f"search={word}") == [], word
+
+
+def test_the_inbox_finds_a_tracked_change_by_no_stored_field_name(world) -> None:
+    """Its stored text holds raw field names; the row shows them in words."""
+    admin = make_admin("search-tracked")
+    host = make_host("web-1")
+    label = host._meta.label_lower
+    follower = followers.follow(label, str(host.pk), admin)
+    if follower is None:
+        follower = Follower.objects.get(model=label, person=admin)
+    follower.subtypes.add(Subtype.objects.get(key="agents.host.state"))
+    host.state, host.revoked_at = "revoked", timezone.now()
+    host.save()
+    track(host, None)
+    api = api_as(admin)
+    assert len(_rows(api, "mail.notification", "search=web-1")) == 1
+    for query in ("search=Changed", "search=Changed&search_field=text"):
+        assert _rows(api, "mail.notification", query) == [], query
 
 
 def test_what_is_added_to_a_favourite_only_narrows_it() -> None:

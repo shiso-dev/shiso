@@ -119,7 +119,12 @@ def readable_now(
             state=state,
             record=Case(*names, default=Value(""), output_field=TextField()),
             author=together(*person),
-            text=F("message__body"),
+            # a tracked change is stored as raw field names and shown in words: not searched
+            text=Case(
+                When(message__kind=Message.Kind.TRACKING, then=Value("")),
+                default=F("message__body"),
+                output_field=TextField(),
+            ),
         )
         .select_related("message__author")
     )

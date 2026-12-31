@@ -240,7 +240,8 @@ SCAN_API = ModelAPI(
     filter_text={"state": "state"},
     ordering=("-id",),
     ordering_fields=("id", "state", "started_at", "host_id"),
-    search_fields=("state", "reason"),
+    # not "reason": it is masked when read, and a search would still match the stored text
+    search_fields=("state",),
 )
 ScanViewSet = model_viewset(SCAN_API, standalone=True)
 
