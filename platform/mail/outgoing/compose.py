@@ -90,8 +90,8 @@ def _refusal(api: Any, message: Message, person: User) -> str:
 
 
 def _record_name(api: Any, message: Message, person: User) -> str:
-    """ "Environment Project / Production": the record's kind and its name as the inbox shows it,
-    joined as the browser's `recordName` does; the kind alone if it shows no name."""
+    """The record's kind and its name as the inbox shows it, joined as the browser's `recordName`
+    does ("Environment Project / Production"); the kind alone if it shows no name."""
     label = declarations()[api.model].form.label
     target: Any = SimpleNamespace(target_type=message.model, target_id=message.record_id)
     found = describe_to([target], person).get((message.model, message.record_id), {})
