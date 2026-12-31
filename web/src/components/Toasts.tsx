@@ -13,6 +13,7 @@ import {
 } from "../lib/notifications";
 import { TOAST_MS } from "../lib/limits";
 import { useSwipeDismiss } from "../lib/swipe";
+import { useShortcut } from "../lib/shortcuts";
 export { notify, notifyStatus, announce } from "../lib/notifications";
 function ToastItem({ item }: { item: Toast }) {
   const [hovered, setHovered] = useState(false);
@@ -87,8 +88,29 @@ export function Toasts({ page = "" }: { page?: string }) {
   useEffect(() => {
     if (page) announce(page);
   }, [page]);
+  // F6 goes to the messages and back, also from a window, which keeps Tab to itself
+  const stack = useRef<HTMLOListElement>(null);
+  const from = useRef<Element | null>(null);
+  useShortcut("messages", (event) => {
+    const button = stack.current?.querySelector<HTMLElement>("button");
+    if (!button) return;
+    event.preventDefault();
+    if (stack.current!.contains(document.activeElement))
+      (from.current as HTMLElement | null)?.focus();
+    else {
+      from.current = document.activeElement;
+      button.focus();
+    }
+  });
   return (
-    <div data-live-announcer="true" role="region" aria-label="Notifications">
+    // the top layer: react-aria does not close a window or a popover for a press here, and does
+    // not hide it from a screen reader while a window is open
+    <div
+      data-live-announcer="true"
+      data-react-aria-top-layer="true"
+      role="region"
+      aria-label="Notifications"
+    >
       <div
         className={styles.sr}
         role="status"
@@ -105,7 +127,13 @@ export function Toasts({ page = "" }: { page?: string }) {
       >
         <span key={current.error.id}>{current.error.message}</span>
       </div>
-      <ol className={styles.stack} aria-label="Notifications">
+      <ol
+        ref={stack}
+        className={styles.stack}
+        aria-label="Notifications"
+        // the text box or the selection keeps what it had
+        onMouseDown={(event) => event.preventDefault()}
+      >
         {current.items.map((item) => (
           <ToastItem key={item.id} item={item} />
         ))}
