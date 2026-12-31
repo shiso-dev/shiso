@@ -8,6 +8,11 @@ import { later } from "../../lib/error-routing";
 view_widgets.add("chatter", lazy(later(() => import("./Chatter"))));
 // Under the key of its menu (`mail_notification_views.xml`): no module, no menu, no bell.
 registry.category("systray").add("mail.menu_inbox", Bell);
+// The section of Preferences, under the same key: loaded with that page, not before.
+registry.category("preferences").add(
+  "mail.menu_inbox",
+  later(() => import("./NotificationPreference")),
+);
 registry
   .category("bulk_actions")
   .add("read", lazy(later(() => import("./MarkRead"))));

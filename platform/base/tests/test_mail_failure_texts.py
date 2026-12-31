@@ -19,7 +19,7 @@ USER = "smtp-user-name"
 FAILURES = [
     (ConnectionRefusedError(111, "Connection refused"), "refused the connection"),
     (socket.gaierror(-2, "Name or service not known"), "host name was not found"),
-    (TimeoutError("timed out"), "Timed out."),
+    (TimeoutError("timed out"), "Timed out. Check the host, the port and the firewall."),
     (
         smtplib.SMTPAuthenticationError(535, f"5.7.8 {USER} {PASSWORD}".encode()),
         "refused the sign-in",

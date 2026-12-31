@@ -242,7 +242,16 @@ function useColumnHold(
 
 /** The "?" after a label that has help (Odoo's form label help), a Lucide icon with the help
  * in a tooltip. A click or a tap opens it; a second tap, or a tap anywhere else, closes it. */
-export function HelpTip({ text, label }: { text: string; label: string }) {
+export function HelpTip({
+  text,
+  label,
+  placement,
+}: {
+  text: string;
+  label: string;
+  /** For a help that would cover what it explains where it opens by itself. */
+  placement?: Spot["placement"];
+}) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState<Spot>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -261,7 +270,8 @@ export function HelpTip({ text, label }: { text: string; label: string }) {
       const column = trigger.current?.closest("[role=columnheader]");
       const long =
         text.includes("\n") && window.matchMedia?.(BESIDE_MEDIA).matches;
-      setSpot(long ? longSpot(column) : undefined);
+      const own = placement && { placement };
+      setSpot(own ?? (long ? longSpot(column) : undefined));
     }
     setOpen(next);
   };

@@ -239,7 +239,7 @@ export function clientActionQuery(
 export interface ClientActionModule {
   default: ComponentType<{ parameters: Record<string, string> }>;
   queries?: (
-    services: Pick<Services, "data">,
+    services: Pick<Services, "data" | "navigation">,
     queryClient: QueryClient,
     search: string,
   ) => Promise<unknown>[];

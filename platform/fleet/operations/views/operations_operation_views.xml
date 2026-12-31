@@ -16,7 +16,7 @@
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
       <list name="operations.list" string="Operations">
-        <field name="summary" string="Operation"/>
+        <field name="summary" string="Operation" context="project_name"/>
         <field name="status" string="Status" widget="status" ordering="status"/>
         <field name="targets" string="Applies to" widget="reference"/>
         <field name="created_at" string="Requested" widget="time" ordering="created_at"/>
@@ -29,7 +29,7 @@
     <field name="name">operations.form</field>
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
-      <form name="operations.form" string="Operation" title="title">
+      <form name="operations.form" string="Operation" title="title" title_context="project_name">
         <header>
           <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
                   invisible="['|', ('state', 'not in', ['waiting_for_approval', 'queued']),
