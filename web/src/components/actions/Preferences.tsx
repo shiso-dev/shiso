@@ -14,7 +14,10 @@ import { Select } from "../ui/Select";
 import { RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
-import TwoStep, { browsersQuery } from "./TwoStep";
+import { HashTabs, useHashTabs } from "../views/HashTabs";
+import { sessionsQuery } from "./OwnSessions";
+import PreferencesSecurity from "./PreferencesSecurity";
+import { browsersQuery } from "./TwoStep";
 
 /** What a module adds to this page: under the key of its menu, as in `Systray`, so it is there
  * only where the module is installed. Its `query` is read before the page is shown. */
@@ -41,6 +44,7 @@ export const queries = (
   queryClient.prefetchQuery(preferencesQuery),
   queryClient.prefetchQuery(entriesQuery),
   queryClient.prefetchQuery(browsersQuery),
+  queryClient.prefetchQuery(sessionsQuery),
   // a prefetch, as its neighbours: a section that fails to load leaves the page
   queryClient.prefetchQuery(sectionsQuery(navigation.apps)).then(() => {
     const key = sectionsQuery(navigation.apps).queryKey;
@@ -49,8 +53,11 @@ export const queries = (
   }),
 ];
 
+const TABS = ["general", "security"];
+
 export default function Preferences() {
   const services = useServices();
+  const selected = useHashTabs(TABS, "preferences");
   // The loader asked: a failure is shown, not asked for again on arrival (0175).
   const preferences = useQuery({ ...preferencesQuery, retryOnMount: false });
   const entries = useQuery({ ...entriesQuery, retryOnMount: false });
@@ -75,8 +82,8 @@ export default function Preferences() {
       label: entry.label,
     })),
   ];
-  return (
-    <section>
+  const general = (
+    <>
       <div className={styles.sheet}>
         {!preferences.data ? (
           <RequestState
@@ -142,13 +149,29 @@ export default function Preferences() {
           </section>
         )}
       </div>
-      <TwoStep />
       {added.error && (
         <RequestState error={added.error} retry={() => void added.refetch()} />
       )}
       {added.data?.map(({ default: Section }, index) => (
         <Section key={index} />
       ))}
+    </>
+  );
+  return (
+    // the cards end where the header ends, as beside a side list
+    <section data-full-width>
+      <HashTabs
+        label="Preferences sections"
+        selected={selected!}
+        tabs={[
+          { key: TABS[0], label: "General", content: general },
+          {
+            key: TABS[1],
+            label: "Security",
+            content: <PreferencesSecurity />,
+          },
+        ]}
+      />
     </section>
   );
 }

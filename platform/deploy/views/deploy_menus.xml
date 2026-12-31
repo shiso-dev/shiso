@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="deploy_action_deployments" model="ir.actions.client">
+    <field name="name">Deployments</field>
+    <field name="tag">settings_section</field>
+    <field name="path">/settings/deployments</field>
+    <field name="context">{'section': 'deploy'}</field>
+  </record>
+  <menuitem id="deploy_menu_deployments" name="Deployments" parent="base.menu_settings_projects"
+            action="deploy_action_deployments" sequence="30" groups="administrator" web_icon="layers"/>
+</odoo>

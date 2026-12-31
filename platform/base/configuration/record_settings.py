@@ -46,10 +46,14 @@ class Name(NamedTuple):
     environment_type: str  # "" for a setting that does not differ by type
 
 
+def field_name(key: str, environment_type: str = "") -> str:
+    return "__".join([*key.split("."), *([environment_type] if environment_type else [])])
+
+
 def field_names(wanted: Callable[[Setting], bool]) -> dict[str, Name]:
     """The field names of the declared settings that are `wanted`, in the order of their keys."""
     return {
-        "__".join([*key.split("."), *([kind] if kind else [])]): Name(key, kind)
+        field_name(key, kind): Name(key, kind)
         for key, setting in sorted(declarations.installed().items())
         if wanted(setting)
         for kind in setting.environment_types or [""]

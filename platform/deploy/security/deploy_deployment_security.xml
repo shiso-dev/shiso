@@ -1,0 +1,15 @@
+<odoo>
+  <!-- A deployment shows to whoever reaches its environment. -->
+  <record id="deploy_deployment_rule_user" model="ir.rule">
+    <field name="name">Deployments: what a person's grants reach</field>
+    <field name="model_id" ref="deploy.model_deploy_deployment"/>
+    <field name="domain_force">[('environment_id', 'in', environment_ids)]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="deploy_deployment_rule_administrator" model="ir.rule">
+    <field name="name">Deployments: administrators see all</field>
+    <field name="model_id" ref="deploy.model_deploy_deployment"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

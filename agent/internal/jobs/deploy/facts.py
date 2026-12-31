@@ -26,50 +26,55 @@ def main():
     # and that line can be a password.
     answer["folders"] = [folder for folder in odoo.addons.__path__ if os.path.isdir(folder)]
     if job["question"] == "modules":
-        answer["databases"], answer["may_copy"] = modules(job, config)
+        answer["databases"], answer["may_copy"] = [], True
+        for number, database in enumerate(job["databases"]):
+            try:
+                rows, may_copy = modules(job, config, database)
+            except Exception:  # which one, and nothing of why
+                answer = {"failed": number}
+                break
+            answer["databases"].append(rows)
+            answer["may_copy"] = answer["may_copy"] and may_copy
     print(json.dumps(answer))
 
 
-def modules(job, config):
+def modules(job, config, database):
     import psycopg2
 
-    rows, may_copy = [], True
-    for database in job["databases"]:
-        connection = psycopg2.connect(
-            dbname=database,
-            # The list has the role as the command line and odoo.conf give it together.
-            user=job["role"],
-            password=config.get("db_password") or None,
-            host=config.get("db_host") or job["socket"],
-            # There is no name server; host stays the name, which TLS checks.
-            hostaddr=job["address"] or None,
-            port=job["port"],
-            sslmode=config.get("db_sslmode") or None,
-            connect_timeout=10,
-        )
-        try:
-            connection.set_session(readonly=True)
-            connection.set_client_encoding("UTF8")
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT name, state, latest_version FROM public.ir_module_module"
-                    " WHERE state <> 'uninstalled' ORDER BY id"
-                )
-                found = cursor.fetchmany(job["most"] + 1)
-                rows.append([[name, state, version or ""] for name, state, version in found])
-                # To copy a database a role has to be allowed to create one,
-                # and to own the one it copies.
-                cursor.execute(
-                    "SELECT r.rolsuper OR r.rolcreatedb AND EXISTS"
-                    " (SELECT FROM pg_catalog.pg_database d"
-                    " WHERE d.datname = pg_catalog.current_database()"
-                    " AND (d.datistemplate OR pg_catalog.pg_has_role(d.datdba, 'USAGE')))"
-                    " FROM pg_catalog.pg_roles r WHERE r.rolname = current_user"
-                )
-                may_copy = may_copy and cursor.fetchone()[0]
-        finally:
-            connection.close()
-    return rows, may_copy
+    connection = psycopg2.connect(
+        dbname=database,
+        # The list has the role as the command line and odoo.conf give it together.
+        user=job["role"],
+        password=config.get("db_password") or None,
+        host=config.get("db_host") or job["socket"],
+        # There is no name server; host stays the name, which TLS checks.
+        hostaddr=job["address"] or None,
+        port=job["port"],
+        sslmode=config.get("db_sslmode") or None,
+        connect_timeout=10,
+    )
+    try:
+        connection.set_session(readonly=True)
+        connection.set_client_encoding("UTF8")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT name, state, latest_version FROM public.ir_module_module"
+                " WHERE state <> 'uninstalled' ORDER BY id"
+            )
+            found = cursor.fetchmany(job["most"] + 1)
+            rows = [[name, state, version or ""] for name, state, version in found]
+            # To copy a database a role has to be allowed to create one,
+            # and to own the one it copies.
+            cursor.execute(
+                "SELECT r.rolsuper OR r.rolcreatedb AND EXISTS"
+                " (SELECT FROM pg_catalog.pg_database d"
+                " WHERE d.datname = pg_catalog.current_database()"
+                " AND (d.datistemplate OR pg_catalog.pg_has_role(d.datdba, 'USAGE')))"
+                " FROM pg_catalog.pg_roles r WHERE r.rolname = current_user"
+            )
+            return rows, cursor.fetchone()[0]
+    finally:
+        connection.close()
 
 
 main()

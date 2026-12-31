@@ -39,9 +39,9 @@ class Repository(Trackable, models.Model):
         "sha256": ("danger", "cross", "Uses SHA-256 numbers, which SHISO does not support"),
         "busy": ("danger", "cross", "Git was still busy with this repository; verify it again"),
         "number": ("danger", "cross", "More repositories than SHISO can keep apart (45,533)"),
-        "size": ("danger", "cross", "Larger than the limit in the settings"),
+        "size": ("danger", "cross", "Too large to fetch"),
         "answer": ("danger", "cross", "Has more branches than SHISO can read"),
-        "branches": ("danger", "cross", "More branches than the limit in the settings"),
+        "branches": ("danger", "cross", "Too many branches"),
         "failed": ("danger", "cross", "Git could not read it"),
         "service": ("danger", "cross", "SHISO's Git service does not answer"),
     }

@@ -114,7 +114,11 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		return f, nil, err
 	}
 	f = fetchJob{environment: l.Environment, unit: name + ".service", agentUID: agentUser.uid}
-	f.text = fetchText(l, agent, s.otherConfs(ctx, l)...)
+	confs, _, err := s.otherConfs(ctx, l, outOfSight) // the place job's look, at the same services, says what is unseen
+	if err != nil {
+		return f, nil, err
+	}
+	f.text = fetchText(l, agent, confs...)
 	who, there, err := s.fetchAccount(ctx, l.Environment)
 	if err != nil {
 		return f, nil, err
@@ -146,31 +150,49 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 // outOfSight are the folders that the fetch unit hides whole, or puts something of its own in.
 var outOfSight = []string{"/srv", "/mnt", "/media", "/opt", "/var", "/run", "/home", "/root", "/tmp"}
 
-// otherConfs are the odoo.conf of the other Odoos here that the fetch job could read. It is best effort: an Odoo whose
-// files nobody can see, and one that comes later, are hidden by their permissions alone, until the next setup.
-func (s server) otherConfs(ctx context.Context, l List) (all []string) {
+// otherConfs are the odoo.conf of the other Odoos here that a job could read which does not see the folders in hidden.
+// It is best effort: an Odoo whose files nobody can see, and one that comes later, are hidden by their permissions
+// alone, until the next setup. unseen are the services of which it cannot be said what an Odoo there keeps.
+func (s server) otherConfs(ctx context.Context, l List, hidden []string) (all, unseen []string, err error) {
 	who, err := s.account(ctx, l.User)
 	if err != nil {
-		return nil
+		return nil, nil, nil
 	}
-	files, _, _ := s.otherOdoos(ctx, l.systemd(), who) // an Odoo that cannot be read is the restore test's to refuse
+	files, unseen, _ := s.otherOdoos(ctx, l.systemd(), who) // an Odoo that cannot be read is the restore test's to refuse
 	for _, n := range files {
 		if !n.conf {
 			continue
 		}
-		real, err := s.real(n.path)
+		names, err := s.inSight(n.unit, n.path, hidden)
 		if err != nil {
+			return nil, nil, err
+		}
+		all = append(all, names...)
+	}
+	all = slices.DeleteFunc(all, func(name string) bool { return name == l.Conf }) // the unit names it itself
+	slices.Sort(all)
+	return slices.Compact(all), unseen, nil
+}
+
+// inSight are the names of a file, its own and where it leads, that none of the folders hides: a link can lead out of
+// what is hidden. A name that a unit cannot carry is refused: left out, the file would stay readable. It can be another
+// client's, so it stays on the server, with the service whose it is.
+func (s server) inSight(unit, path string, hidden []string) (names []string, err error) {
+	real, err := s.real(path)
+	if err != nil {
+		return nil, nil // nobody can follow it, the job neither
+	}
+	for _, name := range []string{filepath.Clean(path), real} {
+		gone := slices.ContainsFunc(hidden, func(folder string) bool { return inside(name, folder) })
+		if gone {
 			continue
 		}
-		for _, name := range []string{n.path, real} { // a link can lead out of what is hidden
-			hidden := slices.ContainsFunc(outOfSight, func(folder string) bool { return inside(name, folder) })
-			if !hidden && name != l.Conf && checkPath("an odoo.conf", name) == nil {
-				all = append(all, name)
-			}
+		if checkPath("an odoo.conf", name) != nil {
+			return nil, unclosable(unit + ": " + name)
 		}
+		names = append(names, name)
 	}
-	slices.Sort(all)
-	return slices.Compact(all)
+	return names, nil
 }
 
 // ownGroupOnly: the fetch job reads what its own user and group can, and nothing that a group more would add.

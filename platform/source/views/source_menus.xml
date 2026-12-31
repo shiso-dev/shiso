@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+  <record id="source_action_code" model="ir.actions.client">
+    <field name="name">Code</field>
+    <field name="tag">settings_section</field>
+    <field name="path">/settings/code</field>
+    <field name="context">{'section': 'code'}</field>
+  </record>
+  <menuitem id="source_menu_code" name="Code" parent="base.menu_settings_projects"
+            action="source_action_code" sequence="20" groups="administrator" web_icon="code-xml"/>
   <!-- Not in the menu: the pages of a project lead to these lists, so Projects stays lit. -->
   <menuitem id="source_repository_menu" name="Repositories" parent="base.tenancy_project_menu"
             action="source_repository_action" active="False"/>

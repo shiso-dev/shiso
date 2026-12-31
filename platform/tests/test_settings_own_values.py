@@ -535,7 +535,7 @@ def test_a_value_equal_to_the_inherited_one_is_a_choice(declare, admin):
 def test_the_hard_range_refuses_and_the_suggested_one_is_noted(declare, admin, level):
     declare(floor=10, ceiling=1000, minimum=50, maximum=500)
     record = of_each(make_env())[level]
-    for raw, says in (("9", "at least 10"), ("1001", "at most 1000")):
+    for raw, says in (("9", "at least 10"), ("1001", "at most 1,000")):
         answer = save(admin, record, **{FIELD: raw, "name": "Other"})
         assert answer.status_code == 400 and says in answer.json()[FIELD][0]
     record.refresh_from_db()
@@ -691,15 +691,14 @@ def test_a_section_is_read_and_saved_as_a_whole(declare, admin):
     assert (keep.type_values, keep.value) == ({"production": "30"}, None)
 
 
-def test_a_value_of_a_section_that_equals_the_default_is_a_choice(declare, admin):
+def test_a_value_of_a_section_that_equals_the_default_is_the_default(declare, admin):
     declare()
     declare(KEEP, environment_types=TYPES)
     api = api_as(admin)
-    for _ in range(2):  # the second time it is chosen already
-        answer = api.patch(SECTION, {FIELD: "100", STAGING: "100"}, format="json")
-        assert answer.status_code == 200
-        assert (answer.json()[FIELD], answer.json()[STAGING]) == ("100", "100")
-    assert Setting.objects.get(key=KEY).value == "100" and len(events("setting.changed")) == 2
+    answer = api.patch(SECTION, {FIELD: "100", STAGING: "100"}, format="json")
+    assert answer.status_code == 200
+    assert (answer.json()[FIELD], answer.json()[STAGING]) == (None, None)
+    assert Setting.objects.get(key=KEY).value is None and not events("setting.changed")
 
 
 def test_one_impossible_value_stores_nothing_and_every_error_is_named(declare, admin):
@@ -752,9 +751,9 @@ def test_a_section_names_each_record_that_differs_once(declare, admin):
     assert save(admin, server, **{FIELD: "3"}).status_code == 200
     assert api_as(admin).get(SECTION).json()["different_for"] == [
         {"model": "tenancy.client", "level": "client", "id": str(env.client.pk), "name": "Acme",
-         "settings": [FIELD, "sample__other"]},
+         "settings": [FIELD, "sample__other"], "values": {FIELD: "1", "sample__other": "2"}},
         {"model": "agents.host", "level": "server", "id": str(server.pk), "name": "web-1",
-         "settings": [FIELD]},
+         "settings": [FIELD], "values": {FIELD: "3"}},
     ]  # fmt: skip
 
 

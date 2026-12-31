@@ -352,9 +352,9 @@ set_aside() {
         # There is no way back here, so what the command cannot settle (its list is missing, the helper does not
         # start) must not stop the installer: without its unit the job cannot run either.
         failed=
-        # `job remove` knows neither the setup job, which belongs to the yes that is gone, nor the facts job, which
-        # comes and goes with its deploys: one that is left loses its unit below.
-        if [ "$job" != setup-server ] && [ "${job%%-*}" != facts ]; then
+        # `job remove` knows neither the setup job, which belongs to the yes that is gone, nor the facts job and the
+        # check job, which come and go with their deploys: one that is left loses its unit below.
+        if [ "$job" != setup-server ] && [ "${job%%-*}" != facts ] && [ "${job%%-*}" != try ]; then
             printf 'yes\n' | "$BIN.new" job remove "${job%%-*}" --name "${job#*-}" >"$TMP/job.out" 2>&1 || failed=1
             { sed 's/^Type yes to go on: //' "$TMP/job.out"; echo; } | sed '/^$/d' >"$TMP/job.said"
             marked job "$TMP/job.said"
@@ -367,8 +367,8 @@ set_aside() {
         say "set aside: ${unit##*/}"
     done
     systemctl daemon-reload || true
-    # A user with a running process cannot be renamed. Deploys are not stopped here: a change could be cut in half.
-    systemctl stop 'shiso-job-fetch-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' >/dev/null 2>&1 || true
+    # A user with a running process cannot be renamed, and a check before a deploy tries the old release. Deploys are not stopped here: a change could be cut in half.
+    systemctl stop 'shiso-job-fetch-*' 'shiso-job-place-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' 'shiso-job-try-*' >/dev/null 2>&1 || true
     # The users and groups of the jobs keep their files and lose their names: an environment of the same number of the
     # new platform would take them, and their folders, for its own.
     getent passwd | while IFS=: read -r name _ id _; do

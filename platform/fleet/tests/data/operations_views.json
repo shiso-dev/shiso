@@ -746,6 +746,7 @@
       "core.service.stop": "Stop service",
       "core.setup.apply": "Set up on server",
       "core.setup.look": "Check server setup",
+      "deploy.deployment.check": "Check deploy",
       "host.discover": "Host scan",
       "noop.echo": "Echo test",
       "source.repository.fetch": "Fetch repository",

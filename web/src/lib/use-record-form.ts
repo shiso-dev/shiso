@@ -83,13 +83,14 @@ export function useRecordForm({
 }) {
   const { queryClient, startData } = useServices();
   const nodes = formInputs(metadata.form);
-  const [initial] = useState(() =>
-    Object.fromEntries(
+  /** What the form's inputs hold of a record, or of a new one. */
+  function valuesOf(of?: RecordData): Record<string, unknown> {
+    return Object.fromEntries(
       nodes.map((node) => {
         const value =
-          record?.[node.field!] ??
+          of?.[node.field!] ??
           defaults[node.field!] ??
-          (record ? undefined : node.input?.default) ??
+          (of ? undefined : node.input?.default) ??
           (node.input?.type === "checkbox"
             ? false
             : node.input?.type === "reference"
@@ -102,8 +103,9 @@ export function useRecordForm({
           node.input?.type === "datetime" ? toLocalInput(value) : value,
         ];
       }),
-    ),
-  );
+    );
+  }
+  const [initial] = useState(() => valuesOf(record));
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   /** What the server holds of this form: as it opened, then as it was last saved. */
   const held = useRef<Record<string, unknown>>(initial);
@@ -219,7 +221,7 @@ export function useRecordForm({
       // The answer to a save lacks what only a read computes (tabs, the warning line): those
       // stay as shown until the record is read again, which nobody waits for.
       queryClient.setQueryData<RecordData>(
-        ["record", config.endpoint, String(result.id)],
+        ["record", config.endpoint, String(record?.id ?? result.id)],
         (shown) => ({ ...shown, ...result }),
       );
       void queryClient.invalidateQueries({
@@ -292,6 +294,17 @@ export function useRecordForm({
     reported,
     latest,
     save,
+    /** For a form that stays open: `of` is what is stored now, and nothing of the person's own is
+     * left, neither a change nor a message. */
+    show(of: RecordData) {
+      const next = valuesOf(of);
+      held.current = next;
+      done.current = false;
+      latest.current = { values: next, dirty: false };
+      setValues(next);
+      setErrors({ fields: {}, alert: [] });
+      setRawErrors({});
+    },
     /** Marks the form as finished, so leaving it asks nothing. */
     finish() {
       done.current = true;

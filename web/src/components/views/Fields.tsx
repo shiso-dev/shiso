@@ -4,6 +4,7 @@ import type { Look, RecordData, ViewNode } from "../../lib/view-types";
 import { KIND_ICONS, STAGE_ICONS } from "../../lib/icon-names";
 import { Icon } from "./Icon";
 import layout from "./MobileRows.module.css";
+import { exactTime } from "../../lib/local-time";
 import styles from "./Views.module.css";
 import { RecordLink } from "./RecordLink";
 import { LabelUnit } from "./FieldInput";
@@ -107,10 +108,7 @@ export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
         {typeof value === "string" && value ? value : "Not checked yet"}
       </span>
     );
-  const exact = date.toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const exact = exactTime(date);
   return (
     <time dateTime={date.toISOString()} title={exact} tabIndex={0}>
       {age(date)}
