@@ -21,13 +21,13 @@ from base.audit.models import AuditEvent
 from base.configuration import services as configuration
 from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
+from base.tenancy.models import Client, Environment, Project
 from base.tests.approvals_helpers import allow
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.m02_world import ensure_roles
 from base.tests.mfa_flow_helpers import ACTIVATE, login, make_user
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
-from base.tenancy.models import Client, Environment, Project
 from fleet.operations import approvals
 from monitoring.recipients import recipients_for
 from monitoring.tests.channel_helpers import make_incident
@@ -305,6 +305,7 @@ def test_e13_the_person_form_and_the_filter():
 
     assert missing() == {"plain"}
     assert account.username not in missing()
+
     def asked_about_apps() -> int:
         with CaptureQueriesContext(connection) as queries:
             api.get(f"{PEOPLE}?two_step_missing=true")
