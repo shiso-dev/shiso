@@ -272,22 +272,25 @@ def test_long_names_shrink_the_trail_before_it_drops_a_line(page, live_server, u
 def test_every_missing_page_is_the_same_one_inside_the_frame(page, live_server, ui_world):
     start(page, live_server, ui_world)
     seen: list[str] = []
-    for path, heading in (
-        ("/nothing-here", "Page not found"),
-        ("/projects/999999", "Page not found"),
-        ("/resources/999999", "Page not found"),
-        ("/resources/new", "Page not found"),
-        ("/roles/new", "New role"),
+    for path, heading, back in (
+        ("/nothing-here", "Page not found", "/attention"),
+        ("/projects/999999", "Page not found", "/projects"),
+        ("/resources/999999", "Page not found", None),
+        ("/resources/new", "Page not found", None),
+        ("/roles/new", "New role", "/roles"),
     ):
         page.goto(live_server.url + path)
         expect(page.locator("main h1")).to_have_text(heading, timeout=15000)
         expect(page.locator("header")).to_be_visible()
-        expect(page.locator("main").get_by_role("link", name="Open Attention")).to_be_visible()
+        link = page.locator("main [data-not-found] a")
+        expect(link).to_be_visible()
+        if back:
+            expect(link).to_have_attribute("href", back)
         seen.append(page.locator("main").inner_text())
     assert "role does not allow" not in seen[-1]
-    page.locator("main").get_by_role("link", name="Open Attention").click()
+    page.locator("main [data-not-found] a").click()
     settled(page)
-    expect(page).to_have_url(re.compile("/attention$"))
+    expect(page).to_have_url(re.compile("/roles$"))
 
 
 def test_a_refused_page_says_nothing_about_what_exists(page, live_server, ui_world):
@@ -299,7 +302,7 @@ def test_a_refused_page_says_nothing_about_what_exists(page, live_server, ui_wor
     def text(path: str) -> str:
         page.goto(live_server.url + path)
         expect(page.locator("main h1")).to_have_text("Page not found", timeout=15000)
-        expect(page.locator("main").get_by_role("link", name="Open Attention")).to_be_visible()
+        expect(page.locator("main [data-not-found] a")).to_be_visible()
         return str(page.locator("main").inner_text())
 
     assert text(f"/projects/{hidden.pk}") == text("/projects/999999")
