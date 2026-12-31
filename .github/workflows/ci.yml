@@ -422,7 +422,6 @@ jobs:
   # The production image (deploy/prod/Dockerfile), built from this commit and tried: what may be in
   # it, what it runs as and what it answers.
   stack:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
