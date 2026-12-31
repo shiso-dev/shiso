@@ -532,14 +532,18 @@
   ],
   "server_config.environment_removed": [
    "approved_by",
+   "control",
    "databases",
+   "logs",
    "operation",
    "part",
    "service"
   ],
   "server_config.environment_set_up": [
    "approved_by",
+   "control",
    "databases",
+   "logs",
    "operation",
    "part",
    "service"
