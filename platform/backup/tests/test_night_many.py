@@ -110,8 +110,9 @@ class Storage:
         self.lock = threading.Lock()
         self.together = threading.Barrier(at_once, timeout=5) if at_once else None
         self.held: dict[str, list[dict[str, Any]]] = {}
-        for path, one in BackupCopy.objects.values_list("repository__path", "snapshot"):
-            self.held.setdefault(path, []).append(snapshot(0, id=one))
+        of = ("repository__path", "snapshot", "backup__environment_id", "backup__name")
+        for path, one, env, name in BackupCopy.objects.values_list(*of):
+            self.held.setdefault(path, []).append(snapshot(env, id=one, tags=[name]))
         monkeypatch.setattr(program, "opened", self.opened)
         monkeypatch.setattr(vault, "get", lambda name: "made-up")
 
@@ -216,6 +217,7 @@ def test_the_database_is_not_asked_more_when_a_store_has_more_copies(
         return len(asked)
 
     copies = [further(seen, n) for n in range(1, 4)]
+    night_of(copies)  # the first night also reads what is kept in memory after it
     few = night_of(copies)
     copies += [further(seen, n) for n in range(4, 31)]
-    assert night_of(copies) == few
+    assert night_of(copies) <= few

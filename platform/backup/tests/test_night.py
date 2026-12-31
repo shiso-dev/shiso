@@ -17,8 +17,10 @@ from backup.models import Backup, BackupCopy, Repository
 from backup.tests.test_destination_test import KEY_ID, destination
 from base.accounts.retention import prune_expired_rows
 from base.audit.models import AuditEvent
+from base.audit.services import detail_keys, forget_detail_keys
 from base.backup_storage.models import Destination
 from base.tests.authority_helpers import api_as
+from base.view_engine.data_files import load_data
 
 from .look_helpers import FOLDER, Restic, Sent, again, look, restic, sent
 from .night_helpers import (
@@ -50,6 +52,14 @@ __all__ = [
     "_roles", "admin", "names", "no_waiting", "one_connection", "recovery_key", "restic", "seen",
     "sent", "server", "world",
 ]  # fixtures  # fmt: skip
+
+
+@pytest.fixture
+def history(transactional_db: None) -> None:
+    """An earlier flush took the kinds of event, and without them no detail is kept."""
+    load_data()
+    forget_detail_keys()
+    assert detail_keys()["backup.removal_ordered"]
 
 
 def api(sent: Sent) -> Any:
@@ -348,7 +358,9 @@ def event(sent: Sent, action: str) -> AuditEvent:
     return found
 
 
-def test_the_history_says_what_is_missing_lost_and_found_again(seen: Sent, restic: Restic) -> None:
+def test_the_history_says_what_is_missing_lost_and_found_again(
+    history: None, seen: Sent, restic: Restic
+) -> None:
     newer(seen)
     gone(seen, restic)
     next_night()
@@ -363,7 +375,7 @@ def test_the_history_says_what_is_missing_lost_and_found_again(seen: Sent, resti
 
 
 def test_a_copy_that_was_never_there_leaves_its_snapshot_number_in_the_history(
-    sent: Sent, restic: Restic
+    history: None, sent: Sent, restic: Restic
 ) -> None:
     gone(sent, restic)
     look()
