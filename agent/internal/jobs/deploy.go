@@ -610,6 +610,9 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer whole.Close()
+	if err := s.removedByHand(l.Environment); err != nil {
+		return err
+	}
 	lock, err := s.lock(l)
 	if err != nil {
 		return err

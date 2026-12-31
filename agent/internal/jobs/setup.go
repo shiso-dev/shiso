@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -294,9 +295,33 @@ func (s server) identity() (agentID, machineID string, err error) {
 	return who.AgentID, who.MachineID, nil
 }
 
-// useUp writes the number of the order down, so that it counts once. A deploy job that runs has the records.
+// useUp writes the number of the order down, so that it counts once.
 func (s server) useUp(order statement.Statement) error {
-	l := List{Environment: order.Environment}
+	return s.useNumber(order.Environment, order.Number)
+}
+
+// removedByHand ends every order that was signed before a typed removal: it could set up again what goes now. A setup
+// that takes something away, and `job remove server`, which takes the yes, are not typed removals.
+func (s server) removedByHand(environment int64) error {
+	if s.ticks != nil || s.taking {
+		return nil
+	}
+	return s.useNumber(environment, s.now().UnixMilli())
+}
+
+// removedByHandOf is removedByHand for the number as a job's name or description has it. One that was allowed by
+// hand may name no number, and no order was signed for it.
+func (s server) removedByHandOf(environment string) error {
+	id, err := strconv.ParseInt(environment, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return s.removedByHand(id)
+}
+
+// useNumber raises the environment's last number, never lowers it. A deploy job that runs has the records.
+func (s server) useNumber(environment, number int64) error {
+	l := List{Environment: environment}
 	lock, err := s.lockRecords(l)
 	if err != nil {
 		return err
@@ -308,7 +333,7 @@ func (s server) useUp(order statement.Statement) error {
 	} else if err != nil {
 		return err
 	}
-	state.LastNumber = order.Number
+	state.LastNumber = max(state.LastNumber, number)
 	return writeFile(s.at(l.stateFolder()+"/"+deploy.StateFile), state.Text(), 0o600)
 }
 

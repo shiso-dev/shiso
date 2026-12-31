@@ -866,7 +866,7 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 		return err
 	}
 	defer lock.Close()
-	if err := s.unlist(ctx, unit); err != nil {
+	if err := errors.Join(s.removedByHandOf(u.Environment), s.unlist(ctx, unit)); err != nil {
 		return err
 	}
 	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it

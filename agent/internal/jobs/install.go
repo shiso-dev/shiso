@@ -1038,6 +1038,11 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		return err
 	}
 	defer lock.Close()
+	if m := backupOfEnvironment.FindStringSubmatch(u.unit()); m != nil { // one named by hand says no environment
+		if err := s.removedByHandOf(m[1]); err != nil {
+			return err
+		}
+	}
 	// The unit goes last: as long as it is there, the removal can be run again.
 	if err := s.writeTicks(ctx, ticks); err != nil {
 		return err
