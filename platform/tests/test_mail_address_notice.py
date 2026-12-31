@@ -46,7 +46,7 @@ def test_a_change_of_ones_own_and_a_change_of_a_name_tell_nobody(w: Any) -> None
 
 def test_nothing_else_of_ones_own_account_is_shown(w: Any) -> None:  # noqa: F811
     change(w.admin, w.amy, first_name="Amelia")
-    renamed = Message.objects.filter(model="accounts.user", record_id=str(w.amy.pk)).last()
+    renamed = Message.objects.filter(model="accounts.user", record_id=str(w.amy.pk)).latest("pk")
     note = Message.objects.create(
         model="accounts.user", record_id=str(w.amy.pk), kind="note", author=w.admin, body="secret"
     )
