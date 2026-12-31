@@ -1818,6 +1818,7 @@ section + section > .detailTitle {
 }
 /* A step's colour goes over, not at once. */
 .tracker li::before,
+.trackerLine,
 .trackerDot {
   transition:
     color var(--motion-ui) var(--ease-out),
@@ -1862,15 +1863,42 @@ section + section > .detailTitle {
 .tracker[data-compact] li:last-child {
   padding-inline-end: 0;
 }
-/* Every step keeps the room of its widest word in bold, so nothing moves sideways. */
-.tracker[data-compact] .trackerLabel::after {
+/* In one row: ring, word, and the line that runs from the word to the next ring. */
+.tracker[data-compact]:not([data-steps]) li {
+  display: grid;
+  grid-template-columns: auto auto minmax(var(--space-4), 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-inline-end: 0;
+}
+.tracker[data-compact]:not([data-steps]) li:last-child {
+  grid-template-columns: auto auto;
+}
+/* Every step keeps the room of its widest word in bold, so nothing moves sideways; the line fills
+   what the word leaves of it. */
+.tracker[data-compact]:not([data-steps]) li::before {
   content: attr(data-room);
-  white-space: pre;
-  display: block;
+  position: static;
+  grid-column: 2 / -1;
+  grid-row: 2;
+  inline-size: auto;
   block-size: 0;
+  padding-inline-end: var(--space-6);
   overflow: hidden;
   visibility: hidden;
+  background: none;
+  white-space: pre;
   font-weight: var(--weight-bold);
+}
+.tracker[data-compact]:not([data-steps]) li:last-child::before {
+  padding-inline-end: 0;
+}
+.trackerLine {
+  block-size: var(--space-half);
+  background: var(--border-strong);
+}
+.tracker li:has(+ li:not([data-state="not started"])) > .trackerLine {
+  background: var(--status-success-text);
 }
 /* The word begins beside its ring, also where it keeps the room of a wider one. */
 .tracker[data-compact] .trackerLabel {
@@ -1889,10 +1917,10 @@ section + section > .detailTitle {
   font-size: var(--text-12);
   line-height: var(--space-4);
 }
-.tracker[data-compact] li:not(:first-child)::before {
-  inset: 50% auto auto 0;
-  inset-inline-start: calc(-1 * var(--space-4));
-  inline-size: var(--space-4);
+/* The last time ends with the card, however long; a short one begins at its ring. */
+.tracker[data-compact] li:last-child .trackerTime {
+  inset-inline: auto 0;
+  min-inline-size: 100%;
 }
 .tracker[data-compact] .trackerDot {
   inline-size: var(--space-6);
@@ -2351,8 +2379,27 @@ span + .frame:has(> .lineTable) {
 }
 @media (max-width: 40rem) {
   /* On a phone only the current step keeps its label, so the compact tracker fits the row. */
-  .tracker[data-compact] li {
-    padding-inline-end: var(--space-3);
+  .tracker[data-compact][data-timed] {
+    margin-block-start: 0;
+  }
+  .tracker[data-compact]:not([data-steps]) li {
+    grid-template-columns: auto auto minmax(var(--space-2), 1fr);
+  }
+  .tracker[data-compact]:not([data-steps]) li::before {
+    padding-inline-end: var(--space-4);
+  }
+  .tracker[data-compact]:not([data-steps]) li:last-child {
+    grid-template-columns: auto auto;
+  }
+  .tracker[data-compact]:not([data-steps]) li:last-child::before {
+    padding-inline-end: 0;
+  }
+  .tracker[data-compact]:not([data-steps]) li:not([aria-current="step"]) {
+    grid-template-columns: auto var(--space-3);
+    column-gap: 0;
+  }
+  .tracker[data-compact] li:not([aria-current="step"])::before {
+    display: none;
   }
   .tracker[data-compact] li:not([aria-current="step"]) .trackerLabel {
     position: absolute;
@@ -2361,10 +2408,6 @@ span + .frame:has(> .lineTable) {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .tracker[data-compact] li:not(:first-child)::before {
-    inset-inline-start: calc(-1 * var(--space-3));
-    inline-size: var(--space-3);
   }
 }
 
