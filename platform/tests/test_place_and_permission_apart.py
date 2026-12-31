@@ -65,7 +65,7 @@ def test_no_other_line_is_everywhere(world):  # noqa: F811
     grant(client, "developer", client=world.a)
     added = make_user("added")
     grant(added, "developer", only_added=True)
-    added_admin = make_user("added-admin")  # the database allows it; the service does not
+    added_admin = make_user("added-admin")
     grant(added_admin, "administrator", only_added=True)
     placed_admin = make_user("placed")
     grant(placed_admin, "administrator", client=world.a)
@@ -183,12 +183,17 @@ def test_a_persons_page_says_what_does_not_count_without_view_projects(world):  
     so; what belongs to no client (servers) counts there."""
     user = make_user("dev")
     grant(user, "developer", client=world.a)
-    own = {"view_inventory": "none", "add_servers": "all", "discover_hosts": "all"}
+    own = {
+        "view_inventory": "none",
+        "add_servers": "all",
+        "discover_hosts": "all",
+        "receive_alerts": "assigned",
+    }
     for capability, level in own.items():
         PersonCapability.objects.create(user=user, capability=capability, level=level)
     response = api_as(make_admin("boss")).get(f"/api/v1/models/accounts.user/{user.pk}")
     lines = {row["capability"]: row["lines"][0] for row in response.json()["permissions"]}
-    for capability in ("manage_source", "view_logs", "deploy_nonprod"):
+    for capability in ("manage_source", "view_logs", "receive_alerts"):
         assert context(user, capability).granted_client_ids == frozenset(), capability
         assert lines[capability]["effective_level"] == "none", capability
         assert lines[capability]["reason"] == "Does not count without View projects.", capability

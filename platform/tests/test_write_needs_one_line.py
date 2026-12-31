@@ -253,6 +253,13 @@ def test_a_line_on_one_environment_changes_no_repository_of_its_project(world): 
     assert patch(user, "source.repository", repository(world.a1), use="submodule") == 403
 
 
+def test_a_service_account_changes_no_repository(world):  # noqa: F811
+    owner = make_admin("owner")
+    bot = User.objects.create(username="bot", is_service_account=True, service_account_owner=owner)
+    grant(bot, "developer", client=world.a)
+    assert patch(bot, "source.repository", repository(world.a1), use="submodule") == 403
+
+
 @pytest.mark.parametrize("record", ["mine", "other", "nobody"])
 @pytest.mark.parametrize("gives", ["A", "B"])
 def test_taking_over_an_incident_needs_one_line(world, gives, record):  # noqa: F811

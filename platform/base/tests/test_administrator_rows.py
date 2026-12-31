@@ -76,5 +76,13 @@ def test_an_upgrade_completes_the_administrator_rows_and_changes_nothing_else():
         MigrationExecutor(connection).migrate(BEFORE)  # it can be reversed
         MigrationExecutor(connection).migrate(leaves)
         load_data()
+
+        held = {c: v for c, v in levels("administrator").items() if c in declared}
+        assert held == dict.fromkeys(declared, "all")
+        assert {r: levels(r) for r in ("operations", "functional_consultant")} == {
+            r: others[r] for r in ("operations", "functional_consultant")
+        }
+        pairs = list(RoleCapability.objects.values_list("role_id", "capability"))
+        assert len(pairs) == len(set(pairs))
     finally:
         MigrationExecutor(connection).migrate(leaves)
