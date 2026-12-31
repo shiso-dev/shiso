@@ -51,12 +51,14 @@ def test_readyz_answers_503_within_seconds_when_the_database_is_down(run_python)
 
 
 def test_prod_compose_does_not_override_the_operators_env_file():
-    # `environment:` beats `env_file:` and reads the shell, not .env: it would silently win. Only
-    # secrets a service never uses stand there, empty.
+    # `environment:` beats `env_file:`: a setting of the operator that stood there would silently
+    # win, and so would a variable of the shell that runs compose.
     services = yaml.safe_load(COMPOSE.read_text("utf-8"))["services"]
     values = {k: v for s in services.values() for k, v in s.get("environment", {}).items()}
-    assert set(values.values()) <= {""}
-    assert all("PASSWORD" in name or "RECOVERY_KEY" in name for name in values)
+    assert not [name for name, value in values.items() if "$" in str(value)]
+    theirs = {"SHISO_BASE_URL", "SHISO_ALLOWED_HOSTS", "SHISO_TRUSTED_PROXY_COUNT", "SHISO_DEBUG",
+              "WEB_CONCURRENCY", "SHISO_DB_POOL_MAX_SIZE"}  # fmt: skip
+    assert theirs & set(values) == set()
 
 
 def test_prod_compose_has_no_hard_coded_worker_count():
