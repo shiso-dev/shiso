@@ -72,7 +72,9 @@
         <field name="status"/>
         <filter name="invited" string="Invited" domain="[('pending_invitation', '=', True)]"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
+        <separator/>
         <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
+        <separator/>
         <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>
       </search>
     </field>
