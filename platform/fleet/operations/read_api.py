@@ -68,7 +68,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         )
     )
     def get_status_look(self, obj: Operation) -> dict[str, str]:
-        return look("operations.Operation", "status", STATUS_WORDS[obj.state])
+        return look("operations.Operation", "status", status_word(obj))
 
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
@@ -284,7 +284,6 @@ class OperationDetailSerializer(OperationSerializer):
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
     skips_approval = serializers.SerializerMethodField()
-    waits_for_turn = serializers.SerializerMethodField()
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -362,10 +361,6 @@ class OperationDetailSerializer(OperationSerializer):
         waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
         return not waits and not obj.approvals.all() and self._needs_none(obj)
 
-    def get_waits_for_turn(self, obj: Operation) -> bool:
-        """Running by its state, but another job has the turn on its server."""
-        return obj.started_at is None and agent_steps.waits_for_turn(obj) is not None
-
     def get_rejection_reason(self, obj: Operation) -> str:
         return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
 
@@ -414,7 +409,7 @@ class OperationDetailSerializer(OperationSerializer):
             or sanitized.granted_client_ids
             or sanitized.granted_project_ids
         ):
-            fields -= {"steps", "waits_for_turn"}
+            fields -= {"steps"}
         return fields
 
     def to_representation(self, instance: Operation) -> dict[str, Any]:
@@ -430,7 +425,6 @@ class OperationDetailSerializer(OperationSerializer):
             data.pop("also_affects_production", None)
         if level == "own":
             data.pop("steps", None)
-            data.pop("waits_for_turn", None)
         return data
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
@@ -614,7 +608,7 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps", "run_seconds", "skips_approval", "waits_for_turn",
+            "approval_note", "has_steps", "run_seconds", "skips_approval",
         ]  # fmt: skip
 
 
@@ -652,6 +646,13 @@ def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:
 
 def display_name(user: Any) -> str:
     return str(user.get_full_name() or user.username)
+
+
+def status_word(operation: Operation) -> str:
+    """The status a person reads; one that waits for its turn is in its server's queue."""
+    if operation.state == Operation.State.RUNNING and operation.turn_asked_at:
+        return "Queued"
+    return STATUS_WORDS[operation.state]
 
 
 STATUS_WORDS = {

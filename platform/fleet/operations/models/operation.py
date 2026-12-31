@@ -134,11 +134,11 @@ class Operation(models.Model):
 
     @computed(
         store=True,
-        depends=["state"],
+        depends=["state", "turn_asked_at"],
         field=models.CharField(max_length=24, choices=status_choices, default=""),
     )
     def compute_status(cls, records: Sequence[Any], request: None) -> dict[Any, Any]:
-        """The status word shown for the operation's state (decision 0083)."""
-        from fleet.operations.read_api import STATUS_WORDS
+        """The status word shown for the operation (decision 0083)."""
+        from fleet.operations.read_api import status_word
 
-        return {operation.pk: STATUS_WORDS[operation.state] for operation in records}
+        return {operation.pk: status_word(operation) for operation in records}

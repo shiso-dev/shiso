@@ -8,6 +8,7 @@ first, and run_action writes `Operation.result` only while it is empty.
 
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -161,10 +162,18 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     return now
 
 
+def _set_turn_asked(operation: Operation, at: datetime | None) -> None:
+    """A wait that begins or ends is a change of status: saved, so the status follows."""
+    operation.turn_asked_at = at
+    operation.save(update_fields=["turn_asked_at", "updated_at"])
+
+
 def _note_wait(operation: Operation) -> None:
     """Note that it asked, which keeps its place among those that wait. Its clock stands still."""
-    # not `save`: nothing about the operation changed that its followers need to hear
-    Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
+    if operation.turn_asked_at:  # asked again: nothing that its followers read changed
+        Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
+    else:
+        _set_turn_asked(operation, timezone.now())
     services.job_waits(operation)
 
 
@@ -202,7 +211,7 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
             return None
         raise _refused(exc) from exc
     if operation.turn_asked_at:
-        Operation.objects.filter(pk=operation.pk).update(turn_asked_at=None)
+        _set_turn_asked(operation, None)
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
 
 

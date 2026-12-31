@@ -99,7 +99,7 @@ export function ProgressTracker({
         const done = (index < current || finished) && !skipped;
         const active = index === current && !done;
         const state = done ? "done" : active ? "current" : "not started";
-        const waits = active && (queued || record?.waits_for_turn === true);
+        const waits = active && queued;
         const tone = done
           ? "success"
           : active && !waits
@@ -116,11 +116,9 @@ export function ProgressTracker({
                   : "warning"
             : "neutral";
         const word =
-          active && record?.waits_for_turn === true
-            ? "Waiting"
-            : waits || (active && (interrupted || status === "Cancelling"))
-              ? status
-              : (looks?.[label]?.label ?? label);
+          waits || (active && (interrupted || status === "Cancelling"))
+            ? status
+            : (looks?.[label]?.label ?? label);
         // under the word "Running" only the new part
         const time =
           index === current && span

@@ -19294,11 +19294,6 @@
                         "description": "It needs no approval and never had one: its page shows no approval step.",
                         "readOnly": true
                     },
-                    "waits_for_turn": {
-                        "type": "boolean",
-                        "description": "Running by its state, but another job has the turn on its server.",
-                        "readOnly": true
-                    },
                     "status": {
                         "allOf": [
                             {
@@ -19348,8 +19343,7 @@
                     "summary",
                     "targets",
                     "title",
-                    "updated_at",
-                    "waits_for_turn"
+                    "updated_at"
                 ]
             },
             "OperationListResponse": {

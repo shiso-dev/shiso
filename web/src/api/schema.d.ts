@@ -3991,8 +3991,6 @@ export interface components {
             readonly run_seconds: number | null;
             /** @description It needs no approval and never had one: its page shows no approval step. */
             readonly skips_approval: boolean;
-            /** @description Running by its state, but another job has the turn on its server. */
-            readonly waits_for_turn: boolean;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
