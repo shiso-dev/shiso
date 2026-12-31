@@ -16,9 +16,11 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"syscall"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
 const (
@@ -57,7 +59,7 @@ type Job struct {
 // New is the job as it runs on a server.
 func New(environment int64, requests string, list List, secrets func(names ...string) (map[string]string, error), out io.Writer) Job {
 	return Job{
-		Environment: environment, Requests: requests, List: list, Secrets: secrets, Out: out, Base: "/", Restic: "/usr/local/lib/shiso-agent/restic",
+		Environment: environment, Requests: requests, List: list, Secrets: secrets, Out: out, Base: "/", Restic: parts.Restic,
 		Lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
 			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		},
@@ -81,6 +83,13 @@ func (j Job) Run(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	// Root does not change restic while this is held: one run uses one version of it.
+	held, err := parts.Hold(j.Restic, syscall.LOCK_SH)
+	if err != nil {
+		j.say(Line{Event: "failed", Error: resticMissing})
+		return
+	}
+	defer held.Close()
 	if q.Send != nil {
 		var stop func()
 		ctx, stop = backup.WatchCancel(ctx, j.Requests, j.Invocation, time.Second)

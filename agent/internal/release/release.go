@@ -139,6 +139,8 @@ func ParseKey(text string) (ed25519.PublicKey, error) {
 type FileEntry struct {
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`
+	// Version is what a program that comes with the agent says about itself; empty for the agent and the helper.
+	Version string `json:"version,omitempty"`
 }
 
 // Manifest is manifest.json. Parse it only from bytes whose signature has been verified.

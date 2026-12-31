@@ -41,6 +41,8 @@ type Stager struct {
 	Busy         func() bool // a task is in flight: try again at the next check
 	Hold         func() bool // the agent is in probation after an update: do not stage another
 	Sleep        func(context.Context, time.Duration) error
+	NoUpdates    bool // auto_update = "off": the program that comes with this agent still arrives
+	toolTried    bool // it was downloaded since it went missing: the next try keeps the usual pace
 }
 
 func (s *Stager) client() *http.Client {
@@ -110,6 +112,12 @@ func (s *Stager) Check(ctx context.Context) (string, error) {
 	if _, err := root.Lstat(requestName); err == nil {
 		return "", nil // staged and waiting for the updater
 	}
+	if s.toolLeftOver() {
+		return "", s.request(root, s.Version) // nothing staged: root takes the program away
+	}
+	if s.NoUpdates && !s.toolWanted() {
+		return "", nil
+	}
 	manifestRaw, err := s.getBytes(ctx, release.ManifestFile, release.MaxManifestBytes)
 	if err != nil {
 		return "", ignoreNotPublished(err)
@@ -118,9 +126,12 @@ func (s *Stager) Check(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", ignoreNotPublished(err)
 	}
+	if s.NoUpdates {
+		return "", s.stageTool(ctx, root, manifestRaw, sig)
+	}
 	m, err := release.VerifyBundleKeys(manifestRaw, sig, []ed25519.PublicKey{s.Key, s.NextKey}, s.Version, s.GOOS, s.GOARCH)
 	if errors.Is(err, release.ErrNotNewer) {
-		return "", nil // up to date (or a replayed old release): nothing to do
+		return "", s.stageTool(ctx, root, manifestRaw, sig) // up to date, or a replayed old release
 	}
 	if err != nil {
 		return "", fmt.Errorf("not staging the release: %w", err)
@@ -149,7 +160,8 @@ func (s *Stager) stage(ctx context.Context, root *os.Root, m release.Manifest, m
 }
 
 func (s *Stager) clearStaged(root *os.Root) {
-	for _, name := range append([]string{release.ManifestFile, release.SignatureFile}, release.BinaryFiles(s.GOOS, s.GOARCH)...) {
+	names := append([]string{release.ManifestFile, release.SignatureFile, release.ToolFile(tool, s.GOOS, s.GOARCH)}, release.BinaryFiles(s.GOOS, s.GOARCH)...)
+	for _, name := range names {
 		removeRoot(root, stagedDir+"/"+name)
 		removeRoot(root, stagedDir+"/"+name+".tmp")
 	}
@@ -165,14 +177,27 @@ func (s *Stager) stageFiles(ctx context.Context, root *os.Root, m release.Manife
 			return err
 		}
 	}
+	return s.hand(root, m.Version, manifestRaw, sig)
+}
+
+// hand puts the signed list beside the staged files and wakes the updater.
+func (s *Stager) hand(root *os.Root, version string, manifestRaw, sig []byte) error {
 	if err := putRoot(root, stagedDir+"/"+release.ManifestFile, manifestRaw, 0o600); err != nil {
 		return err
 	}
 	if err := putRoot(root, stagedDir+"/"+release.SignatureFile, sig, 0o600); err != nil {
 		return err
 	}
-	req, _ := json.Marshal(Request{Version: m.Version, StagedAt: time.Now().UTC()})
-	return putRoot(root, requestName, req, 0o600) // last: this is what wakes the updater
+	return s.request(root, version)
+}
+
+// request is written last: it is what wakes the updater.
+func (s *Stager) request(root *os.Root, version string) error {
+	if err := root.MkdirAll(stagedDir, 0o700); err != nil {
+		return err
+	}
+	req, _ := json.Marshal(Request{Version: version, StagedAt: time.Now().UTC()})
+	return putRoot(root, requestName, req, 0o600)
 }
 
 // download fetches one binary and keeps it only if its size and SHA-256 are the manifest's.
@@ -225,7 +250,7 @@ func (s *Stager) Loop(ctx context.Context) {
 		if _, err := s.Check(ctx); err != nil && ctx.Err() == nil {
 			s.Log.Warn("release check failed", "error", err)
 		}
-		if sleep(ctx, CheckEvery*4/5+time.Duration(rand.Int64N(int64(CheckEvery)*2/5+1))) != nil {
+		if s.wait(ctx, sleep, CheckEvery*4/5+time.Duration(rand.Int64N(int64(CheckEvery)*2/5+1))) != nil {
 			return
 		}
 	}
