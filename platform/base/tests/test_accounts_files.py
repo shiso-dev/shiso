@@ -96,6 +96,14 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
             "visible": None,
         }
     )
+    # The person's form says whether two-step sign-in is set up (0181); it follows the status.
+    for children in _lists(expected["accounts.User"]["form"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "status" in keys:
+            two_step = dict(children[keys.index("status")])
+            two_step.update(field="two_step", key="two_step", label="Two-step sign-in")
+            two_step.update(widget="text", start="")
+            children.insert(keys.index("status") + 1, two_step)
     # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]

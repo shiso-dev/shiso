@@ -59,9 +59,12 @@ def _role_codes(raw: str) -> list[str]:
 
 
 def mfa_for_everyone() -> bool:
-    """True when every person needs two-step sign-in. An empty stored value says so too."""
+    """True when every person needs two-step sign-in. So do stored values that only a shell or a
+    data file can write: empty, `everyone` in any spelling, or no real role code at all."""
     named = _role_codes(str(settings_value("base.mfa_required_roles")))
-    return not named or EVERYONE in named
+    if not named or EVERYONE in (code.lower() for code in named):
+        return True
+    return ADMINISTRATOR not in named and not Role.objects.filter(key__in=named).exists()
 
 
 def mfa_required_roles() -> list[str]:
