@@ -30,6 +30,7 @@ from source.tests.test_reading_commits import (  # noqa: F401
 pytestmark = pytest.mark.django_db
 NOTHING: dict[str, list[Any]] = {
     "modules": [], "links": [], "submodules": [], "requirements": [], "problems": [],
+    "used": [1] * 6,
 }  # fmt: skip
 
 
@@ -475,7 +476,7 @@ def test_the_commits_that_wait_to_be_read_come_without_their_lines(
 
 
 def test_the_largest_commit_is_told_in_a_number_of_files() -> None:
-    assert "about 130,000 files" in commit_problems.UNREADABLE["contents"][1]
+    assert "100,000 files" in commit_problems.UNREADABLE["contents"][1]
 
 
 # Cases for the server's vectors of submodule addresses.

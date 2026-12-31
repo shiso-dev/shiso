@@ -183,6 +183,9 @@ def call(**changes: Any) -> dict[str, Any]:
         "largest": MB,
         "on_branch": False,
         "folders": [],
+        "project": 1,
+        "parts": [],
+        "old": {"commit": "0" * 40, "parts": [], "folders": []},
     }
     return plain | changes
 

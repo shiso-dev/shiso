@@ -11,8 +11,9 @@ from dataclasses import replace
 from pathlib import Path
 
 from source.git_service import calls, contents
+from source.git_service import number as numbers
 from source.git_service.processes import protect
-from source.git_service.rules import LARGEST_MESSAGE, Refused, read_call
+from source.git_service.rules import LARGEST_LIST, LARGEST_MESSAGE, Refused, read_call
 
 CALLS = {
     "/host-key": calls.host_key,
@@ -22,6 +23,7 @@ CALLS = {
     "/commits": calls.commits,
     "/read": contents.read,
     "/forget": calls.forget,
+    "/list": numbers.listing,
 }
 
 
@@ -33,7 +35,7 @@ def answer(said: bytes, store: Path, authority: str | None) -> bytes:
         path, seconds = first.decode().split(" ")
         call = replace(read_call(body, path), seconds=float(seconds))
         found = json.dumps(CALLS[path](call, store, authority), ensure_ascii=False).encode()
-        if len(found) > LARGEST_MESSAGE:
+        if len(found) > (LARGEST_LIST if path == "/list" else LARGEST_MESSAGE):
             raise Refused("answer")
         return b"+" + found
     except Refused as error:

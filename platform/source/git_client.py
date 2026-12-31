@@ -10,22 +10,26 @@ import http.client
 import json
 import socket
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
 from base.deadline import Tether, run_within
+from source.git_service.content_number import SHA256
 from source.git_service.rules import (
     HOST_KEY,
     LARGEST_MESSAGE,
     LAST_SECOND,
+    LONGEST_NAME,
     LONGEST_PATH,
     MANIFESTS,
     MARKS,
+    MOST_CHANGED,
     MOST_SUBMODULES,
     PROBLEMS,
     REASONS,
     Refused,
+    Side,
     is_branch,
     is_commit,
     is_folder,
@@ -55,6 +59,7 @@ class Remote:
     ip: str
     host_key: str | None = None
     key: str | None = field(default=None, repr=False)
+    project: int = 0  # whose repository it is; the copy keeps it for `number`
 
 
 @dataclass(frozen=True)
@@ -143,6 +148,8 @@ class Contents:
     requirements: list[Requirement]
     problems: list[Problem]
     size: int = 0  # bytes of the answer
+    # What the number counts (`number.excess`), of this repository alone.
+    used: tuple[int, ...] = ()
 
 
 def host_key(service: str, repository: int, address: str, ip: str, seconds: int) -> str:
@@ -185,6 +192,7 @@ def fetch(
     first."""
     body = _body(repository, remote, seconds)
     body |= {"mark": mark, "branches": names, "tags": tags, "size": size}
+    body["project"] = remote.project
     answer = _call(service, "/fetch", body, seconds, _refs("size"))
     if answer["branches"].keys() != set(names) or answer["tags"].keys() != set(tags):
         raise GitServiceError("service")
@@ -221,6 +229,36 @@ def read(
     if len(_encoded(body)) > LARGEST_MESSAGE:
         raise GitServiceError("contents")
     found: Contents = _call(service, "/read", body, seconds, _contents, too_large="misfit")
+    return found
+
+
+def number(
+    service: str, repository: int, mark: str, project: int, commit: str,
+    parts: list[tuple[str, int, str]], seconds: int,
+) -> str:  # fmt: skip
+    """The content number of a commit. `parts`: for each submodule its folder, the number of its
+    repository and that one's mark. All of them must have been fetched as this project's."""
+    body = {
+        "repository": repository, "mark": mark, "project": project, "commit": commit,
+        "parts": parts, "seconds": seconds,
+    }  # fmt: skip
+    found: str = _call(service, "/number", body, seconds, _number)
+    return found
+
+
+def compare(
+    service: str, repository: int, mark: str, project: int, old: Side, new: Side, seconds: int,
+) -> dict[str, list[str]]:  # fmt: skip
+    """By name the modules of both commits whose files differ, with those files. Both commits are of
+    `repository`; a module is named by the folder it is in."""
+    body = {
+        "repository": repository, "mark": mark, "project": project, "commit": new.commit,
+        "parts": new.parts, "folders": new.folders, "old": asdict(old), "seconds": seconds,
+    }  # fmt: skip
+    names = {folder.rpartition("/")[2] for folder in new.folders}
+    found: dict[str, list[str]] = _call(
+        service, "/compare", body, seconds, lambda answer: _changed(answer, names)
+    )
     return found
 
 
@@ -297,6 +335,27 @@ def _host_key(body: bytes) -> str:
 
 def _nothing(body: bytes) -> None:
     read_json(body, set())
+
+
+def _number(body: bytes) -> str:
+    number = read_json(body, {"number"})["number"]
+    if not isinstance(number, str) or not SHA256.fullmatch(number):
+        raise ValueError
+    return number
+
+
+def _changed(body: bytes, names: set[str]) -> dict[str, list[str]]:
+    found = read_json(body, {"changed"})["changed"]
+    if not isinstance(found, dict) or not found.keys() <= names:
+        raise ValueError
+    for files in found.values():
+        if not isinstance(files, list) or not all(
+            isinstance(one, str) and len(one) <= LONGEST_NAME and one.isprintable() for one in files
+        ):
+            raise ValueError
+    if sum(map(len, found.values())) > MOST_CHANGED:
+        raise ValueError
+    return found
 
 
 def _can_write(body: bytes) -> bool:
@@ -424,7 +483,10 @@ def _contents(body: bytes) -> Contents:
     """An answer that came but does not fit says something about the commit, unlike a service that
     does not answer: it gets a reason of its own."""
     try:
-        answer = read_json(body, set(PARTS))
+        answer = read_json(body, {*PARTS, "used"})
+        used = answer["used"]
+        if not isinstance(used, list) or len(used) != 6 or not all(map(_amount, used)):
+            raise ValueError
         if isinstance(rows := answer["submodules"], list) and len(rows) > MOST_SUBMODULES:
             raise GitServiceError("contents")
         parts = {name: _part(name, answer[name]) for name in PARTS}
@@ -432,7 +494,11 @@ def _contents(body: bytes) -> Contents:
             raise ValueError
     except ValueError:
         raise GitServiceError("misfit") from None
-    return Contents(**parts, size=len(body))
+    return Contents(**parts, size=len(body), used=tuple(used))
+
+
+def _amount(value: Any) -> bool:
+    return type(value) is int and 0 <= value < 2**63
 
 
 def _part(name: str, rows: Any) -> list[Any]:
