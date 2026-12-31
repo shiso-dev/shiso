@@ -44,6 +44,7 @@ from fleet.operations.models import (
     ResourceLease,
 )
 from fleet.tests.agents_helpers import make_agent
+from server_config.models import SignedOrder
 from tests.test_expired_rows_prune import STOPPED
 
 # table -> (prune command, the setting that holds its retention, or "fixed" with the reason)
@@ -278,6 +279,7 @@ def op_family(op: Operation) -> dict[str, QuerySet[Any]]:
         "agents_agenttask": AgentTask.objects.filter(operation=op),
         "agents_agenttaskresult": AgentTaskResult.objects.filter(task__operation=op),
         "discovery_scan": Scan.objects.filter(operation=op),
+        "server_config_signedorder": SignedOrder.objects.filter(task__operation=op),
     }
 
 
@@ -296,6 +298,7 @@ def seed_operation(table: str):
                 plan_digest="d",
                 approved_at=ago(age),
             )
+        SignedOrder.objects.create(task=AgentTask.objects.get(operation=op), text="{}")
         if table == "agents_agenttaskresult":  # only its output goes, at the result's own age
             Operation.objects.filter(pk=op.pk).update(updated_at=timezone.now())
             rows = AgentTaskResult.objects.filter(task__operation=op)

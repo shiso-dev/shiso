@@ -383,7 +383,8 @@ func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 		return exec.Command("systemctl", "start", deployUnit).Run() == nil
 	}
 	sh(t, "mkdir -p /home/deploy/conf") // an odoo.conf can lie below somebody's home
-	for _, can := range []string{"touch /home/deploy/conf/x && rm /home/deploy/conf/x", "touch /opt/shiso/envs/41/x && rm /opt/shiso/envs/41/x", "touch /var/lib/shiso-deploy/41/x && rm /var/lib/shiso-deploy/41/x", "touch /etc/odoo/x && chown odoo /etc/odoo/x && rm /etc/odoo/x", "socat -V"} {
+	for _, can := range []string{"touch /home/deploy/conf/x && rm /home/deploy/conf/x", "touch /opt/shiso/envs/41/x && rm /opt/shiso/envs/41/x", "touch /var/lib/shiso-deploy/41/x && rm /var/lib/shiso-deploy/41/x", "touch /etc/odoo/x && chown odoo /etc/odoo/x && rm /etc/odoo/x", "socat -V",
+		"timeout 3 bash -c '</dev/tcp/127.0.0.1/8099'"} { // the last: it asks whether Odoo answers on this server
 		if !try(can) {
 			t.Errorf("it cannot: %s", can)
 		}
@@ -391,7 +392,7 @@ func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 	sh(t, "mkdir -p /opt/shiso/envs/42 /var/lib/shiso-deploy/42 /opt/shiso/envs/41/releases")
 	for _, cannot := range []string{"touch /etc/x", "touch /home/deploy/x", "echo x >>/etc/shiso-agent/jobs/deploy-acme.json", "touch /opt/shiso/envs/42/x", "touch /opt/shiso/envs/41/releases/x", "rmdir /opt/shiso/envs/41/releases", "touch /var/lib/shiso-deploy/42/x",
 		"touch /var/lib/odoo/x", "touch /usr/local/bin/x", "touch /etc/systemd/system/x.service", "mount -o remount,rw /etc", "chown odoo /etc/passwd", "chown odoo /opt/shiso/envs/41/releases", "mknod /opt/shiso/envs/41/d b 8 0",
-		"socat -u OPEN:/dev/null UNIX-CONNECT:/run/docker.sock", "timeout 3 bash -c '</dev/tcp/127.0.0.1/8099'", "timeout 3 bash -c '</dev/tcp/" + address + "/8099'"} {
+		"socat -u OPEN:/dev/null UNIX-CONNECT:/run/docker.sock", "timeout 3 bash -c '</dev/tcp/" + address + "/8099'"} {
 		if try(cannot) {
 			t.Errorf("it can: %s", cannot)
 		}
