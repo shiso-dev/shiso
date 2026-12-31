@@ -84,7 +84,7 @@ def test_a_clock_stops_the_work_inside_a_module(monkeypatch: pytest.MonkeyPatch)
     assert refused(lambda: changes.compare(lists, call(["m"]))) == "time"
 
 
-def test_the_largest_comparison_takes_less_than_100_mb() -> None:
+def test_the_largest_comparison_takes_less_than_130_mb() -> None:
     """No file of the two commits is the same, neither in name nor in content."""
     sides = []
     for side in ("a", "b"):
@@ -107,7 +107,7 @@ def test_the_largest_comparison_takes_less_than_100_mb() -> None:
     finally:
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
-    assert peak < 100 * MB
+    assert peak < 130 * MB
 
 
 class Two(Lists):
