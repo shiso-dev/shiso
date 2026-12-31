@@ -10,7 +10,10 @@ from django.db.models import (
     Prefetch,
     Q,
     QuerySet,
+    TextField,
+    Value,
 )
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -21,6 +24,12 @@ from base.accounts.models import AccountToken, Grant, User
 
 def display_name(user: User) -> str:
     return user.get_full_name() or user.username
+
+
+def shown_name(prefix: str) -> Coalesce:
+    """`display_name` of the person at `prefix`, for the database to search."""
+    full = Trim(Concat(f"{prefix}first_name", Value(" "), f"{prefix}last_name"))
+    return Coalesce(NullIf(full, Value("")), f"{prefix}username", output_field=TextField())
 
 
 NO_ACCESS = "No access"

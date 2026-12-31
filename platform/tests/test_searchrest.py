@@ -439,3 +439,30 @@ def test_more_keys_grow_the_query_about_evenly() -> None:
             assert _rows(api, "tenancy.project", f"search={text}&search_field={keys}")
         sizes.append(max(len(q["sql"]) for q in queries))
     assert sizes[1] < 8 * sizes[0], sizes
+
+
+def test_the_search_by_a_person_reads_only_the_name_the_row_shows(world) -> None:
+    """A login name is shown only for a person without a full name."""
+    named = make_admin("search-login")
+    User.objects.filter(pk=named.pk).update(first_name="Nadia", last_name="Rehman")
+    named.refresh_from_db()
+    operation = _operation(world, named, "named", "A1-stg")
+    nameless = make_admin("search-nameless")
+    other = _operation(world, nameless, "nameless", "B1-stg")
+    api = api_as(nameless)
+    mention(named, world.envs["A1-stg"], nameless)
+
+    def found(model: str, field: str, word: str) -> list[Any]:
+        query = urlencode({"search": word, "search_field": field})
+        return [row["id"] for row in _rows(api, model, query)]
+
+    assert found("operations.operation", "requester", "search-login") == []
+    assert _global(api, "search-login") == []
+    for word in ("Nadia", "Nadia Rehman"):
+        assert found("operations.operation", "requester", word) == [str(operation.pk)], word
+    assert found("operations.operation", "requester", "search-nameless") == [str(other.pk)]
+    assert found("mail.notification", "author", "search-login") == []
+    assert len(found("mail.notification", "author", "Nadia")) == 1
+    mention(nameless, world.envs["A1-stg"], named)
+    api = api_as(named)
+    assert len(found("mail.notification", "author", "search-nameless")) == 1

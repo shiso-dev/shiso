@@ -15,6 +15,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db.models import Max, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.db.models.lookups import IContains
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -29,6 +30,7 @@ from base.accounts.authority import (
 )
 from base.accounts.idempotency import idempotent
 from base.accounts.models import User
+from base.accounts.read_api import shown_name
 from base.accounts.scoping import Conflict, authority_of
 from base.view_engine.filters import keys_named
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
@@ -72,13 +74,7 @@ def _summary_holds(request: Request, word: str) -> Q:
 
 
 def _requester_holds(request: Request, word: str) -> Q:
-    return Q(
-        *(
-            (f"principal__{name}__icontains", word)
-            for name in ("first_name", "last_name", "username")
-        ),
-        _connector=Q.OR,
-    )
+    return Q(IContains(shown_name("principal__"), word))
 
 
 def with_plan_revision(qs: QuerySet[Operation]) -> QuerySet[Operation]:
