@@ -151,7 +151,10 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   useFoldedTitle(
     matchesRoute && !id && !refused(metadata.error) ? label : null,
   );
-  function change(values: Record<string, string | undefined>) {
+  function change(
+    values: Record<string, string | undefined>,
+    replace?: boolean,
+  ) {
     // While the last change still loads, the screen shows the address before it (0175): build on
     // the newest address of this list, so a filter and then a sort both stay.
     const latest = router.latestLocation;
@@ -181,6 +184,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     }
     void navigate({
       to: config.route,
+      replace,
       search: () => Object.fromEntries(next),
       state: {
         ...location.state,

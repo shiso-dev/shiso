@@ -236,6 +236,7 @@ it("applies viewer-trimmed choices with a notice and withholds shared writes", a
       group_by: undefined,
       expanded: undefined,
       favorite: "Shared work",
+      favorite_holds: expect.any(String),
     },
     saved[0].notice,
   );
