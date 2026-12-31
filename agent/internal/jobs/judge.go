@@ -185,16 +185,23 @@ func (s server) running(p properties) (all []process, err error) {
 			err = fmt.Errorf("the processes of %s cannot be seen in /sys/fs/cgroup", p.one("Id"))
 		}
 	}
-	kept := 0
+	kept, tooMuch := 0, false
 	for _, pid := range slices.Sorted(maps.Keys(pids)) {
 		status, _, err1 := s.readSmall("/proc/"+pid+"/status", 0)
 		argv, _, err2 := s.readSmall("/proc/"+pid+"/cmdline", 0)
 		if failed := errors.Join(ended(err1), ended(err2)); failed != nil || err1 != nil || err2 != nil {
 			err = errors.Join(err, failed)
-			continue
+			// A command line that is not read, which its user chooses, takes nothing from its user and groups.
+			if err1 != nil || ended(err2) == nil {
+				continue
+			}
 		}
 		if kept += len(argv); kept > keptMax {
-			return nil, fmt.Errorf("the command lines of its processes are more than %d MB together", keptMax>>20)
+			if !tooMuch {
+				tooMuch = true
+				err = errors.Join(err, fmt.Errorf("the command lines of its processes are more than %d MB together", keptMax>>20))
+			}
+			argv = nil
 		}
 		m := uidLine.FindSubmatch(status)
 		if m == nil {

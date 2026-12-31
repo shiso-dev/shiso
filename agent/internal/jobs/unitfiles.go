@@ -262,7 +262,6 @@ func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
 	}
 	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
-		// Adds the groups of the processes that can be read.
 		running, _ := s.running(p)
 		for _, r := range running {
 			if slices.Contains(r.uids, who.uid) {
