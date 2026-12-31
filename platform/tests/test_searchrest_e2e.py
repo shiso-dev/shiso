@@ -19,9 +19,11 @@ FIVE = f"{TERMS}&filter=production,staging&group_by=client"
 
 @pytest.mark.parametrize("key", ["Enter", " "])
 def test_a_tag_removed_by_the_keyboard_passes_the_focus_on(page: Page, live_server, ui_world, key):
-    start(page, live_server, ui_world, "environments?search=a%0Ab%0Ac")
-    chip(page, "All fields: b").press(key)
-    expect(chip(page, "All fields: c")).to_be_focused()
+    # one tag each: all fields, the name, the client
+    fields = "search_field=%2Cname%2Cclient__name"
+    start(page, live_server, ui_world, f"environments?search=a%0Ab%0Ac&{fields}")
+    chip(page, "Name: b").press(key)
+    expect(chip(page, "Client: c")).to_be_focused()
     page.keyboard.press(key)
     expect(chip(page, "All fields: a")).to_be_focused()
     page.keyboard.press(key)

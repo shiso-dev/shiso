@@ -76,22 +76,21 @@ def test_a_search_by_one_field_is_a_tag(page: Page, live_server, ui_world, route
     expect(main).not_to_contain_text("Beta")
     chip(page, f"{by.capitalize()}: zzz").click()
     expect(main).to_contain_text("Beta")
-    # the same field again: either
+    # the same field again: one tag, either
     search_by(page, box, "client", "acme")
-    expect(chip(page, "Client: acme")).to_be_visible()
+    either = chip(page, "Client: beta or acme")
+    expect(either).to_be_visible()
     expect(main).to_contain_text("Acme")
     expect(main).to_contain_text("Beta")
     both = page.url
     page.reload()
-    expect(chip(page, "Client: beta")).to_be_visible()
-    expect(chip(page, "Client: acme")).to_be_visible()
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
-    chip(page, "Client: beta").click()
-    expect(chip(page, "Client: beta")).to_have_count(0)
-    expect(main).not_to_contain_text("Beta")
+    either.click()
+    expect(either).to_have_count(0)
     page.go_back()
     expect(page).to_have_url(both)
-    expect(chip(page, "Client: beta")).to_be_visible()
+    expect(either).to_be_visible()
 
 
 def test_a_tag_stays_in_a_saved_filter(page: Page, live_server, ui_world):
@@ -458,28 +457,26 @@ def test_every_search_is_a_tag(page: Page, live_server, ui_world, route, width):
     main = page.locator("main table")
     expect(chip(page, f"{ALL}beta")).to_be_visible()
     expect(box).to_have_value("")
-    # a second word, by Enter: either of the two
+    # a second word, by Enter: it joins the tag, either of the two
     box.press_sequentially("acme")
     box.press("Enter")
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    either = chip(page, f"{ALL}beta or acme")
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
     expect(main).to_contain_text("Acme")
     expect(main).to_contain_text("Beta")
     assert query(page)["search"] == ["beta\nacme"]
     both = page.url
     page.reload()
-    expect(chip(page, f"{ALL}beta")).to_be_visible()
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    expect(either).to_be_visible()
     expect(box).to_have_value("")
-    # Backspace takes the last one, Back brings it
+    # Backspace takes the whole tag, Back brings it
     box.press("Backspace")
-    expect(chip(page, f"{ALL}acme")).to_have_count(0)
-    expect(main).not_to_contain_text("Acme is down")
+    expect(either).to_have_count(0)
     page.go_back()
     expect(page).to_have_url(both)
-    expect(chip(page, f"{ALL}acme")).to_be_visible()
-    chip(page, f"{ALL}acme").click()
-    expect(main).not_to_contain_text("Acme is down")
+    either.click()
+    expect(either).to_have_count(0)
     # the suggestion makes the same tag, and a field's tag must match as well
     box.fill("is down" if route == "attention" else "production")
     page.get_by_role("button", name="Search all fields for:").click()

@@ -2424,6 +2424,14 @@
                         }
                     },
                     {
+                        "name": "pending_invitation",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "search",
                         "required": false,
                         "in": "query",
@@ -21959,6 +21967,10 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "pending_invitation": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "is_archived": {
                         "type": "boolean",
                         "readOnly": true
@@ -22061,6 +22073,7 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "permissions",
                     "status",
                     "two_step",
@@ -25189,6 +25202,10 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "pending_invitation": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "is_archived": {
                         "type": "boolean",
                         "readOnly": true
@@ -25263,6 +25280,7 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "status",
                     "two_step_missing",
                     "username"
