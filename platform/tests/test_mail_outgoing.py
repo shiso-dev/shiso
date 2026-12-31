@@ -241,7 +241,7 @@ def test_an_operation_and_an_incident_name_the_project_of_their_environment(w, s
         )
         routing.notify(message, [w.admin.pk, reader.pk])
     sent = [mail for mail in send(smtp) if w.admin.email in str(mail["To"])]
-    rows = api_as(reader).get("/api/v1/models/mail.notification").json()["results"]
+    rows = api_as(reader).get("/api/v1/models/mail.notification/").json()["results"]
     bell = {(row["record_context"], row["record"], row["record_type"]) for row in rows}
     assert len(sent) == len(bell) == 4
     subjects = sorted(mail["Subject"] for mail in sent)
