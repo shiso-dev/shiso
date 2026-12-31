@@ -135,7 +135,7 @@ shut() { words "$(for _ in "$@"; do echo closed; done)"; }
 : >"$WORK/sampling"
 ( while [ -e "$WORK/sampling" ]; do
     sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n'
-    sleep 0.5
+    sleep 0.1  # a one-shot lives for less than a second
   done >>"$WORK/cmdlines" ) &
 SAMPLER=$!
 start >>"$LOG" 2>&1
