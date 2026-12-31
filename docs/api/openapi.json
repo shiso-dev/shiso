@@ -11431,6 +11431,10 @@
                                                             "id",
                                                             "name"
                                                         ]
+                                                    },
+                                                    "problem": {
+                                                        "type": "string",
+                                                        "description": "Why the stored own value is impossible now; absent when it is not."
                                                     }
                                                 },
                                                 "required": [
@@ -11526,6 +11530,9 @@
                                                         "type": "string"
                                                     },
                                                     "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "parent": {
                                                         "type": "string"
                                                     },
                                                     "settings": {
@@ -11642,6 +11649,10 @@
                                                             "id",
                                                             "name"
                                                         ]
+                                                    },
+                                                    "problem": {
+                                                        "type": "string",
+                                                        "description": "Why the stored own value is impossible now; absent when it is not."
                                                     }
                                                 },
                                                 "required": [
@@ -11737,6 +11748,9 @@
                                                         "type": "string"
                                                     },
                                                     "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "parent": {
                                                         "type": "string"
                                                     },
                                                     "settings": {
@@ -14168,6 +14182,10 @@
                                         "id",
                                         "name"
                                     ]
+                                },
+                                "problem": {
+                                    "type": "string",
+                                    "description": "Why the stored own value is impossible now; absent when it is not."
                                 }
                             },
                             "required": [
@@ -16276,6 +16294,10 @@
                                         "id",
                                         "name"
                                     ]
+                                },
+                                "problem": {
+                                    "type": "string",
+                                    "description": "Why the stored own value is impossible now; absent when it is not."
                                 }
                             },
                             "required": [
@@ -16553,6 +16575,10 @@
                                         "id",
                                         "name"
                                     ]
+                                },
+                                "problem": {
+                                    "type": "string",
+                                    "description": "Why the stored own value is impossible now; absent when it is not."
                                 }
                             },
                             "required": [
@@ -17831,6 +17857,10 @@
                                         "id",
                                         "name"
                                     ]
+                                },
+                                "problem": {
+                                    "type": "string",
+                                    "description": "Why the stored own value is impossible now; absent when it is not."
                                 }
                             },
                             "required": [
@@ -22875,6 +22905,10 @@
                                         "id",
                                         "name"
                                     ]
+                                },
+                                "problem": {
+                                    "type": "string",
+                                    "description": "Why the stored own value is impossible now; absent when it is not."
                                 }
                             },
                             "required": [

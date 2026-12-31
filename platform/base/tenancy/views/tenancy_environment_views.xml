@@ -49,7 +49,11 @@
                  route="/clients" reference_id="client"/>
         </group>
         <!-- Other modules add their pages here. -->
-        <notebook/>
+        <notebook>
+          <page name="settings" string="Settings">
+            <settings/>
+          </page>
+        </notebook>
       </form>
     </field>
   </record>

@@ -62,7 +62,15 @@ def plain(value: Any) -> Any:
 
 # tabs added since: `monitoring`'s on an environment, `source`'s
 # (repositories, code), and the project's environments
-ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code", "environments")
+ADDED_TABS = (
+    "health_tab",
+    "logs_tab",
+    "incidents_tab",
+    "repositories",
+    "code",
+    "environments",
+    "settings",
+)
 # the environment's columns, filter and line added since, and the client's counter of environments
 ADDED_PARTS = (
     "server_answer",

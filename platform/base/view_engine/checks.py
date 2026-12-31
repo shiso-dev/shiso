@@ -18,6 +18,7 @@ from base.view_engine.declarations import (
     Input,
     ModelViews,
     Node,
+    SettingInput,
     SmartButton,
     ViewWidget,
 )
@@ -170,10 +171,10 @@ class _Tree:
         return self.root is self.declaration.form
 
 
-def _bad_help(text: str) -> bool:
+def _bad_help(text: str, limit: int = MAX_HELP) -> bool:
     """One plain sentence, or one on each line: the help of a column that explains its words."""
     return any(
-        line != line.strip() or len(line) > MAX_HELP or not line.endswith(".")
+        line != line.strip() or len(line) > limit or not line.endswith(".")
         for line in text.split("\n")
     )
 
@@ -184,7 +185,14 @@ def _layout_errors(node: Field, tree: _Tree) -> list[str]:
         errors.append(f"Unknown field context: {node.context}")
     if (node.weight is not None and node.weight <= 0) or node.phone_priority < 1:
         errors.append(f"Invalid layout meaning hint: {node.key}")
-    if node.help and (not tree.has_labels or _bad_help(node.help)):
+    limit = MAX_HELP
+    if isinstance(node, SettingInput):
+        # a setting explains itself at more length, and may end with the sentence about servers
+        from base.configuration.models.setting import MAX_HELP as SETTING_HELP
+        from base.view_engine.xml_views import SERVER_FIRST
+
+        limit = SETTING_HELP + len(SERVER_FIRST) + 1
+    if node.help and (not tree.has_labels or _bad_help(node.help, limit)):
         errors.append(f"Help must be one plain sentence on a form field or a column: {node.key}")
     return errors
 
