@@ -2246,6 +2246,10 @@ span + .frame:has(> .lineTable) {
   /* the content keeps its width when few rows need no scrollbar */
   scrollbar-gutter: stable both-edges;
 }
+/* the footer's ground reaches both edges, and none can cover that room */
+.modal[data-wide]:has(.dialogFooter) {
+  scrollbar-gutter: auto;
+}
 /* A choice list in a wide window is never as wide as the window: a field covers half. */
 @media (min-width: 48rem) {
   .modal[data-wide] .fieldInput select {
