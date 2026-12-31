@@ -180,7 +180,7 @@ func (s server) answersNow(ctx context.Context, l List) (up bool, main string) {
 	for i, p := range processes {
 		pids[i] = p.pid
 	}
-	if mine, _ := try.Listening(s.at("/"), pids, web.port); !mine {
+	if mine, _ := try.Listening(s.at("/"), pids, web.port, web.serves); !mine {
 		return false, ""
 	}
 	// Elsewhere than on this server itself the job reaches nothing, so the listening socket has to do.
@@ -190,7 +190,13 @@ func (s server) answersNow(ctx context.Context, l List) (up bool, main string) {
 type webSettings struct {
 	enabled bool
 	port    int
-	local   string // the address of the loopback device that reaches it; "": none does
+	local   string     // the address of the loopback device that reaches it; "": none does
+	bound   netip.Addr // what it listens on; not valid: a name that only the system resolves
+}
+
+// serves says whether a socket on this address is one through which Odoo is reached.
+func (w webSettings) serves(socket netip.Addr) bool {
+	return !w.bound.IsValid() || w.bound.IsUnspecified() || socket.IsUnspecified() || socket.Unmap() == w.bound.Unmap()
 }
 
 // webServer is where Odoo takes requests: the command line first, then odoo.conf, then Odoo's defaults.
@@ -206,8 +212,13 @@ func webServer(argv []string, conf map[string]string) webSettings {
 	w := webSettings{enabled: !slices.Contains(argv, "--no-http") && !slices.Contains([]string{"false", "0"}, strings.ToLower(conf["http_enable"]))}
 	w.port, _ = strconv.Atoi(first(option(argv, "-p", "--http-port"), conf["http_port"], conf["xmlrpc_port"], "8069"))
 	address := first(option(argv, "", "--http-interface"), conf["http_interface"], conf["xmlrpc_interface"], "0.0.0.0")
-	switch ip, err := netip.ParseAddr(address); {
-	case address == "localhost" || err == nil && ip.IsUnspecified() && ip.Is4():
+	if address == "localhost" {
+		address = "127.0.0.1"
+	}
+	ip, err := netip.ParseAddr(address)
+	w.bound = ip
+	switch {
+	case err == nil && ip.IsUnspecified() && ip.Is4():
 		w.local = "127.0.0.1"
 	case err == nil && ip.IsUnspecified():
 		w.local = "::1"
@@ -280,12 +291,21 @@ const copiesFile = "copies.json"
 // goBack puts back what ran before and opens Odoo. A record that cannot be written never keeps Odoo closed: the run
 // stays unfinished then, and the next start writes it.
 func (s server) goBack(l List, e *deploy.Environment, run deploy.Run) (broken, why string) {
+	// While run.json says "opened", only the change in the state says that there is something to go back from: it stays
+	// until the way back is written down.
+	restore := e.Restore
+	var unwritten error
 	if run.Phase != deploy.RunGoingBack {
+		opened := run.Phase == deploy.RunOpened
 		run.Phase = deploy.RunGoingBack
 		if run.Reason == "" {
 			run.Reason = "interrupted"
 		}
-		toJournal(writeStep(e, run))
+		err := writeStep(e, run)
+		toJournal(err)
+		if opened && err != nil {
+			restore, unwritten = e.PutBack, err
+		}
 	}
 	if !e.Restored() { // only then is Odoo closed again
 		if err := s.shut(context.Background(), l); err != nil {
@@ -295,7 +315,7 @@ func (s server) goBack(l List, e *deploy.Environment, run deploy.Run) (broken, w
 	if err := s.stopOurs(l); err != nil {
 		return "not_repaired", said(err)
 	}
-	unsaved := e.Restore()
+	unsaved := restore()
 	if unsaved != nil && !e.Restored() {
 		return "not_repaired", said(unsaved)
 	}
@@ -303,7 +323,7 @@ func (s server) goBack(l List, e *deploy.Environment, run deploy.Run) (broken, w
 	if err != nil {
 		return "not_repaired", said(err)
 	}
-	if unsaved != nil {
+	if unsaved = errors.Join(unsaved, unwritten); unsaved != nil {
 		return recordWord(unsaved), said(unsaved)
 	}
 	run.Outcome, run.Site = "went_back", "answers"
@@ -316,6 +336,15 @@ func (s server) goBack(l List, e *deploy.Environment, run deploy.Run) (broken, w
 
 // goOn finishes a run of which "opened" is written. Without an update, a new release that does not answer goes back.
 func (s server) goOn(l List, e *deploy.Environment, run deploy.Run) (broken, why string) {
+	updated, unfinished := run.UpdatingAt != "", e.State.Change != nil
+	back := func() (string, string) {
+		run.FailedStep, run.Reason = "opening", "not_answering"
+		return s.goBack(l, e, run)
+	}
+	// An earlier way back that could not be written down has moved the link already.
+	if !updated && unfinished && e.LeadsBack() {
+		return back()
+	}
 	if err := s.stopOurs(l); err != nil {
 		return "not_repaired", said(err)
 	}
@@ -323,11 +352,17 @@ func (s server) goOn(l List, e *deploy.Environment, run deploy.Run) (broken, why
 	if err != nil {
 		return "not_repaired", said(err)
 	}
-	updated, unfinished := run.UpdatingAt != "", e.State.Change != nil
 	if !answered && !updated && unfinished {
-		run.Phase, run.FailedStep, run.Reason = deploy.RunGoingBack, "opening", "not_answering"
-		toJournal(writeStep(e, run))
-		return s.goBack(l, e, run)
+		return back()
+	}
+	// A silent site after an update is written down before the change is finished: a person is asked then, also when a
+	// cut comes before the end and the site answers at the next start.
+	silent := updated && (!answered || run.Site == "silent")
+	if silent {
+		run.Site = "silent"
+		if err := writeStep(e, run); err != nil {
+			return recordWord(err), said(err)
+		}
 	}
 	if unfinished {
 		// The way back to the old release is written down before the change lets go of its name.
@@ -339,11 +374,11 @@ func (s server) goOn(l List, e *deploy.Environment, run deploy.Run) (broken, why
 		}
 	}
 	run.Outcome, run.Site = "succeeded", "answers"
+	if silent { // what was written since the opening would be lost: a person chooses, and the copies stay
+		run.Outcome = "needs_attention"
+	}
 	if !answered {
 		run.Site = "silent"
-		if updated { // what was written since the opening would be lost: a person chooses, and the copies stay
-			run.Outcome = "needs_attention"
-		}
 		toJournal(fmt.Errorf("%s was opened with the new release and does not answer: journalctl -u %s", l.systemd(), l.systemd()))
 	}
 	return s.ended(l, e, run)

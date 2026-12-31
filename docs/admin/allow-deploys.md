@@ -51,7 +51,7 @@ That person looks at these, in this order:
 2. What do `run.json`, `state.json` and `copies.json` in `/var/lib/shiso-deploy/<environment>/` say?
 3. Start the job first: `sudo systemctl start shiso-job-deploy-<name>`, and read `sudo journalctl -u shiso-job-deploy-<name> -n 20`. It ends what it can by itself.
 
-Never move `run.json` away while the mark in `/var/lib/shiso-closed/` or a `copies.json` is there: the job needs it to open Odoo again and to know what became of the databases. When neither is there, Odoo runs and no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), a `run.json` that cannot be read may be moved away. Then remove the deploys of this environment and set them up again. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
+Never move `run.json` away while the mark in `/var/lib/shiso-closed/` or a `copies.json` is there, or while `state.json` holds a `change` that is not `null`: the job needs it to open Odoo again and to know what became of the databases. When none of this is so, Odoo runs and no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), a `run.json` that cannot be read may be moved away. Then remove the deploys of this environment and set them up again. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
 
 After a removal typed on the server, a new setup waits up to 10 minutes. After the clock of the server was wrong, a number that was kept from that time can refuse new orders until the clock has passed it, at most 70 minutes for each such number.
 

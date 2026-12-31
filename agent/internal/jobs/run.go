@@ -188,8 +188,9 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 	}
 	if ran && run.Phase == deploy.RunAccepted {
 		run.Phase, run.Outcome, run.Reason = deploy.RunDone, "failed", "interrupted"
-		if err := e.WriteRun(run); err != nil {
-			return fail(recordWord(err), said(err))
+		if err := e.WriteRun(run); err != nil { // the agent's update waits for this record: tried again
+			l, e, lock, broken, why, code = fail(recordWord(err), said(err))
+			return l, e, lock, broken, why, tryAgain
 		}
 	}
 	// A record that is not written could let a release go that odoo.conf names by now.
