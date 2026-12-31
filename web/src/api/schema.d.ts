@@ -5674,7 +5674,8 @@ export interface operations {
                 ordering?: "urgency";
                 page_size?: number;
                 search?: string;
-                search_field?: "client" | "label";
+                /** @description Of client, label; several split by commas, one per line of `search`. */
+                search_field?: string;
             };
             header?: never;
             path?: never;
