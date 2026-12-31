@@ -23,6 +23,7 @@ TASK = "core.deploy.check"
 MAX_LIST, MAX_TEXT = 1024, 8192
 TEXTS = ("environment", "environment_kind", "service", "release")
 LISTS = ("changed", "shared", "shared_text", "addons_path", "addons_path_ignored")
+FREE = re.compile(r"\d{1,15}")  # MB free for a copy of the database; left out when unknown
 MARK = re.compile(r"[0-9a-f]{64}")
 DATABASE = re.compile(r"[A-Za-z0-9_.-]{1,63}")
 
@@ -111,7 +112,11 @@ def request_check(operation: Any, wanted: dict[str, Any]) -> dict[str, Any]:
     no lease."""
     if len(operation.targets) != 1:
         raise ValidationError(ONE_ENVIRONMENT)
-    environment = Environment.objects.get(pk=operation.targets[0]["id"])
+    return check_step(Environment.objects.get(pk=operation.targets[0]["id"]), wanted)
+
+
+def check_step(environment: Environment, wanted: dict[str, Any]) -> dict[str, Any]:
+    """The same step for a plan, which has no operation."""
     odoo = odoo_of(environment)
     if odoo.problem:
         raise ValidationError(odoo.problem)
@@ -164,7 +169,14 @@ def _read_checked(output: dict[str, Any]) -> dict[str, Any] | None:
             else MARK.fullmatch(output[extra])
         )
     )
-    return {k: output[k] for k in ("result", *TEXTS, *LISTS, extra)} if whole else None
+    if not whole:
+        return None
+    kept = {k: output[k] for k in ("result", *TEXTS, *LISTS, extra)}
+    if "free_mb" in output:
+        if not (isinstance(output["free_mb"], str) and FREE.fullmatch(output["free_mb"])):
+            return None
+        kept["free_mb"] = output["free_mb"]
+    return kept
 
 
 def problems(answer: dict[str, Any], environment: Environment, unit: str) -> list[str]:
@@ -283,6 +295,8 @@ def keep_check_result(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]
         kept["addons_path_reason"] = said_to_others(reason, runtime, environment.pk)
     else:
         kept["odoo_conf_fingerprint"] = answer["odoo_conf_fingerprint"]
+    if "free_mb" in answer:
+        kept["free_mb"] = answer["free_mb"]
     return {
         **kept,
         "shared": shared,
@@ -331,7 +345,7 @@ def readiness(environment: Environment, repositories: Sequence[str], *, viewer: 
     return Readiness(True, [], _shared(answer, environment, runtime, administrator), True)
 
 
-def _no_answer(task: AgentTask | None) -> str:
+def no_answer(task: AgentTask | None) -> str:
     """Why the last check brought no answer to read; "" when it did."""
     if task is None:
         return NEVER
@@ -355,7 +369,7 @@ def _no_answer(task: AgentTask | None) -> str:
 def _last_answer(
     task: AgentTask | None, environment: Environment, runtime: Any, administrator: bool
 ) -> tuple[dict[str, Any] | None, list[str]]:
-    if reason := _no_answer(task):
+    if reason := no_answer(task):
         return None, [reason]
     assert task is not None
     answer = read(task.results.get(state="succeeded").output)

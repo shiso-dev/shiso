@@ -1,0 +1,271 @@
+"""A check as it runs: what the server is asked next, and the plan once it has answered. Each
+question is chosen from the answers that are stored, so asking twice gives the same."""
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from django.db import transaction
+from django.utils import timezone
+
+from base.configuration.values import settings_value
+from deploy import planning
+from deploy.models import Deployment
+from discovery.capabilities import effective_value
+from fleet.agents import steps
+from fleet.agents.models import AgentTask
+from fleet.operations import services as operations
+from fleet.operations.models import Operation
+from server_config import services as server_config
+from source import compare
+from source.git_client import GitServiceError
+
+FACTS = "core.deploy.facts"
+MODULES, OWN = "modules", "own_modules"
+MOST_RESTARTS, MOST_QUESTIONS = 3, 500
+
+DID_NOT_END = "The check did not finish. Check again."
+SET_UP_AGAIN = "The server's set-up cannot answer this yet: set it up again."
+NOT_ANSWERED = "The server could not read what its Odoo has. Check again."
+BUSY = "Another job works on this environment now. Check again when it has ended."
+UNSTABLE = "The list of modules changed while SHISO read it. Check again."
+TOO_LONG = "The server's list of modules is longer than SHISO reads."
+NO_CODE = "SHISO cannot read the code now. Check again."
+NOT_THE_SCAN = "The server runs Odoo {}, the last scan saw {}. Scan the server again."
+
+
+class Failed(Exception):
+    """The check cannot go on; the text is for a person."""
+
+
+@dataclass
+class Answers:
+    """What the pages said so far, and what is left to ask ("" when nothing is)."""
+
+    question: str = MODULES
+    after: str = ""  # where the next page begins
+    version: str = ""
+    folders: list[str] = field(default_factory=list)
+    may_copy: bool = False
+    modules: list[str] = field(default_factory=list)
+    own: list[str] = field(default_factory=list)
+
+
+def _texts(value: Any) -> list[str]:
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) and v.isprintable() for v in value
+    ):
+        raise Failed(NOT_ANSWERED)
+    return value
+
+
+def _page(task: AgentTask, environment_id: int) -> dict[str, Any]:
+    """One answer, with the form of docs/protocol/agent-v1.md E.11."""
+    result = task.results.filter(state__in=("succeeded", "failed", "rejected")).first()
+    if result is None or result.state != "succeeded" or not isinstance(result.output, dict):
+        refused = result and "job_not_allowed" in json.dumps([result.error_code, result.output])
+        raise Failed(SET_UP_AGAIN if refused else NOT_ANSWERED)
+    output: dict[str, Any] = result.output
+    if output.get("result") == "busy":
+        raise Failed(BUSY)
+    texts = ("environment", "version", "fingerprint")
+    if output.get("result") != "facts" or not all(isinstance(output.get(k), str) for k in texts):
+        raise Failed(NOT_ANSWERED)
+    if output["environment"] != str(environment_id):
+        raise Failed(SET_UP_AGAIN)
+    return output
+
+
+def _take(answers: Answers, page: dict[str, Any]) -> None:
+    names = _texts(page.get("modules"))
+    version = _texts([page["version"]])[0]
+    if answers.question == MODULES:
+        if not answers.after:
+            answers.folders = _texts(page.get("folders"))
+            answers.may_copy = page.get("may_copy") == "yes"
+        answers.version = version
+        answers.modules += names
+    else:
+        answers.own += names
+
+
+def read(tasks: list[AgentTask], environment_id: int, known: dict[str, list[str]]) -> Answers:
+    """The questions' answers in their order. `known`: by Odoo's version text the names of its own
+    modules, which are asked only once for each."""
+    answers, fingerprint, restarts = Answers(), "", 0
+    for task in tasks:
+        page = _page(task, environment_id)
+        if fingerprint and page["fingerprint"] != fingerprint:
+            restarts, fingerprint, answers.after = restarts + 1, "", ""
+            (answers.modules if answers.question == MODULES else answers.own).clear()
+            if restarts > MOST_RESTARTS:
+                raise Failed(UNSTABLE)
+            continue
+        _take(answers, page)
+        fingerprint, answers.after = page["fingerprint"], str(page.get("next") or "")
+        if not answers.after:
+            fingerprint = ""
+            answers.question = OWN if answers.question == MODULES else ""
+        if answers.question == OWN and answers.version in known:
+            answers.question, answers.own = "", known[answers.version]
+    if answers.question and len(tasks) >= MOST_QUESTIONS:
+        raise Failed(TOO_LONG)
+    return answers
+
+
+def deployment_of(operation: Operation) -> Deployment | None:
+    """The deployment that waits for this check; None when a later one was asked for."""
+    return (
+        Deployment.objects.select_related("environment__project", "commit__repository")
+        .filter(operation=operation)
+        .first()
+    )
+
+
+def _checked(operation: Operation) -> dict[str, Any]:
+    """What the operation kept of the server check; Failed when it says no."""
+    task = AgentTask.objects.filter(operation=operation, type=server_config.TASK).first()
+    kept = (operation.result or {}).get("output", {})
+    if reason := kept.get("reason") or "; ".join(kept.get("problems", [])):
+        raise Failed(str(reason))
+    if task is None or task.state != AgentTask.State.SUCCEEDED:
+        raise Failed(server_config.no_answer(task) or DID_NOT_END)
+    return dict(kept)
+
+
+def _questions(operation: Operation) -> list[AgentTask]:
+    tasks = AgentTask.objects.filter(operation=operation, type=FACTS)
+    return sorted(tasks, key=lambda task: int(task.step_id.rpartition("-")[2]))
+
+
+def _known(deployment: Deployment) -> dict[str, list[str]]:
+    earlier = Deployment.objects.filter(environment=deployment.environment_id, plan_version__gt=0)
+    return {d.plan["odoo_version"]: d.plan["own"] for d in earlier.order_by("checked_at")}
+
+
+def next_step(operation: Operation) -> dict[str, Any]:
+    """{"step": the next question}, {"failed": why} or {} when everything is known."""
+    deployment = deployment_of(operation)
+    if deployment is None:
+        return {}
+    try:
+        _checked(operation)
+        tasks = _questions(operation)
+        answers = read(tasks, deployment.environment_id, _known(deployment))
+    except Failed as error:
+        return {"failed": str(error)}
+    if not answers.question:
+        return {}
+    args = {
+        "unit": f"shiso-job-facts-e{deployment.environment_id}.service",
+        "question": answers.question,
+        **({"from": answers.after} if answers.after else {}),
+    }
+    first = steps.planned(operation)[0]
+    step = {
+        "step_id": f"facts-{len(tasks) + 1}",
+        "task_type": FACTS,
+        "args": args,
+        "resource": first["resource"],
+        "host_id": first["host_id"],
+    }
+    return {"step": step}
+
+
+def _found(deployment: Deployment, kept: dict[str, Any], answers: Answers) -> planning.Found:
+    """Asks the Git service, so only the worker may call this."""
+    environment, commit = deployment.environment, deployment.commit
+    if commit is None:
+        raise Failed(NO_CODE)
+    runtime = server_config.odoo_of(environment).runtime
+    seen = effective_value(runtime, "version") if runtime else "unknown"
+    if seen != "unknown" and seen.split(".")[0] != answers.version.split(".")[0]:
+        raise Failed(NOT_THE_SCAN.format(answers.version, seen))
+    try:
+        # The running commit is not known before the first deploy.
+        comparison = compare.compare(None, commit)
+        deployment.content_number = compare.content_number(commit)
+        addons = compare.addons_folders(commit)
+    except (compare.NoNumber, GitServiceError) as error:
+        raise Failed(NO_CODE) from error
+    modules = commit.modules.filter(hidden=False)
+    server = {key: kept[key] for key in ("release", "addons_path", "conf", "shared", "unassigned")}
+    server["wanted_release"] = deployment.commit_number
+    if "addons_path_reason" in kept:
+        server["addons_path_reason"] = kept["addons_path_reason"]
+    return planning.Found(
+        environment_id=environment.pk,
+        odoo_version=answers.version,
+        installed=planning.read_installed(answers.modules, answers.folders),
+        folders=answers.folders,
+        own=planning.read_names(answers.own),
+        comparison=comparison,
+        repo={m.name: planning.RepoModule(m.version, m.depends) for m in modules},
+        addons=addons,
+        server=server,
+        mode=str(settings_value("deploy.modules", environment.project)),
+        may_copy=answers.may_copy,
+        free_mb=int(kept["free_mb"]) if "free_mb" in kept else None,
+    )
+
+
+def _digest(plan: dict[str, Any], mark: str) -> str:
+    """Of everything that makes it another plan; the free disk changes by itself."""
+    same = {key: value for key, value in plan.items() if key not in ("free_mb", "remarks")}
+    return hashlib.sha256(json.dumps([same, mark], sort_keys=True).encode()).hexdigest()
+
+
+def close(operation: Operation) -> str:
+    """Store the plan; why not, when it cannot be made."""
+    deployment = deployment_of(operation)
+    if deployment is None:
+        return ""
+    try:
+        kept = _checked(operation)
+        answers = read(_questions(operation), deployment.environment_id, _known(deployment))
+        if answers.question:
+            raise Failed(DID_NOT_END)
+        plan = planning.build(_found(deployment, kept, answers))
+    except (Failed, planning.Refused) as error:
+        _store(operation, deployment, state=Deployment.State.FAILED, failure=str(error))
+        return str(error)
+    mark = kept.get("odoo_conf_fingerprint", "")
+    digest = _digest(plan, mark)
+    _store(
+        operation,
+        deployment,
+        state=Deployment.State.READY,
+        failure="",
+        plan=plan,
+        plan_digest=digest,
+        plan_version=deployment.plan_version + (digest != deployment.plan_digest),
+        conf_fingerprint=mark,
+        content_number=deployment.content_number,
+    )
+    return ""
+
+
+def _store(operation: Operation, deployment: Deployment, **values: Any) -> None:
+    """Only while this check is still the one asked for last."""
+    Deployment.objects.filter(pk=deployment.pk, operation=operation).update(
+        checked_at=timezone.now(), **values
+    )
+
+
+def follow(operation: Operation) -> None:
+    """Keep the deployment with its check, in the transaction that saved the operation. Of two
+    checks the one asked for later counts, whichever answers first."""
+    if operation.state == Operation.State.QUEUED:
+        number = operations.latest_revision(operation).content["arguments"]["deployment"]
+        with transaction.atomic():
+            deployment = Deployment.objects.select_for_update().get(pk=number)
+            current = deployment.operation
+            if current is None or current.created_at <= operation.created_at:
+                deployment.operation, deployment.failure = operation, ""
+                deployment.state = Deployment.State.CHECKING
+                deployment.save(update_fields=["operation", "failure", "state"])
+    elif operation.state in (*operations.TERMINAL, Operation.State.NEEDS_ATTENTION):
+        Deployment.objects.filter(operation=operation, state=Deployment.State.CHECKING).update(
+            state=Deployment.State.FAILED, failure=DID_NOT_END
+        )

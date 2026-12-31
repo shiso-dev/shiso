@@ -14,6 +14,7 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, models, transaction
 
+from base.accounts import permission_files
 from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
 from base.accounts.models import User
 from base.audit import services as audit
@@ -271,8 +272,13 @@ def holds_capability(
     targets: list[dict[str, Any]],
     effects: Sequence[dict[str, Any]] = (),
 ) -> bool:
+    action = ACTIONS[action_type]
     production = production_class(action_type, targets, effects)
     levels = PRODUCTION_LEVELS if production else NON_PRODUCTION_LEVELS
+    if action.request_is_enough:
+        levels |= {permission_files.REQUEST}
+    if production and action.production_capability:
+        capability = action.production_capability
     return has_capability(person, capability, targets, levels)
 
 

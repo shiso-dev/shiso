@@ -37,6 +37,11 @@ class Action:
     client_title: str = ""
     # The capability a person needs over every target (None: only the target scope applies).
     capability: str | None = None
+    # In place of it where the targets are production; None: the same one.
+    production_capability: str | None = None
+    # The level "Can request" is enough, as for a step that only looks. Never for an action that
+    # waits for an approval, which would then be asked for by who may only request it.
+    request_is_enough: bool = False
     # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
     # Decided per operation from its targets by `needs_approval`, never by the caller.
     non_production_exempt: bool = False
@@ -70,6 +75,13 @@ class Action:
     # The tab Plan: (effects, the person who reads) -> rows of "what", "file", "before", "after".
     # None: the general shape (`fleet.operations.plan_rows`).
     rows: Callable[[list[dict[str, Any]], User], list[dict[str, Any]]] | None = None
+
+    def __post_init__(self) -> None:
+        if self.request_is_enough and self.requires_approval:
+            raise ImproperlyConfigured(
+                f"The operation {self.title!r} needs an approval, so the level to request is not "
+                "enough to run it."
+            )
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
     def heading(self, names: list[str], *, client: bool = False, subject: str = "") -> str:
