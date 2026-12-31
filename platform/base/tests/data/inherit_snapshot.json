@@ -771,6 +771,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -1009,6 +1010,7 @@
      },
      "name": "zzbravo-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -1818,6 +1820,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2205,6 +2208,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2648,6 +2652,7 @@
      },
      "name": "alpha-TAG-staging",
      "newest_commit": null,
+     "newest_commit_state": null,
      "observation": {
       "complete": true,
       "freshness": "offline",

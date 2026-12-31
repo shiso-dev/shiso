@@ -42,6 +42,7 @@ def input_schema(
                     "name": name,
                     "label": str(item.label or name.replace("_", " ").capitalize()),
                     "input": input_schema(item, models),
+                    **({"weight": item.style["weight"]} if "weight" in item.style else {}),
                 }
                 for name, item in child.fields.items()
                 if not item.read_only

@@ -12,7 +12,7 @@ from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
 from mail.extensions import with_chatter
 from mail.thread import MailThread
-from source.models import Repository
+from source.models import Commit, Repository
 
 LINKS = {
     "type": "array",
@@ -72,7 +72,7 @@ class EnvironmentCode(Extends):
     one; nobody else has the tab."""
 
     _inherit = "tenancy.Environment"
-    status_look = {"code_state": Repository.STATES}
+    status_look = {"code_state": Repository.STATES, "newest_commit_state": Commit.STATES}
 
     @computed(schema=LINKS, detail_only=True)
     def code_repository(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
@@ -113,16 +113,22 @@ class EnvironmentCode(Extends):
     def newest_commit(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """The newest commit of that branch."""
         from source.branch_api import commit_link
-        from source.models import Commit
 
         found: dict[Any, Any] = {}
         for env in records:
-            chosen = cls._chosen(env) if cls._repository(env, request) else None
-            commit = chosen and Commit.objects.filter(
-                repository=chosen.repository_id, number=chosen.branch.commit
-            ).first()  # fmt: skip
+            commit = cls._newest(env, request)
             found[env.pk] = commit and commit_link(commit.pk, commit.title, commit.number)
         return found
+
+    @computed(schema={"type": "string", "nullable": True}, detail_only=True)
+    def newest_commit_state(
+        cls, records: Sequence[Environment], request: Request
+    ) -> dict[Any, Any]:
+        """What SHISO found in it."""
+        from source.reading import shown_state
+
+        newest = {env.pk: cls._newest(env, request) for env in records}
+        return {pk: commit and shown_state(commit) for pk, commit in newest.items()}
 
     @computed(schema={"type": "string", "nullable": True}, detail_only=True)
     def code_state(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
@@ -171,6 +177,14 @@ class EnvironmentCode(Extends):
     def _broken(cls, env: Environment, request: Request, name: str) -> Any:
         repository = cls._repository(env, request)
         return getattr(repository, name) if repository and repository.state != "works" else None
+
+    @classmethod
+    def _newest(cls, env: Environment, request: Request) -> Any:
+        chosen = cls._chosen(env) if cls._repository(env, request) else None
+        if not chosen:
+            return None
+        commits = Commit.objects.select_related("repository")
+        return commits.filter(repository=chosen.repository_id, number=chosen.branch.commit).first()
 
     @staticmethod
     def _chosen(env: Environment) -> Any:

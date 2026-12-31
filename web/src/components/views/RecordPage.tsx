@@ -49,9 +49,9 @@ import {
   releasePage,
 } from "../../lib/redraw";
 
-/** The record says that an operation on it (Verify, Fetch now) is not over yet. */
+/** The record says that an operation on it (Verify, Fetch now) or its reading is not over yet. */
 const atWork = (record?: RecordData) =>
-  Boolean(record?.verifying || record?.fetching);
+  Boolean(record?.verifying || record?.fetching || record?.reading);
 const RecordFormHost = lazy(
   later(() =>
     Promise.all([import("./RecordForm"), loadPicker(), loadLines()]).then(

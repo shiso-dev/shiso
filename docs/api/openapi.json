@@ -7954,6 +7954,14 @@
                         "description": "Restrict search to one declared search field."
                     },
                     {
+                        "name": "state",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "in": "query",
                         "name": "timezone",
                         "schema": {
@@ -7990,6 +7998,7 @@
         "/api/v1/models/source.commit/{id}": {
             "get": {
                 "operationId": "models_source.commit_retrieve",
+                "description": "Whoever opens a commit has it read, once.",
                 "parameters": [
                     {
                         "in": "path",
@@ -8016,7 +8025,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Commit"
+                                    "$ref": "#/components/schemas/CommitContents"
                                 }
                             }
                         },
@@ -14043,7 +14052,8 @@
                         "readOnly": true
                     },
                     "repository": {
-                        "type": "integer"
+                        "type": "integer",
+                        "readOnly": true
                     },
                     "repository_address": {
                         "type": "string",
@@ -14055,19 +14065,20 @@
                     },
                     "number": {
                         "type": "string",
-                        "maxLength": 40
+                        "readOnly": true
                     },
                     "title": {
                         "type": "string",
-                        "maxLength": 200
+                        "readOnly": true
                     },
                     "author": {
                         "type": "string",
-                        "maxLength": 200
+                        "readOnly": true
                     },
                     "committed_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "readOnly": true
                     },
                     "branch_names": {
                         "type": "array",
@@ -14080,9 +14091,22 @@
                     "on_branch": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CommitStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "author",
                     "branch_names",
                     "committed_at",
                     "id",
@@ -14090,7 +14114,181 @@
                     "number",
                     "on_branch",
                     "repository",
-                    "repository_address"
+                    "repository_address",
+                    "state",
+                    "state_label",
+                    "title"
+                ]
+            },
+            "CommitContents": {
+                "type": "object",
+                "description": "The page of one commit: also what it holds, once it was read.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "repository": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "repository_address": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "author": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "committed_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "branch_names": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Empty for a commit that force pushes took from every branch. The first ones only, and\n\"and more\" when there are others.",
+                        "readOnly": true
+                    },
+                    "on_branch": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CommitStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "reading": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "modules_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "packages_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "problems_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "has_submodules": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "has_modules": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "has_packages": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "modules_count": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "add_repository": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "modules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ModuleRow"
+                        },
+                        "readOnly": true
+                    },
+                    "python_packages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PackageRow"
+                        },
+                        "readOnly": true
+                    },
+                    "submodules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SubmoduleRow"
+                        },
+                        "readOnly": true
+                    },
+                    "problems": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProblemRow"
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "add_repository",
+                    "author",
+                    "branch_names",
+                    "committed_at",
+                    "has_modules",
+                    "has_packages",
+                    "has_submodules",
+                    "id",
+                    "modules",
+                    "modules_count",
+                    "modules_note",
+                    "name",
+                    "number",
+                    "on_branch",
+                    "packages_note",
+                    "problems",
+                    "problems_note",
+                    "python_packages",
+                    "reading",
+                    "repository",
+                    "repository_address",
+                    "state",
+                    "state_label",
+                    "submodules",
+                    "title"
                 ]
             },
             "CommitListResponse": {
@@ -14133,6 +14331,17 @@
                     "previous",
                     "results"
                 ]
+            },
+            "CommitStateEnum": {
+                "enum": [
+                    "unread",
+                    "reading",
+                    "waiting",
+                    "ready",
+                    "problems"
+                ],
+                "type": "string",
+                "description": "* `unread` - Not read yet\n* `reading` - Reading\n* `waiting` - Waiting for a submodule\n* `ready` - Ready\n* `problems` - Has problems"
             },
             "ComparatorEnum": {
                 "enum": [
@@ -15482,6 +15691,11 @@
                         },
                         "readOnly": true
                     },
+                    "newest_commit_state": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "code_state": {
                         "type": "string",
                         "nullable": true,
@@ -15538,6 +15752,7 @@
                     "logs",
                     "name",
                     "newest_commit",
+                    "newest_commit_state",
                     "observation",
                     "odoo_version",
                     "open_incidents",
@@ -18417,6 +18632,44 @@
                     "version"
                 ]
             },
+            "ModuleRow": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "title": "Module"
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "depends": {
+                        "type": "string",
+                        "title": "Depends on"
+                    },
+                    "folder": {
+                        "type": "string"
+                    },
+                    "licence": {
+                        "type": "string"
+                    },
+                    "system": {
+                        "type": "string",
+                        "title": "System programs"
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "depends",
+                    "folder",
+                    "licence",
+                    "name",
+                    "note",
+                    "system",
+                    "version"
+                ]
+            },
             "NamedLabel": {
                 "type": "object",
                 "properties": {
@@ -19354,6 +19607,26 @@
                 },
                 "required": [
                     "sessions"
+                ]
+            },
+            "PackageRow": {
+                "type": "object",
+                "properties": {
+                    "package": {
+                        "type": "string"
+                    },
+                    "rule": {
+                        "type": "string",
+                        "title": "Version"
+                    },
+                    "asked_by": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "asked_by",
+                    "package",
+                    "rule"
                 ]
             },
             "Page": {
@@ -21433,6 +21706,31 @@
                 },
                 "required": [
                     "kind"
+                ]
+            },
+            "ProblemRow": {
+                "type": "object",
+                "properties": {
+                    "effect": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string",
+                        "title": "Problem"
+                    },
+                    "file": {
+                        "type": "string",
+                        "title": "Where"
+                    },
+                    "what_to_do": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "effect",
+                    "file",
+                    "text",
+                    "what_to_do"
                 ]
             },
             "Project": {
@@ -24246,6 +24544,26 @@
                 ],
                 "type": "string",
                 "description": "* `attention` - attention\n* `projects` - projects\n* `project` - project"
+            },
+            "SubmoduleRow": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "title": "Folder"
+                    },
+                    "repository": {
+                        "type": "string"
+                    },
+                    "commit": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "commit",
+                    "path",
+                    "repository"
+                ]
             },
             "Subtype": {
                 "type": "object",

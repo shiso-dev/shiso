@@ -150,8 +150,10 @@ class Git:
         env: dict[str, str] | None = None,
         over: Callable[[], bool] = lambda: False,
         failures: Sequence[tuple[re.Pattern[str], str]] = (),
+        most: int = LARGEST_MESSAGE,
     ) -> bytes:
-        """Git's output, or Refused. `said` is its input; `failures` count before FAILURES."""
+        """Git's output, or Refused. `said` is its input, which goes through a file; `failures`
+        count before FAILURES."""
         settings = [part for one in self.settings for part in ("-c", one)]
         # choom: when memory runs out, the kernel ends Git and not the service.
         command = ["choom", "-n", "1000", "--", "git", *settings, *args]
@@ -159,14 +161,14 @@ class Git:
             file.write(said)
             file.seek(0)
             process = start(command, self.folder, self.env | (env or {}), file)
-        code, output, errors = finish(process, self.deadline, LARGEST_MESSAGE, over)
+        code, output, errors = finish(process, self.deadline, most, over)
         if code != 0:
             text = QUOTED.sub("", errors.decode(errors="replace"))
             raise Refused(
                 next((why for what, why in (*failures, *FAILURES) if what.search(text)), "failed")
             )
-        if len(output) > LARGEST_MESSAGE:
-            raise Refused("answer")
+        if len(output) > most:
+            raise Refused("answer" if most == LARGEST_MESSAGE else "contents")
         return output
 
     def ask_host(self, *args: str, **how: Any) -> bytes:
