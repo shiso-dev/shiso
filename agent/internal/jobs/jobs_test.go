@@ -59,7 +59,7 @@ func TestTheUnitsOfEveryTemplate(t *testing.T) {
 	restore := restoreUnit{Name: "acme", Environment: "41", Service: "odoo-17.service"}
 	send := transferJob{environment: "41", agentName: "shiso-agent", backups: []string{"/var/backups/shiso/e41-d7"}}
 	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render(), send.name(): send.render(),
-		fetchName(41): fetchText(deploy, "shiso-agent")}
+		fetchName(41): fetchText(deploy, "shiso-agent"), placeName(41): placeText(41, "1001")}
 	if len(texts) != len(kinds) {
 		t.Fatalf("%d kinds, %d templates tested", len(kinds), len(texts))
 	}

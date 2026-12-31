@@ -106,6 +106,12 @@ func readSettings(argv []string, conf []byte, user, defaultData string) (odooSet
 			s.Databases = append(s.Databases, d)
 		}
 	}
+	// A value that goes on in the next line holds what stands there, which can be a password: it is not taken as a name.
+	for _, v := range append([]string{s.DataDir}, s.Databases...) {
+		if strings.Contains(v, "\n") {
+			return s, errors.New("db_name or data_dir goes on in the next line: write other options from the start of a line")
+		}
+	}
 	if p := get("db_port", "", "--db_port"); p != "" {
 		n, err := strconv.Atoi(p)
 		if err != nil {

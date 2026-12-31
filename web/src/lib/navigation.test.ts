@@ -7,6 +7,7 @@ import {
   lastApp,
   listBreadcrumbs,
   rememberApp,
+  rewriteAddress,
 } from "./navigation";
 
 it("keeps the actual filtered list URL and truncates when returning to a crumb", () => {
@@ -113,4 +114,54 @@ it("ignores storage that throws", () => {
   expect(lastApp()).toBeNull();
   expect(() => forgetApp()).not.toThrow();
   vi.unstubAllGlobals();
+});
+
+const HERE = "/projects/1?view=workspace&child=2";
+/** A router as `rewriteAddress` meets it: showing `HERE`, its `index`th entry, as the browser does. */
+function routerAt({
+  href = HERE,
+  resolved = HERE,
+  index = 2,
+  browser = 2,
+} = {}) {
+  window.history.replaceState({ __TSR_index: browser }, "");
+  return {
+    history: {
+      location: { href, state: { __TSR_index: index } },
+      replace: vi.fn(),
+    },
+    state: { resolvedLocation: { href: resolved } },
+    _scroll: { n: true },
+  };
+}
+
+it("leaves the scroll to the top alone while the page is still arriving", () => {
+  const router = routerAt({ resolved: "/projects/1?view=workspace" });
+  rewriteAddress(router, HERE, {});
+  expect(router.history.replace).toHaveBeenCalledWith(HERE, {});
+  expect(router._scroll.n).toBe(true);
+});
+it("keeps the place of a page that has arrived and writes its trail again", () => {
+  const router = routerAt();
+  rewriteAddress(router, HERE, {});
+  expect(router.history.replace).toHaveBeenCalledWith(HERE, {});
+  expect(router._scroll.n).toBe(false);
+});
+it("writes nothing once the history names another address", () => {
+  const router = routerAt({ href: "/projects/1?view=workspace" });
+  rewriteAddress(router, HERE, {});
+  expect(router.history.replace).not.toHaveBeenCalled();
+  expect(router._scroll.n).toBe(true);
+});
+it("writes nothing while a Back waits for a save", () => {
+  // the browser stands on the entry before, the router's history not yet
+  const router = routerAt({ index: 2, browser: 1 });
+  rewriteAddress(router, HERE, {});
+  expect(router.history.replace).not.toHaveBeenCalled();
+  expect(router._scroll.n).toBe(true);
+});
+it("writes with a stand-in router that has only history.replace", () => {
+  const replace = vi.fn();
+  rewriteAddress({ history: { replace } }, HERE, {});
+  expect(replace).toHaveBeenCalledWith(HERE, {});
 });

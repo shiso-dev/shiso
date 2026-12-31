@@ -705,7 +705,7 @@ jobs:
           case $GITHUB_REF in refs/heads/ci/*) BASE=origin/development ;; refs/tags/*) BASE=no-such-commit ;; esac
           changed=$(git diff --name-only "$BASE...HEAD") || changed=scripts/acceptance/backup_unit.sh
           runs='[{"run": "none"}]'
-          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy|facts|fetch)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore|fetch)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy|facts|fetch|place)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore|fetch|try)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
             runs='[
               {"run": "backup_capture.sh pg postgres:13-bookworm", "images": "postgres:13-bookworm"},
               {"run": "backup_capture.sh pg postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
@@ -716,7 +716,11 @@ jobs:
               {"run": "restore_unit.sh ubuntu", "images": "ubuntu:24.04"},
               {"run": "fetch_unit.sh debian", "images": "debian:12-slim"},
               {"run": "fetch_unit.sh ubuntu", "images": "ubuntu:24.04"},
+              {"run": "try_unit.sh debian", "images": "debian:12-slim"},
+              {"run": "try_unit.sh ubuntu", "images": "ubuntu:24.04"},
               {"run": "backup_capture.sh 17", "images": "odoo:17.0 postgres:16.15-bookworm"},
+              {"run": "backup_capture.sh 18", "images": "odoo:18.0 postgres:16.15-bookworm"},
+              {"run": "backup_capture.sh 19", "images": "odoo:19.0 postgres:16.15-bookworm"},
               {"run": "backup_capture.sh 20", "images": "odoo:20.0 postgres:16.15-bookworm"}
             ]'
           fi

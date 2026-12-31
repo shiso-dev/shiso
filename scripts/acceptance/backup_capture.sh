@@ -3,9 +3,11 @@
 #
 #   bash scripts/acceptance/backup_capture.sh pg [postgres image]   the engine on a small table set
 #   bash scripts/acceptance/backup_capture.sh 17|18|19|20           the engine on a running Odoo, and before it
-#                                                                   the facts that job run facts asks that Odoo
+#                                                                   the facts that job run facts asks that Odoo,
+#                                                                   and job run try's check of a whole and a broken release
 #
-# Needs Docker, and Go on the PATH (or BACKUP_CAPTURE_BIN and BACKUP_CAPTURE_FACTS_BIN, test binaries built beforehand). Every container,
+# Needs Docker, and Go on the PATH (or BACKUP_CAPTURE_BIN, BACKUP_CAPTURE_FACTS_BIN and BACKUP_CAPTURE_TRY_BIN, test binaries
+# built beforehand). Every container,
 # volume and network it makes is named shiso-backup-capture-*, publishes no port and is removed at the end.
 # The backup job gets no network and reads Odoo's files read-only, as its unit will have it.
 set -euo pipefail
@@ -108,6 +110,19 @@ docker exec "$name-db" psql -q -U postgres -c "ALTER ROLE odoo CREATEDB"
 # A database server elsewhere: the job has its address and asks no name server, so a name that nobody knows will do.
 address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-db")
 facts_job db.invalid -e "FACTS_ADDRESS=$address"
+# job run try, as Odoo's user. Its odoo.conf would hide the log and run workers and scheduled actions.
+echo "== Odoo $what under the private check"
+try=${BACKUP_CAPTURE_TRY_BIN:-}
+if [ -z "$try" ]; then
+  try=$work/try.test
+  (cd agent && CGO_ENABLED=0 go test -c -tags realodoo -o "$try" ./internal/jobs/try)
+fi
+printf '[options]\ndb_host = %s\ndb_password = odoo\nlogfile = /tmp/odoo.log\nlog_level = critical\nworkers = 2\nmax_cron_threads = 2\npidfile = /nowhere/odoo.pid\n' \
+  "$name-db" >"$work/try.conf"
+docker run --rm --name "$name-job" --network "$name" "${cpus[@]}" --init --user odoo --read-only --tmpfs /tmp:mode=1777 \
+  --cap-drop ALL --security-opt no-new-privileges -v "$try:/try.test:ro" -v "$work/try.conf:/etc/odoo/odoo.conf:ro" \
+  -v "$name-files:/var/lib/odoo" -e TRY_CONF=/etc/odoo/odoo.conf -e "TRY_VERSION=$what" --entrypoint /try.test "$image" \
+  -test.run '^TestOdooTry$' -test.v -test.timeout 20m
 docker run -d --name "$name-odoo" --network "$name" "${cpus[@]}" "${conf[@]}" -v "$name-files:/var/lib/odoo" --entrypoint odoo "$image" \
   "${odoo[@]}" --max-cron-threads=1 --log-handler=odoo.addons.base.models.ir_attachment:INFO >/dev/null
 docker exec -u 0 "$name-odoo" sh -c 'mkdir -m 777 /var/lib/odoo/capture'

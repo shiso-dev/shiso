@@ -178,7 +178,7 @@ GROUPS = {
         "tenancy.Client", "tenancy.Project", "tenancy.Environment", "agents.Host",
         "discovery.Scan", "discovery.Resource", "discovery.Relation", "discovery.DriftProposal",
         "discovery.Candidate", "backup.Backup", "source.Repository", "source.Branch",
-        "source.Commit", "source.EnvironmentBranch",
+        "source.Commit", "source.EnvironmentBranch", "deploy.Deployment",
     ),
     "operations": (
         "operations.Operation", "monitoring.AlertRule", "monitoring.MaintenanceWindow",

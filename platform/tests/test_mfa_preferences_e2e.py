@@ -33,7 +33,7 @@ def preferences(page: Page, live_server: Any, *, two_step: bool) -> User:
         add_totp(user)
         RecoveryCodes.activate(user)
     authenticate(page, live_server, user)
-    page.goto(f"{live_server.url}/preferences")
+    page.goto(f"{live_server.url}/preferences#tab=security")
     expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
     page.evaluate("window.sameDocument = true")
     return user
@@ -48,8 +48,8 @@ def confirm_password(page: Page) -> None:
 
 
 def back_to_preferences(page: Page, live_server: Any) -> None:
-    page.locator('a[href="/preferences"]').click()
-    expect(page).to_have_url(f"{live_server.url}/preferences")
+    page.locator('a[href="/preferences#tab=security"]').click()
+    expect(page).to_have_url(f"{live_server.url}/preferences#tab=security")
     expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
 
 
@@ -85,6 +85,6 @@ def test_turn_off_asks_for_the_password_and_ends_on_preferences(page, live_serve
     confirm_password(page)
     page.wait_for_url("**/accounts/2fa/totp/deactivate/**")
     page.get_by_role("button", name="Turn off two-step sign-in", exact=True).click()
-    expect(page).to_have_url(f"{live_server.url}/preferences")
+    expect(page).to_have_url(f"{live_server.url}/preferences#tab=security")
     expect(page.get_by_role("link", name="Set up", exact=True)).to_be_visible()
     assert not Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).exists()

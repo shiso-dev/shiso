@@ -136,7 +136,7 @@ class TurnOffTwoStepView(DeactivateTOTPView):  # type: ignore[misc]
     """allauth's turn-off page, ending on Preferences (a `next` is never followed). A role that
     requires two-step is refused by the adapter's `can_delete_authenticator` (allauth's hook)."""
 
-    success_url = "/preferences"
+    success_url = "/preferences#tab=security"
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
         """Notes where the person came from before allauth's password question hides it."""
@@ -177,7 +177,7 @@ def two_step_index(request: HttpRequest) -> HttpResponse:
     page answers itself: a person whose role requires two-step is sent from Preferences to set-up,
     so sending them on would lead them away from the page they asked for."""
     if services.has_totp(request.user):  # type: ignore[arg-type]
-        return HttpResponseRedirect("/preferences")
+        return HttpResponseRedirect("/preferences#tab=security")
     response: HttpResponse = allauth_two_step_index(request)
     return response
 

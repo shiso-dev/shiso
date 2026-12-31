@@ -36,7 +36,7 @@ def test_the_page_leads_to_preferences_when_two_step_is_on():
     client = login(dev)
     enrol(client)
     sent = client.get(INDEX, {"next": "https://evil.example/"})
-    assert (sent.status_code, sent["Location"]) == (302, "/preferences")
+    assert (sent.status_code, sent["Location"]) == (302, "/preferences#tab=security")
 
 
 def test_the_forget_routes_of_the_page_are_gone():
