@@ -131,7 +131,7 @@ def test_a_reply_and_a_bounce_address_verify_and_nothing_else_does(w, settings):
     assert addresses().read_reply(bounce) is None and addresses().read_bounce(made) is None
     swapped = "bounce+" + local.removeprefix("reply+")
     assert addresses().read_bounce(f"{swapped}@{DOMAIN}") is None
-    for junk in ("", "reply+", "reply+\u212a.1.1.x@a.example", "reply+_1.+1. 1.x", "a@b"):
+    for junk in ("", "reply+", "reply+\u212a.1.1.x@example.com", "reply+_1.+1. 1.x", "a@example.com"):
         assert addresses().read_reply(junk) is None and addresses().read_bounce(junk) is None
 
     old = settings.SECRET_KEY
@@ -316,7 +316,7 @@ def test_an_edited_message_sends_the_new_text(w, smtp):
 def test_what_is_deleted_takes_its_unsent_emails_along(w, smtp, how):
     message = tell(w)
     say(w.ann, w.a.env, "sent already")
-    mails().exclude(pk=Notification.objects.get(message=message).mail_id).update(
+    mails().exclude(pk=Notification.objects.get(message=message, person=w.amy).mail_id).update(
         state="sent", next_attempt_at=None
     )
     if how == "message":

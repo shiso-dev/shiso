@@ -64,7 +64,8 @@ def _payload(address: str, purpose: str) -> str | None:
 def reply_address(kind: str, record: Any, person: int, domain: str) -> str:
     letter = next(letter for letter, name in KINDS.items() if name == kind)
     content_type = ContentType.objects.get_for_model(record).pk
-    key = record.pk.int if isinstance(record.pk, uuid.UUID) else int(record.pk)
+    pk = record._meta.pk.to_python(record.pk)  # a UUID may still be the text it was set from
+    key = pk.int if isinstance(pk, uuid.UUID) else int(pk)
     payload = f"{letter}{_base36(content_type)}.{_base36(key)}.{_base36(person)}"
     return _signed(REPLY, payload, domain)
 
