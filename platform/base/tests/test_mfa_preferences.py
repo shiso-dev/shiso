@@ -25,6 +25,7 @@ LIST = "/api/v1/session/trusted-browsers"
 DEACTIVATE = "/accounts/2fa/totp/deactivate/"
 RECOVERY_CODES = "/accounts/2fa/recovery-codes/"
 PREFERENCES = "/preferences"
+BACK = "/preferences#tab=security"
 
 
 def totp_count(user) -> int:
@@ -104,14 +105,14 @@ def test_the_way_back_to_preferences_is_on_the_page(path):
     enrol(client)
     response = client.get(path)
     assert response.status_code == 200
-    assert f'href="{PREFERENCES}"' in response.content.decode()
+    assert f'href="{BACK}"' in response.content.decode()
 
 
 def test_the_way_back_to_preferences_is_on_the_set_up_page():
     require_mfa_for("administrator")
     response = open_activation(login(make_user("dev", "developer")))
     assert response.status_code == 200
-    assert f'href="{PREFERENCES}"' in response.content.decode()
+    assert f'href="{BACK}"' in response.content.decode()
 
 
 def trusted_row(user: User, label: str) -> TrustedBrowser:
