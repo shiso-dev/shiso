@@ -9451,7 +9451,9 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "clear_history"
+                                "change_server_setup",
+                                "clear_history",
+                                "set_up_server"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -15461,6 +15463,10 @@
                         "type": "object",
                         "readOnly": true
                     },
+                    "server_setup": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "code_repository": {
                         "type": "array",
                         "nullable": true,
@@ -15605,6 +15611,7 @@
                     "project",
                     "running_commit",
                     "runtime_sharing",
+                    "server_setup",
                     "server_sharing",
                     "sharing_resources",
                     "summary"
@@ -23956,12 +23963,17 @@
                     "message": {
                         "type": "string",
                         "description": "Why there is nothing to show."
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "description": "Why a set-up did not do what was asked."
                     }
                 },
                 "required": [
                     "lines",
                     "message",
                     "others",
+                    "outcome",
                     "reason",
                     "result",
                     "sum"

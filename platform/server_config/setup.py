@@ -73,6 +73,12 @@ class Part:
     build: Callable[
         [Environment, Resource, dict[str, Any]], tuple[dict[str, Any] | None, list[str]]
     ]
+    # what the dialog and the environment's page say: a part without a label is not chosen there
+    label: str = ""  # "Backups of a database"
+    word: str = ""  # "backups", in "Ready: backups, deploys"
+    ready_label: str = ""  # "Backups of", before the database
+    # the databases to choose from, where the part is for one
+    databases: Callable[[Environment, Resource], list[dict[str, Any]]] | None = None
 
 
 PARTS: dict[str, Part] = {
@@ -132,19 +138,25 @@ def shown(operation: Operation) -> dict[str, Any]:
     """What the server said to a look or a set-up, for who manages servers. A set-up shows the text
     of the look it was made from, which is what its approver reads."""
     look = operation
-    reason = ""
+    reason = outcome = ""
     if operation.action_type == APPLY:
         effects = services.latest_effects(operation)
         look = Operation.objects.get(pk=effects[0]["look"])
         answered, output = _stored(operation)
-        if answered and (end := read_answer(output, APPLY_RESULTS)):
+        end = read_answer(output, APPLY_RESULTS) if answered else None
+        if end:
             reason = end["reason"]
+            outcome = ENDS.get(end["result"], "")
+        elif answered:
+            outcome = UNREADABLE
+        else:
+            outcome = NO_ANSWER
     answered, output = _stored(look)
     found = read_answer(output, LOOK_RESULTS) if answered else None
     if found is None:
         message = NO_ANSWER if not answered else GONE if output is None else UNSHOWN
         nothing: dict[str, Any] = {"result": "", "lines": [], "sum": "", "others": None}
-        return {**nothing, "reason": reason, "message": message}
+        return {**nothing, "reason": reason, "message": message, "outcome": outcome}
     return {
         "result": found["result"],
         "lines": found["lines"],
@@ -152,6 +164,7 @@ def shown(operation: Operation) -> dict[str, Any]:
         "others": found["others"],
         "reason": reason or found["reason"],
         "message": "",
+        "outcome": outcome,
     }
 
 
@@ -337,9 +350,17 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
 # --- what is kept ------------------------------------------------------------------------------
 
 
+def _remember(task: AgentTask, answer: dict[str, Any]) -> None:
+    from server_config import state  # it reads the parts and the right of this module
+
+    state.remember(services.latest_effects(task.operation)[0], answer)
+
+
 def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
     """The count of others, which has no name in it, outlives the text."""
     answer = read_answer(output, LOOK_RESULTS)
+    if answer is not None:
+        _remember(task, answer)
     others = None if answer is None or answer["result"] == "refused" else answer["others"]
     return {"result": "answered", **({} if others is None else {"others": others})}
 
@@ -349,6 +370,7 @@ def keep_apply(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
     if answer is None:
         return {"reason": UNREADABLE}
     result = answer["result"]
+    _remember(task, answer)
     if result == "done":
         _tell(task.operation)
     return {"result": result, **({"reason": ENDS[result]} if result in ENDS else {})}

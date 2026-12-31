@@ -21,6 +21,7 @@ class ServerSetupTextSerializer(serializers.Serializer[dict[str, object]]):
         allow_null=True, help_text="How much else the code would reach; null when not counted."
     )
     message = serializers.CharField(help_text="Why there is nothing to show.")
+    outcome = serializers.CharField(help_text="Why a set-up did not do what was asked.")
 
 
 class ServerSetupTextView(APIView):

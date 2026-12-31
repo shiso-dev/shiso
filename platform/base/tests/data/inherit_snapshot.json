@@ -685,6 +685,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "Offered in another place."
+      },
       "clear_history": {
        "allowed": true
       },
@@ -694,6 +699,10 @@
       },
       "edit": {
        "allowed": true
+      },
+      "set_up_server": {
+       "allowed": false,
+       "reason": "The server of this environment has no agent."
       }
      },
      "alert": {
@@ -812,6 +821,7 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -923,6 +933,11 @@
    "environment_b": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "Offered in another place."
+      },
       "clear_history": {
        "allowed": true
       },
@@ -932,6 +947,10 @@
       },
       "edit": {
        "allowed": true
+      },
+      "set_up_server": {
+       "allowed": false,
+       "reason": "The server of this environment has no agent."
       }
      },
      "alert": {
@@ -1050,6 +1069,7 @@
      "project_name": "zzbravo-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -1743,6 +1763,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -1752,6 +1777,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -1867,6 +1897,7 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2138,6 +2169,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -2147,6 +2183,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -2254,6 +2295,7 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2581,6 +2623,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -2590,6 +2637,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -2697,6 +2749,7 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
      "server_sharing": null,
      "sharing_resources": [
       {

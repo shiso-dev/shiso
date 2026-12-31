@@ -1,0 +1,169 @@
+"""What SHISO knows of an environment's server setup: kept from the setup job's answers, said on
+the environment's page, and what its dialog can ask for. Words only, no name of anything else on
+the server: everybody who sees the environment reads them."""
+
+from typing import Any
+
+from base.accounts.action_reasons import NotAllowed
+from base.accounts.authority import AuthorityContext
+from base.tenancy.models import Environment
+from fleet.agents.models import Agent
+from fleet.service_control import planning
+from server_config import checks, services, setup
+from server_config.models import EnvironmentSetup
+
+NOT_SET_UP = "Not set up"
+REFUSED = "Refused"
+NO_PERMISSION = "Agent permissions: this server allows no operations from SHISO."
+NOTHING_TO_SET_UP = NotAllowed("This environment has no Odoo to set up.")
+OTHER_KEY, OTHER_HOST = "the server's key", "another server"
+OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
+
+
+def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
+    """`step` is the look's or the set-up's planned step, `answer` what `read_answer` gave."""
+    order = step.get("order") or step["args"]["setup"]
+    result, removes = answer["result"], order["action"] == "remove"
+    did = result == "done" or (result == "nothing" and "order" not in step)
+    environment_id = step["args"]["environment"]
+    rows = EnvironmentSetup.objects.filter(environment=environment_id)
+    part = order["part"]
+    number = (order.get(part) or {}).get("database_number", 0)
+    if did and removes and part != "service":
+        rows.filter(part=part, database_number=number).delete()
+        return
+    ticks = {"control": order["control"], "logs": order["logs"]}
+    if part == "service":
+        if did:
+            rows.update(**ticks)
+        return
+    fields: dict[str, Any] = {}
+    if did:
+        fields = {"set_up": True, "refused": False, **ticks}
+    elif result == "refused":
+        fields = {"refused": True}
+    if answer.get("others") is not None:
+        fields["others"] = answer["others"]
+    if not fields:
+        return
+    EnvironmentSetup.objects.update_or_create(
+        environment_id=environment_id,
+        part=part,
+        database_number=number,
+        defaults=fields,
+        create_defaults={
+            "host_id": step["host_id"],
+            "unit": order.get("unit", ""),
+            "environment_kind": step["args"].get("environment_kind", ""),
+            "database": next(iter(step["about"]["databases"]), ""),
+            **fields,
+        },
+    )
+    if did:  # where and for what it stands now, and the ticks that the service has
+        rows.filter(part=part, database_number=number).update(
+            host_id=step["host_id"],
+            unit=order["unit"],
+            environment_kind=Environment.objects.get(pk=environment_id).kind,
+        )
+        rows.update(**ticks)
+
+
+def forget_server(host_id: int) -> None:
+    """The yes was taken back, which removes every job of the server."""
+    EnvironmentSetup.objects.filter(host_id=host_id).delete()
+
+
+def _key_is_current(host_id: int) -> bool:
+    agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
+    keys = (agent and agent.server_keys) or []
+    try:
+        return services.public_key() in keys
+    except Exception:  # no readable signing key: no key of a server is current
+        return False
+
+
+def _outdated(environment: Environment, rows: list[EnvironmentSetup]) -> list[str]:
+    runtime = checks.odoo_of(environment).runtime
+    found = []
+    for row in rows:
+        if not _key_is_current(row.host_id):
+            found.append(OTHER_KEY)
+        if runtime is not None and row.host_id != runtime.host_id:
+            found.append(OTHER_HOST)
+        elif runtime is not None and row.unit != str(runtime.attributes.get("unit")):
+            found.append(OTHER_UNIT)
+        if row.environment_kind != environment.kind:
+            found.append(OTHER_KIND)
+    return list(dict.fromkeys(found))
+
+
+def words(environment: Environment, rows: list[EnvironmentSetup]) -> str:
+    ready = [row for row in rows if row.set_up]
+    if outdated := _outdated(environment, ready):
+        said = f"Outdated: {', '.join(outdated)}"
+    elif ready:
+        parts = dict.fromkeys(setup.PARTS[r.part].word for r in ready if r.part in setup.PARTS)
+        said = f"Ready: {', '.join(parts)}"
+    else:
+        said = REFUSED if any(row.refused for row in rows) else NOT_SET_UP
+    others = max((row.others or 0 for row in rows), default=0)
+    if not others:
+        return said
+    return f"{said} · {others} {'other' if others == 1 else 'others'} can be reached"
+
+
+def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> str | None:
+    """Whether the button is offered: `ready` asks for the gear's item, which takes over from the
+    header's button once a part is set up."""
+    if not setup.manages_servers(ctx):
+        return NotAllowed(setup.ACTIONS[setup.LOOK].refusal)
+    rows = EnvironmentSetup.objects.filter(environment=environment, set_up=True)
+    if rows.exists() != ready:
+        return NotAllowed("Offered in another place.")
+    odoo = checks.odoo_of(environment)
+    if odoo.problem in (checks.NO_SERVER, checks.NO_SERVICE):
+        return NOTHING_TO_SET_UP
+    if odoo.problem:
+        return odoo.problem
+    if not _key_is_current(odoo.runtime.host_id):
+        return NO_PERMISSION
+    if (doubt := odoo.runtime.judged()[1]) in planning.DOUBTS:
+        return checks.NOT_SURE[doubt]
+    return None
+
+
+def choices(environment: Environment) -> dict[str, Any]:
+    """What the dialog can ask for, for who manages servers."""
+    runtime = checks.odoo_of(environment).runtime
+    rows = list(
+        EnvironmentSetup.objects.filter(environment=environment, set_up=True).order_by(
+            "part", "database"
+        )
+    )
+    first = rows[0] if rows else None
+    return {
+        "host": runtime.host_id,
+        "server": runtime.host.name,
+        "unit": str(runtime.attributes["unit"]),
+        # a first set-up starts with "Start and stop" ticked; every order carries both
+        "control": first.control if first else True,
+        "logs": first.logs if first else False,
+        "parts": [
+            {
+                "key": key,
+                "label": part.label,
+                "databases": part.databases(environment, runtime) if part.databases else [],
+            }
+            for key, part in setup.PARTS.items()
+            if part.label
+        ],
+        "ready": [
+            {
+                "part": row.part,
+                "database": row.database_number,
+                "label": " ".join(filter(None, [setup.PARTS[row.part].ready_label, row.database])),
+            }
+            for row in rows
+            if row.part in setup.PARTS
+        ],
+    }

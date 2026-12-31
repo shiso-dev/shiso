@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { useServices } from "../../lib/services";
+import { useAskedOnce } from "../../lib/use-asked-once";
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { Button } from "../ui/Button";
 import { CopyValue } from "./CopyValue";
@@ -30,16 +30,13 @@ export default function AllowOperationsDialog({
   close: () => void;
 }) {
   const { startData } = useServices();
-  const line = useQuery({
-    queryKey: ["allow-operations", endpoint, record.id],
-    queryFn: () =>
-      writeJSON<Line>(
-        recordPath(endpoint, record.id, "allow_operations"),
-        "POST",
-        startData.csrf_token,
-      ),
-    retry: false,
-  });
+  const line = useAskedOnce(() =>
+    writeJSON<Line>(
+      recordPath(endpoint, record.id, "allow_operations"),
+      "POST",
+      startData.csrf_token,
+    ),
+  );
   return (
     <DialogShell close={close}>
       <DialogHeader title="Allow operations" close={close} />
@@ -69,7 +66,7 @@ export default function AllowOperationsDialog({
             </p>
           </>
         ) : (
-          <RequestState error={line.error} retry={() => void line.refetch()} />
+          <RequestState error={line.error} retry={() => line.mutate()} />
         )}
       </DialogBody>
       <DialogFooter>

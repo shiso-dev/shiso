@@ -3052,6 +3052,7 @@ export interface components {
             } | null;
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
+            readonly server_setup: string;
             readonly code_repository: {
                 name: string;
                 href: string;
@@ -5506,6 +5507,8 @@ export interface components {
             others: number | null;
             /** @description Why there is nothing to show. */
             message: string;
+            /** @description Why a set-up did not do what was asked. */
+            outcome: string;
         };
         ServiceAccount: {
             readonly id: number;
@@ -10332,7 +10335,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history";
+                action: "change_server_setup" | "clear_history" | "set_up_server";
                 id: number;
             };
             cookie?: never;

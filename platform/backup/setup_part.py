@@ -27,4 +27,18 @@ def build(
     return {"database": database.name, "database_number": database.pk}, [database.name]
 
 
-PART = Part(frozenset({"database"}), build)
+def databases(environment: Environment, runtime: Resource) -> list[dict[str, Any]]:
+    found = Resource.objects.filter(
+        kind="database", environment=environment, host_id=runtime.host_id
+    )
+    return [dict(row) for row in found.order_by("name").values("id", "name")]
+
+
+PART = Part(
+    frozenset({"database"}),
+    build,
+    label="Backups of a database",
+    word="backups",
+    ready_label="Backups of",
+    databases=databases,
+)

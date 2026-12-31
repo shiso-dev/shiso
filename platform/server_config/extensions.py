@@ -1,6 +1,7 @@
 """What server configuration adds to the agent (decision 0163): the yes for the server, which the
 agent reports, held against SHISO's own key. It is for people to read only."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from cryptography.fernet import InvalidToken
@@ -9,11 +10,12 @@ from rest_framework.request import Request
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import Conflict
 from base.audit import services as audit
-from base.inheritance import Extends
+from base.inheritance import Extends, computed
 from base.vault.models import Secret
 from base.view_engine.model_api import ModelAction
 from mail.models import Message
-from server_config import services, setup
+from server_config import services, setup, state
+from server_config.models import EnvironmentSetup
 
 ALLOW_REFUSED = "You do not have permission to allow operations on a server."
 NO_KEY = "SHISO cannot read its signing key, so no server can be given it."
@@ -54,6 +56,8 @@ class AgentServerYes(Extends):
         """One audit line and one message on the server for each change the agent reports."""
         super().on_server_keys(before)  # type: ignore[misc]
         keys = self.server_keys  # type: ignore[attr-defined]
+        if before and not keys:
+            state.forget_server(self.host_id)  # type: ignore[attr-defined]
         if keys and not before:
             event, said = "server_allowed", "Operations allowed on this server."
         elif before and not keys:
@@ -75,3 +79,32 @@ class AgentServerYes(Extends):
             kind=Message.Kind.TRACKING,
             body=f"{said} Reported by the agent.",
         )
+
+
+def _offered(ready: bool) -> ModelAction:
+    """The one dialog, from the header until a part is set up and from the gear afterwards. It
+    opens with what this action answers: nothing is written."""
+
+    def check(ctx: AuthorityContext, environment: Any) -> str | None:
+        return state.check(ctx, environment, ready=ready)
+
+    def run(request: Request, environment: Any, data: dict[str, Any]) -> dict[str, Any]:
+        return state.choices(environment)
+
+    key = "change_server_setup" if ready else "set_up_server"
+    return ModelAction(key=key, check=check, run=run, operation="read", shows_reason=True)
+
+
+class EnvironmentServerSetup(Extends):
+    _inherit = "tenancy.Environment"
+
+    record_actions = (_offered(ready=False), _offered(ready=True))
+
+    @computed(schema={"type": "string"}, detail_only=True)
+    def server_setup(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """Whether the jobs for the environment are installed on its server."""
+        rows = list(EnvironmentSetup.objects.filter(environment__in=records))
+        return {
+            env.pk: state.words(env, [r for r in rows if r.environment_id == env.pk])
+            for env in records
+        }

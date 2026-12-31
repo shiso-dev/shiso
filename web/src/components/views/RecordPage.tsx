@@ -65,6 +65,7 @@ const InviteDialog = lazy(later(() => import("./InviteDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
 const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
 const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
+const ServerSetupDialog = lazy(later(() => import("./ServerSetupDialog")));
 const AllowOperationsDialog = lazy(
   later(() => import("./AllowOperationsDialog")),
 );
@@ -589,6 +590,16 @@ export function RecordPage({
         <Suspense fallback={null}>
           <AllowOperationsDialog
             endpoint={config.endpoint}
+            record={data}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "server_setup" && (
+        <Suspense fallback={null}>
+          <ServerSetupDialog
+            endpoint={config.endpoint}
+            verb={operationVerb}
             record={data}
             close={() => setDialog(null)}
           />

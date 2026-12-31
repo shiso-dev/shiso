@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import { WriteError } from "../../api/client";
@@ -15,6 +21,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { object, ProductionSign, text } from "./Fields";
+import ServerSaid from "./ServerSaid";
 import { modelRoute, recordPath } from "../../api/model-path";
 import styles from "./Views.module.css";
 
@@ -205,11 +212,16 @@ export default function OperationDialog({
   const [value, setValue] = useState("");
   const [missing, setMissing] = useState("");
   const [code, setCode] = useState("");
+  // a set-up on a server is approved only with root's text on the screen
+  const [read, setRead] = useState(false);
+  const toRead =
+    verb === "approve" && record.action_type === "core.setup.apply";
   const write = useSend(close, (answer) =>
     verb === "revise" && object(answer).plan_revision === record.plan_revision
       ? "The plan did not change."
       : config.done,
   );
+  const onRead = useCallback(() => setRead(true), []);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (write.codeProblem) codeField.current?.focus();
@@ -298,6 +310,13 @@ export default function OperationDialog({
               </FieldRow>
             )}
           </FieldGroup>
+          {toRead && (
+            <ServerSaid
+              operation={text(record.id)}
+              server={text(object((record.targets as unknown[])?.[0]).name)}
+              onRead={onRead}
+            />
+          )}
           {config.says && <p>{config.says}</p>}
           {write.problem && (
             <p role="alert" className={styles.notice}>
@@ -309,6 +328,7 @@ export default function OperationDialog({
           <Button
             kind={config.danger ? "danger" : "primary"}
             loading={write.pending}
+            isDisabled={toRead && !read}
             autoFocus={!config.field && !needsCode}
             type="submit"
           >

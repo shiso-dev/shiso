@@ -2917,3 +2917,16 @@ section + section > .detailTitle {
 .sheet > section .failed {
   padding-inline: 0;
 }
+
+/* root's words, as they came: plain, fixed width, scrolled inside the window */
+.said {
+  margin: 0;
+}
+
+.said pre {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--text-13) / var(--line-height) var(--font-mono);
+}
