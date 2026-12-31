@@ -153,11 +153,20 @@ func (s server) otherConfs(ctx context.Context, l List) (all []string) {
 	if err != nil {
 		return nil
 	}
-	files, _, _ := s.otherOdoos(ctx, l.Service, who) // an Odoo that cannot be read is the restore test's to refuse
+	files, _, _ := s.otherOdoos(ctx, l.systemd(), who) // an Odoo that cannot be read is the restore test's to refuse
 	for _, n := range files {
-		hidden := slices.ContainsFunc(outOfSight, func(folder string) bool { return inside(n.path, folder) })
-		if n.conf && !hidden && n.path != l.Conf && checkPath("an odoo.conf", n.path) == nil {
-			all = append(all, n.path)
+		if !n.conf {
+			continue
+		}
+		real, err := s.real(n.path)
+		if err != nil {
+			continue
+		}
+		for _, name := range []string{n.path, real} { // a link can lead out of what is hidden
+			hidden := slices.ContainsFunc(outOfSight, func(folder string) bool { return inside(name, folder) })
+			if !hidden && name != l.Conf && checkPath("an odoo.conf", name) == nil {
+				all = append(all, name)
+			}
 		}
 	}
 	slices.Sort(all)

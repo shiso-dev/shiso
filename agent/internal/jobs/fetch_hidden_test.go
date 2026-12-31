@@ -27,3 +27,17 @@ func TestTheFetchJobSeesNoOtherEnvironmentsFiles(t *testing.T) {
 		t.Error(unit)
 	}
 }
+
+// A link that lies where the unit hides it can lead to where it does not.
+func TestAnotherOdoosSettingsAreHiddenWhereTheirLinkLeads(t *testing.T) {
+	w := readyWorld(t)
+	w.write("/etc/odoo/c.conf", "[options]\n")
+	w.link("../../etc/odoo/c.conf", "/opt/c/odoo.conf")
+	w.service("odoo-c.service", "other", "/usr/bin/odoo -c /opt/c/odoo.conf")
+	if out, err := w.allow("yes", argsOf()); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if unit := w.read(fetchFile41); !strings.Contains(unit, " -/etc/odoo/c.conf\n") || strings.Contains(unit, "/opt/c/") {
+		t.Error(unit)
+	}
+}
