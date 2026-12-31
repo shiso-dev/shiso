@@ -662,6 +662,10 @@ func confirmed(in io.Reader, out io.Writer) error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(stop)
+	// What waits at a terminal was typed before this question and answers nothing. A pipe has no such queue, and keeps it.
+	if f, ok := in.(*os.File); ok {
+		_ = unix.IoctlSetInt(int(f.Fd()), unix.TCFLSH, unix.TCIFLUSH)
+	}
 	fmt.Fprint(out, "\nType yes to go on: ")
 	answer := make(chan string, 1)
 	go func() {
