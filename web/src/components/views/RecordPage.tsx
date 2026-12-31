@@ -311,7 +311,11 @@ export function RecordPage({
       // With the form's code in (it comes with the page) the form is drawn now, before the next
       // key (`kept` answers `then` at once). Else a transition: the sheet stays meanwhile.
       let ready = false;
-      void loadRecordForm().then(() => (ready = true));
+      // A load that fails is left to `later`, which draws the form and asks again.
+      void loadRecordForm().then(
+        () => (ready = true),
+        () => {},
+      );
       if (ready) setEditing(true);
       else startTransition(() => setEditing(true));
       return;
