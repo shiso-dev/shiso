@@ -567,7 +567,7 @@
    "label": "Operation",
    "permission": "",
    "title": "title",
-   "title_context": "",
+   "title_context": "project_name",
    "title_placeholder": "",
    "visible": null
   },
@@ -579,7 +579,7 @@
     {
      "_type": "Field",
      "block": false,
-     "context": "",
+     "context": "project_name",
      "display_field": "",
      "field": "summary",
      "help": "",
