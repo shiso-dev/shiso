@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { RecordForm } from "../../lib/use-record-form";
 import { useFocusProblems } from "./FormErrors";
 
@@ -83,4 +83,23 @@ it("nor from a note written beside the form, begun before that frame", async () 
   screen.getByLabelText("Note").focus();
   await frame();
   expect(focused()).toBe("Note");
+});
+
+it("Edit puts the focus in the first field before the next frame", () => {
+  const boxes = vi
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockReturnValue({ top: 10, bottom: 40 } as DOMRect);
+  render(<Form first="unless typing" />);
+  expect(focused()).toBe("Name");
+  boxes.mockRestore();
+});
+
+it("with no field in sight it is still the first one, never the form", async () => {
+  const boxes = vi
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockReturnValue({ top: -80, bottom: -50 } as DOMRect);
+  render(<Form first="unless typing" />);
+  await frame();
+  expect(focused()).toBe("Name");
+  boxes.mockRestore();
 });

@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 
 export const PageLocation = createContext<ParsedLocation | null>(null);
+// Its own context: a page may be given another location than the address's (a landing).
+const Leaving = createContext(false);
 
 /** Decision 0175: while the router loads the next page, the current screen stays on view, but
  * `useLocation` already names the next one. This keeps the location of the screen that is
@@ -19,11 +21,23 @@ export function PageLocationProvider({ children }: { children: ReactNode }) {
     leaf?.pathname === location.pathname &&
     JSON.stringify(leaf.search) === JSON.stringify(location.search);
   if (committed || !loading) shown.current = location;
-  return <PageLocation value={shown.current}>{children}</PageLocation>;
+  const leaving =
+    shown.current.pathname !== location.pathname ||
+    shown.current.searchStr !== location.searchStr;
+  return (
+    <Leaving value={leaving}>
+      <PageLocation value={shown.current}>{children}</PageLocation>
+    </Leaving>
+  );
 }
 
 /** The location a screen belongs to: use this, not `useLocation`, inside a page. */
 export function usePageLocation() {
   const latest = useLocation();
   return useContext(PageLocation) ?? latest;
+}
+
+/** A clicked page is on its way: the screen still shows the one being left. */
+export function useLeaving() {
+  return useContext(Leaving);
 }
