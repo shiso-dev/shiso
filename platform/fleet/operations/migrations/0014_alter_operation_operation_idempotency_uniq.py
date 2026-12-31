@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('operations', '0011_a_job_can_be_asked_to_stop'),
+        ('operations', '0013_when_a_job_ran'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
