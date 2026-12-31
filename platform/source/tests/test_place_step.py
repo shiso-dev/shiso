@@ -4,18 +4,21 @@ job's answers."""
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from django.core.exceptions import ValidationError
 
+from base.tenancy.models import Environment
 from source import placement
 
 GO = Path(__file__).parents[3] / "agent/internal/jobs/place"
 COMMIT, NUMBER = "c" * 40, "a" * 64
 
 
-def _step():
-    return placement.place_step(SimpleNamespace(pk=7), 3, COMMIT, NUMBER, ["b" * 40, "b" * 40])
+def _step() -> dict[str, Any]:
+    environment = cast(Environment, SimpleNamespace(pk=7))
+    return placement.place_step(environment, 3, COMMIT, NUMBER, ["b" * 40, "b" * 40])
 
 
 def test_the_step_names_what_the_server_has_to_place():
