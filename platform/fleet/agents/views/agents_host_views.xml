@@ -50,7 +50,7 @@
                  help="Who hosts it, for example Hetzner or your own hardware."/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="client_name" readonly="1" string="Client"/>
-          <field name="agent_permissions" readonly="1" string="Agent permissions"
+          <field name="agent_permissions" readonly="1" string="Agent permissions" start="Not reported yet"
                  help="Whether this server accepts any change from SHISO. Set once for each server."/>
         </group>
         <group name="enrolment">
