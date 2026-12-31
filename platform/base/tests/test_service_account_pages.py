@@ -68,7 +68,7 @@ def test_the_views_are_a_list_and_a_form_with_tokens_messages_and_the_gear(admin
     meta = views.json()
     assert meta["create"]["allowed"] is True
     assert [c["field"] for c in meta["list"]["children"]] == [
-        "name",
+        "username",
         "owner_name",
         "access",
         "status",
