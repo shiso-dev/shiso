@@ -367,7 +367,8 @@ def test_back_after_a_new_name_saves_once_and_leads_to_the_project(opened, world
     page, writes = renamed_and_back(opened, world, size, new_name)
     settled_on_the_project(page, world, "Renamed")
     assert len(writes) == 1, writes
-    assert page.locator("main").get_by_text("A1-stg", exact=True).count() == 0
+    # the page reads its two lists one after the other
+    expect(page.locator("main").get_by_text("A1-stg", exact=True)).to_have_count(0, timeout=SLOW)
     on_the_list_of_projects(page)
 
 
