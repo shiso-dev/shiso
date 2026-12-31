@@ -15,7 +15,9 @@ def test_the_production_registry_has_no_test_action(run_python):
     for key in TEST_ACTIONS:
         assert key not in done.stdout, key
     # "Test from the server" of a backup destination is a real operation, not a test action.
-    real = done.stdout.lower().replace("backup.destination.test", "").replace("destination test", "")
+    real = (
+        done.stdout.lower().replace("backup.destination.test", "").replace("destination test", "")
+    )
     assert "test" not in real
 
 
