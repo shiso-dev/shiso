@@ -102,6 +102,21 @@
   "module": "fleet"
  },
  {
+  "id": "<queue>:shiso-get-programs",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "get_programs",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "fleet"
+ },
+ {
   "id": "<queue>:shiso-prune-agent-nonces",
   "workflow": "PruneWorkflow",
   "args": [

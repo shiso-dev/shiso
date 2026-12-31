@@ -3,7 +3,7 @@ operations, task outputs and what an agent sent."""
 
 from datetime import timedelta
 
-from base.scheduling import ScheduledJob, prune
+from base.scheduling import ScheduledJob, command_job, prune
 
 LEASE_SWEEP = ScheduledJob(  # decision 0026
     id="shiso-lease-sweep",
@@ -14,6 +14,7 @@ LEASE_SWEEP = ScheduledJob(  # decision 0026
 
 SCHEDULES = [
     LEASE_SWEEP,
+    command_job("get_programs", timedelta(minutes=1)),  # does nothing once SHISO has it
     prune(
         "prune_agent_nonces",  # agent-v1.md section 4.4
         timedelta(minutes=5),

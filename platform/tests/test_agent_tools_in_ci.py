@@ -1,16 +1,22 @@
-"""The restic that CI proves against locked storage is the one a release of the agent brings."""
+"""CI proves the restic that SHISO names: it gets it with SHISO's own download, which holds the
+one pin, and a release's signed list is made from the same archives."""
 
-import re
 from pathlib import Path
-
-from fleet.agents.management.commands import build_agent_dist as build
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 
 
-def test_ci_proves_the_restic_that_a_release_brings() -> None:
-    workflow = WORKFLOW.read_text(encoding="utf-8")
-    name, sha256 = build.TOOLS["restic-linux-amd64"]
-    version = re.search(r'RESTIC_VERSION: "([^"]+)"', workflow)
-    assert version and name == f"restic_{version[1]}_linux_amd64.bz2"
-    assert f"RESTIC_SHA256: {sha256}\n" in workflow
+def job(name: str) -> str:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    return text.split(f"\n  {name}:\n", 1)[1].split("\n  release-sign:\n")[0]
+
+
+def test_ci_proves_the_restic_that_shiso_downloads() -> None:
+    assert "manage.py get_programs --archives" in job("storage")
+    assert "RESTIC_VERSION" not in WORKFLOW.read_text(encoding="utf-8")
+
+
+def test_a_release_names_restic() -> None:
+    build = job("release-build")
+    assert "manage.py get_programs --archives" in build
+    assert build.count('--tools "$RUNNER_TEMP/tools"') == 2

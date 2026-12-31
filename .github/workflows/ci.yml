@@ -426,8 +426,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      RESTIC_VERSION: "0.20.0" # the version and sum that build_agent_dist pins
-      RESTIC_SHA256: 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
       RCLONE_VERSION: "1.76.1"
       RCLONE_SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
       IMAGE: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
@@ -471,11 +469,11 @@ jobs:
           go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
           cache: true
           cache-dependency-path: agent/go.sum
+      # By SHISO's own download: it proves the pinned version, and the hosts the publisher redirects to.
       - name: Install restic
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/restic.bz2" "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2"
-          echo "$RESTIC_SHA256  $RUNNER_TEMP/restic.bz2" | sha256sum -c -
-          bunzip2 "$RUNNER_TEMP/restic.bz2"
+          uv run python platform/manage.py get_programs --archives "$RUNNER_TEMP/tools"
+          bunzip2 -c "$RUNNER_TEMP"/tools/restic_*_linux_amd64.bz2 > "$RUNNER_TEMP/restic"
           chmod 0755 "$RUNNER_TEMP/restic"
           echo "SHISO_TEST_RESTIC=$RUNNER_TEMP/restic" >> "$GITHUB_ENV"
       # A name that matches no test passes `go test`, so the line that says it passed is looked for.
@@ -686,11 +684,13 @@ jobs:
           # pyproject.toml holds the text of the tag (scripts/release/prepare.py); only uv.lock has the PEP 440 spelling
           assert Version(tag) == Version(want), f"tag {tag} is not pyproject.toml version {want}"
           PY
+      # The list of the release names the restic that SHISO downloads later; the release holds none.
+      - run: uv run python platform/manage.py get_programs --archives "$RUNNER_TEMP/tools"
       - name: Build the release twice and require identical bytes
         run: |
           version="${GITHUB_REF_NAME}"
-          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release
-          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release-again
+          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release --tools "$RUNNER_TEMP/tools"
+          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release-again --tools "$RUNNER_TEMP/tools"
           (cd release && sha256sum * | tee ../release.sha256)
           (cd release-again && sha256sum -c ../release.sha256)
       - name: The compiled-in release key is the committed one

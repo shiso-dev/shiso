@@ -1,5 +1,4 @@
 import base64
-import bz2
 import hashlib
 import itertools
 import json
@@ -15,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from fleet.agents import tools
 from fleet.agents.release_keys import release_key_file_text
 
 # Architecture -> the published files of that build, each with the Go package it is built from. The
@@ -23,19 +23,6 @@ from fleet.agents.release_keys import release_key_file_text
 ARCHITECTURES = ("amd64", "arm64")
 PACKAGES = {"shiso-agent": "./cmd/shiso-agent", "shiso-agent-helper": "./cmd/shiso-agent-helper"}
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]{1,32})?")  # enroll-request.json
-# Programs that a server gets with its agent: the name in the release -> the publisher's archive and
-# its SHA-256, copied from SHA256SUMS of https://github.com/restic/restic/releases/tag/v0.20.0.
-# A new version means new lines here and in THIRD_PARTY.md.
-TOOLS = {
-    "restic-linux-amd64": (
-        "restic_0.20.0_linux_amd64.bz2",
-        "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7",
-    ),
-    "restic-linux-arm64": (
-        "restic_0.20.0_linux_arm64.bz2",
-        "1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef",
-    ),
-}
 KEY_PACKAGE = "github.com/shiso-dev/shiso/agent/internal/release"
 
 
@@ -65,9 +52,10 @@ class Command(BaseCommand):
             "--tools",
             type=Path,
             default=None,
-            help="a folder with the publisher's archives of the programs a server gets with its "
-            "agent (restic). Only the versions pinned in this command are taken. Without it the "
-            "release has none.",
+            help="a folder with the publishers' files (get_programs --archives). The "
+            "signed list then names the unpacked programs; the release does not contain them. "
+            "Only the pinned version is taken. Without it the list names none, and no server "
+            "gets one.",
         )
         parser.add_argument(
             "--go-tags",
@@ -103,7 +91,7 @@ class Command(BaseCommand):
         key_file: Path | None = options["release_key_file"]
         key = self._release_key(key_file or agent_dir / "release-key.pub")
         signer = self._signer(options["sign_key_file"])
-        tools = self._tools(options["tools"])
+        programs = self._tools(options["tools"])
         out_dir = Path(
             options["output"] or settings.SHISO_AGENT_DIST_DIR
         ).resolve()  # go runs elsewhere
@@ -126,8 +114,9 @@ class Command(BaseCommand):
                 for leftover in temporaries.values():
                     leftover.unlink(missing_ok=True)
                 raise CommandError(f"go build failed for {package}.")
-        self._put_tools(tools, out_dir, temporaries)
-        manifest = self._manifest(version, out_dir, temporaries)
+        for name in tools.files():  # a release of an earlier make could hold them
+            (out_dir / name).unlink(missing_ok=True)
+        manifest = self._manifest(version, out_dir, temporaries, programs)
         # Binaries first, manifest and signature last, each by rename: a download never sees a
         # half-written file (it can still catch a new binary with the old manifest for an instant;
         # install.sh then refuses on the hash, an agent on the signature, and the next try works).
@@ -156,38 +145,44 @@ class Command(BaseCommand):
     def _tools(folder: Path | None) -> dict[str, bytes]:
         """The programs, unpacked. Nothing but the pinned archives is ever taken."""
         programs: dict[str, bytes] = {}
-        for name, (archive, wanted) in TOOLS.items() if folder else ():
+        for name, file in tools.files().items() if folder else ():
             assert folder is not None
+            archive = file.name
             try:
                 packed = (folder / archive).read_bytes()
             except OSError as exc:
                 raise CommandError(f"cannot read {folder / archive}: {exc}") from None
-            if hashlib.sha256(packed).hexdigest() != wanted:
+            if hashlib.sha256(packed).hexdigest() != file.sha256:
                 raise CommandError(f"{archive} is not the pinned one: its SHA-256 differs.")
-            programs[name] = bz2.decompress(packed)
+            try:
+                programs[name] = tools.unpack(packed, tools.MAX_PROGRAM)
+            except tools.Refused as refused:
+                raise CommandError(f"{archive}: {refused}.") from None
         return programs
 
-    @staticmethod
-    def _put_tools(tools: dict[str, bytes], out_dir: Path, temporaries: dict[str, Path]) -> None:
-        for name in TOOLS:
-            if name in tools:
-                temporaries[name] = out_dir / f".{name}.tmp"
-                temporaries[name].write_bytes(tools[name])
-            else:  # an earlier build's must not stay beside a list without it
-                (out_dir / name).unlink(missing_ok=True)
-
-    def _manifest(self, version: str, out_dir: Path, temporaries: dict[str, Path]) -> bytes:
-        """One line per architecture, and one per tool after them: install.sh reads a digest with
-        sed, not a JSON parser."""
+    def _manifest(
+        self,
+        version: str,
+        out_dir: Path,
+        temporaries: dict[str, Path],
+        programs: dict[str, bytes],
+    ) -> bytes:
+        """One line per architecture, and one per program that comes after the agent: install.sh
+        reads a digest with sed, not a JSON parser."""
         entries: dict[str, list[str]] = {}
         for name, temporary in temporaries.items():
-            digest = hashlib.sha256(temporary.read_bytes()).hexdigest()
-            size = temporary.stat().st_size
-            line = name if name in TOOLS else name.rsplit("-", 1)[1]
-            entries.setdefault(line, []).append(
+            content = temporary.read_bytes()
+            digest, size = hashlib.sha256(content).hexdigest(), len(content)
+            entries.setdefault(name.rsplit("-", 1)[1], []).append(
                 f'"{name}": {json.dumps({"sha256": digest, "size": size})}'
             )
             self.stdout.write(f"{name} {version} sha256 {digest} ({size} bytes) -> {out_dir}")
+        for name, content in programs.items():
+            digest = hashlib.sha256(content).hexdigest()
+            version_of = tools.PROGRAMS[tools.files()[name].program].version
+            entry = {"sha256": digest, "size": len(content), "version": version_of}
+            entries[name] = [f'"{name}": {json.dumps(entry)}']
+            self.stdout.write(f"{name} {version_of} sha256 {digest}, named and not shipped")
         lines = ",\n".join("    " + ", ".join(line) for line in entries.values())
         return (
             f'{{\n  "version": "{version}",\n  "os": "linux",\n  "files": {{\n{lines}\n  }}\n}}\n'
