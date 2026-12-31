@@ -68,6 +68,15 @@ class Destination(models.Model):
     def place(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in self.PLACE}
 
+    # Whose and where a store on it is: `stays_because` guards these. The rest of `PLACE` says how
+    # to ask (a login must stay replaceable), and the kind never changes.
+    STAYS = ("client", "endpoint", "bucket", "folder")
+
+    def stays_because(self) -> str:
+        """Why the fields in `STAYS` cannot change now; "" when they can. A module that keeps
+        something here overrides it and asks `super()` first."""
+        return ""
+
     def forget_proof(self) -> None:
         """What is known belongs to another place or login."""
         local = self.kind == "local"

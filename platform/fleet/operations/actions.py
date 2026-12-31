@@ -44,6 +44,9 @@ class Action:
     # still gives the same ones. A step may start a job that runs for hours (`watch`, see
     # fleet.agents.steps.watch_of).
     runs_plan: bool = False
+    # Which steps an operation has where its plan does not list them (None: the plan's agent
+    # steps). An agent only gets a task made from one of these (`fleet.agents.steps.ensure_task`).
+    steps: Callable[[Any], list[dict[str, Any]]] | None = None  # (Operation)
     # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
     # operation cannot be cancelled while it runs.
     cancel_task: str = ""
@@ -63,6 +66,9 @@ class Action:
     # start is made, so it is no part of the plan. Jobs with such a limit run one after another on
     # a server, and an operation whose turn it is not waits. None: its jobs do neither.
     job_memory: Callable[[Any], int] | None = None  # (Operation)
+    # What the start of a watched job says beside its planned arguments, asked as `job_memory` is:
+    # a change of it while the operation waits fails no plan.
+    start_args: Callable[[Any], dict[str, Any]] | None = None  # (Operation)
     # What the operation keeps of a step's answer, which all who see its logs read (None: all of
     # it). A "reason" in what it keeps means the step failed, for that reason (not for a job that is
     # watched: its own end decides).
@@ -289,6 +295,10 @@ STEP_TITLES = {
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
     "core.deploy.facts": "Read Odoo version and modules",
+    "core.transfer.status": "Check the server's transfer",
+    "core.transfer.test": "Test from the server",
+    "core.transfer.send": "Send the backup to storage",
+    "core.transfer.cancel": "Ask the sending to stop",
     "discover.systemd": "Scan systemd services",
     "discover.compose": "Scan Docker Compose",
     "discover.odoo_files": "Scan Odoo files",

@@ -34,7 +34,11 @@
     </record>
     <record id="audit_auditeventtype_operation_needs_attention" model="audit.AuditEventType">
       <field name="action">operation.needs_attention</field>
-      <field name="detail_keys" eval="['reason', 'services']"/>
+      <field name="detail_keys" eval="['differs', 'reason', 'services']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_step_refused" model="audit.AuditEventType">
+      <field name="action">operation.step_refused</field>
+      <field name="detail_keys" eval="['differs']"/>
     </record>
     <record id="audit_auditeventtype_operation_failed_by_hand" model="audit.AuditEventType">
       <field name="action">operation.failed_by_hand</field>

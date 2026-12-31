@@ -165,4 +165,12 @@
     <field name="help">Manage people, roles and their access.</field>
     <field name="levels" eval="['all']"/>
   </record>
+  <record id="shiso_permission_manage_connections" model="shiso.permission">
+    <field name="key">manage_connections</field>
+    <field name="name">Manage connections and secrets</field>
+    <field name="group" ref="shiso_permission_group_administration"/>
+    <field name="help">Test a backup destination from a server, which gives that server the login of the storage.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
 </odoo>

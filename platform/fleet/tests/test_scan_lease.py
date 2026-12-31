@@ -19,7 +19,7 @@ from fleet.agents.tasks import OBSERVATION_TYPES, record_result
 from fleet.operations import leases
 from fleet.operations.models import Operation, ResourceFence, ResourceLease
 
-from .a5_steps_helpers import approved_operation, body
+from .a5_steps_helpers import approved_operation, approved_step, body
 from .agents_helpers import make_agent
 
 pytestmark = pytest.mark.django_db
@@ -31,10 +31,9 @@ OBSERVATIONS = sorted(OBSERVATION_TYPES)
 
 def observe(admin: Any, target: Any, task_type: str = "discover.systemd") -> AgentTask:
     agent, _ = make_agent()
-    return steps.ensure_task(
-        approved_operation(admin, target), step_id="step-1", host_id=agent.host_id,
-        task_type=task_type, args={}, resource=R,
-    )  # fmt: skip
+    step: dict[str, Any] = {"step_id": "step-1", "host_id": agent.host_id, "task_type": task_type,
+                            "args": {}, "resource": R}  # fmt: skip
+    return steps.ensure_task(approved_step(admin, target, **step), **step)  # fmt: skip
 
 
 def interrupt(task: AgentTask) -> None:
@@ -72,10 +71,14 @@ def test_an_observation_is_not_blocked_by_a_host_awaiting_reconciliation(admin_a
 def test_a_mutation_still_takes_the_lease(admin_and_client):
     admin, target = admin_and_client
     agent, _ = make_agent()
-    task = steps.ensure_task(
-        approved_operation(admin, target), step_id="step-1", host_id=agent.host_id,
-        task_type="noop.marker", args={"name": "m"}, resource=R,
-    )  # fmt: skip
+    step: dict[str, Any] = {
+        "step_id": "step-1",
+        "host_id": agent.host_id,
+        "task_type": "noop.marker",
+        "args": {"name": "m"},
+        "resource": R,
+    }
+    task = steps.ensure_task(approved_step(admin, target, **step), **step)
     assert task.fencing_generation == 1
     assert ResourceLease.objects.filter(resource=R, released_at=None).count() == 1
 
@@ -93,10 +96,14 @@ def test_an_interrupted_observation_is_a_plain_failure(admin_and_client):
 def test_an_interrupted_mutation_is_still_needs_attention(admin_and_client):
     admin, target = admin_and_client
     agent, _ = make_agent()
-    task = steps.ensure_task(
-        approved_operation(admin, target), step_id="step-1", host_id=agent.host_id,
-        task_type="noop.marker", args={"name": "m"}, resource=R,
-    )  # fmt: skip
+    step: dict[str, Any] = {
+        "step_id": "step-1",
+        "host_id": agent.host_id,
+        "task_type": "noop.marker",
+        "args": {"name": "m"},
+        "resource": R,
+    }
+    task = steps.ensure_task(approved_step(admin, target, **step), **step)
     interrupt(task)
     v = steps.verdict(task)
     assert (v.outcome, v.reason) == ("needs_attention", "interrupted")
@@ -106,8 +113,8 @@ def test_a_lost_scan_leaves_the_next_scan_free_to_run(admin_and_client):
     admin, target = admin_and_client
     interrupt(observe(admin, target))
     agent, _ = make_agent()
-    again = steps.ensure_task(  # the next 15-minute scan, a new operation, same host
-        approved_operation(admin, target), step_id="step-1", host_id=agent.host_id,
-        task_type="discover.systemd", args={}, resource=R,
-    )  # fmt: skip
+    step: dict[str, Any] = {"step_id": "step-1", "host_id": agent.host_id,
+                            "task_type": "discover.systemd", "args": {}, "resource": R}  # fmt: skip
+    # the next 15-minute scan, a new operation, same host
+    again = steps.ensure_task(approved_step(admin, target, **step), **step)  # fmt: skip
     assert again.fencing_generation == 0

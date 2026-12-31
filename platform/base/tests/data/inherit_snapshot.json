@@ -370,6 +370,7 @@
    "services"
   ],
   "operation.needs_attention": [
+   "differs",
    "reason",
    "services"
   ],
@@ -382,6 +383,9 @@
   "operation.retried": [
    "approval_kept",
    "attempt"
+  ],
+  "operation.step_refused": [
+   "differs"
   ],
   "operation.succeeded": [
    "action_type",
@@ -680,6 +684,7 @@
       "text": "Last check: offline",
       "tone": "danger"
      },
+     "backup__upload_limit": null,
      "branch_choice": {
       "branch": null,
       "can_choose": true,
@@ -763,6 +768,12 @@
       "tone": "danger"
      },
      "id": 1,
+     "inherited_settings": {
+      "backup__upload_limit": {
+       "source": null,
+       "value": "0"
+      }
+     },
      "kind": "staging",
      "logs": {
       "allowed": true,
@@ -920,6 +931,7 @@
       "text": "Last check: offline",
       "tone": "danger"
      },
+     "backup__upload_limit": null,
      "branch_choice": {
       "branch": null,
       "can_choose": true,
@@ -1003,6 +1015,12 @@
       "tone": "danger"
      },
      "id": 1,
+     "inherited_settings": {
+      "backup__upload_limit": {
+       "source": null,
+       "value": "0"
+      }
+     },
      "kind": "staging",
      "logs": {
       "allowed": true,
@@ -1309,6 +1327,7 @@
      "agent": null,
      "agent_key_since": "<time>",
      "agent_version": "",
+     "backup__upload_limit": null,
      "can_view_logs": true,
      "card_status": [
       "pending"
@@ -1343,6 +1362,12 @@
       "values": []
      },
      "id": 1,
+     "inherited_settings": {
+      "backup__upload_limit": {
+       "source": null,
+       "value": "0"
+      }
+     },
      "last_heartbeat": null,
      "location": "",
      "logs": {
@@ -1392,6 +1417,7 @@
      "agent": null,
      "agent_key_since": "<time>",
      "agent_version": "",
+     "backup__upload_limit": null,
      "can_view_logs": true,
      "card_status": [
       "pending"
@@ -1426,6 +1452,12 @@
       "values": []
      },
      "id": 1,
+     "inherited_settings": {
+      "backup__upload_limit": {
+       "source": null,
+       "value": "0"
+      }
+     },
      "last_heartbeat": null,
      "location": "",
      "logs": {

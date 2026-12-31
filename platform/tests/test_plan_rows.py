@@ -40,6 +40,16 @@ SAMPLES: dict[str, dict[str, Any]] = {
         "database": 1, "database_name": "acme_prod",
         "watch": {"task_type": "core.backup.status", "longest_seconds": 60, "gap_seconds": 5},
     },
+    "backup.backup.send": {
+        "effect": "agent_task", "step_id": "step-1", "task_type": "core.transfer.send",
+        "args": {"unit": "shiso-job-transfer-e1.service"}, "resource": "jobs:7", "host_id": 7,
+        "watch": {"task_type": "core.transfer.status", "longest_seconds": 60, "gap_seconds": 5},
+    },
+    "backup.destination.test": {
+        "effect": "agent_task", "step_id": "step-1", "task_type": "core.transfer.test",
+        "args": {"unit": "shiso-job-transfer-e1.service"}, "resource": "jobs:7", "host_id": 7,
+        "watch": {"task_type": "core.transfer.status", "longest_seconds": 60, "gap_seconds": 15},
+    },
     "source.repository.verify": {"effect": "verify", "repository": 1},
     "source.repository.fetch": {"effect": "fetch", "repository": 1},
 }  # fmt: skip

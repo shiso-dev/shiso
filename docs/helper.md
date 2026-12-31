@@ -114,4 +114,6 @@ Root-owned and not writable by anyone else, or the helper does not start. `insta
 
 ## Not covered
 
+restic on a server is not put there by the helper: the agent's updater does it (see [agent-install.md](agent-install.md#restic)).
+
 The helper cannot defend against a root-owned allow-listed directory that an attacker already controls, or a hard link made inside one (`fs.protected_hardlinks` covers the common case). Its only mutations are the six service-control requests above and `job.memory`, which sets the memory of one of SHISO's jobs. The unit's `CapabilityBoundingSet`, `ProtectSystem=strict` and `PrivateNetwork=yes` were chosen for a read-only helper, and service control needed nothing relaxed: `scripts/acceptance/service_control_host.sh` checks that the restrictions are in force and then restarts, stops and starts a unit and a container through the installed helper, on Debian 12 and Ubuntu 24.04 with systemd as PID 1. Those fixture hosts are containers without AppArmor or SELinux; a host that adds its own policy for `systemctl` or the Docker socket is not covered.
