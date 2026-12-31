@@ -37,6 +37,7 @@ def migrate_to(target: tuple[str, str]) -> None:
 def test_migration_0032_keeps_a_saved_global_list_choice_both_ways():
     before = ("accounts", "0031_move_view_logs_external_ids")
     after = ("accounts", "0032_action_views_replace_catalogue_view")
+    leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
     migrate_to(before)
     try:
         old = MigrationExecutor(connection).loader.project_state([before]).apps
@@ -60,3 +61,5 @@ def test_migration_0032_keeps_a_saved_global_list_choice_both_ways():
         )
     finally:
         migrate_to(("accounts", "0032_action_views_replace_catalogue_view"))
+    # other modules build on this one: a later test needs their tables as they are now
+    assert not MigrationExecutor(connection).migration_plan(leaves)
