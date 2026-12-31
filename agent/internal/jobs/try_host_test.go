@@ -98,7 +98,7 @@ func runTry(t *testing.T, want string) {
 
 func TestTry2Passes(t *testing.T) {
 	runTry(t, "passed")
-	said := sh(t, "cat $(find /var/lib/odoo /home -name try-said | head -1)")
+	said := sh(t, "cat $(find /var/lib/odoo /home -name try-said 2>/dev/null | head -1)")
 	uid, _ := strconv.Atoi(strings.Fields(said)[0])
 	// The user, the service's variable, the filestore (on Ubuntu behind a link), and nothing else.
 	if uid == 0 || !strings.HasSuffix(said, " kept True False False") {
