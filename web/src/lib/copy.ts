@@ -40,9 +40,14 @@ export async function copyText(
   }
 }
 
+const isField = (
+  element: Element | null,
+): element is HTMLInputElement | HTMLTextAreaElement =>
+  element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+
 /** Whether there was something to select. */
 function select(shown: Element | null) {
-  if (shown instanceof HTMLInputElement) {
+  if (isField(shown)) {
     shown.focus();
     shown.select();
   } else if (shown) window.getSelection()?.selectAllChildren(shown);
@@ -56,7 +61,7 @@ function whileSelected(element: Element, gone: () => void) {
     // reading the message itself takes nothing back
     if (document.activeElement?.closest("[data-react-aria-top-layer]"))
       return true;
-    if (element instanceof HTMLInputElement)
+    if (isField(element))
       return (
         element === document.activeElement &&
         element.selectionStart !== element.selectionEnd

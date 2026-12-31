@@ -79,6 +79,8 @@ export interface ViewNode {
   visible?: unknown[];
   /** A verb with a sentence in `confirm` asks first; a destructive one with a red button. */
   destructive?: boolean;
+  /** No way back for this record: no Undo is offered. */
+  final?: boolean;
   confirm?: string;
   /** The fields of the form that this question shows with it, separated by commas. */
   confirm_fields?: string;
@@ -122,7 +124,7 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
-  inputmode?: "numeric";
+  inputmode?: "numeric" | "email";
   type:
     | "text"
     | "password"

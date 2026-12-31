@@ -52,6 +52,7 @@
         "tenancy/views/tenancy_environment_views.xml",
         "accounts/views/accounts_user_views.xml",
         "accounts/views/accounts_role_views.xml",
+        "accounts/views/accounts_serviceaccount_views.xml",
         "modules/views/modules_module_views.xml",
         "audit/views/audit_auditevent_views.xml",
         "vault/views/vault_secret_views.xml",

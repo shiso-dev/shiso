@@ -118,7 +118,7 @@ def test_pager_on_the_breadcrumb_row_actions_on_the_second(page, live_server, ho
     hook_page(page, live_server, width)
     rows = page.evaluate("""() => {
       const row = id => document.getElementById(id).closest('[data-page-frame] > div');
-      return {pager: row("record-pager") === row("record-save"),
+      return {pager: row("record-pager") === row("record-actions"),
               actions: row("record-buttons") !== row("record-pager")};
     }""")
     assert rows == {"pager": True, "actions": True}

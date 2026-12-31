@@ -137,6 +137,7 @@ COPY_RETRY = "The server does not have restic yet. SHISO tries again by itself."
 COPY_WAITING = "Waiting to be sent."
 COPY_SENDING = "Being sent. It counts once it was read back and compared."
 STORED = "Stored: sent, read back from the storage and compared with the backup."
+AS_SAID = "Stored, as its server says. SHISO has not seen it yet."
 COPY_UNHEARD = (
     "SHISO has not heard how sending ended, so it does not count. An administrator has to look at "
     "its operation."
@@ -144,7 +145,11 @@ COPY_UNHEARD = (
 _AGAIN = " Sending can be tried again."
 _JOB = "The job that sends backups on this server "
 # Each word the transfer job, its agent or SHISO itself can give for a copy that failed.
+AGAIN = " SHISO sends it again by itself."
 SEND_ERRORS: dict[str, str] = {
+    "not_in_storage": (
+        "The storage does not hold this backup as it was made, although its server said so."
+    ),
     "changed": "The backup on the server is no longer as it was made, so nothing of it counts.",
     "store_gone": "The store on the destination is gone, although backups were sent to it.",
     "wrong_key": "The key does not fit the store on the destination.",

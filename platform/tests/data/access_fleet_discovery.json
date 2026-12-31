@@ -2,6 +2,7 @@
  "adder": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 200,
    "discovery.Candidate": 404,
@@ -431,6 +432,7 @@
  "administrator": {
   "may_open": {
    "accounts.Role": 200,
+   "accounts.ServiceAccount": 200,
    "accounts.User": 200,
    "agents.Host": 200,
    "discovery.Candidate": 200,
@@ -575,9 +577,13 @@
       },
       {
        "action": {
+        "model": "accounts.ServiceAccount",
         "parameters": {},
-        "tag": "service_accounts",
-        "type": "client"
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
        },
        "key": "base.accounts_menu_service_accounts",
        "label": "Service accounts",
@@ -908,6 +914,7 @@
  "developer": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 404,
    "discovery.Candidate": 404,
@@ -1322,6 +1329,7 @@
  "discoverer": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 200,
    "discovery.Candidate": 200,
@@ -1760,6 +1768,7 @@
  "functional_consultant": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 404,
    "discovery.Candidate": 404,
@@ -2174,6 +2183,7 @@
  "nobody": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 404,
    "discovery.Candidate": 404,
@@ -2568,6 +2578,7 @@
  "service_account": {
   "may_open": {
    "accounts.Role": 404,
+   "accounts.ServiceAccount": 404,
    "accounts.User": 404,
    "agents.Host": 404,
    "discovery.Candidate": 404,

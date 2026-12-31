@@ -21,6 +21,7 @@ const service = {
     {
       key: "backup",
       label: "Backups of a database",
+      ready_label: "Backups of",
       reason: "",
       databases: [{ id: 3, name: "acme" }],
     },

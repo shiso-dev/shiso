@@ -411,6 +411,21 @@
   "module": "backup"
  },
  {
+  "id": "<queue>:shiso-look-at-copies",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "look_at_copies",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 900.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "backup"
+ },
+ {
   "id": "<queue>:shiso-prune-mail-queue",
   "workflow": "PruneWorkflow",
   "args": [

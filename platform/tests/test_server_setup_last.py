@@ -23,7 +23,8 @@ pytestmark = pytest.mark.django_db
 __all__ = ["allowed", "world"]
 THEN, LATER = "2026-12-01T10:00:00Z", "2026-12-31T10:00:00Z"
 AGAIN = (
-    "Outdated: the server was allowed again since the last check. Set it up again in the gear menu."
+    "Outdated: the server was allowed again since the last check. "
+    "Choose Server setup… in the gear menu."
 )
 
 

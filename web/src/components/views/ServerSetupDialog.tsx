@@ -19,7 +19,12 @@ import { FieldGroup, FieldRow } from "./FieldInput";
 import OperationDialog from "./OperationDialogs";
 import { RecordLink } from "./RecordLink";
 import { RequestState } from "./RequestState";
-import { SaidBox, useServerWords, type ServerWords } from "./ServerSaid";
+import {
+  Refused,
+  SaidBox,
+  useServerWords,
+  type ServerWords,
+} from "./ServerSaid";
 import styles from "./Views.module.css";
 
 const OPERATIONS = modelRoute("operations.operation");
@@ -41,6 +46,8 @@ interface Service {
     key: string;
     label: string;
     reason: string;
+    /** "Backups of", before the database. */
+    ready_label: string;
     databases: { id: number; name: string }[];
   }[];
   ready: { part: string; database: number; name: string; label: string }[];
@@ -103,7 +110,7 @@ const choicesOf = (given: Service, outdated: boolean): Choice[] => [
           ),
       )
       .map((database) => ({
-        label: `${part.label}: ${database.name}`,
+        label: `${part.ready_label} ${database.name}`,
         part: part.key,
         action: "allow" as const,
         database: database.id,
@@ -134,6 +141,31 @@ const backupsGo = (choice: Choice | undefined, can: string) =>
   choice?.part === "backup" && choice.action === "remove"
     ? `SHISO ${can} back up ${choice.name}. The backups stay on the server.`
     : "";
+
+/** All that a choice ends, one sentence after the other: the backups, and with the last thing that
+ * is set up the rights too. */
+function Lost({
+  choice,
+  goes,
+  done,
+}: {
+  choice: Choice | undefined;
+  goes: boolean;
+  done?: boolean;
+}) {
+  const can = done ? "can no longer" : "can then no longer";
+  return (
+    <>
+      {backupsGo(choice, can) && <p>{backupsGo(choice, can)}</p>}
+      {goes && (
+        <p>
+          SHISO {done ? "can" : "may then"} no longer start, stop or read the
+          log of this service.
+        </p>
+      )}
+    </>
+  );
+}
 
 /** The ticks a choice starts from. What is taken away last takes them along: afterwards this page
  * offers no way to change them. */
@@ -361,7 +393,7 @@ export default function ServerSetupDialog({
                 {ONLY_LOOKS}
               </p>
             )}
-            <FieldGroup>
+            <FieldGroup fixed>
               <FieldRow
                 label="Odoo service"
                 htmlFor={several ? "server-setup-service" : undefined}
@@ -427,11 +459,7 @@ export default function ServerSetupDialog({
                           </option>
                         ))}
                       </select>
-                      {backupsGo(options[chosen], "can then no longer") && (
-                        <p>
-                          {backupsGo(options[chosen], "can then no longer")}
-                        </p>
-                      )}
+                      <Lost choice={options[chosen]} goes={!!goes} />
                     </>
                   ) : (
                     <span>
@@ -445,7 +473,6 @@ export default function ServerSetupDialog({
               )}
               {ticks && !last && <TickRows ticks={ticks} change={setTicked} />}
             </FieldGroup>
-            {goes && <p>{TICKS_GO}</p>}
             {given?.reason && (
               <p role="alert" className={styles.notice}>
                 {given.reason}
@@ -467,6 +494,14 @@ export default function ServerSetupDialog({
           />
         ) : (
           <>
+            {/* in the place of the first step's sentence, so that the rows do not move */}
+            <p role="status">
+              {answer?.result
+                ? "The server has looked. Nothing has changed."
+                : answer || failed
+                  ? "Nothing has changed."
+                  : "The server is looking. Nothing changes."}
+            </p>
             <AskedRows asked={asked!} />
             {failed ? (
               <RequestState
@@ -555,26 +590,21 @@ function TickRows({
   ));
 }
 
-const TICKS_GO =
-  "SHISO may then no longer start, stop or read the log of this service.";
-
 function AskedRows({ asked }: { asked: Asked }) {
   return (
-    <>
-      <FieldGroup>
-        <FieldRow label="Odoo service" field={false}>
-          <span>{asked.unit}</span>
-        </FieldRow>
-        <FieldRow label="Server" field={false}>
-          <span>{asked.server}</span>
-        </FieldRow>
-        <FieldRow label="What to do" field={false}>
-          <span>{asked.label}</span>
-        </FieldRow>
-        {!asked.last && <TickRows ticks={asked} />}
-      </FieldGroup>
-      {asked.goes && <p>{TICKS_GO}</p>}
-    </>
+    <FieldGroup fixed>
+      <FieldRow label="Odoo service" field={false}>
+        <span>{asked.unit}</span>
+      </FieldRow>
+      <FieldRow label="Server" field={false}>
+        <span>{asked.server}</span>
+      </FieldRow>
+      <FieldRow label="What to do" field={false}>
+        <span>{asked.label}</span>
+        {asked.goes && <Lost choice={asked} goes />}
+      </FieldRow>
+      {!asked.last && <TickRows ticks={asked} />}
+    </FieldGroup>
   );
 }
 
@@ -586,17 +616,23 @@ function Look({
   asked: Asked;
   answer: ServerWords | undefined;
 }) {
-  if (!answer)
-    return <p role="status">The server is looking. Nothing changes.</p>;
+  if (!answer) return null;
   const { result, reason, message, lines, service } = answer;
   // the text and the button that acts on it come from one answer, so they arrive together
   const said = result === "ready" ? lines.join("\n") : reason;
-  if (said)
+  const box = said && (
+    <SaidBox server={asked.server} service={service}>
+      {said}
+    </SaidBox>
+  );
+  if (result === "refused")
     return (
-      <SaidBox server={asked.server} service={service}>
-        {said}
-      </SaidBox>
+      <>
+        <Refused />
+        {box}
+      </>
     );
+  if (box) return box;
   return result === "nothing" ? (
     <p role="status">
       Nothing to change:{" "}
@@ -653,9 +689,7 @@ function Ending({
     return (
       <>
         <p role="status">Done.</p>
-        {backupsGo(asked, "can no longer") && (
-          <p>{backupsGo(asked, "can no longer")}</p>
-        )}
+        <Lost choice={asked} goes={asked.goes} done />
         {asked.part === "backup" && asked.action === "allow" && (
           <p>
             SHISO can now back up{" "}

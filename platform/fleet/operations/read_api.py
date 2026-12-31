@@ -122,7 +122,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         )
     )
     def get_status_look(self, obj: Operation) -> dict[str, str]:
-        return look("operations.Operation", "status", status_word(obj))
+        return look("operations.Operation", "status", _verdict(obj) or status_word(obj))
 
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
@@ -653,6 +653,8 @@ class OperationDetailSerializer(OperationSerializer):
                 status_look=_step_words(steps[-1]["type"], "failed")["status_look"],
                 **({"note": note} if note else {}),
             )
+        if steps and steps[-1]["state"] in ("succeeded", "failed") and (word := _verdict(obj)):
+            steps[-1]["status_look"] = look("operations.Operation", "status", word)
         return steps
 
     def _server(self, host_id: int) -> str:
@@ -746,6 +748,13 @@ def _kept_reason(obj: Operation) -> str:
         if reason := (entry.get("output") or {}).get("reason"):
             return str(scrub_error_text(str(reason)))[:MAX_MESSAGE]
     return ""
+
+
+def _verdict(obj: Operation) -> str:
+    """How it ended, where its action says more than the status does (`Action.verdict`)."""
+    action = ACTIONS.get(obj.action_type)
+    ended = obj.state in (Operation.State.SUCCEEDED, Operation.State.FAILED)
+    return action.verdict(obj) if ended and action and action.verdict else ""
 
 
 def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:

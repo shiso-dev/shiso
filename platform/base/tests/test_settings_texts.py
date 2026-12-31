@@ -13,7 +13,7 @@ ROOT = Path(settings.BASE_DIR).parent
 HARD_CODED = {
     "web/src/components/views/export-csv.ts": "10,000 rows",  # base.export_row_limit
     "web/src/components/views/ListActions.tsx": "10,000 rows",
-    "web/src/components/actions/ServiceAccounts.tsx": "90 days",  # base.api_token_default_days
+    "web/src/components/views/ApiTokens.tsx": "90 days",  # base.api_token_default_days
     "docs/agent-install.md": "30 minutes",  # fleet.enrollment_link_minutes
     "platform/base/accounts/models/account_token.py": "72 hours",  # base.invite_link_hours
     "platform/fleet/agents/services.py": "30 minutes",  # fleet.enrollment_link_minutes

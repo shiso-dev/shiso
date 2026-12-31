@@ -21,6 +21,7 @@ const service = (id: number, unit: string, given: object = {}) => ({
     {
       key: "backup",
       label: "Backups of a database",
+      ready_label: "Backups of",
       reason: "",
       databases: [{ id, name: unit }],
     },

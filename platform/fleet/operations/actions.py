@@ -78,6 +78,9 @@ class Action:
     keep_result: Callable[[Any, dict[str, Any]], dict[str, Any]] | None = (
         None  # (AgentTask, output)
     )
+    # A word that a person reads in place of "Succeeded" or "Failed", with its look in the
+    # operation's `status_look`; "" for none. The stored status stays.
+    verdict: Callable[[Any], str] | None = None  # (Operation)
 
     # What each of these operations is about, beside its targets, as far as this person may see it:
     # {operation id: name}. For the title; asked once for a whole list.

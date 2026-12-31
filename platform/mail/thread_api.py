@@ -90,15 +90,15 @@ class MessageSerializer(serializers.ModelSerializer[Message]):
     can_delete = serializers.SerializerMethodField()
 
     def get_body(self, message: Message) -> str:
-        """A tracked change's own text holds raw field names; `changes` says it in words. A line
-        of a program (`message_log`) has no values, and its words are shown."""
+        """A tracked change's own text holds raw field names, and `changes` says it in words;
+        a line without a changed value is written in words already."""
         if message.kind == Message.Kind.TRACKING:
-            bare = message.body != CREATED and not message.trackingvalue_set.all()
-            return message.body if bare else ""
+            raw = message.body == CREATED or message.trackingvalue_set.all()
+            return "" if raw else message.body
         return mention.named(message.body, self.context["names"])
 
     def get_created(self, message: Message) -> bool:
-        """The record's first entry, "Created"."""
+        """The record's "Created" entry."""
         return message.kind == Message.Kind.TRACKING and message.body == CREATED
 
     @extend_schema_field(ChangeSerializer(many=True))

@@ -27,6 +27,7 @@ from fleet.tests.agents_helpers import make_agent
 from fleet.tests.u6b1_retry_helpers import agent_operation
 from server_config import services as server_config
 from tests import test_server_setup as server_setup
+from tests.deploy_check_helpers import World
 from workflows import activities, discovery_activities
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 from workflows.tests.service_control_helpers import one_connection as one_connection
@@ -214,7 +215,7 @@ def test_every_action_with_steps_has_them_accepted(world, settings, monkeypatch)
 
 def test_a_look_at_a_server_and_its_order_have_their_step_accepted(monkeypatch):
     server_config.replace_key()
-    made = server_setup.World(monkeypatch)
+    made = World(monkeypatch)
     type(made.c.host).objects.filter(pk=made.c.host.pk).update(machine_id="a" * 32)
     seen = server_setup.looked(made)
     order = server_setup.applied(made, {"result": "done", "text": []})

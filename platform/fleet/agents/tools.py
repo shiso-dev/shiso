@@ -19,7 +19,7 @@ import time
 from collections.abc import Iterator
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, BinaryIO, NamedTuple
 from urllib.parse import urljoin, urlsplit
 
 from django.conf import settings
@@ -132,10 +132,35 @@ def kept(name: str) -> Path | None:
     return path
 
 
-def path_of(program: str) -> Path | None:
-    """A program for SHISO's own server."""
+def _sound(name: str) -> BinaryIO | None:
+    """The kept file, opened, once what was read through this handle has the sum of the signed
+    list. One that differs is deleted."""
+    if (path := kept(name)) is None:
+        return None
+    try:
+        handle = path.open("rb")
+    except OSError:
+        return None
+    if hashlib.file_digest(handle, "sha256").hexdigest() == path.name:
+        return handle
+    handle.close()
+    with contextlib.suppress(OSError):
+        path.unlink(missing_ok=True)
+    return None
+
+
+def opened(program: str) -> BinaryIO | None:
+    """A program for SHISO's own server, to run through this handle; the caller closes it."""
     arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), "")
-    return kept(f"{program}-linux-{arch}")
+    return _sound(f"{program}-linux-{arch}")
+
+
+def path_of(program: str) -> Path | None:
+    """Where the program for SHISO's own server is, once its content was compared."""
+    if (held := opened(program)) is None:
+        return None
+    held.close()
+    return Path(held.name)
 
 
 def _missing(program: str = "") -> list[str]:
@@ -313,6 +338,9 @@ def fetch() -> str:
         with _locked(wait=False) as mine:
             if not mine:
                 return ""
+            for name in files():  # a changed file of the right size is missing too
+                if held := _sound(name):
+                    held.close()
             for name in _missing():
                 _keep(name, download(name))
             _drop_others()

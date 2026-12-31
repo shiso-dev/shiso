@@ -120,6 +120,7 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
         "mail_server.0003_password_reserved_name",
         "mail_server.0004_outgoingmail_attempted_at",
         "mail.0003_notification_mail",
+        "mail.0004_service_account_history",
         "mail_server.0005_outgoingmail_caused_by",
         "monitoring.0013_secrets_reserved_names",
         "monitoring.0014_alter_alertmute_alertmute_user_environment_uniq_and_more",

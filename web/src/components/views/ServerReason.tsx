@@ -1,6 +1,5 @@
 import { fields, text, type FieldProps } from "./Fields";
-import { SaidBox, useServerWords } from "./ServerSaid";
-import styles from "./Views.module.css";
+import { Refused, SaidBox, useServerWords } from "./ServerSaid";
 
 /** Why the server refused, in its box. The value is the server's name; its words come by the one
  * address for them. */
@@ -10,11 +9,7 @@ function ServerReason({ value, record }: FieldProps) {
   return (
     <>
       {/* a check that the server refused has itself succeeded: the page has to say so */}
-      {data.result === "refused" && (
-        <p role="alert" className={styles.notice}>
-          The server refused.
-        </p>
-      )}
+      {data.result === "refused" && <Refused />}
       {data.reason && (
         <SaidBox server={text(value)} service={data.service}>
           {data.reason}

@@ -25,7 +25,7 @@
           <field name="actor_name" readonly="1" string="Who"/>
           <field name="action" readonly="1" string="Event"/>
           <field name="outcome" readonly="1" string="Outcome" widget="status"/>
-          <field name="target_type_label" readonly="1" string="Target type"/>
+          <field name="target_type_label" readonly="1" string="Target type" invisible="[('target', '=', None)]"/>
           <field name="target" readonly="1" string="Target" widget="reference"/>
         </group>
         <group name="detail_group" string="Detail">

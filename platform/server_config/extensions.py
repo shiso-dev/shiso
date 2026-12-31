@@ -13,6 +13,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import Conflict, authority_of
 from base.audit import services as audit
 from base.inheritance import Extends, computed
+from base.tracking import log
 from base.vault.models import Secret
 from base.view_engine.model_api import ModelAction
 from fleet.agents.models import Host
@@ -109,7 +110,7 @@ def _tell(agent: Any, event: str | None) -> None:
         if not told or told[0].startswith(SAID["server_not_allowed"]) != allowed:
             return
         event = "server_allowed" if allowed else "server_not_allowed"
-    agent.host.message_log(f"{SAID[event]} {BY_AGENT}")
+    log(agent.host, None, f"{SAID[event]} {BY_AGENT}")
 
 
 def _offered(ready: bool) -> ModelAction:
@@ -137,9 +138,13 @@ class EnvironmentServerSetup(Extends):
         """Whether the jobs for the environment are installed on its server."""
         rows = list(EnvironmentSetup.objects.filter(environment__in=records))
         waiting = _waiting(records, request)
+        ctx = authority_of(request)
         return {
             env.pk: state.words(
-                env, [r for r in rows if r.environment_id == env.pk], waiting=env.pk in waiting
+                env,
+                [r for r in rows if r.environment_id == env.pk],
+                ctx,
+                waiting=env.pk in waiting,
             )
             for env in records
         }
@@ -200,6 +205,8 @@ def _not_done(operation: Operation) -> bool:
 
 class SetupAnswer(Extends):
     _inherit = "operations.Operation"
+
+    status_look = {"status": {setup.REFUSED: ("warning", "warning")}}
 
     @computed(schema={"type": "string", "nullable": True}, detail_only=True)
     def server_answer(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:

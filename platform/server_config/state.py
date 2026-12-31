@@ -18,8 +18,9 @@ from server_config import checks, setup
 from server_config.models import EnvironmentSetup
 
 NOT_SET_UP = "Not set up"
-REFUSED = "Refused"
+REFUSED = setup.REFUSED
 _ALLOW = "Open the server and choose Allow operations…"
+_CHOOSE = "Choose Server setup… in the gear menu."
 NO_PERMISSION = "{} allows no operations from SHISO yet. " + _ALLOW
 OLD_KEY = "{} has an old key of SHISO. " + _ALLOW
 WAITING = "Waiting for approval"
@@ -29,11 +30,11 @@ NOT_SEEN = (
     "Setting up a server also needs the permission “Run scans”: without it you cannot see what the "
     "server answers."
 )
-OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "another server"
+OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "it was set up on another server"
 NO_KEY_THERE = "the server allows no operations from SHISO"
 ALLOWED_AGAIN = "the server was allowed again since the last check"
-SET_UP_AGAIN = "Set it up again in the gear menu."
-OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
+OTHER_UNIT = "it was set up for another Odoo service"
+OTHER_KIND = "it was set up for another kind of environment"
 
 
 def kept_under(order: dict[str, Any]) -> tuple[str, int]:
@@ -156,7 +157,22 @@ def _ready(rows: list[EnvironmentSetup], several: bool) -> str:
     return "; ".join(f"{words} for {', '.join(of)}" for words, of in said.items())
 
 
-def words(environment: Environment, rows: list[EnvironmentSetup], *, waiting: bool) -> str:
+def _next_step(ctx: AuthorityContext, environment: Environment) -> str:
+    """What the person can do about an outdated set-up, "" for who is not offered "Server setup…":
+    the gear's item, or first the way to allow operations where the item asks for it."""
+    reason = check(ctx, environment, ready=True)
+    if reason is None:
+        return _CHOOSE
+    return _ALLOW if reason.endswith(_ALLOW) else ""
+
+
+def words(
+    environment: Environment,
+    rows: list[EnvironmentSetup],
+    ctx: AuthorityContext,
+    *,
+    waiting: bool,
+) -> str:
     ready = [row for row in rows if row.set_up]
     runtimes = list(setup.services_of(environment.pk).values()) if ready else []
     if outdated := _outdated(environment, ready, runtimes):
@@ -171,12 +187,15 @@ def words(environment: Environment, rows: list[EnvironmentSetup], *, waiting: bo
         said = str(NOTHING_TO_SET_UP)
     if waiting and said != WAITING:
         said = f"{said} · {WAITING}"
+    sentences = [said]
+    if outdated and not waiting and (step := _next_step(ctx, environment)):
+        sentences.append(step)
     if others := max((row.others or 0 for row in rows), default=0):
         things = "thing" if others == 1 else "things"
-        said = f"{said} · its code can also reach {others} {things} of others"
-    if ALLOWED_AGAIN in outdated and not waiting:
-        said = f"{said}. {SET_UP_AGAIN}"
-    return said
+        sentences.append(f"This Odoo's code can also reach {others} {things} of others")
+    if len(sentences) == 1:
+        return said
+    return " ".join(s if s.endswith((".", "…")) else f"{s}." for s in sentences)
 
 
 def _blocked(odoo: checks.Odoo, *, set_up: bool) -> str | None:
@@ -235,7 +254,8 @@ def _service(
         databases = (
             part.databases(environment, runtime) if part.databases and not (reason or alone) else []
         )
-        parts.append({"key": key, "label": part.label, "reason": alone, "databases": databases})
+        named = {"label": part.label, "ready_label": part.ready_label}
+        parts.append({"key": key, **named, "reason": alone, "databases": databases})
     return {
         "id": runtime.pk,
         "host": runtime.host_id,
