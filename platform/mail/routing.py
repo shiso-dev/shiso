@@ -1,9 +1,15 @@
-"""Who is told about a message, and how. The rows are written in the posting transaction."""
+"""Who is told about a message, and how. The rows are written in the posting transaction, and an
+email is queued in it: a post that is rolled back sends none."""
 
 from collections.abc import Iterable
 
+from django.utils import timezone
+
+from base.mail_server import queue
+from base.mail_server.models import OutgoingMail
 from mail import access, followers, live
 from mail.models import Channel, Message, Notification, PersonSettings
+from mail.outgoing import compose
 
 
 def notify(message: Message, mentions: Iterable[int] = ()) -> None:
@@ -20,14 +26,30 @@ def notify(message: Message, mentions: Iterable[int] = ()) -> None:
     chosen = dict(
         PersonSettings.objects.filter(person__in=people).values_list("person_id", "notification")
     )
-    Notification.objects.bulk_create(
-        Notification(message=message, person=p, channel=chosen.get(p.pk, Channel.BELL))
-        for p in people
-    )
-    live.wake(p.pk for p in people if chosen.get(p.pk, Channel.BELL) == Channel.BELL)
+    now = timezone.now()
+    rows = []
+    for person in people:
+        channel = chosen.get(person.pk, Channel.BELL)
+        # an email counts as read once it is queued, as in Odoo
+        read_at = now if channel == Channel.EMAIL else None
+        rows.append(Notification(message=message, person=person, channel=channel, read_at=read_at))
+    _queue_emails(Notification.objects.bulk_create(rows))
+    live.wake(row.person_id for row in rows if row.channel == Channel.BELL)
+
+
+def _queue_emails(rows: list[Notification]) -> None:
+    emails = [row for row in rows if row.channel == Channel.EMAIL]
+    for row in emails:
+        row.mail = queue.add(row.person.email, source=compose.SOURCE, source_id=row.pk)
+    Notification.objects.bulk_update(emails, ["mail"])
 
 
 def withdraw(messages: Iterable[int]) -> None:
-    """These messages are about to be deleted, and their notifications with them."""
-    unread = Notification.objects.filter(message__in=messages, read_at=None)
+    """These messages are about to be deleted, their notifications with them, and every email of
+    theirs that has not left yet."""
+    told = Notification.objects.filter(message__in=messages)
+    unread = told.filter(read_at=None)
     live.wake(unread.values_list("person_id", flat=True).distinct())
+    OutgoingMail.objects.filter(
+        pk__in=told.exclude(mail=None).values("mail_id"), state__in=OutgoingMail.WAITING
+    ).delete()

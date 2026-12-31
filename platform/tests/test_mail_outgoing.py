@@ -17,12 +17,13 @@ from django.db import transaction
 from django.test import Client as Browser
 
 from base.accounts.models import Grant
+from base.audit.models import AuditEvent
 from base.configuration.values import forget
 from base.tests.invitations_grants_helpers import api_as
 from base.tests.m02_world import ensure_roles
 from mail import clear_history, followers, routing
 from mail.models import Channel, Message, Notification, PersonSettings
-from monitoring.tests.channel_helpers import fake_smtp, set_setting
+from monitoring.tests.channel_helpers import closed_port, fake_smtp, set_setting
 from tests import chatter_world as world
 from tests.test_mail_queue import mail_server
 
@@ -93,16 +94,21 @@ def send(smtp: Any) -> list[EmailMessage]:
     return [email.message_from_string(m["data"], policy=email_policy) for m in smtp.messages]
 
 
+def part(mail: EmailMessage, kind: str) -> str:
+    found: Any = mail.get_body((kind,))
+    return str(found.get_content())
+
+
 def plain(mail: EmailMessage) -> str:
-    return str(mail.get_body(("plain",)).get_content())
+    return part(mail, "plain")
 
 
 def html(mail: EmailMessage) -> str:
-    return str(mail.get_body(("html",)).get_content())
+    return part(mail, "html")
 
 
-def files(mail: EmailMessage) -> dict[str, bytes]:
-    return {p.get_filename(): p.get_payload(decode=True) for p in mail.iter_attachments()}
+def files(mail: EmailMessage) -> dict[str, Any]:
+    return {str(p.get_filename()): p.get_payload(decode=True) for p in mail.iter_attachments()}
 
 
 # ---- 18: signed addresses -----------------------------------------------------------------------
@@ -362,3 +368,27 @@ def test_a_link_to_a_file_asks_for_sign_in_and_checks_access(w):
     assert answer["Location"] == f"/accounts/login/?next={path}"
     assert Browser().get(path).status_code in (401, 403)  # not a browser: no redirect
     assert api_as(w.bob).get(path, HTTP_ACCEPT="text/html").status_code == 404
+
+
+def test_after_sign_in_the_link_of_an_email_opens_the_file(w):
+    message = tell(w, files=[upload("a.txt", 10)])
+    pk = Message.objects.get(pk=message).attachments.get().pk
+    browser = Browser()
+    asked = browser.get(f"/api/v1/mail/attachments/{pk}/download", HTTP_ACCEPT="text/html")
+    w.ann.set_password("a-long-enough-password-7")
+    w.ann.save()
+    signed_in = browser.post(
+        asked["Location"], {"login": "ann", "password": "a-long-enough-password-7"}
+    )
+    assert signed_in.status_code == 302, signed_in.content[:2000]
+    assert signed_in["Location"] == f"/api/v1/mail/attachments/{pk}/download"
+
+
+def test_a_failed_test_email_is_recorded_as_failed(w):
+    server = mail_server(closed_port())
+    response = api_as(w.admin).post(
+        f"/api/v1/models/mail_server.mailserver/{server.pk}/actions/send_test", {}, format="json"
+    )
+    assert response.status_code == 200 and response.data["ok"] is False, response.content
+    event = AuditEvent.objects.get(action="mailserver.test_email_sent")
+    assert event.outcome == "failed"

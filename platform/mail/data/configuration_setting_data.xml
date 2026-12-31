@@ -12,6 +12,23 @@
       <field name="maximum">1024</field>
       <field name="ceiling">1000000</field>
     </record>
+    <record id="configuration_setting_catchall_domain" model="configuration.Setting">
+      <field name="key">mail.catchall_domain</field>
+      <field name="label">Domain for replies to chatter emails</field>
+      <field name="help">Such as mail.example.com. Emails of the chatter then carry a signed reply address and failure address at this domain, so its mail must reach SHISO. Empty: there is no reply address and each email says that replies are not read.</field>
+      <field name="type">text</field>
+      <field name="default"></field>
+    </record>
+    <record id="configuration_setting_email_max_mb" model="configuration.Setting">
+      <field name="key">mail.email_max_mb</field>
+      <field name="label">Attach files to an email up to (MB)</field>
+      <field name="help">Counts the whole email once encoded, about a third more than its files. Above it the files are links to SHISO, which ask for sign-in. Higher needs a mail server that takes such emails, and takes longer to send.</field>
+      <field name="type">int</field>
+      <field name="default">10</field>
+      <field name="minimum">1</field>
+      <field name="maximum">25</field>
+      <field name="ceiling">100</field>
+    </record>
     <record id="configuration_setting_notification_retention_days" model="configuration.Setting">
       <field name="key">mail.notification_retention_days</field>
       <field name="label">Keep read notifications for (days)</field>

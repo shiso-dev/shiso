@@ -15,6 +15,8 @@ Run each worker command as a service that starts again when it stops. When none 
 
 `run_background_worker` gets the same settings as `run_worker`, and no password that `run_worker` does not have. Only `run_prune_worker` may have `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`. None of these programs needs `SHISO_MIGRATE_DB_PASSWORD`, the password of the owner of the database.
 
+Give `run_worker` the folder of the attached files too (`SHISO_FILESTORE_DIR`), for reading. It sends the emails, and without the folder an email holds links instead of files.
+
 `run_worker` and `run_background_worker` each open up to `SHISO_WORKER_ACTIVITY_SLOTS` database connections and one more. Add up all programs, and keep the sum below `max_connections` of PostgreSQL.
 
 ## When automatic scans do not run

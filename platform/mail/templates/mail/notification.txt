@@ -1,0 +1,11 @@
+{% autoescape off %}{{ headline }}
+{% if text %}
+{{ text }}
+{% endif %}{% if links %}
+Files:
+{% for file in links %}- {{ file.name }}: {{ file.url }}
+{% endfor %}{% endif %}
+Open {{ record }}: {{ url }}
+{% if not answerable %}
+Replies to this email are not read.
+{% endif %}{% endautoescape %}

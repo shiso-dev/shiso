@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+  body { margin: 0; padding: 16px; background: #ffffff; color: #1f2933;
+         font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .email { max-width: 600px; overflow-wrap: anywhere; }
+  .text { white-space: pre-wrap; margin: 16px 0; padding-left: 12px; border-left: 3px solid #cbd2d9; }
+  .open { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #0f766e;
+          color: #ffffff; text-decoration: none; }
+  a { color: #0f766e; }
+  .quiet { color: #616e7c; font-size: 13px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14181d; color: #e4e7eb; }
+    .text { border-left-color: #3e4c59; }
+    a { color: #5eead4; }
+    .open { background: #5eead4; color: #14181d; }
+    .quiet { color: #9aa5b1; }
+  }
+</style>
+</head>
+<body>
+<div class="email">
+  <p><strong>{{ headline }}</strong></p>
+  {% if text %}<div class="text">{{ text }}</div>{% endif %}
+  {% if links %}<p>Files:</p>
+  <ul>{% for file in links %}<li><a href="{{ file.url }}">{{ file.name }}</a></li>{% endfor %}</ul>{% endif %}
+  <p><a class="open" href="{{ url }}">Open {{ record }}</a></p>
+  {% if not answerable %}<p class="quiet">Replies to this email are not read.</p>{% endif %}
+</div>
+</body>
+</html>
