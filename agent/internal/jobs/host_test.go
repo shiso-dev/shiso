@@ -322,10 +322,10 @@ func TestHost1TheCommandRefuses(t *testing.T) {
 }
 
 // watch, as Odoo's user, stops the first new process of its own that it sees, says what it is and which terminal
-// and folder it has, and lets it go on.
+// and folder it has, and lets it go on. It looks until the file watch.over is there.
 const watch = `use POSIX; my $me = $<; my %old; opendir(D, "/proc"); $old{$_} = 1 for grep /^\d+$/, readdir D; closedir D;
 open R, ">/tmp/watch.ready"; close R; my $end = time + shift;
-while (time < $end) { opendir(D, "/proc"); my @p = grep { /^\d+$/ && !$old{$_} } readdir D; closedir D;
+while (time < $end && !-e "/tmp/watch.over") { opendir(D, "/proc"); my @p = grep { /^\d+$/ && !$old{$_} } readdir D; closedir D;
  for my $p (@p) { next if $p == $$; my @s = stat("/proc/$p"); next unless @s && $s[4] == $me && kill(STOP => $p);
   open F, "/proc/$p/cmdline"; my $c = <F>; close F; $c =~ tr/\0/ /; open F, "/proc/$p/stat"; my @f = split / /, <F>; close F;
   print "caught [$c] tty_nr=$f[6] cwd=", (readlink("/proc/$p/cwd") || $!), "\n"; kill CONT => $p; exit } }
@@ -334,14 +334,14 @@ print "nothing\n";`
 func watched(t *testing.T, script string) string {
 	t.Helper()
 	os.WriteFile("/tmp/watch.pl", []byte(watch), 0o644)
-	sh(t, "rm -f /tmp/watch.ready")
+	sh(t, "rm -f /tmp/watch.ready /tmp/watch.over")
 	var out strings.Builder
-	cmd := exec.Command("setsid", "runuser", "-u", "odoo", "--", "perl", "/tmp/watch.pl", "8")
+	cmd := exec.Command("setsid", "runuser", "-u", "odoo", "--", "perl", "/tmp/watch.pl", "60")
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	sh(t, "until test -e /tmp/watch.ready; do sleep 0.05; done; "+script)
+	sh(t, "until test -e /tmp/watch.ready; do sleep 0.05; done; "+script+"; touch /tmp/watch.over")
 	cmd.Wait()
 	return out.String()
 }
@@ -350,18 +350,18 @@ func watched(t *testing.T, script string) string {
 // works, that user could stop, look into and take over.
 func TestHost1NothingRunsAsOdoosUser(t *testing.T) {
 	sh(t, "install -d -m 0700 /root/closed && install -d -m 0755 /root/closed/in")
-	inTerminal := func(command string) string {
+	inTerminal := func(seconds, command string) string {
 		// runuser stops with the program it started, and nobody lets it go on.
-		return "cd /root/closed/in && timeout -s KILL 5 script -qec '" + command + "' /dev/null >/dev/null </dev/null || true"
+		return "cd /root/closed/in && timeout -s KILL " + seconds + " script -qec '" + command + "' /dev/null >/dev/null </dev/null || true"
 	}
-	if got := watched(t, inTerminal("runuser -u odoo -- test -x /run/postgresql")); !strings.HasPrefix(got, "caught [") || strings.Contains(got, "tty_nr=0 ") {
+	if got := watched(t, inTerminal("5", "runuser -u odoo -- test -x /run/postgresql")); !strings.HasPrefix(got, "caught [") || strings.Contains(got, "tty_nr=0 ") {
 		t.Fatalf("the watcher does not see what it should, so it proves nothing: %s", got)
 	}
 	// Each command that a person types, with the answer no.
 	asks := func(args string) {
 		t.Helper()
 		for range 3 {
-			if got := watched(t, inTerminal("echo no | /usr/local/bin/shiso-agent "+args+" 2>&1 | tee /tmp/allow.out")); got != "nothing\n" {
+			if got := watched(t, inTerminal("30", "echo no | /usr/local/bin/shiso-agent "+args+" 2>&1 | tee /tmp/allow.out")); got != "nothing\n" {
 				t.Error(got)
 			}
 			if out := sh(t, "cat /tmp/allow.out"); !strings.Contains(out, "Type yes to go on") {
