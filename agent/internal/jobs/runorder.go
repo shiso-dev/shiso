@@ -53,8 +53,7 @@ func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int 
 		out.Done(answerOf(last, sent))
 		return 0
 	}
-	ctx := context.Background()
-	order, word, err := s.counts(ctx, l, e, sent, last.Number)
+	order, word, err := s.counts(context.Background(), l, e, sent, last.Number)
 	if word != "" { // an order that does not count changes nothing
 		out.Done(answerOf(deploy.Run{Outcome: runRefused, Reason: word}, sent))
 		toJournal(err)
@@ -81,7 +80,11 @@ func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int 
 		run.Outcome, run.Reason = "failed", release.CodeOf(err)
 	} else {
 		run.Outcome = runRefused
-		run.Reason, run.Database, err = s.beforeOdoo(ctx, l, e, order)
+		run.Reason, run.Database, err = s.lookBeforeStop(l, e, order)
+		// The last look before Odoo would be stopped: from there on a cancel does not count.
+		if run.Reason == wordNotBuilt && s.cancelAsked(l, run) {
+			run.Outcome, run.Reason, err = "cancelled", "", errors.New("Cancelled before Odoo was stopped") //lint:ignore ST1005 a sentence for a person
+		}
 	}
 	run.Phase = deploy.RunDone
 	if !write() {
@@ -132,6 +135,10 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 	if err != nil { // the record of the releases in use is then an old one
 		return order, "bad_state", err
 	}
+	// Before judge, which has a vaguer word for a drop-in that systemd has not read.
+	if err := s.dropInAsNow(ctx, l); err != nil {
+		return order, setUpAgain, err
+	}
 	const cannot = "cannot_judge"
 	now := l
 	shared, err := s.judge(ctx, &now)
@@ -150,7 +157,9 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 		return order, cannot, err
 	}
 	facts.AgentID, facts.MachineID, facts.Separate = agent, machine, len(shared) == 0
-	facts.LastNumber = max(facts.LastNumber, recorded)
+	if !statement.NumberAhead(recorded, s.now()) {
+		facts.LastNumber = max(facts.LastNumber, recorded)
+	}
 	verify := func() (statement.Statement, error) {
 		return statement.Verify([]byte(sent.Statement), sent.Signature, facts, s.now())
 	}
@@ -160,6 +169,9 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 		if _, alone := verify(); !errors.Is(alone, statement.ErrCodeRequired) { // the code is asked because of the others
 			return order, "shared", errors.New(strings.Join(texts(shared), "; "))
 		}
+	}
+	if err == nil && e.State.Spent(order.Number) {
+		err = statement.ErrOldNumber
 	}
 	if err != nil {
 		return order, release.CodeOf(err), err
@@ -171,9 +183,12 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, order statement.Statement) (word, database string, err error) {
 	d := order.Deploy
 	facts, err := s.setUpAsNow(ctx, l)
+	if err == nil {
+		err = s.dropInAsNow(ctx, l)
+	}
 	switch {
 	case err != nil:
-		return "set_up_again", "", err
+		return setUpAgain, "", err
 	case len(d.Modules) > 0 || d.Direction != "deploy":
 		return "not_supported", "", nil
 	case !slices.Equal(d.Databases, slices.Sorted(slices.Values(l.Databases))):
@@ -194,7 +209,10 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 	} else if err := s.variableSetsFolders(ctx, l); err != nil { // mayChangeConf looks at this for the others
 		return "not_in_use", "", err
 	}
-	switch err := e.Ready(order); {
+	var missing deploy.MissingFolder
+	switch err := e.Ready(ctx, order); {
+	case errors.As(err, &missing):
+		return folderMissing, "", missing
 	case errors.Is(err, releases.ErrBadRelease):
 		return releases.ErrBadRelease.Code, "", err
 	case errors.Is(err, deploy.ErrConfChanged):
@@ -206,10 +224,24 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 	if i := slices.Index(facts.folders, "--addons-path"); i >= 0 {
 		after = strings.Split(facts.folders[i+1], ",")
 	}
-	if err := s.leadsToCurrent(l, after); err != nil {
+	after, err = s.inForce(l, after)
+	if err == nil {
+		err = s.leadsToCurrent(l, after)
+	}
+	if err != nil {
 		return "not_in_use", "", err
 	}
-	return "not_built", "", nil // nothing is switched yet
+	if err := e.Holds(d.Release.Name, after); err != nil {
+		return folderMissing, "", err
+	}
+	// Late, after the long read of the release: a timer can start a backup meanwhile.
+	if word, err := s.busy(ctx, l); word != "" {
+		return word, "", err
+	}
+	if word, database, err := s.backups(ctx, l, d.Backups); word != "" {
+		return word, database, err
+	}
+	return wordNotBuilt, "", nil // nothing is switched yet
 }
 
 // setUpAsNow is an error when a unit that a deploy needs is not there, or is not the text of this version.
@@ -242,15 +274,24 @@ func (s server) setUpAsNow(ctx context.Context, l List) (factsJob, error) {
 	return facts, nil
 }
 
+// inForce are the folders of Odoo's add-ons path: those given, else those of odoo.conf.
+func (s server) inForce(l List, folders []string) ([]string, error) {
+	if folders != nil {
+		return folders, nil
+	}
+	conf, err := s.readConf(l.Conf)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(discover.ParseOptions(conf)["addons_path"], ","), nil
+}
+
 // leadsToCurrent is an error when, with these folders in its add-ons path, Odoo would not run what "current" leads to:
 // none lies below it, or one still leads into the releases by another way. Without folders odoo.conf says them.
 func (s server) leadsToCurrent(l List, folders []string) error {
-	if folders == nil {
-		conf, err := s.readConf(l.Conf)
-		if err != nil {
-			return err
-		}
-		folders = strings.Split(discover.ParseOptions(conf)["addons_path"], ",")
+	folders, err := s.inForce(l, folders)
+	if err != nil {
+		return err
 	}
 	// A folder is named by its place and never by its value: a line indented below addons_path is part of it, and can be
 	// anything of the file, a password too.

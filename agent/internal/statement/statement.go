@@ -30,6 +30,8 @@ const (
 	maxAhead   = 70 * time.Minute // for the end and the number: SHISO signs for 60 minutes; the rest is for clocks that differ
 	timeFormat = "2006-01-02T15:04:05Z"
 
+	maxUpdateMinutes = 24 * 60
+
 	production = "production"
 	byRule     = "rule"
 	withCode   = "person_with_code"
@@ -151,9 +153,11 @@ type Deploy struct {
 	Enterprise *Enterprise `json:"enterprise"`
 	Packages   []Package   `json:"packages"`
 	Modules    []string    `json:"modules"`
-	Databases  []string    `json:"databases"`
-	AddonsPath *AddonsPath `json:"addons_path"`
-	Backups    []Backup    `json:"backups"`
+	// How long the update of the modules of one database may take; 0 without modules.
+	UpdateMinutes int         `json:"update_minutes"`
+	Databases     []string    `json:"databases"`
+	AddonsPath    *AddonsPath `json:"addons_path"`
+	Backups       []Backup    `json:"backups"`
 }
 
 type Release struct {
@@ -402,6 +406,7 @@ func deployForm(s Statement) error {
 		{"deploy.packages", validPackages(d.Packages)},
 		// "all" is not a module: Odoo reads it as every module there is
 		{"deploy.modules", d.Modules != nil && names(d.Modules, moduleRe) && !slices.Contains(d.Modules, "all")},
+		{"deploy.update_minutes", len(d.Modules) == 0 && d.UpdateMinutes == 0 || len(d.Modules) > 0 && d.UpdateMinutes >= 1 && d.UpdateMinutes <= maxUpdateMinutes},
 		{"deploy.databases", d.Databases != nil && names(d.Databases, databaseRe) && (len(d.Databases) > 0 || len(d.Modules) == 0)},
 		{"deploy.addons_path", d.AddonsPath == nil || (d.AddonsPath.Before != nil && len(d.AddonsPath.After) > 0 &&
 			folders(d.AddonsPath.Before) && folders(d.AddonsPath.After) && sha256Re.MatchString(d.AddonsPath.FileSHA256))},
@@ -479,7 +484,7 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 		return ErrExpired
 	case end.Sub(now) > maxAhead:
 		return ErrTooFarAhead
-	case s.Number > now.Add(maxAhead).UnixMilli(): // or one stolen order could use up every number
+	case NumberAhead(s.Number, now): // or one stolen order could use up every number
 		return ErrNumberAhead
 	case s.Number <= server.LastNumber:
 		return ErrOldNumber
@@ -489,6 +494,12 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 		return ErrRuleRefused
 	}
 	return nil
+}
+
+// NumberAhead: the number is further ahead of the clock than that of any order that could be signed now. Without a
+// clock none is.
+func NumberAhead(number int64, now time.Time) bool {
+	return !now.IsZero() && number > now.Add(maxAhead).UnixMilli()
 }
 
 func deployFacts(s Statement, server Server) error {

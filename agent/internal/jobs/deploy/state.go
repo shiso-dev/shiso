@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -25,8 +27,14 @@ type State struct {
 	Change     *Change          `json:"change"`      // a change of the link, or of it and odoo.conf, that is not finished; null: none
 	Current    *releases.Record `json:"current"`     // the release that runs, and the one to go back to while Change is there; null: none yet
 	LastNumber int64            `json:"last_number"` // of the last order that was accepted; 0: none yet
-	Version    int              `json:"version"`
+	// The numbers of the orders accepted before the last one, oldest first. A number that lies far ahead of the clock is
+	// left out of the comparison, and each of these still never counts again.
+	Used    []int64 `json:"used,omitempty"`
+	Version int     `json:"version"`
 }
+
+// remembered is how many of them stay: an order lives an hour, far fewer deploys than that.
+const remembered = 64
 
 // Change is written before the link moves and taken away when all of it is done, so that a start after a power cut
 // knows what to put back.
@@ -48,11 +56,29 @@ func (s State) Text() string {
 	return string(b) + "\n"
 }
 
-// Use is the state with the number of an order used up. It only rises: whoever writes the number of an order comes here,
-// under the lock of the records.
-func (s State) Use(number int64) (State, error) {
-	if number <= s.LastNumber {
+// Floor is the number that an order has to be above. One that is recorded further ahead of the clock than any order
+// could be is left out.
+func (s State) Floor(now time.Time) int64 {
+	if statement.NumberAhead(s.LastNumber, now) {
+		return 0
+	}
+	return s.LastNumber
+}
+
+// Spent says whether an order with this number was accepted here.
+func (s State) Spent(number int64) bool {
+	return number == s.LastNumber || slices.Contains(s.Used, number)
+}
+
+// Use is the state with the number of an order used up: whoever writes the number of an order comes here, under the lock
+// of the records. Without a clock no number is left out.
+func (s State) Use(number int64, now time.Time) (State, error) {
+	if number <= s.Floor(now) || s.Spent(number) {
 		return s, statement.ErrOldNumber
+	}
+	if s.LastNumber > 0 {
+		s.Used = append(slices.Clone(s.Used), s.LastNumber)
+		s.Used = s.Used[max(0, len(s.Used)-remembered):]
 	}
 	s.LastNumber = number
 	return s, nil

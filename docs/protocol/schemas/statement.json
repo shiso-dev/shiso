@@ -151,7 +151,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "direction", "release", "enterprise", "packages", "modules", "databases", "addons_path", "backups"
+        "direction", "release", "enterprise", "packages", "modules", "update_minutes", "databases", "addons_path", "backups"
       ],
       "properties": {
         "direction": {"type": "string", "enum": ["deploy", "go_back", "keep"]},
@@ -183,6 +183,7 @@
           "type": "array",
           "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$", "not": {"const": "all"}}
         },
+        "update_minutes": {"type": "integer", "minimum": 0, "maximum": 1440},
         "databases": {
           "type": "array",
           "items": {"$ref": "#/$defs/database"}
@@ -217,8 +218,17 @@
           }
         }
       },
-      "if": {"properties": {"databases": {"maxItems": 0}}},
-      "then": {"properties": {"modules": {"maxItems": 0}}}
+      "allOf": [
+        {
+          "if": {"properties": {"databases": {"maxItems": 0}}},
+          "then": {"properties": {"modules": {"maxItems": 0}}}
+        },
+        {
+          "if": {"properties": {"modules": {"maxItems": 0}}},
+          "then": {"properties": {"update_minutes": {"const": 0}}},
+          "else": {"properties": {"update_minutes": {"minimum": 1}}}
+        }
+      ]
     }
   }
 }

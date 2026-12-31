@@ -88,7 +88,7 @@ func (s server) orderFacts(ctx context.Context, l, now List, st deploy.State) (s
 		return statement.Server{}, fmt.Errorf("no order counts on this server: %w", err)
 	}
 	facts := statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindDeploy, Environment: l.Environment, EnvironmentKind: l.Kind, Service: l.Service, Databases: l.Databases,
-		AcceptsRules: l.AcceptsRules, LastNumber: max(st.LastNumber, y.LowestNumber)}
+		AcceptsRules: l.AcceptsRules, LastNumber: max(st.Floor(s.now()), y.LowestNumber)}
 	if c := st.Current; c != nil {
 		facts.Current = &statement.Current{Name: c.Name, Packages: c.Packages, Enterprise: c.Enterprise}
 	}
@@ -220,7 +220,7 @@ func (s server) openEnvironment(l List) (*deploy.Environment, error) {
 	if err != nil {
 		return nil, errors.Join(err, records.Close())
 	}
-	return &deploy.Environment{Folder: folder, Records: records, UID: s.uid, State: state, Server: s.at("/"), Place: l.folder()}, nil
+	return &deploy.Environment{Folder: folder, Records: records, UID: s.uid, State: state, Server: s.at("/"), Place: l.folder(), Now: s.now}, nil
 }
 
 // check says what runs, what the administrator's list says that is not so any more, and whom the code of this

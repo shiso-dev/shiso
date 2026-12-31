@@ -33,6 +33,13 @@ type Run struct {
 	// What came later has omitempty: a record of the agent before stays one that is written byte for byte.
 	Database string `json:"database,omitempty"` // that a refusal is about
 	Number   int64  `json:"number,omitempty"`   // of the order; it counts even when the state never got it
+	// Of a run that closes Odoo.
+	Step       string `json:"step,omitempty"`        // the step that has begun
+	FailedStep string `json:"failed_step,omitempty"` // the step that failed
+	UpdatingAt string `json:"updating_at,omitempty"` // before the first update: from then on the database has to be put back
+	EndedAt    string `json:"ended_at,omitempty"`
+	Direction  string `json:"direction,omitempty"`
+	Site       string `json:"site,omitempty"` // "answers" or "silent"
 }
 
 // ReadRun is the record of the last run; found is false when there was none.

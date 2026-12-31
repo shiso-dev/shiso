@@ -40,6 +40,7 @@ The member named like the kind holds the rest, and the other one is not there. `
 | `enterprise` | Null. SHISO signs nothing else, and the server refuses anything else |
 | `packages` | Ready-built Python packages: `file` and `sha256` |
 | `modules`, `databases` | The only source of what is updated, and where. `all` is not a module |
+| `update_minutes` | How long the update of one database may take: 0 without modules, else 1 to 1440 |
 | `addons_path` | Null, or `before`, `after` and `file_sha256`: the folders in the settings file, and the mark of the whole file that the check of the server gave (`odoo_conf_fingerprint`, [agent-v1.md](agent-v1.md) E.9). The server compares both with the file as it is |
 | `backups` | None (`[]`), or one for each database of `databases`, in that order: `database`, `id` and `manifest_sha256` |
 

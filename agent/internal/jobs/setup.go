@@ -262,7 +262,7 @@ func (s server) verified(r setup.Request) (statement.Statement, error) {
 		}
 	}
 	return statement.Verify([]byte(r.Order.Statement), r.Order.Signature, statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindSetup,
-		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.LastNumber, y.LowestNumber)}, s.now())
+		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.Floor(s.now()), y.LowestNumber)}, s.now())
 }
 
 var machine = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -305,7 +305,7 @@ func (s server) useUp(order statement.Statement) error {
 		return err
 	}
 	// Again: a deploy may have taken a higher number since the order was checked.
-	if state, err = state.Use(order.Number); err != nil {
+	if state, err = state.Use(order.Number, s.now()); err != nil {
 		return err
 	}
 	return writeFile(s.at(l.stateFolder()+"/"+deploy.StateFile), state.Text(), 0o600)

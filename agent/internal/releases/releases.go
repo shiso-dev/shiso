@@ -8,6 +8,7 @@ package releases
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -65,17 +66,20 @@ func Find(env *os.Root, name string, uid int) (Record, error) {
 	return r, err
 }
 
-// Check is Find, and calculates the numbers of the files again.
-func Check(env *os.Root, name string, uid int) (Record, error) {
+// Check is Find, and calculates the numbers of the files again. It ends with ctx, also inside a large file.
+func Check(ctx context.Context, env *os.Root, name string, uid int) (Record, error) {
+	if err := ctx.Err(); err != nil {
+		return Record{}, err
+	}
 	folder, r, err := find(env, name, uid)
 	if err != nil {
 		return Record{}, err
 	}
 	defer folder.Close()
-	if err := numbered(folder, "code", &r.ContentNumber, uid); err != nil {
+	if err := numbered(ctx, folder, "code", &r.ContentNumber, uid); err != nil {
 		return Record{}, err
 	}
-	return r, numbered(folder, "python", r.PythonNumber, uid)
+	return r, numbered(ctx, folder, "python", r.PythonNumber, uid)
 }
 
 func find(env *os.Root, name string, uid int) (*os.Root, Record, error) {
@@ -123,7 +127,7 @@ func readRecord(folder *os.Root, uid int) ([]byte, error) {
 	return raw, nil
 }
 
-func numbered(folder *os.Root, part string, want *string, uid int) error {
+func numbered(ctx context.Context, folder *os.Root, part string, want *string, uid int) error {
 	dir, err := Below(folder, part, uid)
 	if err != nil {
 		return err
@@ -135,7 +139,7 @@ func numbered(folder *os.Root, part string, want *string, uid int) error {
 		}
 		return nil
 	}
-	files, err := Read(dir, uid)
+	files, err := read(ctx, dir, "", uid, nil)
 	if err != nil {
 		return err
 	}
@@ -148,9 +152,11 @@ func numbered(folder *os.Root, part string, want *string, uid int) error {
 // Read lists all files below a folder as the content number wants them. What the number cannot see it refuses:
 // another owner, somebody else who may write, setuid and the like, a file with a second name, an empty folder and
 // everything that is no file, folder or link.
-func Read(dir *os.Root, uid int) ([]statement.File, error) { return read(dir, "", uid, nil) }
+func Read(dir *os.Root, uid int) ([]statement.File, error) {
+	return read(context.Background(), dir, "", uid, nil)
+}
 
-func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement.File, error) {
+func read(ctx context.Context, dir *os.Root, at string, uid int, files []statement.File) ([]statement.File, error) {
 	entries, err := list(dir)
 	if err != nil {
 		return nil, refuse("%q: %v", at, err)
@@ -159,6 +165,9 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 		return nil, refuse("the folder %q is empty", at)
 	}
 	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		name := e.Name()
 		full := path.Join(at, name)
 		info, err := dir.Lstat(name)
@@ -172,7 +181,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 			if err != nil {
 				return nil, err
 			}
-			files, err = read(sub, full, uid, files)
+			files, err = read(ctx, sub, full, uid, files)
 			sub.Close()
 			if err != nil {
 				return nil, err
@@ -190,7 +199,7 @@ func read(dir *os.Root, at string, uid int, files []statement.File) ([]statement
 			if info.Mode()&0o100 != 0 {
 				file.Type = "program"
 			}
-			if file.SHA256, err = hash(dir, name, info, uid); err != nil {
+			if file.SHA256, err = hash(ctx, dir, name, info, uid); err != nil {
 				return nil, err
 			}
 		default:
@@ -210,17 +219,35 @@ func list(dir *os.Root) ([]os.DirEntry, error) {
 	return f.ReadDir(-1)
 }
 
-func hash(dir *os.Root, name string, info os.FileInfo, uid int) (string, error) {
+func hash(ctx context.Context, dir *os.Root, name string, info os.FileInfo, uid int) (string, error) {
 	f, err := Open(dir, name, info, uid)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
 	sum := sha256.New()
-	if _, err := io.Copy(sum, f); err != nil {
+	if _, err := io.Copy(sum, Until(ctx, f)); err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		return "", refuse("%q: %v", name, err)
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// Until reads from r as long as ctx has not ended. It hides what r could copy by itself, past that look.
+func Until(ctx context.Context, r io.Reader) io.Reader { return until{ctx, r} }
+
+type until struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (u until) Read(p []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return u.r.Read(p)
 }
 
 // Open gives a file of uid's, with one name, through the handle that was looked at.
