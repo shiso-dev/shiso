@@ -34,7 +34,7 @@ def test_editing_an_environment_shows_its_short_name_and_saving_unchanged_keeps_
     page.goto(live_server.url + f"/environments/{prod.pk}")
     settled(page)
     page.get_by_role("button", name=re.compile(r"^Edit")).click()
-    title = page.locator("main [data-title] input")
+    title = page.locator("main [data-title] textarea")
     assert title.input_value() == "Production"
     title.press("Enter")  # submits the form with nothing changed
     page.wait_for_timeout(1500)
@@ -43,7 +43,7 @@ def test_editing_an_environment_shows_its_short_name_and_saving_unchanged_keeps_
         page.get_by_role("button", name=re.compile(r"^Edit")).click()
     title.fill("Production live")
     page.get_by_role("button", name="Save changes", exact=True).click()
-    page.wait_for_function("() => !document.querySelector('main [data-title] input')")
+    page.wait_for_function("() => !document.querySelector('main [data-title] textarea')")
     assert Environment.objects.get(pk=prod.pk).name == "Production live"
 
 

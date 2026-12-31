@@ -15,12 +15,12 @@ function fieldsOf(form: HTMLElement) {
     0;
   const all = [
     ...form.querySelectorAll<HTMLElement>(
-      "[data-field] input:not([type=checkbox])",
+      "[data-field] :is(input:not([type=checkbox]), textarea)",
     ),
   ];
   const wordOf = (element: HTMLElement) =>
     element.closest("[data-title-stack]") ??
-    (element as HTMLInputElement).labels?.[0] ??
+    (element as HTMLInputElement | HTMLTextAreaElement).labels?.[0] ??
     element;
   const seen = (element: HTMLElement) => {
     const word = wordOf(element);

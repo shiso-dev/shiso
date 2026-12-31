@@ -332,7 +332,7 @@ def open_surface(page: Page, live_server, surface: Surface, ui_world) -> str:
             return "absent: no enabled Edit on this record for this role"
         edit.click()
         page.locator(
-            "main article :is(input, [role=combobox], button[aria-haspopup])"
+            "main article :is(input, textarea, [role=combobox], button[aria-haspopup])"
         ).first.wait_for()
     if surface.name == "dialog:add-server":
         add = page.get_by_role("button", name="New", exact=True)

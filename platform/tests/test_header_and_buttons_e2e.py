@@ -88,9 +88,10 @@ def test_nothing_moves_on_edit_and_a_form_without_buttons_has_one_row(
         edit.first.click()
         expect(page.get_by_role("button", name="Discard changes")).to_be_visible()
         after_card, after = places(page)
-        buttons.pop("Edit", None)
         assert abs(box(page.locator("[data-page-frame]"))["height"] - frame) < 1, path
-        assert after == buttons, (path, buttons, after)
+        # Edit has turned into Save and Discard: the record's other buttons are not shown
+        assert list(after) == ["Save", "Discard"], (path, after)
+        assert abs(after["Save"] - buttons["Edit"]) < 1, (path, buttons, after)
         assert overlaps(page) == [], path
         assert abs(after_card - card) < 1, (path, card, after_card)
         edited.append(declaration.model)

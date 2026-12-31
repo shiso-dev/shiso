@@ -81,7 +81,8 @@ def test_project_edits_in_place_and_a_breadcrumb_click_saves(page, live_server, 
     # The same declared form, fields where they were: the read rows are still the rows.
     after = [label.rstrip(" *") for label in page.locator("main dt").all_text_contents()]
     assert after[: len(labels_before)] == [label.rstrip(" *") for label in labels_before]
-    expect(page.get_by_role("button", name="Save changes", exact=True)).to_have_count(0)
+    # Save stands in Edit's place from the start, off until something is changed.
+    expect(page.get_by_role("button", name="Save changes", exact=True)).to_be_disabled()
     name.fill("Acme ERP renamed")
     expect(page.get_by_role("button", name="Save changes", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Discard changes", exact=True)).to_be_visible()

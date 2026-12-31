@@ -93,7 +93,7 @@ def focused(page: Any) -> Any:
       const e = document.activeElement, r = e.getBoundingClientRect();
       const sheet = e.closest('[data-record-sheet]');
       return {tag: e.tagName, inside: Boolean(sheet),
-        title: e === sheet?.querySelector('input:not([type=checkbox]), select'),
+        title: e === sheet?.querySelector('input:not([type=checkbox]), select, textarea'),
         top: r.top, bottom: r.bottom, page: window.innerHeight,
         line: document.querySelector('[data-page-frame]').getBoundingClientRect().bottom};
     }""")

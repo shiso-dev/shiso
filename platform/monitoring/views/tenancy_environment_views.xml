@@ -65,7 +65,7 @@
     <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
     <field name="arch" type="xml">
       <xpath expr="//page[@name='operations']" position="before">
-        <page name="health_tab" string="Health" invisible="[('probed', '=', False)]">
+        <page name="health_tab" string="Health" invisible="[('probed', '!=', True)]">
           <field name="health" readonly="1" string="Health" widget="health_panel" block="1"/>
         </page>
       </xpath>

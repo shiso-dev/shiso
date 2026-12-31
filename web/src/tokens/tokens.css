@@ -181,7 +181,7 @@
   --layer-bar: 10; /* the top bar */
   --layer-overlay: 20; /* dialogs and the skip link */
   --layer-toast: 50;
-  --opacity-disabled: 0.42;
+  --opacity-disabled: 0.65; /* letters of a button that is off stay 3 to 1 */
   --line-height-tight: 1.2;
   --line-height-compact: 1.1;
   --icon-size: 1rem;

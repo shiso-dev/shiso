@@ -401,4 +401,10 @@ function LogsPanel({ value }: FieldProps) {
   );
 }
 
-fields.add("logs_panel", LogsPanel);
+fields.add("logs_panel", (props) =>
+  props.value == null ? (
+    <p className={views.muted}>No logs yet.</p>
+  ) : (
+    <LogsPanel {...props} />
+  ),
+);

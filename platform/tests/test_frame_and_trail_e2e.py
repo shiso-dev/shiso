@@ -88,7 +88,10 @@ def test_no_room_is_left_for_a_new_button_that_never_comes(page, live_server, ui
     for path in ("/projects/new", "/hosts/new", "/environments/new"):
         go(page, live_server, path)
         nav = page.get_by_role("navigation", name="Breadcrumb").first
-        assert abs(box(nav)["x"] - frame_left(page)) < 1, path
+        # New keeps the head of a saved record: the button is there, and the trail right after it
+        new = box(page.get_by_role("button", name="New", exact=True))
+        assert abs(new["x"] - frame_left(page)) < 1, path
+        assert 0 <= box(nav)["x"] - (new["x"] + new["width"]) <= 12, path
     page.goto(live_server.url + "/projects/999999")
     expect(page.get_by_role("heading", name="Page not found")).to_be_visible(timeout=15000)
     nav = page.get_by_role("navigation", name="Breadcrumb").first

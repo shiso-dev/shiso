@@ -107,6 +107,8 @@ export function useRecordForm({
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   /** What the server holds of this form: as it opened, then as it was last saved. */
   const held = useRef<Record<string, unknown>>(initial);
+  /** The record as the form opened it: a box holds a moment only to the minute. */
+  const opened = useRef(record);
   const [errors, setErrors] = useState<ReturnType<typeof formErrors>>({
     fields: {},
     alert: [],
@@ -156,6 +158,14 @@ export function useRecordForm({
         ([field]) => field in changed || along.has(field),
       ),
     );
+    // a moment nobody touched goes along with its seconds, as the person was judged to see it
+    for (const node of nodes) {
+      const field = node.field!;
+      const was = opened.current?.[field];
+      if (node.input?.type !== "datetime" || !was) continue;
+      if (field in body && !(field in changed))
+        body[field] = new Date(String(was)).toISOString();
+    }
     return { changed, body };
   }
   const dirty =
