@@ -47,7 +47,7 @@ export default function NotificationPreference() {
   return (
     <div className={styles.sheet}>
       <section aria-labelledby="notifications">
-        <div className={styles.headingWithHelp}>
+        <div className={`${styles.helped} ${styles.headingWithHelp}`}>
           <h2 id="notifications">Notifications</h2>
           <HelpTip text={HELP} label="Notifications" />
         </div>

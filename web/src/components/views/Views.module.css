@@ -1474,8 +1474,7 @@ section + section > .detailTitle {
 }
 .headingWithHelp {
   display: flex;
-  align-items: baseline;
-  gap: var(--help-gap);
+  align-items: center;
   margin-block-end: var(--space-3);
 }
 .sheet .headingWithHelp h2 {

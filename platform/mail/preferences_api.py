@@ -32,7 +32,8 @@ class NotificationPreferenceView(APIView):
         person = cast(User, request.user)
         row = PersonSettings.objects.filter(person=person).first()
         data = {
-            "notification": row.notification if row else Channel.BELL,
+            # the choice in effect (`routing.notify`); a stored one returns with a new address
+            "notification": row.notification if row and person.email else Channel.BELL,
             "has_email": bool(person.email),
             "can_send": first_active() is not None,
         }

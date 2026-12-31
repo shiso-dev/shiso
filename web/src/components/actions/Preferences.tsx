@@ -42,11 +42,12 @@ export const queries = (
   queryClient.prefetchQuery(preferencesQuery),
   queryClient.prefetchQuery(entriesQuery),
   queryClient.prefetchQuery(browsersQuery),
-  queryClient
-    .ensureQueryData(sectionsQuery(navigation.apps))
-    .then((found) =>
-      Promise.all(found.map((s) => queryClient.prefetchQuery(s.query))),
-    ),
+  // a prefetch, as its neighbours: a section that fails to load leaves the page
+  queryClient.prefetchQuery(sectionsQuery(navigation.apps)).then(() => {
+    const key = sectionsQuery(navigation.apps).queryKey;
+    const found = queryClient.getQueryData(key) ?? [];
+    return Promise.all(found.map((s) => queryClient.prefetchQuery(s.query)));
+  }),
 ];
 
 export default function Preferences() {
@@ -55,7 +56,10 @@ export default function Preferences() {
   const preferences = useQuery({ ...preferencesQuery, retryOnMount: false });
   const entries = useQuery({ ...entriesQuery, retryOnMount: false });
   const save = useSavePreferences();
-  const added = useQuery(sectionsQuery(services.navigation.apps));
+  const added = useQuery({
+    ...sectionsQuery(services.navigation.apps),
+    retryOnMount: false,
+  });
   const projects =
     entries.data?.results.filter(
       (entry) => entry.pinned && entry.kind === "project",
@@ -140,6 +144,9 @@ export default function Preferences() {
         )}
       </div>
       <TwoStep />
+      {added.error && (
+        <RequestState error={added.error} retry={() => void added.refetch()} />
+      )}
       {added.data?.map(({ default: Section }, index) => (
         <Section key={index} />
       ))}
