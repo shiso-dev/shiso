@@ -7,12 +7,16 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { copyText } from "./copy";
-import { closeErrorDialog, detailsText, showErrorDialog } from "./error-dialog";
-import { dismiss, getNotifications, notify } from "./notifications";
-import { useDismissOutside } from "./use-dismiss-outside";
-import { ErrorDialogHost } from "../components/ErrorDialog";
-import { Toasts } from "../components/Toasts";
+import { copyText } from "../lib/copy";
+import {
+  closeErrorDialog,
+  detailsText,
+  showErrorDialog,
+} from "../lib/error-dialog";
+import { dismiss, getNotifications, notify } from "../lib/notifications";
+import { useDismissOutside } from "../lib/use-dismiss-outside";
+import { ErrorDialogHost } from "./ErrorDialog";
+import { Toasts } from "./Toasts";
 
 afterEach(() => {
   act(closeErrorDialog);
