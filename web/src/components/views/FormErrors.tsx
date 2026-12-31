@@ -30,7 +30,7 @@ function fieldsOf(form: HTMLElement) {
       box.bottom <= window.innerHeight
     );
   };
-  return { all, seen };
+  return { all, seen, wordOf };
 }
 
 /** Edit stays where the person is: the first field in sight (the title field comes first). With
@@ -38,10 +38,18 @@ function fieldsOf(form: HTMLElement) {
  * Never the form, unless it has no field. */
 function focusInView(form: HTMLElement | null) {
   if (!form) return;
-  const { all, seen } = fieldsOf(form);
+  const { all, seen, wordOf } = fieldsOf(form);
   const field = all.find(seen) ?? all[0];
   if (!field) form.tabIndex = -1;
   (field ?? form).focus({ preventScroll: true });
+  // the browser would bring the field without the word over it
+  field?.addEventListener(
+    "beforeinput",
+    () => {
+      if (!seen(field)) wordOf(field).scrollIntoView?.({ block: "center" });
+    },
+    { once: true },
+  );
 }
 
 /** After a refused save, focus the first invalid field, else the message list. `focusFirst` also

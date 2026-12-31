@@ -194,17 +194,11 @@ def record_address(record: str, world: Any) -> str:
     return f"/repositories/{Repository.objects.create(project=world.a1, address=url).pk}"
 
 
-# the focus, and whether any field of the record was in sight before it was given
+# the focus
 TYPING = """() => { const now = document.activeElement;
   return { field: now.tagName === 'INPUT' && now.type !== 'range' && !!now.closest('main form')
       && !now.closest('table, [role=tablist], [data-chatter]'),
     name: now.name, label: now.labels?.[0]?.textContent } }"""
-# the values of the record that stand as a whole under the top line, before Edit
-SEEN = """() => { const line = document.querySelector('[data-page-frame]')
-    .getBoundingClientRect().bottom;
-  return [...document.querySelectorAll('main dd, main [data-title-stack]')].some(e => {
-    const box = e.getBoundingClientRect();
-    return !e.closest('table') && box.top >= line && box.bottom <= innerHeight }) }"""
 TITLE_SEEN = """() => { const line = document.querySelector('[data-page-frame]')
     .getBoundingClientRect().bottom;
   const now = document.activeElement;
@@ -223,20 +217,19 @@ def test_edit_takes_the_cursor_to_a_field_of_the_record(page, live_server, world
     page.wait_for_load_state("networkidle")
     scroll(page, page.evaluate(f"(document.body.scrollHeight - innerHeight) * {part}"))
     page.wait_for_timeout(300)
-    seen = page.evaluate(SEEN)
     press(page, edit)
     expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=SLOW)
     page.wait_for_timeout(600)
     now = page.evaluate(TYPING)
     assert now["field"], now
-    at = page.evaluate("scrollY")
+    at, seen = page.evaluate("scrollY"), page.evaluate(TITLE_SEEN)
     page.keyboard.type("q")
     expect(page.locator(":focus")).to_have_value(re.compile("q"))
     page.wait_for_timeout(500)
     if seen:
         assert abs(page.evaluate("scrollY") - at) <= 2, (at, page.evaluate("scrollY"), now)
     else:  # Edit left the page where it was; the first letter brings the title with its label
-        assert page.evaluate(TITLE_SEEN), (now, at)
+        assert page.evaluate(TITLE_SEEN), (now, at, page.evaluate("scrollY"))
 
 
 # every message under a field that lies over a label or a value of another row
