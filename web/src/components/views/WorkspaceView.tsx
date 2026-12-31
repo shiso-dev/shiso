@@ -188,8 +188,7 @@ export default function WorkspaceView({
     });
   }
   const error = parent.error ?? children.error ?? childMetadata.error;
-  if (!parent.data && refused(parent.error))
-    return <NotFound list={config} />;
+  if (!parent.data && refused(parent.error)) return <NotFound list={config} />;
   if (!parent.data || !children.data || !childMetadata.data)
     return (
       <RequestState

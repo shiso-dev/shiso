@@ -19,10 +19,6 @@ export default function GenericModelPage() {
   return query.data?.resource ? (
     <ModelPage config={query.data.resource} />
   ) : (
-    <RequestState
-      page
-      error={query.error}
-      retry={() => void query.refetch()}
-    />
+    <RequestState page error={query.error} retry={() => void query.refetch()} />
   );
 }

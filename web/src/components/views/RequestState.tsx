@@ -132,9 +132,5 @@ export function RequestState({
       </div>
     </div>
   );
-  return page ? (
-    <section className={sheet.sheet}>{failure}</section>
-  ) : (
-    failure
-  );
+  return page ? <section className={sheet.sheet}>{failure}</section> : failure;
 }
