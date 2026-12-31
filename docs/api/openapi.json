@@ -11231,7 +11231,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -11360,7 +11362,9 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "value": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "nullable": true,
+                                                        "description": "null: unknown."
                                                     },
                                                     "source": {
                                                         "type": "object",
@@ -13766,7 +13770,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -15863,7 +15869,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -16136,7 +16144,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -17402,7 +17412,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",
@@ -22280,7 +22292,9 @@
                             "type": "object",
                             "properties": {
                                 "value": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "null: unknown."
                                 },
                                 "source": {
                                     "type": "object",

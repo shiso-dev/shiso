@@ -2630,7 +2630,8 @@ export interface components {
             backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -3143,7 +3144,8 @@ export interface components {
             backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -3208,7 +3210,8 @@ export interface components {
             backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -3534,7 +3537,8 @@ export interface components {
             backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -5028,7 +5032,8 @@ export interface components {
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -11447,7 +11452,8 @@ export interface operations {
                     "application/json": {
                         inherited_settings: {
                             [key: string]: {
-                                value: string;
+                                /** @description null: unknown. */
+                                value: string | null;
                                 /** @description The record it stands on; null: it counts for everybody. */
                                 source: {
                                     level: string;
@@ -11495,7 +11501,8 @@ export interface operations {
                     "application/json": {
                         inherited_settings: {
                             [key: string]: {
-                                value: string;
+                                /** @description null: unknown. */
+                                value: string | null;
                                 /** @description The record it stands on; null: it counts for everybody. */
                                 source: {
                                     level: string;

@@ -23,7 +23,7 @@ INHERITED = {
     "additionalProperties": {
         "type": "object",
         "properties": {
-            "value": {"type": "string"},
+            "value": {"type": "string", "nullable": True, "description": "null: unknown."},
             "source": {
                 "type": "object",
                 "nullable": True,

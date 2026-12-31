@@ -52,7 +52,7 @@ class Explained(NamedTuple):
     """Texts as they are stored, so a value that cannot be read can still be shown and put right."""
 
     own: str | None  # the value on the record itself
-    inherited: str  # what counts without it
+    inherited: str | None  # what counts without it; None: a module's lookup failed
     source: Place | None  # where `inherited` stands; None: the global value
 
 
@@ -267,9 +267,16 @@ def explain(key: str, record: Any, environment_type: str = "") -> Explained:
     """The own value of `record`, what would count without it, and where that one stands. An
     environment can be asked for another type than its own: what counts once it changes."""
     _, standing = _levelled(key, record, environment_type)
-    place, raw = next(standing)
     own = None
-    if place == (record.settings_level, str(record.pk)):
-        own = raw
-        place, raw = next(standing)
+    try:
+        with transaction.atomic():  # a lookup's failed query must not spoil the transaction
+            place, raw = next(standing)
+            if place == (record.settings_level, str(record.pk)):
+                own = raw
+                place, raw = next(standing)
+    except WrongRead:
+        raise
+    except Exception:  # a module's lookup: the record's page still opens
+        log.exception("What %s inherits on this record cannot be told", key)
+        return Explained(own, None, None)
     return Explained(own, raw, place)

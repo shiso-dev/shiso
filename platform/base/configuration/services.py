@@ -74,7 +74,7 @@ def _check_type(setting: Setting, environment_type: str) -> None:
 
 
 def _detail(
-    setting: Setting, environment_type: str, old: str, new: str, **more: str
+    setting: Setting, environment_type: str, old: str, new: str, **more: str | None
 ) -> dict[str, object]:
     detail: dict[str, object] = {"key": setting.key, "old": old, "new": new, **more}
     if environment_type:
