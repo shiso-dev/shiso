@@ -20,6 +20,7 @@ const (
 	RequestFile = "request.json"
 	maxRequest  = 128 << 10
 	check       = "check"
+	runOrder    = "run"
 )
 
 var (
@@ -29,10 +30,23 @@ var (
 
 // Request is what the agent asks for. It names nothing on the server: a word, and for facts where a page begins.
 type Request struct {
-	ID      string `json:"id"` // the answer repeats it, so nobody takes it for another one's
+	ID      string `json:"id"`              // the answer repeats it, so nobody takes it for another one's
+	Order   *Order `json:"order,omitempty"` // of a run
 	Request string `json:"request"`
 	From    string `json:"from,omitempty"` // of a question in pages
 	Version int    `json:"version"`
+}
+
+// Order is the signed text as SHISO wrote it.
+type Order struct {
+	Statement string `json:"statement"`
+	Signature string `json:"signature"`
+}
+
+// NewRun is the text of a request to run a signed order.
+func NewRun(id string, o Order) string {
+	b, _ := json.Marshal(Request{ID: id, Order: &o, Request: runOrder, Version: 1})
+	return string(b)
 }
 
 // NewCheck is the text of a request for a check.
@@ -48,7 +62,7 @@ var whileReading = func() {}
 // start. The folder belongs to the agent, so its name can be a link, a pipe or a folder, and can change at any moment.
 // found is false when there is none.
 func TakeFile(folder *os.Root) (raw []byte, found bool, err error) {
-	raw, err = readRequest(folder)
+	raw, err = ReadRequest(folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -63,6 +77,21 @@ func TakeFile(folder *os.Root) (raw []byte, found bool, err error) {
 
 // Take reads the request for a check. A request with an error can still have the ID that its answer has to carry.
 func Take(folder *os.Root) (r Request, found bool, err error) {
+	return take(folder, func(r Request) string { return NewCheck(r.ID) })
+}
+
+// TakeDeploy reads what the deploy job can be asked: a check, or the run of an order.
+func TakeDeploy(folder *os.Root) (Request, bool, error) {
+	return take(folder, func(r Request) string {
+		if r.Order != nil {
+			return NewRun(r.ID, *r.Order)
+		}
+		return NewCheck(r.ID)
+	})
+}
+
+// take reads a request that is written letter for letter as form writes it.
+func take(folder *os.Root, form func(Request) string) (r Request, found bool, err error) {
 	raw, found, err := TakeFile(folder)
 	if err != nil || !found {
 		return r, found, err
@@ -71,7 +100,7 @@ func Take(folder *os.Root) (r Request, found bool, err error) {
 	if !requestID.MatchString(r.ID) {
 		return Request{}, true, ErrBadRequest
 	}
-	if !known || !bytes.Equal([]byte(NewCheck(r.ID)), raw) { // letter for letter: nothing else is a request
+	if !known || !bytes.Equal([]byte(form(r)), raw) { // letter for letter: nothing else is a request
 		return r, true, ErrBadRequest
 	}
 	return r, true, nil
@@ -79,7 +108,8 @@ func Take(folder *os.Root) (r Request, found bool, err error) {
 
 var errNotPlain = errors.New("not a small file of its own")
 
-func readRequest(folder *os.Root) ([]byte, error) {
+// ReadRequest reads it and leaves it there: a small plain file of the folder's owner.
+func ReadRequest(folder *os.Root) ([]byte, error) {
 	f, info, raw, err := readWhole(folder, RequestFile, maxRequest)
 	if err != nil {
 		return nil, err

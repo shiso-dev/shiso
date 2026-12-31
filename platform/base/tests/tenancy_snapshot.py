@@ -173,6 +173,7 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "mail.mail_notification_menu",
     "backup.backup_menu_backups",
     "source.source_menu_code",
+    "deploy.deploy_menu_deployments",
     "base.tenancy_client_menu",  # Clients had no entry of its own before the app switcher
 }
 

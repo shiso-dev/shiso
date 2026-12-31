@@ -146,7 +146,7 @@ func (s server) allowRestoreTest(ctx context.Context, u restoreUnit, code []stri
 	text := u.render()
 	if !ticks.changes() && !open.missing && s.restoreIsThere(ctx, u, text, agentUser) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
-		u.sayUnseen(out)
+		sayUnseen(out, u.unseen)
 		return nil
 	}
 	fmt.Fprintf(out, `SHISO may restore backups of this environment here and test them in a closed place, and nothing else about it:
@@ -165,7 +165,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Environment, u.Service, strings.Join(u.folders(), "\n               "), strings.Join(u.Closed, "\n               "), u.Files(),
 		u.User(), who.name, u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	u.sayUnseen(out)
+	sayUnseen(out, u.unseen)
 	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
@@ -711,12 +711,12 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (fil
 }
 
 // sayUnseen: the names of the services can be those of clients, so only the server shows them.
-func (u restoreUnit) sayUnseen(out io.Writer) {
-	if len(u.unseen) == 0 {
+func sayUnseen(out io.Writer, unseen []string) {
+	if len(unseen) == 0 {
 		return
 	}
-	fmt.Fprintf(out, "\nNOT CLOSED: %d other service(s) of this server cannot be seen in full, or run an Odoo whose files nobody can see.\n", len(u.unseen))
-	paste(out, "# "+strings.Join(u.unseen, "\n# "))
+	fmt.Fprintf(out, "\nNOT CLOSED: %d other service(s) of this server cannot be seen in full, or run an Odoo whose files nobody can see.\n", len(unseen))
+	paste(out, "# "+strings.Join(unseen, "\n# "))
 }
 
 // real is path without links, when something is there.

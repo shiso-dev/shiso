@@ -46,6 +46,7 @@ SIGNED_BY_SHISO = [
     and "keys" not in case["server"]
     and case["id"] != "a-number-exactly-70-minutes-ahead"
 ]
+REMOVED = object()  # the field is not in the order
 SEED = bytes.fromhex(VECTORS["keys"]["shiso"]["test_only_seed_hex"])
 NOON = datetime.fromisoformat("2026-10-21T12:00:00Z").timestamp()
 SET_BY_SIGN = ("version", "number", "expires_at")
@@ -140,6 +141,62 @@ def test_the_public_key_checks_the_signature_and_the_prefix_is_part_of_it(ready)
 
 
 # --- only a complete order -------------------------------------------------------------------
+
+
+# --- update_minutes: 0 without modules, else 1 to 1440 ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "modules, minutes, ok",
+    [
+        (True, 1, True),
+        (True, 120, True),
+        (True, 1440, True),
+        (False, 0, True),
+        (True, 0, False),
+        (False, 1, False),
+        (True, 1441, False),
+        (True, -1, False),
+        (True, "120", False),
+        (True, 1.5, False),
+        (True, True, False),
+        (False, False, False),
+        (False, None, False),
+        (True, REMOVED, False),
+        (False, REMOVED, False),
+    ],
+)
+def test_shiso_holds_the_limits_of_the_update_minutes(modules, minutes, ok):
+    value = json.loads(CASES["production-with-code"]["text"])
+    deploy = value["deploy"]
+    if not modules:
+        deploy["modules"] = []
+    deploy["update_minutes"] = minutes
+    if minutes is REMOVED:
+        del deploy["update_minutes"]
+    assert (services.statement_problem(value) is None) is ok
+
+
+@pytest.mark.parametrize(
+    "case_id, ok, minutes",
+    [
+        ("production-with-code", True, 120),
+        ("update-minutes-one", True, 1),
+        ("update-minutes-a-day", True, 1440),
+        ("no-backup-no-modules", True, 0),
+        ("modules-without-update-minutes", False, 0),
+        ("update-minutes-without-modules", False, 1),
+        ("update-minutes-over-a-day", False, 1441),
+        ("update-minutes-negative", False, -1),
+        ("update-minutes-as-text", False, "120"),
+        ("without-deploy.update_minutes", False, REMOVED),
+    ],
+)
+def test_the_shared_vectors_hold_the_limits_of_the_update_minutes(case_id, ok, minutes):
+    assert case_id in CASES, f"no vector {case_id}"
+    case = CASES[case_id]
+    assert (case["error"] is None, case["well_formed"]) == (ok, ok)
+    assert json.loads(case["text"])["deploy"].get("update_minutes", REMOVED) == minutes
 
 
 def places(document: dict[str, Any], above: tuple[str, ...] = ()) -> list[tuple[str, ...]]:

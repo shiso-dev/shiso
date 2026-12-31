@@ -1,4 +1,4 @@
-"""Settings, Projects: Backups and Code have a page that shows and saves all values of the subject.
+"""Settings, Projects: Backups, Code and Deployments have a page that shows and saves all values of the subject.
 The two sign-out times are changed on Security only. Administrators only, everywhere."""
 
 from typing import Any
@@ -23,8 +23,16 @@ SECURITY = "/api/v1/settings/security"
 BRANCHES, FIELD = "source.most_branches", "source__most_branches"
 IDLE, MAX = "base.session_idle_minutes", "base.session_max_hours"
 IDLE_FIELD, MAX_FIELD = "base__session_idle_minutes", "base__session_max_hours"
-PAGES = [("backups", "/settings/backups"), ("code", "/settings/code")]
-MENUS = {"backup.backup_menu_backups", "source.source_menu_code"}
+PAGES = [
+    ("backups", "/settings/backups"),
+    ("code", "/settings/code"),
+    ("deploy", "/settings/deployments"),
+]
+MENUS = {
+    "backup.backup_menu_backups",
+    "source.source_menu_code",
+    "deploy.deploy_menu_deployments",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -67,12 +75,13 @@ def browser(user: User) -> WebClient:
 # The menu and the page ---------------------------------------------------------------------------
 
 
-def test_the_list_of_settings_has_backups_and_code_under_the_heading_projects(admin):
+def test_the_list_of_settings_has_a_page_for_each_subject_under_the_heading_projects(admin):
     items = settings_items(api_as(admin))
     projects = [i for i in items if i.get("section", {}).get("label") == "Projects"]
     assert [(i["label"], i["route"], i.get("icon")) for i in projects] == [
         ("Backups", "/settings/backups", "database"),
         ("Code", "/settings/code", "code-xml"),
+        ("Deployments", "/settings/deployments", "layers"),
     ]
     assert [i["action"] for i in projects] == [
         {"type": "client", "tag": "settings_section", "parameters": {"section": section}}

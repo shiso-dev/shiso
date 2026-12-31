@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from cryptography.fernet import Fernet
+from django.utils import timezone
 
 from backup.models import BackupCopy
 from backup.tests.backup_helpers import begin, odoo, take
@@ -15,8 +16,9 @@ from base.accounts import action_reasons as reasons
 from base.audit.models import AuditEvent
 from base.backup_storage import keys
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import make_admin
+from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.operations_helpers import env_target
+from deploy.models import Deployment
 from fleet.agents import steps
 from fleet.agents.models import AgentTask
 from fleet.agents.operation_recovery import retry_operation
@@ -26,6 +28,7 @@ from fleet.operations.models import Operation, PlanRevision, ResourceLease
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.u6b1_retry_helpers import agent_operation
 from server_config import services as server_config
+from source.models import Commit, Repository
 from tests import test_server_setup as server_setup
 from tests.deploy_check_helpers import World
 from workflows import activities, discovery_activities
@@ -161,6 +164,23 @@ def accept(operation: Operation, found: list[dict[str, Any]]) -> None:
         leases.release(operation, names)
 
 
+def deploy_check(user: Any, environment: Any) -> Operation:
+    repository = Repository.objects.create(
+        project=environment.project, use="main", address="git@git.example.com:acme/odoo.git",
+        host="git.example.com", path="acme/odoo",
+    )  # fmt: skip
+    commit = Commit.objects.create(
+        repository=repository, number="a" * 40, title="Fix VAT rounding",
+        committed_at=timezone.now(), state="ready",
+    )  # fmt: skip
+    body = {"environment": environment.pk, "commit": commit.pk}
+    response = api_as(user).post("/api/v1/models/deploy.deployment/", body, format="json")
+    assert response.status_code == 201, response.content
+    operation = Deployment.objects.get(pk=response.json()["id"]).operation
+    assert operation
+    return services.transition(operation, S.RUNNING)
+
+
 def backup_transfers(world: Any, settings: Any) -> list[Operation]:
     """A destination test, and the send of a finished backup as the schedule starts it."""
     settings.SHISO_RECOVERY_KEYS = [Fernet.generate_key().decode()]
@@ -208,6 +228,10 @@ def test_every_action_with_steps_has_them_accepted(world, settings, monkeypatch)
     accepted.add(operation.action_type)
 
     accepted |= {operation.action_type for operation in backup_transfers(world, settings)}
+
+    operation = deploy_check(admin, world.envs["B1-prod"])
+    accept(operation, steps.planned(operation))  # its later questions: test_deploy_check_run.py
+    accepted.add(operation.action_type)
 
     # a new action is proved here too
     assert accepted == set(ACTIONS) - WITHOUT_STEPS - SERVER_SETUP

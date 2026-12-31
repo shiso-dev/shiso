@@ -32,8 +32,9 @@ from source.git_service.tree import LONGEST_LINK, SUBMODULE
 TYPES = {"100644": "file", "100755": "program", "120000": "link"}
 # What one commit may ask for, submodules included: so that its lists stay below 100 MB of memory in
 # the process they are in, and the service calculates one number at a time.
-MOST_FILES = 100_000
+MOST_FILES = 150_000
 MOST_PARTS = 64  # folders of a path
+LONGEST_PART = 255  # bytes of one name in a path, as a server's disk takes it
 LARGEST_TARGETS = 4 * 1024**2  # bytes of all links' targets that a comparison follows
 LARGEST_LISTS = 32 * 1024**2  # bytes of the lists of one commit, submodules included
 KEPT_LISTS = 8 * 1024**2  # bytes of submodules' lists that a comparison keeps for the other commit
@@ -149,7 +150,10 @@ def _can_lie(path: bytes) -> bool:
     names = path.split(b"/")
     if len(path) >= LONGEST_NAME or len(names) > MOST_PARTS:
         return False
-    return not any(one in (b"", b".", b"..") or one.lower() == b".git" for one in names)
+    return not any(
+        one in (b"", b".", b"..") or len(one) > LONGEST_PART or one.lower() == b".git"
+        for one in names
+    )
 
 
 def _no_path_below(paths: list[bytes]) -> None:
@@ -170,7 +174,11 @@ def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[Fil
     for folder, inside in parts:
         while inside:
             path, kind, digest = inside.pop()
-            found.append((folder + b"/" + path, kind, digest))
+            whole = folder + b"/" + path
+            # Its names have been looked at; the folder in front changes only length and depth.
+            if len(whole) >= LONGEST_NAME or whole.count(b"/") >= MOST_PARTS:
+                raise Refused("odd_entry")
+            found.append((whole, kind, digest))
     return found
 
 

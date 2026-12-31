@@ -12,7 +12,7 @@ import { FirstFrame } from "./components/FirstFrame";
 import { NotFound } from "./components/NotFound";
 import { RouteError } from "./components/ErrorBoundary";
 import { PREFETCH_INTENT_MS } from "./lib/limits";
-import { trackArrival } from "./lib/navigation";
+import { opensAtTop, trackArrival } from "./lib/navigation";
 import type { createPrefetch } from "./lib/prefetch";
 import { loadPart, loadViews } from "./components/views/CollectionView";
 import type { ModelConfig } from "./lib/view-types";
@@ -208,5 +208,8 @@ export function makeRouter(history?: RouterHistory) {
     stopFirstLoad();
   });
   trackArrival(router.history);
+  router.subscribe("onRendered", ({ fromLocation, toLocation }) => {
+    if (opensAtTop(fromLocation, toLocation)) window.scrollTo(0, 0);
+  });
   return router;
 }

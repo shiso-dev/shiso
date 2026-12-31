@@ -231,7 +231,7 @@ Real examples: `platform/discovery/views/accounts_role_views.xml` (adds columns 
 <menuitem id="backup_backup_menu" name="Backups" parent="menu_backup" action="backup_backup_action"/>
 ```
 
-A menu with a `parent` app and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the app's header. It sits directly under an app, has at least one submenu, and is not sent to a person who sees nothing under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
+A menu with a `parent` app and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the app's header. It sits directly under an app, and is not sent to a person who sees nothing under it, nor to anybody while no module puts an entry under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
 
 ```xml
 <menuitem id="menu_configuration" name="Configuration" parent="menu_backup" sequence="90"/>

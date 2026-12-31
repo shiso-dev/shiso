@@ -343,10 +343,14 @@ def _step_succeeded(
 
 
 def _has_succeeded(operation: Operation) -> bool:
-    """Whether every step of the plan has its verdict of success. An action whose plan has none does
-    its work in the platform, and `result` is what it recorded there."""
+    """Whether every step of the plan has its verdict of success, and what its action asks for
+    besides (`Action.complete`). An action whose plan has no step does its work in the platform, and
+    `result` is what it recorded there."""
     result = operation.result
     if result is None:
+        return False
+    action = ACTIONS.get(operation.action_type)
+    if action and action.complete and not action.complete(operation):
         return False
     planned = steps.planned(operation)
     done = result.get("steps", {}) if len(planned) > 1 else {e["step_id"]: result for e in planned}

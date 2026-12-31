@@ -123,7 +123,7 @@ func ParseLine(text string) (Line, bool) {
 	bare := l.Backup == "" && l.ManifestSHA256 == "" && l.Complete == nil && l.Subscription == nil
 	switch l.Event {
 	case "started":
-		return l, bare && invocationID.MatchString(l.InvocationID)
+		return l, bare && InvocationID.MatchString(l.InvocationID)
 	case "progress":
 		return l, bare && l.InvocationID == ""
 	case "failed":
