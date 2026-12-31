@@ -22,7 +22,7 @@ from rest_framework.response import Response
 from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.action_serializers import ActionSerializer, actions
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
 from base.accounts.scoping import authority_of
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from discovery import adoption, visibility
@@ -31,6 +31,7 @@ from discovery.capabilities import capabilities
 from discovery.guided_api import run_service
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from discovery.observation import observation, with_observation
+from discovery.permission_keys import ADOPT_INVENTORY
 from discovery.read_serializers import (
     ObservationSerializer,
     ResourceStatusSerializer,
@@ -168,12 +169,8 @@ class ProposalSerializer(ActionSerializer[DriftProposal]):
 
 
 def adopt_authority(request: Request) -> AuthorityContext:
-    """The caller's adoption authority, built once per request."""
-    ctx: AuthorityContext | None = getattr(request, "adoption_authority", None)
-    if ctx is None:
-        ctx = adoption.adopt_context(request.user)
-        request.adoption_authority = ctx  # type: ignore[attr-defined]
-    return ctx
+    """The caller's adoption authority (`adoption.adopt_context`)."""
+    return authority_of(request, ADOPT_INVENTORY, CAPABILITY_LEVELS)
 
 
 def adopter(ctx: AuthorityContext) -> AuthorityContext:

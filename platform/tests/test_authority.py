@@ -155,12 +155,13 @@ def test_one_context_is_built_per_request(users, world, django_assert_num_querie
     # Backups add two (attention): those that SHISO did not start, and what the last backup of each
     # database says about Odoo Enterprise. They are other rows, so one query cannot read both.
     # Repositories add one (attention): those that SHISO did not reach for one day.
+    # The client list's own questions share one reading of the grants (test_rights_read_once).
     with (
-        django_assert_num_queries(20),
+        django_assert_num_queries(16),
         patch.object(AuthorityContext, "for_user", wraps=AuthorityContext.for_user) as context,
     ):
         assert api_as(users["client_a"]).get("/api/v1/models/tenancy.client/").status_code == 200
-    assert sum(len(call.args) == 1 and not call.kwargs for call in context.call_args_list) == 1
+    assert sum(not any(call.args[1:]) for call in context.call_args_list) == 1
 
 
 # --- A01: a client A user cannot reach client B through any implemented path ------------------

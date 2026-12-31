@@ -20,6 +20,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.authority import AuthorityContext
 from base.accounts.list_permissions import may_use_list
+from base.accounts.scoping import authority_of
 from base.tenancy.api import EnvironmentSerializer, ProjectSerializer, ProjectViewSet
 from base.tenancy.models import Client, Environment
 from base.view_engine.model_api import save_audited
@@ -208,7 +209,7 @@ def related(request: Request, ids: list[int]) -> list[dict[str, Any]]:
     stored = Relation.objects.filter(kind=Relation.Kind.STORED_IN, source__in={*ids, *notes})
     for x in stored.select_related("source"):
         notes[x.target_id] = f"Filestore of {x.source.name}"
-    inventory = AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
+    inventory = authority_of(request, permission_keys.VIEW_INVENTORY, fresh_in_writes=True)
     found = visibility.visible_resources(inventory).filter(
         pk__in=set(notes) - set(ids), state=Resource.State.CANDIDATE
     )

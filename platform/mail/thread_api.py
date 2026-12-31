@@ -4,6 +4,7 @@ Every view finds the record first through `mail.access`: what the person cannot 
 also for a message or a file they wrote themselves."""
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any, cast
 
 from django.contrib.auth.views import redirect_to_login
@@ -195,7 +196,12 @@ class RecordView(APIView):
 
     def find(self, person: Any, model: str, record_id: str) -> Any | None:
         self.api = access.chatter_api(model)
-        return access.readable(self.api, person, record_id) if self.api else None
+        if not self.api:
+            return None
+        ctx = None
+        if person == self.request.user:
+            ctx = authority_of(self.request, self.api.capability, fresh_in_writes=True)
+        return access.readable(self.api, person, record_id, ctx)
 
     def open(self, model: str, record_id: str) -> Any:
         record = self.find(self.request.user, model, record_id)
@@ -369,7 +375,8 @@ class Denials:
 @extend_schema(parameters=[OpenApiParameter("record_id", str, OpenApiParameter.PATH)])
 class FollowersView(RecordView):
     def can_manage(self) -> bool:
-        return access.may_write(authority_of(self.request), self.record)
+        held_of = partial(authority_of, self.request, fresh_in_writes=True)
+        return access.may_write(authority_of(self.request), self.record, held_of)
 
     def following(self) -> Any:
         found = Follower.objects.filter(model=self.label, record_id=self.key)
