@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -19,6 +20,7 @@ from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.vault import services as vault
 from base.vault.models import Secret
+from base.view_engine.filters import keys_named
 from base.view_engine.inputs import WholeRow
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 from monitoring.alert_api import ScopedEnvironmentField, ScopedProjectField
@@ -457,6 +459,11 @@ class DeliverySerializer(ActionSerializer[Delivery]):
         read_only_fields = fields
 
 
+def _kind_holds(request: Request, word: str) -> Q:
+    labels = {kind: kind_label(kind) for kind in contract.kinds()}
+    return Q(kind__in=keys_named(word, labels))
+
+
 CHANNEL_API = ModelAPI(
     model="monitoring.Channel",
     list_serializer=ChannelSerializer,
@@ -488,7 +495,8 @@ CHANNEL_API = ModelAPI(
     filter_text={"kind": "kind"},
     ordering=("name",),
     ordering_fields=("id", "name", "kind"),
-    search_fields=("name", "url"),
+    search_fields=("name", "url", "kind_label"),
+    search_words={"kind_label": _kind_holds},
 )
 ALERT_RECIPIENT_API = ModelAPI(
     model="monitoring.AlertRecipient",
@@ -504,8 +512,19 @@ ALERT_RECIPIENT_API = ModelAPI(
     },
     ordering=("id",),
     ordering_fields=("id",),
-    search_fields=("address", "channel__name"),
+    search_fields=("address", "channel__name", "environment__name", "project__name"),
 )
+
+
+def _recipient_holds(request: Request, word: str) -> Q:
+    """As `get_recipient_name` reads it: the user, else the address, else the channel."""
+    return (
+        Q(recipient_user__username__icontains=word)
+        | Q(recipient__address__icontains=word)
+        | Q(recipient__address="", recipient__channel__name__icontains=word)
+    )
+
+
 DELIVERY_API = ModelAPI(
     model="monitoring.Delivery",
     list_serializer=DeliverySerializer,
@@ -520,7 +539,14 @@ DELIVERY_API = ModelAPI(
     ordering_fields=("id", "state", "created_at"),
     filter_params={"channel": "channel_id"},
     filter_text={"state": "state", "message_kind": "message_kind"},
-    search_fields=("incident__subject", "channel__name", "last_error"),
+    search_fields=(
+        "incident__subject",
+        "channel__name",
+        "incident__rule__label",
+        "recipient_name",
+        "last_error",
+    ),
+    search_words={"recipient_name": _recipient_holds},
 )
 ChannelViewSet = model_viewset(CHANNEL_API, perform_destroy=audited_delete_channel)
 AlertRecipientViewSet = model_viewset(ALERT_RECIPIENT_API, perform_destroy=audited_delete_recipient)

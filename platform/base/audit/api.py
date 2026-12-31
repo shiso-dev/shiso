@@ -4,15 +4,17 @@ is no create, edit or delete route, and the runtime database role cannot change 
 from functools import cached_property
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.request import Request
 
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
 from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_audit_detail
-from base.audit.targets import describe, type_label
+from base.audit.targets import describe, type_label, type_words
+from base.view_engine.filters import keys_named
 from base.view_engine.model_api import ModelAPI, model_viewset
 
 
@@ -81,6 +83,11 @@ def prepare_events(
 
 
 # Who may read is `security/ir.model.access.csv` (administrators only); no row grants a write.
+def _actor_holds(request: Request, word: str) -> Q:
+    named = Q(actor__username__icontains=word)
+    return named | Q(actor=None) if keys_named(word, {True: "System"}) else named
+
+
 AUDIT_EVENT_API = ModelAPI(
     model="audit.AuditEvent",
     read_only=True,
@@ -98,6 +105,7 @@ AUDIT_EVENT_API = ModelAPI(
     },
     ordering=("-occurred_at", "-id"),
     ordering_fields=("id", "occurred_at", "action", "outcome"),
-    search_fields=("action", "target_type", "target_id"),
+    search_fields=("action", "actor_name", "target_type_label", "target_type", "target_id"),
+    search_words={"actor_name": _actor_holds, "target_type_label": type_words("target_type")},
 )
 AuditEventViewSet = model_viewset(AUDIT_EVENT_API)

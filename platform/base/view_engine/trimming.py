@@ -13,7 +13,7 @@ from base.accounts.list_permissions import may_read, may_use_list
 from base.accounts.scoping import authority_of
 from base.inheritance import searchable
 from base.view_engine import access
-from base.view_engine.conditions import LABELS, filter_options, shown_as
+from base.view_engine.conditions import LABELS, column_of, filter_options
 from base.view_engine.declarations import (
     Action,
     Button,
@@ -181,10 +181,12 @@ class _Trimmer:
         data["filter_options"] = filter_options(self.declaration, self.request)
         data["address_filters"] = self.address_filters()
         dates = {option["key"] for option in data["filter_options"] if option["type"] == "datetime"}
+        columns = self.declaration.list_serializer().fields
+        titles = {item.field: item.label for item in node.children if isinstance(item, Field)}
         data["search_options"] = [
-            {"key": key, "label": LABELS.get(key, key)}
+            {"key": key, "label": LABELS.get(key) or titles.get(column) or key}
             for key in node.search
-            if shown_as(key) in allowed and key in self.list_view.search_fields
+            if (column := column_of(key, columns, allowed)) and key in self.list_view.search_fields
         ]
         data["search"] = [item["key"] for item in data["search_options"]]
         data["shared_filters"] = IsAdministrator().allows(self.request, self.list_view)
