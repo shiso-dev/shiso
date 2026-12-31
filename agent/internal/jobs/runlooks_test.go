@@ -237,7 +237,7 @@ func (d *deploying) backupsOf(name, database string, change ...func(*backupUnit)
 	for _, c := range change {
 		c(&u)
 	}
-	d.unitRuns(u.unit()+".service", "odoo", u.render(), "inactive")
+	d.unitRuns(u.unit()+".service", u.User, u.render(), "inactive")
 	return u.Folder
 }
 
@@ -366,15 +366,18 @@ func TestTwoDatabasesNeverShareOneManifest(t *testing.T) {
 
 // A backup's connection would spoil the copy of a database: no job of this environment that opens one may run.
 func TestAJobOfTheEnvironmentThatRunsRefusesTheRun(t *testing.T) {
-	backup := func(name string) func(d *deploying, state string) {
+	backup := func(name string, change ...func(*backupUnit)) func(d *deploying, state string) {
 		return func(d *deploying, state string) {
-			d.backupsOf(name, "prod")
+			d.backupsOf(name, "prod", change...)
 			d.isIn("shiso-job-backup-"+name+".service", state)
 		}
 	}
 	restore := func(environment string) func(d *deploying, state string) {
 		return func(d *deploying, state string) {
 			u := restoreUnit{Name: "e" + environment, Environment: environment, Service: odoo, Port: 5432}
+			if environment != "41" {
+				u.Service = "odoo-18.service"
+			}
 			d.unitRuns(u.unit()+".service", "root", u.render(), state)
 		}
 	}
@@ -388,16 +391,18 @@ func TestAJobOfTheEnvironmentThatRunsRefusesTheRun(t *testing.T) {
 		state string
 		want  string
 	}{
-		"a backup":                              {backup("e41-d7"), "active", "job_running"},
-		"a backup that starts":                  {backup("e41-d7"), "activating", "job_running"},
-		"a restore test":                        {restore("41"), "active", "job_running"},
-		"a restore test that starts":            {restore("41"), "activating", "job_running"},
-		"the facts job":                         {facts, "active", "job_running"},
-		"the facts job that starts":             {facts, "activating", "job_running"},
-		"a backup that has ended":               {backup("e41-d7"), "inactive", notBuilt},
-		"a restore test that failed":            {restore("41"), "failed", notBuilt},
-		"the facts job that has ended":          {facts, "inactive", notBuilt},
-		"a backup of another environment":       {backup("e40-d7"), "active", notBuilt},
+		"a backup":                     {backup("e41-d7"), "active", "job_running"},
+		"a backup that starts":         {backup("e41-d7"), "activating", "job_running"},
+		"a restore test":               {restore("41"), "active", "job_running"},
+		"a restore test that starts":   {restore("41"), "activating", "job_running"},
+		"the facts job":                {facts, "active", "job_running"},
+		"the facts job that starts":    {facts, "activating", "job_running"},
+		"a backup that has ended":      {backup("e41-d7"), "inactive", notBuilt},
+		"a restore test that failed":   {restore("41"), "failed", notBuilt},
+		"the facts job that has ended": {facts, "inactive", notBuilt},
+		"a backup of another environment": {backup("e40-d7", func(u *backupUnit) {
+			u.Service, u.Database, u.User, u.Role, u.Conf = "odoo-18.service", "else", "other", "other", "/etc/odoo/dev.conf"
+		}), "active", notBuilt},
 		"a restore test of another environment": {restore("40"), "active", notBuilt},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -658,45 +663,64 @@ func (e *endable) Err() error {
 	return nil
 }
 
-// endsTheLooksAt gives the server looks whose end the test chooses, in place of the ten minutes of a real run.
-func (d *deploying) endsTheLooksAt(clock *endable) {
+// endsTheLooksAt gives the server looks whose end the test chooses, in place of the ten minutes of a real run. begin is
+// called when the looks begin.
+func (d *deploying) endsTheLooksAt(clock *endable, begin func()) {
 	d.t.Helper()
 	field := reflect.ValueOf(&d.s).Elem().FieldByName("looks")
 	want := reflect.TypeOf((func(context.Context) (context.Context, context.CancelFunc))(nil))
 	if !field.IsValid() || field.Type() != want {
 		d.t.Fatal("no seam for the end of the looks: a field of server, looks func(context.Context) (context.Context, context.CancelFunc); nil: 10 minutes")
 	}
-	begin := func(context.Context) (context.Context, context.CancelFunc) { return clock, func() {} }
-	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(begin))
+	looks := func(context.Context) (context.Context, context.CancelFunc) {
+		begin()
+		return clock, func() {}
+	}
+	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(looks))
 }
 
-// When the end of the looks passes, the run is refused with its own word, whichever look was running.
+// When the end of the looks passes, the run is refused with its own word, whichever look was running: also while the
+// release is read, where an error otherwise means that the release is bad.
 func TestLooksThatPassTheirEndRefuseTheRun(t *testing.T) {
-	for name, c := range map[string]func(d *deploying, clock *endable){
-		"before the first look": func(_ *deploying, clock *endable) { clock.end() },
-		"during the question about the modules": func(d *deploying, clock *endable) {
-			d.onPending(clock.end)
-		},
+	question := "systemctl start --wait -- " + pendingUnit
+	for name, c := range map[string]struct {
+		large  bool   // the release has a large file, and the end comes after 50 looks at the context: inside that file
+		atOnce bool   // the end has passed when the looks begin
+		during string // the end passes while this program runs
+	}{
+		"before the first look":                 {atOnce: true},
+		"during the question about the modules": {during: question},
+		"while the release is read":             {large: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := deployable(t)
+			after := 0
+			if c.large {
+				d.write(env41+"/releases/r2/code/sale_x/large.bin", strings.Repeat("x", 64<<20))
+				d.releaseIs("r2")
+				after = 50
+			}
 			o := d.order()
-			clock := newEndable(0)
-			d.endsTheLooksAt(clock)
+			clock := newEndable(after)
+			d.endsTheLooksAt(clock, func() {
+				if c.atOnce {
+					clock.end()
+				}
+			})
 			run := d.s.run
 			d.s.run = func(ctx context.Context, uid int, program string, args ...string) (string, error) {
+				select {
+				case <-clock.done: // no program starts any more, and a look that was left behind does nothing
+					return "", context.DeadlineExceeded
+				default:
+				}
 				said, err := run(ctx, uid, program, args...)
-				// A program that is started for a look ends with it.
-				if r, there := d.runRecord(); there && r.Phase == deploy.RunAccepted {
-					select {
-					case <-clock.done:
-						return "", context.DeadlineExceeded
-					default:
-					}
+				if program+" "+strings.Join(args, " ") == c.during {
+					clock.end()
+					return "", context.DeadlineExceeded
 				}
 				return said, err
 			}
-			c(d, clock)
 			from := len(d.calls)
 			same := d.asItWas()
 			if said := d.runs(o); said != "refused:time_limit" {
