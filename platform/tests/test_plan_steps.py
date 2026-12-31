@@ -5,7 +5,6 @@ import uuid
 from typing import Any
 
 import pytest
-from django.core.exceptions import ValidationError
 
 from backup.tests.backup_helpers import begin, odoo, take
 from base.audit.models import AuditEvent
@@ -14,8 +13,9 @@ from base.tests.invitations_grants_helpers import make_admin
 from base.tests.operations_helpers import env_target
 from fleet.agents import steps
 from fleet.agents.models import AgentTask
-from fleet.operations import leases, services
-from fleet.operations.actions import ACTIONS
+from fleet.agents.operation_recovery import retry_operation
+from fleet.operations import approvals, leases, services
+from fleet.operations.actions import ACTIONS, agent_step
 from fleet.operations.models import Operation, PlanRevision, ResourceLease
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.u6b1_retry_helpers import agent_operation
@@ -68,7 +68,7 @@ def changed(step: dict[str, Any], what: str) -> dict[str, Any]:
 @pytest.mark.parametrize("what", ["task_type", "args", "resource", "host_id", "step_id"])
 def test_a_step_that_is_not_in_the_plan_gets_no_task_and_no_lease(what):
     operation, step = marker()
-    with pytest.raises(ValidationError) as refused:
+    with pytest.raises(steps.StepRefused) as refused:
         steps.ensure_task(operation, **changed(step, what))
     assert refused.value.differs == ["step" if what == "step_id" else what]
     assert not AgentTask.objects.exists()
@@ -79,7 +79,7 @@ def test_a_step_that_is_not_in_the_plan_gets_no_task_and_no_lease(what):
 def test_a_task_that_is_there_is_not_handed_to_a_call_that_differs(what):
     operation, step = marker()
     steps.ensure_task(operation, **step)
-    with pytest.raises(ValidationError):
+    with pytest.raises(steps.StepRefused):
         steps.ensure_task(operation, **changed(step, what))
     assert AgentTask.objects.count() == 1
 
@@ -88,13 +88,13 @@ def test_a_task_beside_the_plan_is_not_a_step():
     operation, step = marker()
     task = steps.ensure_task(operation, **step)
     AgentTask.objects.filter(pk=task.pk).update(step_id="step-1.ask-1")
-    with pytest.raises(ValidationError):
+    with pytest.raises(steps.StepRefused):
         steps.ensure_task(operation, **{**step, "step_id": "step-1.ask-1"})
 
 
 def test_a_scan_step_is_checked_against_the_scan():
     operation, found = scan()
-    with pytest.raises(ValidationError):
+    with pytest.raises(steps.StepRefused):
         steps.ensure_task(operation, **{**found[0], "task_type": "noop.marker"})
     assert not AgentTask.objects.exists()
 
@@ -124,8 +124,21 @@ def test_a_retry_gets_the_same_task_also_when_the_plan_has_a_newer_revision():
     )
     assert steps.ensure_task(operation, **step).pk == task.pk
     # the newer one was never approved: its values do not count for the task that is there
-    with pytest.raises(ValidationError):
+    with pytest.raises(steps.StepRefused):
         steps.ensure_task(operation, **{**step, "args": {"name": "m2"}})
+
+
+def test_a_retried_operation_with_a_newer_approved_plan_gets_the_same_task():
+    agent, _ = make_agent()
+    admin = boss()
+    operation = agent_operation(admin, agent.host)
+    task = steps.ensure_task(operation, **agent_step(operation.targets, {"name": "m1"}))
+    services.transition(operation, S.NEEDS_ATTENTION)
+    retry_operation(admin, operation)
+    approvals.revise_plan(admin, operation, {"name": "m2"})
+    approvals.approve_operation(admin, operation, 2)
+    newer = agent_step(operation.targets, {"name": "m2"})
+    assert steps.ensure_task(Operation.objects.get(pk=operation.pk), **newer).pk == task.pk
 
 
 def accept(operation: Operation, found: list[dict[str, Any]]) -> None:

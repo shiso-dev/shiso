@@ -72,15 +72,14 @@ def _checked_step(
     operation: Operation, step_id: str, task: AgentTask | None, given: dict[str, Any]
 ) -> dict[str, Any]:
     """The step as the database has it; `StepRefused` when there is none or `given` differs from
-    it. For a task that is there, the plan revision whose approval it was made under counts, also
-    when there is a newer one; else the newest, which is the only one an approval can hold for."""
+    it. For a task that is there, the approved plan counts, also when there is a newer one that
+    nobody approved. Else the newest, which is the only one an approval can hold for."""
     action = ACTIONS.get(operation.action_type)
     if action is not None and action.steps is not None:
         found = action.steps(operation)
     else:
-        kind, _, pk = (task.authority_ref if task else "").partition(":")
-        approved = operation.approvals.get(pk=pk).plan_revision if kind == "approval" else None
-        found = _agent_effects(approved) if approved else planned(operation)
+        approval = operation.approvals.order_by("-approved_at", "-pk").first() if task else None
+        found = _agent_effects(approval.plan_revision) if approval else planned(operation)
     step = next((e for e in found if e["step_id"] == step_id), None)
     if step is None:
         raise StepRefused(["step"])
