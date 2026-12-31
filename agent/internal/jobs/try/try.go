@@ -35,8 +35,14 @@ const maxSaid = 16 << 20
 // loaded is what Odoo writes when a registry is whole: without it, its log did not come here.
 const loaded = "Modules loaded."
 
+// noTemplate names no database: Odoo makes a database that is gone anew, and with this template it cannot.
+const noTemplate = "shiso-none"
+
 // bad are what Odoo writes when it did not load everything, and the word for each.
 var bad = []struct{ text, word string }{
+	// The database is gone: what Odoo says when its role may create none, and when it may, the name of the template.
+	{"skipping auto-creation", "no_database"},
+	{noTemplate, "no_database"},
 	{"CRITICAL", "critical"},
 	{"Some modules are not loaded", "modules_not_loaded"},
 	{"inconsistent states", "inconsistent_states"},
@@ -112,7 +118,7 @@ func (t Trial) serve(ctx context.Context, database string) string {
 	args := slices.Concat([]string{t.Odoo, "-c", t.Conf}, t.options(), []string{
 		"-d", database, "--db-filter=^" + regexp.QuoteMeta(database) + "$",
 		"--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port),
-		"--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO", // over what odoo.conf says
+		"--db-template=" + noTemplate, "--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO", // over what odoo.conf says
 	})
 	ctx, cancel := context.WithCancel(ctx) // too much output ends it
 	defer cancel()

@@ -105,10 +105,15 @@ func (s server) serviceLines(l List, p properties, conf map[string]string) (all 
 // says: the value of an Environment line has this password in it. A short one, such as "odoo", stands in many paths:
 // it counts only as a whole value or as that of an address with a login.
 func says(value, secret string) bool {
+	// systemd takes quotes away also inside a word.
+	unquoted := strings.NewReplacer(`"`, "", "'", "")
+	if value, secret = unquoted.Replace(value), unquoted.Replace(secret); secret == "" {
+		return false
+	}
 	if len(secret) >= 8 && strings.Contains(value, secret) || strings.Contains(value, ":"+secret+"@") {
 		return true
 	}
-	return slices.ContainsFunc(strings.FieldsFunc(value, func(r rune) bool { return r == ' ' || r == '\t' || r == '"' || r == '\'' }), func(word string) bool {
+	return slices.ContainsFunc(strings.Fields(value), func(word string) bool {
 		_, v, ok := strings.Cut(word, "=")
 		return ok && v == secret
 	})

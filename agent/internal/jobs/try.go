@@ -72,8 +72,10 @@ func (s server) trial(ctx context.Context, l List) string {
 	}
 	cursor := strings.TrimSpace(text[at+len("-- cursor: "):])
 	_, ran := s.systemctl(ctx, "start", "--wait", "--", unit)
-	if ctx.Err() != nil {
+	if ran != nil || ctx.Err() != nil { // a start that broke off can leave it running
 		_, _ = s.systemctl(context.WithoutCancel(ctx), "stop", "--", unit)
+	}
+	if ctx.Err() != nil {
 		return "time_limit"
 	}
 	_, _ = s.run(ctx, 0, "journalctl", "--sync")
