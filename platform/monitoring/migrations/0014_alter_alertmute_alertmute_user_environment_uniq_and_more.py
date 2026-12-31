@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('monitoring', '0012_mail_queue'),
+        ('monitoring', '0013_secrets_reserved_names'),
         ('tenancy', '0008_alter_client_slug_and_more'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
