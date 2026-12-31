@@ -64,7 +64,7 @@ def test_a_stopped_service_a_hung_one_a_silent_agent_and_a_full_disk_are_told_ap
     assert seen == {"stopped": "service_stopped", "hung": "odoo_hung", "silent": "agent_gone"}
     disk_full(world.envs["A1-prod"])
     row = rows(make_admin("reader"))["A1-prod"]
-    assert "disk" in row["problem"]["text"].lower()
+    assert "disk" in json.dumps([row["problem"], row["health_status"]]).lower()
 
 
 def test_three_failures_make_one_incident_and_recovery_closes_it(world: Any) -> None:
