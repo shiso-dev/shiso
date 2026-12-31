@@ -2,9 +2,13 @@
 knows better."""
 
 import pytest
+from django.core.exceptions import ValidationError
 from temporalio.exceptions import ApplicationError
 
 from base.tests.authority_helpers import world as world
+from fleet.agents import steps
+from fleet.agents.models import AgentTask
+from fleet.operations import services
 from fleet.operations.models import Operation
 from source import jobs as source_jobs
 from tests.test_plan_steps import marker
@@ -19,3 +23,11 @@ def test_the_word_of_a_fetch_is_not_written_on_another_operation(world):
     with pytest.raises(ApplicationError):
         fetched(str(operation.pk), "works")
     assert Operation.objects.get(pk=operation.pk).result is None
+
+
+def test_no_new_step_after_an_operation_needs_attention(world):
+    operation, step = marker()
+    services.transition(operation, Operation.State.NEEDS_ATTENTION)
+    with pytest.raises(ValidationError):
+        steps.ensure_task(operation, **step)
+    assert not AgentTask.objects.exists()

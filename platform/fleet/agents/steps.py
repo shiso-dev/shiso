@@ -262,7 +262,8 @@ def ensure_task(
         with transaction.atomic():
             # `finish` holds the same lock: no task appears after the operation ended
             state = Operation.objects.select_for_update().get(pk=operation.pk).state
-            if state in services.TERMINAL:
+            # one that needs attention waits for a person: no new step runs beside what they look at
+            if state in services.TERMINAL or state == Operation.State.NEEDS_ATTENTION:
                 raise ValidationError(f"The operation is {state}.")
             # An observation changes nothing, so it takes no lease and is not fenced (generation 0):
             # a lost scan then cannot block its host (agent-v1.md section 11).
