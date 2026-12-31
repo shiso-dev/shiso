@@ -152,7 +152,9 @@
      },
      {
       "action": {
-       "parameters": {},
+       "parameters": {
+        "section": "security"
+       },
        "tag": "security",
        "type": "client"
       },
