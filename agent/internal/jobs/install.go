@@ -696,7 +696,7 @@ runs as %[1]s then gets everything that role can reach.
 
 func (u backupUnit) sayShared(out io.Writer) {
 	if u.shared != "" {
-		fmt.Fprintf(out, "\nSHARED: the database role of this backup is not this Odoo's alone, so no lines for pg_ident.conf and pg_hba.conf are given:\n%s", u.shared)
+		fmt.Fprintf(out, "\nSHARED: the database role of this backup may not be this Odoo's alone, so no lines for pg_ident.conf and pg_hba.conf are given:\n%s", u.shared)
 	}
 }
 

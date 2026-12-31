@@ -49,7 +49,7 @@ func TestNoLoginLinesForTheRoleOfAnotherUsersOdoo(t *testing.T) {
 		"another Odoo that cannot be read": {func(w *world) {
 			w.users["clientc"] = "4045 clientc"
 			w.service("odoo-c.service", "clientc", "/usr/bin/odoo")
-		}, false},
+		}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := sharedWorld(t)
@@ -59,7 +59,7 @@ func TestNoLoginLinesForTheRoleOfAnotherUsersOdoo(t *testing.T) {
 				t.Fatal(result(r))
 			}
 			text, last := strings.Join(r[deploy.Text], "\n"), w.read(lastText)
-			if got := strings.Contains(text, sameRoleText); got != c.shared {
+			if got := strings.Contains(text, "SHARED"); got != c.shared {
 				t.Errorf("named %v, want %v:\n%s", got, c.shared, text)
 			}
 			if got := strings.Contains(last, loginLines); got == c.shared {
