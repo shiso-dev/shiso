@@ -23,6 +23,8 @@ class Repository(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     ready_at = models.DateTimeField(null=True)  # its password is in the vault
     given_at = models.DateTimeField(null=True)  # first given to a server; nothing is in it before
+    # A backup was once stored in it: from then on a store that is not there is never made again.
+    stored_at = models.DateTimeField(null=True)
     # Since when nothing is in it any more; with it the recovery key is no longer needed.
     expires_at = models.DateTimeField(null=True)
 

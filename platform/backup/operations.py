@@ -65,7 +65,7 @@ def _destination(environment_id: int, pk: int) -> Destination | None:
     return destinations_for(environment).filter(pk=pk).first()
 
 
-def _place(destination: Destination) -> str:
+def place_hash(destination: Destination) -> str:
     """Changes when where the storage is, or who asks, changes; says neither."""
     text = json.dumps(destination.place(), sort_keys=True)
     return salted_hmac("backup.destination.test", text, algorithm="sha256").hexdigest()
@@ -99,7 +99,7 @@ def _plan(
             "resource": f"{leases.TURN}{host_id}",
             "host_id": host_id,
             "destination": destination.pk,
-            "place": _place(destination),
+            "place": place_hash(destination),
             "watch": {
                 "task_type": ASK,
                 "longest_seconds": LONGEST_SECONDS,
@@ -120,13 +120,18 @@ def _secrets(operation: Any, task: Any) -> dict[str, str]:
     destination = _destination(operation.targets[0]["id"], step["destination"])
     if (
         destination is None
-        or _place(destination) != step["place"]
+        or place_hash(destination) != step["place"]
         or not services.holds_capability(
             operation.principal, MANAGE_CONNECTIONS, TEST, operation.targets
         )
         or not (secret := destination.read_secret())
     ):
         return {}
+    return storage_values(destination, secret)
+
+
+def storage_values(destination: Destination, secret: str) -> dict[str, str]:
+    """What the transfer job is told of an S3 storage: the login and where it is."""
     where = {
         name: getattr(destination, name) for name in ("region", "bucket", "folder", "allow_private")
     }
@@ -140,20 +145,25 @@ def _secrets(operation: Any, task: Any) -> dict[str, str]:
 
 
 def _answer(output: dict[str, Any]) -> dict[str, Any]:
+    kept = kept_answer(output, ERRORS)
+    if kept["state"] == "done" and fits(UNTIL, output.get("until")):
+        kept["until"] = output["until"]
+    return kept
+
+
+def kept_answer(output: dict[str, Any], errors: frozenset[str]) -> dict[str, Any]:
     """What is stored of an answer about the job: fixed words only, because a server can be taken
     over and a storage can put anything, the login too, into what it says."""
     state = output.get("state")
     ids = fits(RUN, output.get("invocation_id")) and fits(CURSOR, output.get("cursor"))
     if not ids or state not in ("running", "done", "failed"):
-        raise ValidationError("The server's answer about this test cannot be read.")
+        raise ValidationError("The answer of the server's transfer job cannot be read.")
     kept = {key: output[key] for key in ("state", "invocation_id", "cursor")}
     if state == "failed":
         error = output.get("error")
-        kept["error"] = error if isinstance(error, str) and error in ERRORS else "failed"
+        kept["error"] = error if isinstance(error, str) and error in errors else "failed"
         if fits(CODE, output.get("code")):
             kept["code"] = output["code"]
-    elif state == "done" and fits(UNTIL, output.get("until")):
-        kept["until"] = output["until"]
     return kept
 
 

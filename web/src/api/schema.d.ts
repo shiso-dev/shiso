@@ -2380,6 +2380,9 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly copies: components["schemas"]["Copy"][];
+            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            readonly server_copy_removable: boolean;
         };
         /** @description With the command, which costs queries of its own. */
         BackupDetail: {
@@ -2433,6 +2436,9 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly copies: components["schemas"]["Copy"][];
+            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            readonly server_copy_removable: boolean;
             /**
              * @description What the server's administrator types to allow this backup; empty when that is not what
              *     is missing, and when the database or its service changed since.
@@ -2722,6 +2728,27 @@ export interface components {
          * @enum {string}
          */
         ComparatorEnum: "gt" | "ge" | "lt" | "le";
+        /** @description One backup on one destination. It says nothing of the store. */
+        Copy: {
+            readonly destination: number;
+            readonly destination_name: string;
+            readonly state: components["schemas"]["CopyStateEnum"];
+            readonly state_label: string;
+            readonly text: string;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            /** Format: uuid */
+            readonly operation: string | null;
+        };
+        /**
+         * @description * `waiting` - Waiting
+         *     * `sending` - Sending
+         *     * `stored` - Stored
+         *     * `failed` - Failed
+         *     * `unheard` - Not heard
+         * @enum {string}
+         */
+        CopyStateEnum: "waiting" | "sending" | "stored" | "failed" | "unheard";
         Delivery: {
             readonly id: number;
             readonly channel: number;

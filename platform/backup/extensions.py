@@ -82,6 +82,7 @@ class OperationBackup(Extends):
     _inherit = "operations.Operation"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        from backup import send
         from backup.actions import TAKE
         from backup.services import follow
 
@@ -89,12 +90,15 @@ class OperationBackup(Extends):
         super().save(*args, **kwargs)
         if self.action_type == TAKE and not new:  # type: ignore[attr-defined]
             follow(self)  # type: ignore[arg-type]
+        if self.action_type == send.SEND and not new:  # type: ignore[attr-defined]
+            send.follow(self)  # type: ignore[arg-type]
 
     @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
         """A backup lets go of its operation and stays."""
-        from backup.models import Backup
+        from backup.models import Backup, BackupCopy
 
+        BackupCopy.objects.filter(operation__in=ids).update(operation=None)
         Backup.objects.filter(operation__in=ids).update(operation=None)
         return super().delete_children(ids)  # type: ignore[misc,no-any-return]
 

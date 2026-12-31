@@ -12801,6 +12801,18 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -12809,6 +12821,7 @@
                     "client",
                     "client_name",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -12830,6 +12843,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -13037,6 +13051,18 @@
                         },
                         "readOnly": true
                     },
+                    "copies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Copy"
+                        },
+                        "readOnly": true
+                    },
+                    "server_copy_removable": {
+                        "type": "boolean",
+                        "description": "Only when a copy elsewhere was read back. SHISO removes nothing by this.",
+                        "readOnly": true
+                    },
                     "command": {
                         "type": "string",
                         "description": "What the server's administrator types to allow this backup; empty when that is not what\nis missing, and when the database or its service changed since.",
@@ -13050,6 +13076,7 @@
                     "client_name",
                     "command",
                     "complete",
+                    "copies",
                     "created_at",
                     "damaged",
                     "data_as_of",
@@ -13071,6 +13098,7 @@
                     "project_name",
                     "received_at",
                     "release",
+                    "server_copy_removable",
                     "started_at",
                     "state",
                     "state_label",
@@ -14146,6 +14174,68 @@
                 ],
                 "type": "string",
                 "description": "* `gt` - above\n* `ge` - at or above\n* `lt` - below\n* `le` - at or below"
+            },
+            "Copy": {
+                "type": "object",
+                "description": "One backup on one destination. It says nothing of the store.",
+                "properties": {
+                    "destination": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "destination_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CopyStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "checked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "operation": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "checked_at",
+                    "destination",
+                    "destination_name",
+                    "operation",
+                    "state",
+                    "state_label",
+                    "text"
+                ]
+            },
+            "CopyStateEnum": {
+                "enum": [
+                    "waiting",
+                    "sending",
+                    "stored",
+                    "failed",
+                    "unheard"
+                ],
+                "type": "string",
+                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard"
             },
             "Delivery": {
                 "type": "object",

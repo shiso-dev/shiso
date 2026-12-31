@@ -29,7 +29,7 @@ class NoStore(Exception):
     """This environment has no such store, or its password is not made yet."""
 
 
-def _period(destination: Destination, now: datetime) -> str:
+def period(destination: Destination, now: datetime) -> str:
     """On locked storage nothing in a store can be cleaned up, so each month begins a new one."""
     locked = destination.protection == Destination.Protection.UNCHANGEABLE
     return f"{now:%Y-%m}" if locked else keys.ALWAYS
@@ -48,10 +48,10 @@ def store_for(
         raise PermissionDenied(NOT_FOR_IT)
     if (key := keys.key_for_new_store()) is None:
         return None
-    period = _period(where, now or timezone.now())
+    month = period(where, now or timezone.now())
     store = Repository.objects.get_or_create(
-        environment=environment, destination=where, key=key.fingerprint, period=period,
-        defaults={"path": keys.store_path(where, environment.pk, key.fingerprint, period)},
+        environment=environment, destination=where, key=key.fingerprint, period=month,
+        defaults={"path": keys.store_path(where, environment.pk, key.fingerprint, month)},
     )[0]  # fmt: skip
     if store.expires_at is not None:  # it was over, and is used again
         store.expires_at = None
