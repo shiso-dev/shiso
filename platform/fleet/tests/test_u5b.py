@@ -10,6 +10,7 @@ from base.accounts.models import Grant, NavigationEntry, Role, User
 from base.tests.authority_helpers import api_as
 from base.tests.authority_helpers import users as users
 from base.tests.authority_helpers import world as world
+from base.tests.mfa_helpers import add_totp
 from base.view_engine.checks import validate
 from base.view_engine.menu import Group, Item
 from base.view_engine.registry import declarations
@@ -231,6 +232,7 @@ def test_card_counts_follow_environment_scope_and_metadata_is_trimmed(world, use
 
 def test_settings_and_account_entries_are_separate_and_permission_trimmed(world, users, client):
     consultant = User.objects.create(username="u5b-settings-consultant")
+    add_totp(consultant)  # every person has two-step sign-in
     Grant.objects.create(
         user=consultant, role=Role.objects.get(key="functional_consultant"), project=world.a1
     )

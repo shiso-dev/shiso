@@ -8,7 +8,11 @@ from base.accounts.models import RoleCapability
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_user, require_mfa_for
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_user_without_two_step,
+    require_mfa_for,
+)
 from base.tests.mfa_helpers import clock, code_at
 from base.tests.operations_helpers import env_target
 from base.tests.production_approval_code_helpers import setup as setup
@@ -57,7 +61,7 @@ def test_a_right_code_approves_and_a_retry_with_a_new_key_is_not_a_replayed_400(
 def test_somebody_without_two_step_sign_in_reads_that_it_comes_first(setup, extra):
     admin, _, world = setup
     require_mfa_for("administrator")
-    ops = make_user("ops")
+    ops = make_user_without_two_step("ops")
     grant(ops, "operations", client=world.a)
     RoleCapability.objects.filter(
         role__key="operations", capability="approve_prod_change"
