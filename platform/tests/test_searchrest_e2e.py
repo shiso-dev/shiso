@@ -198,3 +198,16 @@ def test_filters_alone_keep_their_sentence(page: Page, live_server, ui_world):
     page.goto(f"{live_server.url}/environments?{domain}")
     expect(page.get_by_text("match these filters.")).to_be_visible(timeout=45000)
     expect(page.get_by_role("button", name="Clear search")).to_have_count(0)
+
+
+def test_tab_leaves_an_empty_list_that_only_filters_emptied(page: Page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    domain = urlencode({"domain": '[["name","=","zzzz"]]'})
+    page.goto(f"{live_server.url}/environments?{domain}")
+    expect(page.get_by_text("match these filters.")).to_be_visible(timeout=45000)
+    page.locator("#list-search").focus()
+    inside = []
+    for _ in range(25):
+        page.keyboard.press("Tab")
+        inside.append(page.evaluate("!!document.activeElement.closest('[role=grid]')"))
+    assert True in inside and False in inside[inside.index(True) :], inside

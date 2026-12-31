@@ -128,8 +128,10 @@ export function ListView({
   below?: (record: RecordData) => React.ReactNode;
 }) {
   const columns = node.children ?? NO_COLUMNS;
+  // An empty result has no column resizers, else Tab stays on the first one.
+  const nothing = filtered && !rows.length;
   // Under the table, not in it: the table is one tab stop, so Tab would not reach Clear search.
-  const searched = useContext(ClearSearch) !== null && filtered && !rows.length;
+  const searched = useContext(ClearSearch) !== null && nothing;
   // Tokens do not change while the list is shown: read them once, not on every render.
   const sizes = useMemo(
     () =>
@@ -635,7 +637,7 @@ export function ListView({
                         </span>
                       )}
                     </span>
-                    {index !== columns.length - 1 && !searched && (
+                    {index !== columns.length - 1 && !nothing && (
                       <ColumnResizer
                         className={styles.resizer}
                         aria-label={`Resize ${col.label} column`}
