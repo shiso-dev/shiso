@@ -155,7 +155,7 @@ needs on the server and in which order a first start runs the one-shots; `deploy
 a secret file for the programs that know no `_FILE`. Only 8000 (web) and 8001 (held requests) are
 published, both on 127.0.0.1. A proxy in a container of its own joins the network `shiso-proxy`.
 
-`migrate` puts the image's browser bundle into `/var/lib/shiso/web` when the one there is from another
+`migrate` puts the image's browser bundle into `/var/lib/shiso/web/<version>` when the one there is from another
 image. An add-on cannot be installed in this stack yet. The memory limits and `max_connections` are
 not measured.
 

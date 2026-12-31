@@ -1,8 +1,10 @@
 # The production stack, one file and no variants. It needs:
-#   /etc/shiso/shiso.env    settings that are not secret: SHISO_IMAGE, COMPOSE_PROFILES, SHISO_BASE_URL,
-#                           SHISO_ALLOWED_HOSTS, SHISO_TRUSTED_PROXY_COUNT, WEB_CONCURRENCY
+#   /etc/shiso/shiso.env    settings that are not secret: SHISO_IMAGE, SHISO_VERSION, COMPOSE_PROFILES,
+#                           SHISO_BASE_URL, SHISO_ALLOWED_HOSTS, SHISO_TRUSTED_PROXY_COUNT,
+#                           WEB_CONCURRENCY
 #   /etc/shiso/secrets/     one file for each secret, owned by user 10001, mode 0400
-#   /var/lib/shiso/         files, requests, web and postgres, owned by user 10001; git, owned by root
+#   /var/lib/shiso/         files, requests, web/<SHISO_VERSION> and postgres, owned by user 10001;
+#                           git, owned by root
 # Run it with `--env-file /etc/shiso/shiso.env`. A first start runs the one-shots of the profile
 # `tools` in this order, with PostgreSQL up before them and Temporal up after its schema:
 # db-roles, temporal-schema, temporal-namespace, migrate. After an upgrade all of them run again.
@@ -58,7 +60,7 @@ x-files: &files
 
 x-bundle: &bundle
   type: bind
-  source: /var/lib/shiso/web
+  source: /var/lib/shiso/web/${SHISO_VERSION:?set SHISO_VERSION} # going back finds its bundle
   target: /var/lib/shiso/web
   read_only: true
   bind: { create_host_path: false }
@@ -80,6 +82,7 @@ x-worker-health: &health
 
 x-worker: &worker
   <<: *shiso
+  stop_grace_period: 30s # running activities get 15 s to finish
   secrets: *keys
   init: true
   depends_on:
@@ -93,6 +96,7 @@ services:
   # --timeout: "Send test email" answers within the request and may take 50 seconds.
   web:
     <<: *shiso
+    stop_grace_period: 60s # a request may take 50 s
     command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000", "--threads", "10", "--timeout", "60", "--no-control-socket"]
     environment: *env
     secrets: *keys
@@ -193,6 +197,7 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     secrets: [postgres_password]
     init: true
+    stop_grace_period: 60s
     tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
     shm_size: 256m
     networks: [inside]

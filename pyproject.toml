@@ -116,8 +116,8 @@ include_external_packages = true
 
 # temporalio (native runtime, can SIGSEGV at exit) lives only in the runner (`base.runner`), the
 # dispatcher, `workflows` and each module's `jobs.py` and `job_workflows.py`, never in the web process;
-# and nothing else may import those. Of the runner, any process may import `queues`, `names` and
-# `runs`. `workflows` is not a source (it may use temporalio); `base.*` and `fleet.operations.*` instead
+# and nothing else may import those. Of the runner, any process may import `queues`, `names`,
+# `runs` and `check`. `workflows` is not a source (it may use temporalio); `base.*` and `fleet.operations.*` instead
 # of `base` and `fleet.operations` because import-linter skips a source package that contains a
 # forbidden module.
 [[tool.importlinter.contracts]]
