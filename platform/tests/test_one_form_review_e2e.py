@@ -268,6 +268,9 @@ def test_escape_ends_an_edit_that_changed_nothing(signed_in, live_server, ui_wor
     page = signed_in
     go(page, live_server, f"/clients/{ui_world['prod'].client_id}")
     edit(page)
+    # the mouse still rests where Edit was pressed: no hint of Save opens and takes the key
+    page.wait_for_timeout(800)
+    expect(page.get_by_role("tooltip")).to_have_count(0)
     page.get_by_role("textbox", name="Short name").press("Escape")
     expect(page.get_by_role("button", name="Edit", exact=True)).to_be_visible()
 

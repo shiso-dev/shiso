@@ -19,13 +19,24 @@ import styles from "../views/Views.module.css";
 /** How long the pointer rests before a tooltip opens. */
 export const TOOLTIP_DELAY_MS = 300;
 
+/** When the person last moved the pointer or pressed Tab. */
+let lastMove = 0;
+const note = () => (lastMove = performance.now());
+window.addEventListener(
+  "pointermove",
+  (event) => (event.movementX || event.movementY) && note(),
+  true,
+);
+window.addEventListener("keydown", (e) => e.key === "Tab" && note(), true);
+
 /** The space between a window and what it stands beside. */
 const GAP = 4;
 
 /** The one tooltip (decision 0130): react-aria's, with the menu shadow and the theme tokens.
  * It opens on hover and on keyboard focus after a short delay, closes on Escape, and is linked
  * to its trigger by aria-describedby. The child must be a react-aria Button or Link. Help
- * icons and, later, shortcut hints are both this component. */
+ * icons and, later, shortcut hints are both this component. A button that comes under a resting
+ * pointer (Save, where Edit was pressed) opens none: it would also take the next Escape. */
 export function Tooltip({
   content,
   children,
@@ -51,12 +62,18 @@ export function Tooltip({
   /** The most height the window may take; what does not fit scrolls inside. */
   room?: number;
 }) {
+  const [open, setOpen] = useState(false);
+  const [drawn] = useState(() => performance.now());
   return (
     <TooltipTrigger
       delay={TOOLTIP_DELAY_MS}
       closeDelay={closeDelay}
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      isOpen={isOpen ?? open}
+      onOpenChange={(next) => {
+        if (next && lastMove && lastMove < drawn) return;
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
     >
       {children}
       <AriaTooltip
