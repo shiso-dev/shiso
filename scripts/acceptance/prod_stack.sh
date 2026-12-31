@@ -52,8 +52,13 @@ put mfa_key "$(key)"
 put session_key "$(key)$(key)"
 put idempotency_keys "$(key)"
 put recovery_key "$(key)"
-printf '%s\n' "SHISO_IMAGE=$IMAGE" COMPOSE_PROFILES=fleet,source SHISO_BASE_URL=https://shiso.test \
+VERSION=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+printf '%s\n' "SHISO_IMAGE=$IMAGE" "SHISO_VERSION=$VERSION" COMPOSE_PROFILES=fleet,source SHISO_BASE_URL=https://shiso.test \
   SHISO_ALLOWED_HOSTS=shiso.test SHISO_TRUSTED_PROXY_COUNT=1 | sudo tee $ETC/shiso.env >/dev/null
+
+sudo docker version # what another machine reaches depends on the engine
+WEB=$VAR/web/$VERSION # one folder for each version, as going back must find the old bundle
+sudo install -d -o 10001 -g 10001 -m 0700 "$WEB"
 
 for try in 1 2 3; do C --profile tools pull -q postgres temporal temporal-schema && break; sleep 30; done
 
@@ -128,6 +133,7 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth
 from allauth.mfa.utils import decrypt
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 user = get_user_model().objects.get(username="acceptance")
 found = Authenticator.objects.filter(user=user).first()
 totp = auth.TOTP(found) if found else auth.TOTP.activate(user, auth.generate_totp_secret())
@@ -136,14 +142,16 @@ if not code:
     secret = decrypt(totp.instance.data["secret"])
     counters = list(auth.yield_hotp_counters_from_time())
     code = auth.format_hotp_value(auth.hotp_value(secret, counters[len(counters) // 2]))
-print(code, totp.validate_code(code))
+kept = cache.get(totp._get_used_cache_key(code))  # read before this call can write it
+print(code, totp.validate_code(code), kept)
 PY
 totp() { # totp SERVICE [code used before]
   C exec -T -e DJANGO_SETTINGS_MODULE=shiso.settings -e CODE="${2:-}" "$1" python - <"$WORK/totp.py" | tr -d '\r'
 }
-read -r used first < <(totp web)
+read -r used first _ < <(totp web)
 expect "a two-step code counts once" "$first" True
-expect "the same code is refused by another process" "$(totp live "$used" | cut -d' ' -f2)" False
+expect "the same code is refused by another process, which finds it used" \
+  "$(totp live "$used" | cut -d' ' -f2,3)" "False y"
 
 C exec -T web python manage.py check --deploy >"$WORK/deploy" 2>&1
 expect "check --deploy runs" "$?" 0
@@ -187,7 +195,7 @@ sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n' >"$WORK/cmdline
 check "inspect was read" grep -q -F /run/secrets/vault_keys "$WORK/inspect"
 check "the configuration was read" grep -q -F /etc/shiso/secrets/vault_keys "$WORK/config"
 check "the logs were read" grep -q -F "worker polling" "$WORK/logs"
-check "the command lines were read" grep -q -F shiso.live_urls "$WORK/cmdlines"
+check "the command lines were read" grep -q -F shiso.asgi:application "$WORK/cmdlines"
 for where in inspect config logs cmdlines; do
   expect "no secret in the $where" "$(grep -c -F -f "$WORK/values" "$WORK/$where")" 0
 done
@@ -214,9 +222,14 @@ for s in $LONG git; do
 done
 
 # The Git service ---------------------------------------------------------------------------------
-check "the worker reaches git" C exec -T worker python -c 'import urllib.request as u; u.urlopen("http://git:8080/healthz", timeout=10)'
-for s in web live background prune dispatcher postgres temporal; do
-  if C exec -T $s getent hosts git >/dev/null 2>&1; then bad "$s does not reach git"; else ok "$s does not reach git"; fi
+connects() { # connects SERVICE HOST: a connection to port 8080
+  C exec -T "$1" python -c "import socket; socket.create_connection(('$2', 8080), 5).close()" >/dev/null 2>&1
+}
+git_ip=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(id_of git)")
+check "the worker reaches git" connects worker git
+check "the worker reaches git by its address" connects worker "$git_ip"
+for s in web live background prune dispatcher; do
+  if connects $s git || connects $s "$git_ip"; then bad "$s does not reach git"; else ok "$s does not reach git"; fi
 done
 
 # Database guards ---------------------------------------------------------------------------------
@@ -264,12 +277,13 @@ closed() { # closed "ufw off|on"
   expect "$1: nothing of SHISO answers another machine" "$open" ""
 }
 closed "ufw off"
-sudo ufw allow 22/tcp >/dev/null && sudo ufw --force enable >/dev/null
+sudo ufw allow 22/tcp >/dev/null
+check "ufw is switched on" sudo ufw --force enable
 closed "ufw on"
 sudo ufw --force disable >/dev/null
 
 # A second start, and every container made again --------------------------------------------------
-sudo install -o 10001 -g 10001 /dev/null $VAR/web/live/a-modules-file
+sudo install -o 10001 -g 10001 /dev/null $WEB/live/a-modules-file
 running() { for s in $LONG git; do sudo docker inspect -f '{{.Id}} {{.State.StartedAt}}' "$(id_of $s)"; done; }
 before=$(running)
 check "a second start succeeds" start
@@ -283,10 +297,10 @@ from django.contrib.auth import get_user_model
 get_user_model().objects.get(username="acceptance")
 PY
 check "the file is still there" C exec -T web test -f "$KEPT"
-check "the bundle is still the one in use" sudo test -f $VAR/web/live/a-modules-file
-echo older | sudo tee $VAR/web/image >/dev/null
+check "the bundle is still the one in use" sudo test -f $WEB/live/a-modules-file
+echo older | sudo tee $WEB/image >/dev/null
 check "migrate runs again after another image" C run --rm -T migrate
-check "and puts that image's bundle in place" sudo test ! -e $VAR/web/live/a-modules-file -a -f $VAR/web/live/index.html
+check "and puts that image's bundle in place" sudo test ! -e $WEB/live/a-modules-file -a -f $WEB/live/index.html
 
 # The workers' check ------------------------------------------------------------------------------
 check "--check succeeds" C exec -T worker python manage.py run_worker --check
