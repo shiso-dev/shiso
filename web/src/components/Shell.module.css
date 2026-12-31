@@ -441,6 +441,18 @@
       var(--line-room, 0rem) + var(--space-2)
   );
 }
+/* A record's sheet under a folded title, as on a page of Settings: on a phone the focused field
+   stops under the line too (wider, the list's own rule says so). */
+@media (max-width: 45rem) {
+  :global(html):has([data-record-sheet]):has([data-page-frame][data-list]):not(
+      :has([data-page-frame] :focus)
+    ) {
+    scroll-padding-block-start: calc(
+      var(--header-height, var(--topbar-height)) + var(--bar-height, 0rem) +
+        var(--space-2)
+    );
+  }
+}
 /* A form with no button and no step tracker has no second row (decision 0119). */
 .content:has([data-bare-form]) .controlPanel {
   min-block-size: var(--control-height);

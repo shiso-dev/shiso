@@ -99,9 +99,7 @@ def test_the_suggested_fetch_timeout_is_the_most_a_server_takes():
 
 def test_the_amber_line_writes_thousands_and_says_one_can_save():
     row = Setting.objects.get(key="source.most_branches")
-    assert row.warning_text == (
-        "This value is outside the suggested range (10 to 10,000). You can still save it."
-    )
+    assert row.warning_text == "Outside the suggested range (10 to 10,000). You can still save it."
 
 
 def test_different_for_says_the_level_and_the_value(api):

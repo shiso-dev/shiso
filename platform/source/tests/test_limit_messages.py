@@ -7,6 +7,7 @@ import pytest
 
 from base.tests.authority_helpers import world  # noqa: F401
 from source import placement
+from source.tests import test_verify_operation
 from source.tests.checking_helpers import git, working  # noqa: F401
 from source.tests.repository_helpers import api_of, names  # noqa: F401
 from source.tests.test_fetch_operation import started, work
@@ -64,3 +65,12 @@ def test_a_fetch_now_that_hits_a_limit_fails_with_the_sentence(world: Any, git: 
     operation = started(working(world.a1))
     git.branches = branches(11)
     assert work(operation) == {"outcome": "failed", "reason": f"Too many branches. {TOO_MANY}"}
+
+
+def test_a_verify_that_finds_too_many_branches_says_it(world: Any, git: Any):  # noqa: F811
+    setting("source.most_branches", 10)
+    operation = test_verify_operation.started(working(world.a1))
+    git.branches = branches(11)
+    assert test_verify_operation.work(operation)["outcome"] == "succeeded"
+    operation.refresh_from_db()
+    assert operation.result == {"status": f"Too many branches. {TOO_MANY}"}

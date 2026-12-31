@@ -256,7 +256,7 @@ class Setting(models.Model):
             if low is not None
             else f"at most {high:,}"
         )
-        text = f"This value is outside the suggested range ({span})."
+        text = f"Outside the suggested range ({span})."
         if self.sensitive:
             return f"{text} It is a security setting, so check it before you keep it."
         return f"{text} You can still save it."
