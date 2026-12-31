@@ -59,7 +59,8 @@ def refused_as_unlocked(sent: Sent, *, was_usable: bool = False) -> None:
     """The copy does not count, the destination loses its word, and the store takes no more."""
     copy = sent.copy
     assert copy.unseen_why == "not_locked"
-    assert not counts(copy) and (was_usable or not usable(sent))
+    assert not counts(copy) and copy.seen_at is not None  # it was found, only not safe
+    assert usable(sent) is was_usable  # what could be restored still can be
     assert copy.state == "stored"  # it is there: nothing is sent again, nothing deleted
     assert closed(sent) and store_of(sent).closed_why
     where = Destination.objects.get(pk=copy.destination_id)
@@ -149,7 +150,8 @@ def test_a_later_look_that_finds_an_unlocked_file_takes_the_earlier_copy_too(
 def test_the_lock_must_last_as_long_as_the_backup_is_kept(
     sent: Sent, restic: Restic, bucket: Locks
 ) -> None:
-    """95 days from the backup's own end, a day less for a month's last evening."""
+    """95 days from the backup's own end, a day less for a month's last evening. Later backups would
+    stand on the same files, so the store takes no more; its earlier copy still counts."""
     now = timezone.now()
     Backup.objects.filter(pk=sent.backup.pk).update(received_at=now - 10 * DAY)
     later = second_copy(sent, restic)
@@ -158,6 +160,11 @@ def test_the_lock_must_last_as_long_as_the_backup_is_kept(
     assert counts(sent.copy)
     assert not counts(later)
     assert Backup.objects.get(pk=later.backup_id).state != "usable"
+    later.refresh_from_db()
+    assert later.unseen_why == "lock_short" and later.seen_at is not None
+    assert closed(sent) and store_of(sent).closed_why
+    # the storage does lock: its own test says whether for long enough
+    assert Destination.objects.get(pk=later.destination_id).protection == "unchangeable"
 
 
 def test_a_file_of_the_months_first_day_is_locked_long_enough_for_its_last_evening(
