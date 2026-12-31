@@ -289,8 +289,8 @@ func TestHost1TheCommandRefuses(t *testing.T) {
 	if out, err := command("no", allowArgs(nil)...); err == nil || !strings.Contains(out, "nothing was changed") {
 		t.Errorf("no: %v %s", err, out)
 	}
-	if out, err := try("runuser", append([]string{"-u", "shiso-agent", "--", "/usr/local/bin/shiso-agent"}, allowArgs(nil)...)...); err == nil {
-		t.Errorf("not root: %s", out)
+	if out, err := try("runuser", append([]string{"-u", "shiso-agent", "--", "/usr/local/bin/shiso-agent"}, "job", "allow", "server", "--approval-key", signerA)...); err == nil || !strings.Contains(out, "run this as root") {
+		t.Errorf("not root: %v %s", err, out)
 	}
 	// The same question answered with yes: a folder that Odoo's user reaches only as a member of a group.
 	sh(t, "groupadd files && usermod -aG files odoo && install -d -m 0710 -g files /srv/shared && mkdir -p /srv/shared/data/filestore/prod"+
@@ -357,14 +357,31 @@ func TestHost1NothingRunsAsOdoosUser(t *testing.T) {
 	if got := watched(t, inTerminal("runuser -u odoo -- test -x /run/postgresql")); !strings.HasPrefix(got, "caught [") || strings.Contains(got, "tty_nr=0 ") {
 		t.Fatalf("the watcher does not see what it should, so it proves nothing: %s", got)
 	}
-	for range 3 {
-		if got := watched(t, inTerminal("echo no | shiso-agent "+strings.Join(allowArgs(nil), " ")+" | tee /tmp/allow.out")); got != "nothing\n" {
-			t.Error(got)
-		}
-		if out := sh(t, "cat /tmp/allow.out"); !strings.Contains(out, "Type yes to go on") {
-			t.Fatalf("the command did not get as far as its question: %s", out)
+	// Each command that a person types, with the answer no.
+	asks := func(args string) {
+		t.Helper()
+		for range 3 {
+			if got := watched(t, inTerminal("echo no | shiso-agent "+args+" | tee /tmp/allow.out")); got != "nothing\n" {
+				t.Error(got)
+			}
+			if out := sh(t, "cat /tmp/allow.out"); !strings.Contains(out, "Type yes to go on") {
+				t.Fatalf("job %s did not get as far as its question: %s", args, out)
+			}
 		}
 	}
+	asks("job allow server --approval-key " + signerA)
+	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
+		t.Fatal(err, out)
+	}
+	defer func() { // the later tests start on a server without a yes
+		if out, err := command("yes", "job", "remove", "server"); err != nil {
+			t.Error(err, out)
+		}
+	}()
+	// A second database that Odoo's role reaches, so that there is something to ask.
+	postgres(t, "CREATE DATABASE accounting", "GRANT CONNECT ON DATABASE accounting TO odoo")
+	defer postgres(t, "DROP DATABASE accounting")
+	asks("job allow databases --environment 41 --unit odoo-17.service")
 }
 
 // What the client's own settings say reaches root's terminal only as plain text.

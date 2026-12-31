@@ -256,6 +256,23 @@ func TestServer1TheReadingFindsEveryLogin(t *testing.T) {
 }
 
 // Odoo's user can put anything in the place of its settings: both commands say no, and soon.
+// inTime is `command` with an end: a FIFO that is waited on must not hang the whole run. Nobody types
+// these two, so they are the functions, in this process.
+func inTime(t *testing.T, args []string) (out string, err error) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		out, err = command("yes", args...)
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatalf("job allow %s did not end", args[2])
+	}
+	return out, err
+}
+
 func TestServer1SettingsThatAreNoSmallFile(t *testing.T) {
 	const settings = "/etc/odoo/odoo.conf"
 	sh(t, "mv "+settings+" /etc/odoo/kept")
@@ -266,10 +283,7 @@ func TestServer1SettingsThatAreNoSmallFile(t *testing.T) {
 	} {
 		sh(t, "rm -f "+settings+"; "+script)
 		for _, args := range [][]string{allowArgs(nil), rules()} {
-			out, err := try("timeout", append([]string{"-s", "KILL", "20", "/usr/local/bin/shiso-agent"}, args...)...)
-			if args[2] == "deploy" { // nobody types it: the function, in this process
-				out, err = command("yes", args...)
-			}
+			out, err := inTime(t, args)
 			if err == nil || !strings.Contains(out, settings) || !strings.Contains(out, what) {
 				t.Errorf("%s, job allow %s: %v %s", what, args[2], err, out)
 			}
