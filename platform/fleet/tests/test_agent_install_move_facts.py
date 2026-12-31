@@ -1,5 +1,5 @@
-"""A move to another SHISO: the facts job has no command of its own, so what its deploys did not
-take with them is set aside without one."""
+"""A move to another SHISO: the facts job and the check job have no command of their own, so what
+their deploys did not take with them is set aside without one."""
 
 from fleet.tests.test_agent_install_again import function
 from fleet.tests.test_agent_install_move import run, server  # noqa: F401  (a fixture)
@@ -8,7 +8,7 @@ from fleet.tests.test_agent_install_move import run, server  # noqa: F401  (a fi
 def test_a_facts_job_that_is_left_goes_without_a_command(server):  # noqa: F811
     units = server / "units"
     units.mkdir()
-    for job in ("facts-e41", "fetch-e41"):
+    for job in ("facts-e41", "fetch-e41", "try-e41"):
         (units / f"shiso-job-{job}.service").write_text(job)
     asked = server / "shiso-agent"
     asked.with_suffix(".new").write_text(f'#!/bin/sh\necho "$*" >>{server}/asked\n')
