@@ -4,9 +4,9 @@ from typing import Any
 
 import pytest
 
-from backup import send
+from backup import send, stores
 from backup.models import BackupCopy
-from backup.tests.test_destination_test import Server
+from backup.tests.test_destination_test import Server, destination
 from backup.tests.test_send import (  # noqa: F401  # fixtures
     _roles,
     admin,
@@ -14,7 +14,6 @@ from backup.tests.test_send import (  # noqa: F401  # fixtures
     names,
     no_waiting,
     one_connection,
-    ready,
     recovery_key,
     server,
     world,
@@ -26,10 +25,12 @@ pytestmark = pytest.mark.django_db
 
 
 def test_a_copy_waits(admin: User, server: Server, monkeypatch: Any) -> None:  # noqa: F811
+    destination(server.env.client)
     backed_up(admin, server)
-    ready()
+    send.send_copies()  # makes the store
+    stores.make_passwords()
     monkeypatch.setattr(tools, "problem", lambda program: "no " + program)
     assert send.send_copies() == 0
     assert set(BackupCopy.objects.values_list("state", "operation")) == {("waiting", None)}
     monkeypatch.setattr(tools, "problem", lambda program: "")
-    assert send.send_copies() > 0
+    assert send.send_copies() == 1

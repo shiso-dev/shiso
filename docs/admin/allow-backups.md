@@ -70,7 +70,7 @@ restic is the program that encrypts a backup and sends it to storage. You instal
 
 The SHISO server needs https to `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for this. While SHISO does not have restic, a backup stays on its server and is sent later, and Attention says why.
 
-On a SHISO without internet, the SHISO administrator carries the file over. Download `restic_0.20.0_linux_amd64.bz2` (and `arm64` for such servers) from the releases page of restic. Then run on the SHISO server:
+On a SHISO without internet, the SHISO administrator carries the file over. Download `restic_0.20.0_linux_amd64.bz2` and `restic_0.20.0_linux_arm64.bz2` from the releases page of restic. Add both: SHISO sends no backup while one is missing. Run on the SHISO server, once for each file:
 
 ```sh
 uv run python platform/manage.py get_programs --file restic_0.20.0_linux_amd64.bz2
