@@ -11,6 +11,7 @@ from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext, visible_environments
 from base.accounts.scoping import authority_of
 from base.tenancy.models import Environment
+from base.unique_words import unique_sentence
 from base.view_engine import access
 from base.view_engine.model_api import ModelAPI, model_viewset, refuse
 from source.api import NOT_YOURS, manages
@@ -225,7 +226,8 @@ class EnvironmentBranchSerializer(ActionSerializer[EnvironmentBranch]):
         if not manages(self.authority, value.project_id):
             refuse(self.context["request"], self.context["view"])
         if not self.instance and EnvironmentBranch.objects.filter(environment=value).exists():
-            raise serializers.ValidationError("This environment has a branch already.")
+            field = EnvironmentBranch._meta.get_field("environment")
+            raise serializers.ValidationError(unique_sentence(field))
         return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:

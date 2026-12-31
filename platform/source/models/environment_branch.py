@@ -13,7 +13,10 @@ class EnvironmentBranch(models.Model):
     so nothing that writes past the API can give an environment another client's code."""
 
     environment = models.OneToOneField(
-        Environment, on_delete=models.CASCADE, related_name="code_branch"
+        Environment,
+        on_delete=models.CASCADE,
+        related_name="code_branch",
+        error_messages={"unique": "This environment has a branch already."},
     )
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="environments")
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="+", editable=False)
