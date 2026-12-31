@@ -93,7 +93,6 @@ def test_page_two_of_a_search_comes_back_from_a_client_and_starts_anew(
         expect(page).to_have_url(address)
         expect(page.locator("main")).to_contain_text("26–")
     box = page.get_by_role("combobox", name="Search this list")
-    box.fill("")
-    box.press("Enter")
+    box.press("Backspace")  # the search is a tag: Backspace in the empty box removes it
     expect(page).to_have_url(live_server.url + "/attention")
     expect(table.get_by_role("link", name="30 environments")).to_be_visible()

@@ -32,6 +32,7 @@ from base.view_engine.looks import look
 from fleet import permission_keys
 from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
+from fleet.agents import steps as agent_steps
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions, plan_view, services
 from fleet.operations.actions import (
@@ -44,6 +45,10 @@ from fleet.operations.actions import (
 from fleet.operations.models import Approval, Operation
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
+OLDER_SOFTWARE = (
+    "The {} on {} is too old for this setting: the memory of the job. "
+    "The limit in the job's own unit applies."
+)
 
 
 class OperationSerializer(ActionSerializer[Operation]):
@@ -483,6 +488,7 @@ class OperationDetailSerializer(OperationSerializer):
                 finished_at=Subquery(last.values("received_at")[:1]),
                 message=Subquery(last.filter(state="failed").values("output__message")[:1]),
                 code=Subquery(last.values("error_code")[:1]),
+                memory_error=Subquery(last.values("output__memory_error")[:1]),
             )
             # whole seconds: quick steps share one, and then their number decides (2 before 10)
             .order_by("issued_at", Length("step_id"), "step_id")
@@ -501,7 +507,7 @@ class OperationDetailSerializer(OperationSerializer):
                     # which step needs attention is for full readers only (0100)
                     task.status if level == "full" else "",
                 ),
-                **_step_note(task, level),
+                **(_step_note(task, level) or self._older_software(obj, task)),
                 "issued_at": task.issued_at,
                 "finished_at": task.finished_at,
                 **({"progress": progress[task.step_id]} if task.step_id in progress else {}),
@@ -522,7 +528,40 @@ class OperationDetailSerializer(OperationSerializer):
                 ),
             }
             for task in tasks
-        ] + self._steps_not_run(obj, {task.step_id for task in tasks}, level)
+        ] + [
+            *self._step_that_waits(obj),
+            *self._steps_not_run(obj, {task.step_id for task in tasks}, level),
+        ]
+
+    def _server(self, host_id: int) -> str:
+        """The server's name, for who may see servers."""
+        if not self.authority.holds(permission_keys.DISCOVER_HOSTS, "all"):
+            return "the server"
+        return Host.objects.get(pk=host_id).name
+
+    def _older_software(self, obj: Operation, task: Any) -> dict[str, str]:
+        """The job runs with its unit's own memory, because something there does not know better."""
+        if "memory_mb" in task.args and task.memory_error == "helper_too_old":
+            old = "helper"
+        elif agent_steps.turns(obj) and agent_steps.has_refused_memory(obj, task.step_id):
+            old = "agent"
+        else:
+            return {}
+        return {"note": OLDER_SOFTWARE.format(old, self._server(task.agent.host_id))}
+
+    def _step_that_waits(self, obj: Operation) -> list[dict[str, Any]]:
+        effect = agent_steps.waits_for_turn(obj)
+        if effect is None:
+            return []
+        return [
+            {
+                "id": None,
+                **_step_words(effect["task_type"], AgentTask.State.PENDING),
+                "note": f"Waiting for another job on {self._server(effect['host_id'])}.",
+                "issued_at": None,
+                "finished_at": None,
+            }
+        ]
 
     def _steps_not_run(self, obj: Operation, started: set[str], level: str) -> list[dict[str, Any]]:
         """The planned service steps an operation that stopped half way never reached."""

@@ -18,6 +18,7 @@ from base.accounts.list_permissions import list_view
 from base.accounts.lists import ListPagination
 from base.accounts.scoping import authority_of
 from base.tenancy.api import ClientViewSet
+from base.view_engine.filters import by_field, search_terms
 
 SOURCES = shell_parts.load().attention
 KIND = {kind.key: kind for source in SOURCES for kind in source.kinds}
@@ -137,15 +138,18 @@ def _narrowed(request: Request, rows: list[dict[str, Any]]) -> list[dict[str, An
     """By kind (any of them), client and search, then the folding: a searched page shows each row,
     for the list that a folded line opens could not show the same."""
     chosen, client = _chosen_kinds(request), _client(request)
-    field = request.query_params.get("search_field", "")
-    if field and field not in SEARCH_FIELDS:
+    fields = request.query_params.get("search_field", "").split(",")
+    if set(fields) - {"", *SEARCH_FIELDS}:
         raise ValidationError({"search_field": "Contains an unsupported search field."})
     if chosen:
         rows = [row for row in rows if row["kind"] in chosen]
     if client is not None:
         rows = [row for row in rows if client in row["clients"]]
-    if needle := request.query_params.get("search", "").strip().lower():
-        return [row for row in rows if _found(row, needle, field)]
+    searched = search_terms(request.query_params)
+    if terms := [(field, text.strip().lower()) for field, text in searched if text.strip()]:
+        for field, texts in by_field(terms).items():
+            rows = [row for row in rows if any(_found(row, text, field) for text in texts)]
+        return rows
     return _folded(rows, client)
 
 
@@ -229,7 +233,12 @@ class AttentionView(APIView):
             OpenApiParameter("page_size", {"type": "integer", "minimum": 1, "maximum": 100}),
             OpenApiParameter("client", int),
             OpenApiParameter("search", str),
-            OpenApiParameter("search_field", str, enum=list(SEARCH_FIELDS)),
+            OpenApiParameter(
+                "search_field",
+                str,
+                description=f"Of {', '.join(SEARCH_FIELDS)}; several split by commas, "
+                "one per line of `search`.",
+            ),
             OpenApiParameter("filter", str, description="Kinds, comma-separated (any of them)."),
             OpenApiParameter("ordering", str, enum=["urgency"]),
         ],

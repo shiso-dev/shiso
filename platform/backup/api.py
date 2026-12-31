@@ -8,7 +8,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from backup import actions, texts
+from backup import actions, services, texts
 from backup.models import Backup
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
@@ -34,8 +34,9 @@ class BackupSerializer(ActionSerializer[Backup]):
             return texts.ERRORS.get(obj.error, texts.ERRORS["unknown"])
         if obj.state == Backup.State.RUNNING:
             operation = obj.operation
-            unheard = operation and operation.state == Operation.State.NEEDS_ATTENTION
-            return texts.UNHEARD if unheard else texts.RUNNING
+            if operation and operation.state == Operation.State.NEEDS_ATTENTION:
+                return texts.UNHEARD
+            return texts.RUNNING if obj.started_at else texts.WAITING
         if obj.state == Backup.State.UNSURE:
             return texts.UNSURE
         if obj.state == Backup.State.EXPIRED:
@@ -76,6 +77,8 @@ class BackupDetailSerializer(BackupSerializer):
 
     def get_text(self, obj: Backup) -> str:
         text = super().get_text(obj)
+        if obj.error == "memory_limit" and (memory := services.memory_of(obj)):
+            text = texts.MEMORY_LIMIT.format(memory)
         return f"{text} {texts.COMMAND_BELOW}" if self.get_command(obj) else text
 
     def get_command(self, obj: Backup) -> str:

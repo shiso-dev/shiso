@@ -368,7 +368,11 @@
     --page-top: calc(var(--topbar-height) + var(--bar-height, 0rem));
   }
   /* A row reached with the keyboard stops under the bar and the column names, not behind them. */
-  :global(html):has([data-page-frame][data-list]) {
+  /* Not for the search box itself: it is in the bar, and the browser would scroll the page away
+     from it to bring it below this padding (on typing, and on focus). */
+  :global(html):has([data-page-frame][data-list]):not(
+      :has(.controlPanel[data-list] :focus)
+    ) {
     scroll-padding-block-start: calc(
       var(--topbar-height) + 2 * var(--control-height) + 2 * var(--row-height)
     );

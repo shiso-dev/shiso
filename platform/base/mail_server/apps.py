@@ -10,3 +10,4 @@ class MailServerConfig(AppConfig):
         from base.mail_server import queue
 
         configuration.register_check("base.mail_retry_minutes", queue.check_retry_minutes)
+        configuration.register_warning("base.mail_retry_minutes", queue.retry_warning)

@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useServices, type Services } from "./services";
 import { PREFETCH_INTENT_MS } from "./limits";
 import {
+  arrivalReads,
   columnsQuery,
   groupsQuery,
   clientActionQuery,
@@ -105,6 +106,8 @@ export function createPrefetch(
           reads.push(client.prefetchQuery(relatedQuery(field, id, background)));
         const part = code?.(field);
         if (part) reads.push(part);
+        const own = code && arrivalReads.get(field.widget ?? "");
+        if (own) reads.push(afterRecord(client, page.endpoint, id, own));
       }
       // A plain record page draws its smart buttons' counts, so they are read in the same step.
       if (
@@ -126,6 +129,17 @@ export function createPrefetch(
         ? client.prefetchQuery(groupsQuery(page.endpoint, search))
         : client.prefetchQuery(listQuery(page.endpoint, search)),
     ]);
+  };
+  const afterRecord = async (
+    client: QueryClient,
+    endpoint: string,
+    id: string,
+    read: (record: RecordData, client: QueryClient) => Promise<unknown>,
+  ) => {
+    const query = recordQuery(endpoint, id);
+    await client.prefetchQuery(query);
+    const record = client.getQueryData<RecordData>(query.queryKey);
+    if (record) await read(record, client);
   };
   const smartCounts = async (
     client: QueryClient,

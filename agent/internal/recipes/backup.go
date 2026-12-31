@@ -27,6 +27,12 @@ type JobHost interface {
 	JournalRead(ctx context.Context, unit, cursor string, since, until int64, limit int) (data []byte, more bool, err error)
 }
 
+// MemoryHost can also say how much memory the next run of a job may have.
+type MemoryHost interface {
+	JobHost
+	JobMemory(ctx context.Context, unit string, mb int) (set, limit int, err error)
+}
+
 // output is one line that a run of the job wrote. The run is journald's word, not the job's.
 type output struct {
 	cursor, run, text string
@@ -133,7 +139,9 @@ const polls = 3 // how often a unit that has ended may still have nothing in the
 // the run shall delete before it looks at the space, "" for none; the order goes into folder, as in
 // CancelBackup, and counts for this run only: a start that failed takes it back. When a start fails and the job can be running all the same,
 // the answer has may_run: then nobody may take the service for free. When it was refused, the answer has the word for it in error.
-func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove string, wait, poll time.Duration) (map[string]any, error) {
+// memory is how many MB the run may use, nil when SHISO does not say; the answer has what was set and the unit's own limit. A helper
+// from before that leaves the unit as it is, and the answer says so: that is never more than the unit allows.
+func StartBackup(ctx context.Context, h MemoryHost, unit, service, folder, remove string, memory *int, wait, poll time.Duration) (map[string]any, error) {
 	if remove != "" && !backup.IsFinished(remove) {
 		return nil, fmt.Errorf("remove is not the name of a backup")
 	}
@@ -157,6 +165,19 @@ func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove s
 	cursor, err := read(ctx, h, unit, "", 1, func(output) bool { return true })
 	if err != nil {
 		return nil, err
+	}
+	given := map[string]any{}
+	if memory != nil {
+		var old *helper.Error
+		set, limit, err := h.JobMemory(ctx, unit, *memory)
+		switch {
+		case errors.As(err, &old) && old.Code == helper.CodeRefused && old.Message == helper.UnknownType:
+			given["memory_error"] = "helper_too_old"
+		case err != nil:
+			return refused(err), err
+		default:
+			given["memory_mb"], given["memory_limit_mb"] = set, limit
+		}
 	}
 	if err := request(folder, "remove-", remove); err != nil {
 		return nil, err
@@ -188,7 +209,8 @@ func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove s
 			return failed(err)
 		}
 		if line.Event == "started" {
-			return map[string]any{"result": "started", "invocation_id": first.run, "cursor": first.cursor}, nil
+			given["result"], given["invocation_id"], given["cursor"] = "started", first.run, first.cursor
+			return given, nil
 		}
 		if line.Event == "failed" { // it did not even begin
 			return notStarted(&refusal{line.Error, fmt.Errorf("the job refused to start: %s", line.Error)})

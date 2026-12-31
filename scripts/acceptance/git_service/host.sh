@@ -12,7 +12,16 @@ root = Path("/srv/hosts")
 make_certificate(root)
 for name in ("a", "probe-a", "b", "slow-b", "storm-a"):
     make_repository(root / "repositories" / f"{name}.git")
-add_commit(root / "repositories" / "a.git", "big.bin", os.urandom(3_000_000), "big")
+# Two modules: a good one, and one whose manifest is made to end the program that reads it.
+a = root / "repositories" / "a.git"
+for name, manifest in (
+    ("good", b'{"version": "1.0", "depends": ["base"]}'),
+    ("bad", b"-" * 900_000 + b"1"),
+):
+    a.with_suffix(".work").joinpath(name).mkdir()
+    add_commit(a, f"{name}/__init__.py", b"")
+    add_commit(a, f"{name}/__manifest__.py", manifest)
+add_commit(a, "big.bin", os.urandom(3_000_000), "big")
 P
 install -m 644 /srv/hosts/ca.pem /ca/ca.pem
 chown -R git:git /srv/hosts/repositories
