@@ -69,7 +69,7 @@ func TestAnOdooOfASecondNameThatCannotBeSeen(t *testing.T) {
 	w.write("/etc/odoo/b.conf", "[options]\ndb_name = b\ndata_dir = /var/lib/b\n")
 	w.service("b.service", "zalias", "/usr/bin/odoo -c /etc/odoo/b.conf")
 	w.write("/proc/"+w.units["b.service"]["MainPID"]+"/status", "Name: b\n")
-	if _, _, err := w.s.otherOdoos(t.Context(), odoo, accountOf{name: "odoo", uid: "4041"}); err == nil {
+	if _, _, _, err := w.s.otherOdoos(t.Context(), odoo, accountOf{name: "odoo", uid: "4041"}); err == nil {
 		t.Error("its files are not known, and nothing is said")
 	}
 }
@@ -80,7 +80,7 @@ func TestAnOdooWhoseUnitNamesItsUser(t *testing.T) {
 	w.service("odoo.service", "odoo", "/usr/bin/odoo")
 	w.units["odoo.service"]["User"], w.units["odoo.service"]["DynamicUser"] = "", "yes"
 	w.stop("odoo.service")
-	if _, _, err := w.s.otherOdoos(t.Context(), odoo, accountOf{name: "odoo", uid: "4041"}); err == nil {
+	if _, _, _, err := w.s.otherOdoos(t.Context(), odoo, accountOf{name: "odoo", uid: "4041"}); err == nil {
 		t.Error("its files are not known, and nothing is said")
 	}
 }

@@ -38,6 +38,7 @@ type restoreUnit struct {
 	Port                       int         // of the live PostgreSQL
 	Closed                     []string    // odoo.conf and the live files, by every name they have
 	Code                       [][2]string // folders the test may read, and what was mounted there
+	unseen                     []string    // Odoo services of other users whose files nobody can see
 }
 
 func (u restoreUnit) unit() string   { return "shiso-job-restoretest-" + u.Name }
@@ -141,6 +142,7 @@ func (s server) allowRestoreTest(ctx context.Context, u restoreUnit, code []stri
 	text := u.render()
 	if !ticks.changes() && !open.missing && s.restoreIsThere(ctx, u, text, agentUser) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
+		u.sayUnseen(out)
 		return nil
 	}
 	fmt.Fprintf(out, `SHISO may restore backups of this environment here and test them in a closed place, and nothing else about it:
@@ -159,6 +161,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Environment, u.Service, strings.Join(u.folders(), "\n               "), strings.Join(u.Closed, "\n               "), u.Files(),
 		u.User(), who.name, u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
+	u.sayUnseen(out)
 	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
@@ -510,7 +513,8 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 			return who, unclosable(path)
 		}
 	}
-	others, data, err := s.otherOdoos(ctx, u.Service, who)
+	others, data, unseen, err := s.otherOdoos(ctx, u.Service, who)
+	u.unseen = unseen
 	if err != nil {
 		return who, err
 	}
@@ -571,26 +575,28 @@ func (s server) codeAt(u restoreUnit, who accountOf, folder string, confs []stri
 }
 
 // otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they stay closed too.
-// One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test.
-func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (confs, data []string, err error) {
+// One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test;
+// one of another user is named in unseen.
+func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (confs, data, unseen []string, err error) {
 	names, err := s.everyService(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	all, err := s.units(ctx, names...)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		if p.one("Id") == unit || p.one("LoadState") != "loaded" {
 			continue
 		}
-		running, unseen := s.running(p)
+		running, unread := s.running(p)
 		if !slices.ContainsFunc(startLines(p), startsOdoo) && !slices.ContainsFunc(running, func(r process) bool { return startsOdoo(r.argv) }) {
 			continue
 		}
 		hidden := false // one of the same user that nobody can read
+		missed := false // one of any user
 		// look reads one Odoo of the unit, which runs as the user of this name or number.
 		look := func(argv []string, name string) (read bool) {
 			user, err := s.account(ctx, name)
@@ -605,6 +611,7 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 				}
 			}
 			hidden = hidden || !read && (err != nil || user.uid == who.uid)
+			missed = missed || !read
 			return read
 		}
 		running = slices.DeleteFunc(running, func(r process) bool { return !startsOdoo(r.argv) || strings.HasPrefix(r.argv[0], "odoo: ") })
@@ -613,20 +620,32 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 			known = look(r.argv, r.uids[1]) || known
 		}
 		// What a start line leaves open says nothing when the Odoo that runs there is known.
-		was := hidden
+		was, wasMissed := hidden, missed
 		for _, argv := range startLines(p) {
 			if startsOdoo(argv) {
 				look(argv, s.accountOfUnit(ctx, p, accounts).name)
 			}
 		}
 		if known {
-			hidden = was
+			hidden, missed = was, wasMissed
 		}
-		if hidden || unseen != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
-			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
+		if hidden || unread != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
+			return nil, nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
+		}
+		if missed || unread != nil {
+			unseen = append(unseen, p.one("Id"))
 		}
 	}
-	return confs, data, nil
+	return confs, data, unseen, nil
+}
+
+// sayUnseen: the names of the services can be those of clients, so only the server shows them.
+func (u restoreUnit) sayUnseen(out io.Writer) {
+	if len(u.unseen) == 0 {
+		return
+	}
+	fmt.Fprintf(out, "\nNOT CLOSED: nobody can see which files are those of %d other Odoo service(s) of this server, which run as other users.\n", len(u.unseen))
+	paste(out, "# "+strings.Join(u.unseen, "\n# "))
 }
 
 // real is path without links, when something is there.
