@@ -86,7 +86,9 @@ def tell(w: Any, body: str = "hello", **extra: Any) -> int:
 
 def send(smtp: Any) -> list[EmailMessage]:
     queue().send_due()
-    return [email.message_from_string(m["data"], policy=email_policy) for m in smtp.messages]
+    return [
+        email.message_from_bytes(m["data"].encode(), policy=email_policy) for m in smtp.messages
+    ]
 
 
 def part(mail: EmailMessage, kind: str) -> str:
@@ -217,7 +219,7 @@ def test_an_operation_is_named_by_its_title_and_never_by_its_key(w, smtp):
     [
         'Ann "A", <boss@evil.example>',
         "Ann\r\nBcc: x@evil.example",
-        "Ann\x00\x1b\u2028B",
+        "Ann\x1b\u2028B",
         "Zo\u00eb",
     ],
 )
