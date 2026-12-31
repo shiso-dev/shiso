@@ -83,10 +83,15 @@ def places_at_every_width(page: Page, widths: tuple[int, ...] = WIDTHS) -> list[
     return found
 
 
+def views_of(page: Page, live_server: Any, route: str) -> dict[str, Any]:
+    """The views the server declares for the model whose pages stand at `route`."""
+    model = next(d.model for d in declarations().values() if d.route == route).lower()
+    return page.request.get(f"{live_server.url}/api/v1/views/{model}").json()
+
+
 def conditional(page: Page, live_server: Any, route: str) -> set[str]:
     """The names, as `places` gives them, of what the form at `route` shows on a condition."""
-    model = next(d.model for d in declarations().values() if d.route == route).lower()
-    form = page.request.get(f"{live_server.url}/api/v1/views/{model}").json()["form"]
+    form = views_of(page, live_server, route)["form"]
     found: set[str] = set()
 
     def walk(node: dict[str, Any], under: bool) -> None:
@@ -110,8 +115,7 @@ def without(found: list[Place], names: set[str]) -> list[Place]:
 def only_saved(page: Page, live_server: Any, route: str) -> set[str]:
     """The names of what only a saved record collects: the fields nobody fills in and the tabs in
     which nothing can be entered. New has no row and no tab for them."""
-    model = next(d.model for d in declarations().values() if d.route == route).lower()
-    form = page.request.get(f"{live_server.url}/api/v1/views/{model}").json()["form"]
+    form = views_of(page, live_server, route)["form"]
     found: set[str] = set()
 
     def walk(node: dict[str, Any]) -> bool:
@@ -162,11 +166,12 @@ def compare_modes(
         page.goto(f"{live_server.url}{healthy}")
         settled(page)
         unwell, reading = reading, places_at_every_width(page, widths)
-    page.goto(f"{live_server.url}{route}/new")
-    settled(page)
     # only a record that may be created has a New page
-    if page.get_by_role("button", name="Discard changes").count():
-        others["New"] = places_at_every_width(page, widths)
+    if views_of(page, live_server, route)["create"]["allowed"]:
+        page.goto(f"{live_server.url}{route}/new")
+        settled(page)
+        if page.get_by_role("button", name="Discard changes").count():
+            others["New"] = places_at_every_width(page, widths)
     # what has a condition of its own is judged by it: a kind not chosen yet, a record not saved
     own = conditional(page, live_server, route) if "New" in others else set()
     saved = only_saved(page, live_server, route) if "New" in others else set()

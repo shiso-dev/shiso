@@ -389,7 +389,14 @@ PLACES_JS = r"""() => {
 Place = tuple[str, float, float]
 
 
+# The history comes after the sheet it stands by: its card first, what was said after it.
+HISTORY_HERE_JS = """() => !document.querySelector('main article[data-with-history]') ||
+  !!document.querySelector('main [aria-label="Record history"] > :not(:first-child)')"""
+
+
 def places(page: Page) -> list[Place]:
+    page.wait_for_function(HISTORY_HERE_JS)
+    assert page.evaluate(STILL_JS), f"{page.url} never stands still"
     return [(label, left, value) for label, left, value in page.evaluate(PLACES_JS)]
 
 
