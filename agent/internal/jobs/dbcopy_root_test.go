@@ -384,7 +384,7 @@ func TestPuttingBackGoesByTheRecordAndKeepsIt(t *testing.T) {
 	if len(c.ran) != 1 || c.ran[0].Verb != "put_back" || c.ran[0].Minutes != 7 || !slices.Equal(c.ran[0].Databases, names) {
 		t.Errorf("update.json: %+v", c.ran)
 	}
-	if c.read(copies41) != record {
+	if strings.ReplaceAll(c.read(copies41), `,"back":true`, "") != record { // only the marks are new
 		t.Errorf("copies.json: %q", c.read(copies41))
 	}
 }
