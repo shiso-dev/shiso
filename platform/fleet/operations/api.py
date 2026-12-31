@@ -187,7 +187,7 @@ OPERATION_API = ModelAPI(
         "updated_at": "updated_at",
     },
     ordering=("-created_at", "-id"),
-    ordering_fields=("id", "state", "action_type", "action_version", "created_at"),
+    ordering_fields=("id", "state", "status", "action_type", "action_version", "created_at"),
     search_fields=("targets",),
 )
 

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
 import { useRecordForm, type RecordForm } from "../../lib/use-record-form";
 import { onRecovered } from "../../api/connection";
-import { holdUnsaved } from "../../lib/unsaved";
+import { holdUnsaved, useBeforeUnload } from "../../lib/unsaved";
 import type {
   ModelConfig,
   RecordData,
@@ -115,16 +115,7 @@ export function RecordFormHost({
   });
   const keys = useRef({ commit, leave });
   keys.current = { commit, leave };
-  useEffect(() => {
-    function beforeUnload(event: BeforeUnloadEvent) {
-      if (form.latest.current.dirty) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    }
-    window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [form.latest]);
+  useBeforeUnload(() => form.latest.current.dirty);
   usePageCommands(
     form.dirty || creating
       ? [

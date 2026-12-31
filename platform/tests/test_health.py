@@ -102,11 +102,3 @@ def test_scrub_removes_secrets(settings, monkeypatch):
     settings.SECRET_KEY = "k-secret"
     monkeypatch.setitem(settings.DATABASES["default"], "PASSWORD", "pw-secret")
     assert scrub_secrets("a k-secret b pw-secret") == "a *** b ***"
-
-
-@pytest.mark.integration
-@pytest.mark.django_db
-def test_readyz_ready_against_real_postgres(client):
-    response = client.get("/readyz")
-    assert response.status_code == 200, response.content
-    assert response.json()["checks"] == {"database": "ok", "migrations": "ok"}

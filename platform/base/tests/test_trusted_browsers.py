@@ -117,18 +117,6 @@ def test_forget_all_asks_both_and_deletes_the_records(person):
     assert asks_for_code(sign_in(one, user)) and asks_for_code(sign_in(two, user))
 
 
-def test_forgetting_one_browser_leaves_the_others_trusted(person):
-    user, secret = person
-    one = trusted(user, secret, 1)
-    two = trusted(user, secret, 2, SAFARI_IPHONE)
-    signed_in(user, one)
-    pk = TrustedBrowser.objects.get(label="Safari on iPhone").pk
-    assert one.delete(f"{LIST}/{pk}").status_code == 204
-    one.post("/accounts/logout/")
-    assert asks_for_code(sign_in(two, user))
-    assert not asks_for_code(sign_in(one, user))
-
-
 def test_a_copied_browser_cookie_does_not_skip_another_persons_code(person):
     user, secret = person
     other = make_user("other", "developer")

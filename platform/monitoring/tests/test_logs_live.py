@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.conf import settings
 from django.db import connection
 from django.test import AsyncClient, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -61,7 +62,7 @@ def test_held_polls_occupy_no_thread_and_a_published_request_reaches_one():
         return await asyncio.gather(*tasks)
 
     with (
-        override_settings(ROOT_URLCONF=LIVE),
+        override_settings(ROOT_URLCONF=LIVE, MIDDLEWARE=settings.LIVE_MIDDLEWARE),
         _short_polls(transport, 3.0),
     ):
         replies = asyncio.run(main())

@@ -3,6 +3,8 @@ be taken for the full run that landing needs."""
 
 import importlib.util
 import json
+import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ TRIGGERS = WORKFLOW[True]
 JOBS = WORKFLOW["jobs"]
 NOT_QUICK = "github.event_name != 'workflow_dispatch'"
 RUNS_IN_BOTH = {"plan", "test", "ci-passed"}
+SHA = "a" * 40
 
 
 def _plan_script() -> Any:
@@ -35,6 +38,10 @@ def test_a_short_run_leaves_no_check_named_ci_passed():
     )
     full, quick = job["steps"]
     assert full["if"] == NOT_QUICK and "skipped" in full["run"]
+    assert full["env"] == {
+        "PLAN": "${{ needs.plan.result }} ${{ needs.plan.outputs.run }}",
+        "RESULTS": "${{ toJSON(needs.*.result) }}",
+    }
     assert quick["if"] == "github.event_name == 'workflow_dispatch'"
     assert quick["env"] == {
         "PLAN": "${{ needs.plan.result }}",
@@ -45,11 +52,13 @@ def test_a_short_run_leaves_no_check_named_ci_passed():
 def test_only_the_test_job_runs_in_a_short_run():
     for name, job in JOBS.items():
         if name not in RUNS_IN_BOTH and not name.startswith("release-"):
-            assert job.get("if") == NOT_QUICK, name
+            assert job.get("if") == "needs.plan.outputs.run == 'full'", name
+            assert "plan" in job["needs"], name
     extra = [s for s in JOBS["test"]["steps"] if "matrix.shard == 1" in str(s.get("if", ""))]
     assert len(extra) == 4
     assert all(s["if"] == f"matrix.shard == 1 && {NOT_QUICK}" for s in extra)
-    assert "if" not in JOBS["plan"] and "if" not in JOBS["test"]
+    assert "if" not in JOBS["plan"]
+    assert JOBS["test"]["if"] == "needs.plan.outputs.run != 'repeat'"
 
 
 def test_the_shards_of_both_runs_come_from_the_plan():
@@ -67,7 +76,10 @@ def test_what_was_typed_never_reaches_a_shell_line():
             run = step.get("run", "")
             assert "inputs." not in run and "outputs.files" not in run, run
     step = next(s for s in JOBS["plan"]["steps"] if "ci-plan.py" in s.get("run", ""))
-    assert step["env"] == {"SHISO_QUICK_INPUT": "${{ inputs.files }}"}
+    assert step["env"] == {
+        "SHISO_QUICK_INPUT": "${{ inputs.files }}",
+        "GH_TOKEN": "${{ github.token }}",
+    }
     run = next(s["run"] for s in JOBS["test"]["steps"] if "--dist loadfile --cov" in str(s))
     assert 'read -ra files <<<"$SHISO_QUICK_FILES"' in run
     assert '"${files[@]}"' in run
@@ -91,7 +103,7 @@ def test_no_release_job_can_start_from_a_short_run():
     for name in ("release-sign", "release-publish"):
         assert "if" not in JOBS[name]  # an `if` with always() would run it after a skipped build
     assert WORKFLOW["permissions"] == {"contents": "read"}
-    assert "permissions" not in JOBS["plan"]
+    assert JOBS["plan"]["permissions"] == {"contents": "read", "actions": "read"}
 
 
 def test_a_push_to_a_quick_branch_starts_no_full_run():
@@ -178,3 +190,89 @@ def test_the_script_writes_the_outputs_of_the_job(event, monkeypatch, capsys):
     assert lines["files"] == ("platform/tests/test_ci_quick.py" if quick else "")
     assert lines["total"] == ("1" if quick else "14")
     assert json.loads(lines["shards"]) == list(range(1, int(lines["total"]) + 1))
+    assert lines["run"] == ("quick" if quick else "full")
+
+
+def _run(**changed: Any) -> dict[str, Any]:
+    run = {"head_sha": SHA, "head_branch": "ci/x", "event": "push", "conclusion": "success"}
+    return {**run, **changed}
+
+
+@pytest.mark.parametrize(
+    ("runs", "repeat"),
+    [
+        ([_run()], True),
+        ([_run(conclusion="failure"), _run()], True),
+        ([], False),
+        ([_run(conclusion="failure")], False),
+        ([_run(conclusion="cancelled")], False),
+        ([_run(conclusion=None)], False),
+        ([_run(head_sha="b" * 40)], False),
+        ([_run(head_branch="development")], False),
+        ([_run(head_branch="dependabot/npm/x")], False),
+        ([_run(event="pull_request")], False),
+        ([_run(event="workflow_dispatch")], False),
+    ],
+)
+def test_only_a_green_full_run_of_the_same_commit_makes_a_repeat(runs, repeat):
+    assert _plan_script().already_green(runs, SHA) is repeat
+
+
+def _answer(monkeypatch, ref: str, runs: Any, event: str = "push") -> Any:
+    script = _plan_script()
+
+    def runs_of(sha: str) -> Any:
+        assert sha == SHA
+        if isinstance(runs, Exception):
+            raise runs
+        return runs
+
+    monkeypatch.setattr(script, "runs_of", runs_of)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setenv("GITHUB_SHA", SHA)
+    return script.is_repeat()
+
+
+@pytest.mark.parametrize(
+    ("ref", "event", "repeat"),
+    [
+        ("refs/heads/development", "push", True),
+        ("refs/heads/main", "push", False),
+        ("refs/heads/ci/x", "push", False),
+        ("refs/tags/1.0.0", "push", False),
+        ("refs/pull/1/merge", "pull_request", False),
+        ("refs/heads/development", "workflow_dispatch", False),
+    ],
+)
+def test_only_a_push_to_development_can_be_a_repeat(monkeypatch, ref, event, repeat):
+    assert _answer(monkeypatch, ref, [_run()], event) is repeat
+
+
+@pytest.mark.parametrize("fault", [OSError("no answer"), ValueError("not JSON"), KeyError("x")])
+def test_when_github_does_not_answer_the_full_run_starts(monkeypatch, fault):
+    assert _answer(monkeypatch, "refs/heads/development", fault) is False
+
+
+@pytest.mark.parametrize(
+    ("plan", "results", "passes"),
+    [
+        ("success full", ["success", "success"], True),
+        ("success full", ["success", "failure"], False),
+        ("success full", ["success", "skipped"], False),
+        ("success full", ["success", "cancelled"], False),
+        ("success repeat", ["success", "skipped"], True),
+        ("failure ", ["failure", "skipped"], False),
+        ("failure repeat", ["failure", "skipped"], False),
+        ("cancelled ", ["cancelled", "skipped"], False),
+        ("success ", ["success", "skipped"], False),
+    ],
+)
+def test_ci_passed_lets_skipped_jobs_through_only_in_a_repeat(plan, results, passes):
+    line = JOBS["ci-passed"]["steps"][0]["run"]
+    done = subprocess.run(
+        ["bash", "-ec", line],
+        env={**os.environ, "PLAN": plan, "RESULTS": json.dumps(results, indent=2)},
+        check=False,
+    )
+    assert (done.returncode == 0) is passes
