@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -13,6 +14,13 @@ import { Icon } from "./views/Icon";
 import { usePrefetch } from "../lib/prefetch";
 import { MenuDropdown } from "./MenuDropdown";
 import styles from "./Shell.module.css";
+
+/** A head button gives way to another at its place (Discard to the record's buttons, Save to Edit):
+ * the second press of a double click must not reach that one. A native listener, because what the
+ * head holds is portaled in and no React handler of the frame sees it; keys press with detail 0. */
+function onlyFirstPress(event: MouseEvent) {
+  if (event.detail > 1) event.stopPropagation();
+}
 
 type Slot = "actions" | "bar" | "buttons" | "create" | "pager" | "tracker";
 const FrameContext = createContext<
@@ -46,6 +54,11 @@ export function PageFrame({
   const [host, placeFrame] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [buttons, setButtons] = useState<HTMLElement | null>(null);
+  // the same listener is added once, however often React hands the node over
+  const setRecordButtons = useCallback((node: HTMLElement | null) => {
+    node?.addEventListener("click", onlyFirstPress, true);
+    setButtons(node);
+  }, []);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [create, setCreate] = useState<HTMLElement | null>(null);
   const [tracker, setTracker] = useState<HTMLElement | null>(null);
@@ -210,7 +223,7 @@ export function PageFrame({
               <div
                 id="record-buttons"
                 className={styles.recordButtons}
-                ref={setButtons}
+                ref={setRecordButtons}
               />
               <div
                 id="record-tracker"
