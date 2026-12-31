@@ -47,6 +47,7 @@ EXCEPTIONS = {
             "view_inventory_label", "manage_source_label", "approve_prod_change_label",
             "view_logs_label", "add_servers_label", "discover_hosts_label",
             "adopt_inventory_label", "receive_alerts_label", "mail_clear_history_label",
+            "manage_connections_label",
         )
     },
     ("agents.Host", "state_label"): "a state, judged from the last heartbeat",
