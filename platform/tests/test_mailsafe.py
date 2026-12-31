@@ -564,7 +564,7 @@ def test_the_limit_setting(chat):
     assert row.help == (
         "Counts the emails about messages and changes that one person or service account causes "
         "within 60 minutes. Above it the others are told in SHISO only, and the audit log says so "
-        "once an hour. Sign-in, invitation and security emails and monitoring alerts do not count. "
+        "once an hour. Sign-in, invitation, security and alert emails do not count. "
         "A higher number can use up the daily limit of your mail server."
     )
     for refused in ("0", "-1", "100001"):
