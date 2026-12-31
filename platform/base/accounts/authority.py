@@ -14,8 +14,10 @@ grants whose effective level of "View projects" is not none):
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, cast
+from functools import cached_property
+from typing import Any, NamedTuple, cast
 
+from django.contrib.postgres.expressions import ArraySubquery
 from django.db.models import (
     Case,
     CharField,
@@ -26,7 +28,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, JSONObject
 
 from base.accounts import permission_files, permission_keys, services
 from base.accounts.models import ADMINISTRATOR, Grant, PersonCapability, RoleCapability, User
@@ -74,7 +76,11 @@ class AuthorityContext:
 
     @classmethod
     def for_user(
-        cls, user: object, capability: str | None = None, levels: frozenset[str] | None = None
+        cls,
+        user: object,
+        capability: str | None = None,
+        levels: frozenset[str] | None = None,
+        readings: "dict[int, Reading] | None" = None,
     ) -> "AuthorityContext":
         """Up to 3 queries: the grants, then the projects and environments they reach.
 
@@ -85,16 +91,25 @@ class AuthorityContext:
         A service account gets the intersection of its own grants and its owner's current
         context, so it loses scope the moment the owner does (grant revoked or expired, owner
         deactivated, owner's MFA gone).
+
+        `readings` keeps what was read of each person for the next question; `authority_of` keeps
+        it for one request. Without it the grants are read now.
         """
         if not isinstance(user, User) or not user.is_authenticated:
             return cls(user_id=None)
         if services.is_system_actor(user):  # scheduled work (decision 0170): an administrator
             return cls(user_id=user.pk, is_administrator=True)
-        own = cls._from_grants(user, _capable(user, capability, levels))
+        kept = {} if readings is None else readings
+
+        def of(person: User) -> AuthorityContext:
+            if person.pk not in kept:
+                kept[person.pk] = Reading([person.pk], services.active_grants(person))
+            return kept[person.pk].context(person.pk, capability, levels)
+
+        own = of(user)
         if not user.is_service_account:
             return own
-        owner_user: User = user.service_account_owner  # type: ignore[assignment]
-        owner = cls._from_grants(owner_user, _capable(owner_user, capability, levels))
+        owner = of(user.service_account_owner)  # type: ignore[arg-type]
         if own.is_administrator:  # create_grant forbids it; fail closed if such a row exists
             return cls(user_id=user.pk)
         if owner.is_administrator:  # an administrator owner limits nothing
@@ -119,71 +134,17 @@ class AuthorityContext:
         live_grants = services.active_grants_of_people(ids)
         if capability is not None:
             live_grants = capable_grants(live_grants, capability)
-        return cls._of_each(ids, live_grants)
-
-    @classmethod
-    def _from_grants(
-        cls, user: User, live_grants: QuerySet[Grant] | None = None
-    ) -> "AuthorityContext":
-        """From `live_grants` (default: all of the user's active grants)."""
-        if live_grants is None:
-            live_grants = services.active_grants(user)
-        return cls._of_each([user.pk], live_grants)[user.pk]
-
-    @classmethod
-    def _of_each(
-        cls, ids: Iterable[int], live_grants: QuerySet[Grant]
-    ) -> "dict[int, AuthorityContext]":
-        """The context of each person of `ids`, from the grants of all of them."""
-        keys = list(permission_files.catalogue().permissions)
-        order = list(permission_files.catalogue().level_labels)
-        rows = list(
-            live_grants.annotate(**{f"lv{n}": effective_level(k) for n, k in enumerate(keys)})
-            .values_list("user_id", "role__key", "client_id", "project_id", "environment_id",
-                         *(f"lv{n}" for n in range(len(keys))))
-        )  # fmt: skip
-        found = {pk: cls(user_id=pk) for pk in ids}
-        scoped: dict[int, list[Any]] = {}
-        for pk, *grant in rows:
-            scoped.setdefault(pk, []).append(grant)
-        for pk, grants in list(scoped.items()):
-            if any(role == ADMINISTRATOR and not (c or p or e) for role, c, p, e, *_ in grants):
-                found[pk] = cls(user_id=pk, is_administrator=True)
-                del scoped[pk]
-        if not scoped:
-            return found
-        # "View projects" decides which grants reach anything, one grant at a time; what a person
-        # holds (`ranks`) still counts every grant.
-        sees = 4 + keys.index(permission_keys.VIEW_INVENTORY)
-        reaching = {
-            pk: [g for g in grants if g[sees] in CAPABILITY_LEVELS] for pk, grants in scoped.items()
-        }
-        every = [grant for grants in reaching.values() for grant in grants]
-        cids, pids, eids = ({grant[n] for grant in every if grant[n]} for n in (1, 2, 3))
-        project_rows = list(
-            Project.objects.filter(Q(client_id__in=cids) | Q(id__in=pids)).values_list(
-                "id", "client_id"
-            )
-        )
-        env_rows = list(
-            Environment.objects.filter(
-                Q(client_id__in=cids) | Q(project_id__in=pids) | Q(id__in=eids)
-            ).values_list("id", "project_id", "client_id")
-        )
-        for pk, grants in scoped.items():
-            ranks = {
-                k: max((order.index(g[4 + n]) for g in grants if g[4 + n] in order), default=-1)
-                for n, k in enumerate(keys)
-            }
-            found[pk] = cls._reaching(pk, reaching[pk], project_rows, env_rows, ranks)
-        return found
+        reading = Reading(ids, live_grants)
+        return {pk: reading.context(pk) for pk in ids}
 
     @classmethod
     def _reaching(
         cls, pk: int, grants: list[Any], projects: list[Any], envs: list[Any], ranks: dict[str, int]
     ) -> "AuthorityContext":
         """What one person's grants reach among the projects and environments read for everybody."""
-        cids, pids, eids = ({grant[n] for grant in grants if grant[n]} for n in (1, 2, 3))
+        cids = {g.client for g in grants if g.client}
+        pids = {g.project for g in grants if g.project}
+        eids = {g.environment for g in grants if g.environment}
         project_rows = [(p, c) for p, c in projects if c in cids or p in pids]
         env_rows = [(e, p, c) for e, p, c in envs if c in cids or p in pids or e in eids]
         return cls(
@@ -197,14 +158,91 @@ class AuthorityContext:
         )
 
 
-def _capable(
-    user: User, capability: str | None, levels: frozenset[str] | None = None
-) -> QuerySet[Grant] | None:
-    """The user's active grants whose role has `capability` at one of `levels` (default: any
-    level but none)."""
-    if capability is None:
-        return None
-    return capable_grants(services.active_grants(user), capability, levels)
+class _Line(NamedTuple):
+    """One live grant with the level of each permission on it, as `effective_level` reads it."""
+
+    role: str
+    client: int | None
+    project: int | None
+    environment: int | None
+    levels: dict[str, str]
+
+    def counts(self, capability: str | None, levels: frozenset[str] | None) -> bool:
+        """`capable_grants` of this line."""
+        if capability is None:
+            return True
+        level = self.levels.get(capability)
+        return level in levels if levels else level not in (None, "none")
+
+
+def _levels_of(model: Any, **of: Any) -> ArraySubquery:
+    """All levels of a role or a person, as one value of each grant row."""
+    pairs = model.objects.filter(**of).values(pair=JSONObject(key="capability", level="level"))
+    return ArraySubquery(pairs)
+
+
+class Reading:
+    """The live grants of one or several people, read once, with every level on each line. What
+    they reach is read once too, when first asked. Every context is worked out from these rows."""
+
+    def __init__(self, ids: Iterable[int], live_grants: QuerySet[Grant]) -> None:
+        self.lines: dict[int, list[_Line]] = {pk: [] for pk in ids}
+        rows = live_grants.annotate(
+            of_role=_levels_of(RoleCapability, role_id=OuterRef("role_id")),
+            of_person=_levels_of(PersonCapability, user_id=OuterRef("user_id")),
+        ).values_list(
+            "user_id", "role__key", "client_id", "project_id", "environment_id",
+            "of_role", "of_person",
+        )  # fmt: skip
+        for pk, role, client, project, environment, of_role, of_person in rows:
+            # `UNSCOPED_ADMINISTRATOR`: a level set on the person takes nothing from that line
+            if role == ADMINISTRATOR and not (client or project or environment):
+                of_person = []
+            found = {p["key"]: p["level"] for p in (*of_role, *of_person)}
+            self.lines[pk].append(_Line(role, client, project, environment, found))
+
+    @cached_property
+    def _rows(self) -> tuple[list[Any], list[Any]]:
+        """The projects and environments that any line which reaches anything leads to."""
+        every = [g for lines in self.lines.values() for g in lines if _reaches(g)]
+        cids = {g.client for g in every if g.client}
+        pids = {g.project for g in every if g.project}
+        eids = {g.environment for g in every if g.environment}
+        projects = Project.objects.filter(Q(client_id__in=cids) | Q(id__in=pids))
+        envs = Environment.objects.filter(
+            Q(client_id__in=cids) | Q(project_id__in=pids) | Q(id__in=eids)
+        )
+        return (
+            list(projects.values_list("id", "client_id")),
+            list(envs.values_list("id", "project_id", "client_id")),
+        )
+
+    def context(
+        self, pk: int, capability: str | None = None, levels: frozenset[str] | None = None
+    ) -> AuthorityContext:
+        """The context of `pk` from the lines whose level of `capability` is one of `levels`."""
+        lines = [g for g in self.lines[pk] if g.counts(capability, levels)]
+        if not lines:
+            return AuthorityContext(user_id=pk)
+        if any(g.role == ADMINISTRATOR and not any(g[1:4]) for g in lines):
+            return AuthorityContext(user_id=pk, is_administrator=True)
+        keys = permission_files.catalogue().permissions
+        order = list(permission_files.catalogue().level_labels)
+        # "View projects" decides which grants reach anything, one grant at a time; what a person
+        # holds (`ranks`) still counts every grant.
+        reaching = [g for g in lines if _reaches(g)]
+        ranks = {
+            k: max(
+                (order.index(g.levels[k]) for g in lines if g.levels.get(k) in order), default=-1
+            )
+            for k in keys
+        }
+        projects, envs = self._rows if reaching else ([], [])
+        return AuthorityContext._reaching(pk, reaching, projects, envs, ranks)
+
+
+def _reaches(line: _Line) -> bool:
+    return line.levels.get(permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS
 
 
 def effective_level(capability: str) -> Coalesce:
@@ -274,7 +312,7 @@ def has_capability(
     if any(t["type"] not in (*TARGET_MODELS, "host") for t in targets):
         return False
     capable = capable_grants(services.active_grants(user), capability, levels)
-    ctx = AuthorityContext._from_grants(user, capable)
+    ctx = Reading([user.pk], capable).context(user.pk)
     return covers_targets(ctx, targets)
 
 
