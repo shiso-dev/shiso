@@ -116,6 +116,7 @@ def test_when_the_whole_store_is_gone_every_copy_in_it_is_missing(
     further(seen, 1)
     restic.forget()
     next_night()
+    next_night()  # one such answer is not enough
     assert set(BackupCopy.objects.values_list("state", flat=True)) == {"missing"}
 
 
