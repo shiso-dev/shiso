@@ -1976,6 +1976,32 @@
                         }
                     },
                     {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "name": "is_active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "ordering",
                         "required": false,
                         "in": "query",
@@ -2012,6 +2038,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
                     }
                 ],
                 "tags": [
@@ -2127,6 +2162,16 @@
                 "tags": [
                     "models"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ServiceAccountRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "apiToken": []
@@ -2163,6 +2208,15 @@
                 "tags": [
                     "models"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedServiceAccountRequest"
+                            }
+                        }
+                    }
+                },
                 "security": [
                     {
                         "apiToken": []
@@ -2224,6 +2278,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "clear_history",
                                 "deactivate"
                             ]
                         },
@@ -21265,6 +21320,20 @@
                     }
                 }
             },
+            "PatchedServiceAccountRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer",
+                        "description": "The account can never do more than its owner."
+                    }
+                }
+            },
             "PatchedSessionLimitsRequest": {
                 "type": "object",
                 "properties": {
@@ -24236,6 +24305,22 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer",
+                        "description": "The account can never do more than its owner."
+                    },
+                    "owner_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -24243,7 +24328,11 @@
                     "date_joined",
                     "id",
                     "is_active",
+                    "name",
+                    "owner",
+                    "owner_name",
                     "service_account_owner",
+                    "status",
                     "username"
                 ]
             },
@@ -24257,6 +24346,24 @@
                     },
                     "owner": {
                         "type": "integer"
+                    }
+                },
+                "required": [
+                    "name",
+                    "owner"
+                ]
+            },
+            "ServiceAccountRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer",
+                        "description": "The account can never do more than its owner."
                     }
                 },
                 "required": [

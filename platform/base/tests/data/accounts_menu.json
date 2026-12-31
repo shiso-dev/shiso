@@ -137,9 +137,14 @@
      },
      {
       "action": {
+       "model": "accounts.ServiceAccount",
        "parameters": {},
-       "tag": "service_accounts",
-       "type": "client"
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
       },
       "key": "service-accounts",
       "label": "Service accounts",

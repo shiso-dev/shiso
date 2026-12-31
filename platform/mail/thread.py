@@ -177,8 +177,10 @@ def _kind(field: Any) -> str:
 
 
 def _label(model: Any) -> str:
-    """The model a history is filed under: a proxy's records are its real model's."""
-    return str(model._meta.concrete_model._meta.label_lower)
+    """The model a history is filed under: a proxy's records are its real model's, unless the
+    proxy has a page and a history of its own (`own_history`)."""
+    own = getattr(model, "own_history", False)
+    return str((model if own else model._meta.concrete_model)._meta.label_lower)
 
 
 def _clean(value: Any) -> Any:
@@ -241,6 +243,8 @@ class MailThread(Extends):
     # that only as the way to one environment reads no notes here either.
     chatter_of: ClassVar[str] = ""
     record_actions: ClassVar[tuple[Any, ...]] = (clear_history.ACTION,)
+    # True on the extension of a proxy model: its history is read and written under its own name.
+    own_history: ClassVar[bool] = False
 
     def track_subtype(self, changed: set[str]) -> str:
         """The key of the subtype whose followers are told about these changed fields; blank:

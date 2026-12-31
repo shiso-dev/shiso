@@ -293,7 +293,7 @@ SERVICE_ACCOUNT_API = ModelAPI(
     delete=lambda ctx, obj: reasons.READ_ONLY,
     list_serializer=ServiceAccountSerializer,
     detail_serializer=ServiceAccountSerializer,
-    declared=False,
+    prepare=lambda rows, ctx, action: rows.select_related("service_account_owner"),
     grouped=False,
     actions=(
         ModelAction(
@@ -302,7 +302,7 @@ SERVICE_ACCOUNT_API = ModelAPI(
             atomic=False,
         ),
     ),
-    filter_params={"owner": "service_account_owner_id"},
+    filter_params={"owner": "service_account_owner_id", "is_active": "is_active"},
     ordering_fields=("id", "username", "date_joined"),
     search_fields=("username",),
 )
@@ -329,9 +329,7 @@ def create_service_account(self: Any, request: Request, **kwargs: Any) -> Respon
     )
 
 
-ServiceAccountViewSet = model_viewset(
-    SERVICE_ACCOUNT_API, standalone=True, create=create_service_account
-)
+ServiceAccountViewSet = model_viewset(SERVICE_ACCOUNT_API, create=create_service_account)
 
 
 # --- API tokens ---------------------------------------------------------------------------------

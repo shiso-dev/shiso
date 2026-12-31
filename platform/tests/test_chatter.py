@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 MODELS = {
     "accounts.User", "accounts.Role", "tenancy.Client", "tenancy.Project",
     "tenancy.Environment", "agents.Host", "operations.Operation", "monitoring.Incident",
-    "source.Repository", "discovery.Resource",
+    "source.Repository", "discovery.Resource", "accounts.ServiceAccount",
 }  # fmt: skip
 
 

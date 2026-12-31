@@ -117,16 +117,15 @@ export function makeRouter(history?: RouterHistory) {
       path: "/",
       ...plain(() => import("./components/actions/StartPage")),
     }),
-    ...["/attention", "/preferences", "/security", "/service-accounts"].map(
-      (path) =>
-        createRoute({
-          getParentRoute: () => root,
-          path,
-          component: lazyRouteComponent(
-            () => import("./components/actions/ClientActionPage"),
-          ),
-          loader: clientLoader,
-        }),
+    ...["/attention", "/preferences", "/security"].map((path) =>
+      createRoute({
+        getParentRoute: () => root,
+        path,
+        component: lazyRouteComponent(
+          () => import("./components/actions/ClientActionPage"),
+        ),
+        loader: clientLoader,
+      }),
     ),
     createRoute({
       getParentRoute: () => root,

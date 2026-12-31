@@ -176,13 +176,33 @@ class PersonSerializer(UserSerializer):
 
 
 class ServiceAccountSerializer(ActionSerializer[User]):
+    # The names the New form sends, the same as `ServiceAccountCreateSerializer` takes.
+    name = serializers.CharField(source="username", max_length=140)
+    owner = serializers.PrimaryKeyRelatedField(
+        source="service_account_owner",
+        queryset=User.objects.filter(is_service_account=False),
+        help_text="The account can never do more than its owner.",
+    )
+    owner_name = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+
+    def get_owner_name(self, obj: User) -> str:
+        owner = obj.service_account_owner
+        return display_name(owner) if owner else ""
+
+    def get_status(self, obj: User) -> str:
+        return "Active" if obj.is_active else "Inactive"
+
     def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
         return actions(deactivate=action_checks.check_deactivate(self.authority, obj))
 
     class Meta:
         model = User
-        fields = ["id", "username", "service_account_owner", "is_active", "date_joined", "actions"]
-        read_only_fields = fields
+        fields = [
+            "id", "username", "service_account_owner", "is_active", "date_joined", "actions",
+            "name", "owner", "owner_name", "status",
+        ]  # fmt: skip
+        read_only_fields = ["id", "username", "service_account_owner", "is_active", "date_joined"]
 
 
 class ServiceAccountCreateSerializer(serializers.Serializer[Any]):

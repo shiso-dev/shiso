@@ -2063,14 +2063,8 @@ section + section > .detailTitle {
   display: inline-flex;
   gap: var(--space-1);
 }
-.lineTable,
-.wideTable {
+.lineTable {
   min-inline-size: 36rem;
-}
-/* The last column of a table whose rows have two buttons: they stay beside each other. */
-.twoButtons {
-  inline-size: 14rem;
-  white-space: nowrap;
 }
 .lineTable tbody tr {
   cursor: default;

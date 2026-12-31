@@ -3,6 +3,8 @@ tokens on the record. What the server must send and keep; `test_service_accounts
 of the accounts and tokens themselves."""
 
 import json
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
@@ -28,13 +30,14 @@ def owner() -> User:
     return make_user("owner")
 
 
-def create(admin: User, owner: User) -> dict:
+def create(admin: User, owner: User) -> dict[str, Any]:
     made = api_as(admin).post(ACCOUNTS, {"name": "ci", "owner": owner.pk}, format="json")
     assert made.status_code == 201, made.content
-    return made.json()
+    account: dict[str, Any] = made.json()
+    return account
 
 
-def walk(node: dict):
+def walk(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
     yield node
     for child in node.get("children", []):
         yield from walk(child)
@@ -84,12 +87,18 @@ def test_the_views_are_a_list_and_a_form_with_tokens_messages_and_the_gear(admin
 
 def test_the_menu_opens_the_list_for_the_same_people(admin, owner):
     def navigation(user: User) -> str:
-        return api_as(user).get("/api/v1/navigation?version=2").content.decode()
+        return str(api_as(user).get("/api/v1/navigation?version=2").content)
 
     assert '"/service-accounts"' in navigation(admin)
     assert '"/service-accounts"' not in navigation(owner)
     assert api_as(owner).get(ACCOUNTS).status_code == 403
     assert api_as(owner).get(VIEWS).status_code == 404
+
+
+def test_a_name_a_person_already_has_is_refused_not_broken(admin, owner):
+    make_user("svc-ci")
+    made = api_as(admin).post(ACCOUNTS, {"name": "ci", "owner": owner.pk}, format="json")
+    assert made.status_code == 400, made.content
 
 
 def test_a_token_is_nowhere_after_it_was_shown(admin, owner):
@@ -119,6 +128,8 @@ def test_the_messages_of_an_account_hold_its_changes_and_notes(admin, owner):
     api.post(f"{ACCOUNTS}{sa['id']}/actions/deactivate", {}, format="json")
     posted = api.post(thread(sa["id"]), {"body": "Retired.", "kind": "note"}, format="json")
     assert posted.status_code == 201, posted.content
-    listed = api.get(thread(sa["id"])).content.decode()
-    assert "Retired." in listed and "Is active" in listed
+    listed = api.get(thread(sa["id"])).json()["results"]
+    assert any("Retired." in m["body"] for m in listed)
+    changed = [c["label"].lower() for m in listed for c in m["changes"]]
+    assert changed == ["active"]
     assert api_as(owner).get(thread(sa["id"])).status_code == 404

@@ -26,6 +26,7 @@ from base.accounts.models import (
     ExternalId,
     Grant,
     Role,
+    ServiceAccount,
     User,
     hash_token,
 )
@@ -384,13 +385,16 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
         raise ValidationError("A service account can only be granted scope its owner can see.")
 
 
-@audit.audit_denial("service_account.created", "accounts.user")
+@audit.audit_denial("service_account.created", "accounts.serviceaccount")
 @transaction.atomic
 def create_service_account(actor: User, owner: User, name: str) -> User:
     _require_administrator(actor)
     if owner.is_service_account or not owner.is_active:
         raise ValidationError("The owner must be an active, non-service-account user.")
-    sa = User(username=f"svc-{name}", is_service_account=True, service_account_owner=owner)
+    # The proxy: its history and audit rows open the account's own page.
+    sa = ServiceAccount(
+        username=f"svc-{name}", is_service_account=True, service_account_owner=owner
+    )
     sa.set_unusable_password()
     try:
         sa.full_clean()
@@ -460,7 +464,7 @@ def revoke_api_token(actor: User, token: ApiToken) -> None:
         )
 
 
-@audit.audit_denial("service_account.deactivated", "accounts.user")
+@audit.audit_denial("service_account.deactivated", "accounts.serviceaccount")
 @transaction.atomic
 def deactivate_service_account(actor: User, sa: User) -> None:
     from base.accounts import action_checks

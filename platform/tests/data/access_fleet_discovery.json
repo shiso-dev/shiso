@@ -570,9 +570,13 @@
       },
       {
        "action": {
+        "model": "accounts.ServiceAccount",
         "parameters": {},
-        "tag": "service_accounts",
-        "type": "client"
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
        },
        "key": "base.accounts_menu_service_accounts",
        "label": "Service accounts",

@@ -4706,6 +4706,11 @@ export interface components {
             /** @description Write only: it can be replaced, never shown again. */
             value?: string;
         };
+        PatchedServiceAccountRequest: {
+            name?: string;
+            /** @description The account can never do more than its owner. */
+            owner?: number;
+        };
         PatchedSessionLimitsRequest: {
             idle_minutes?: number;
             max_hours?: number;
@@ -5566,9 +5571,19 @@ export interface components {
                     hidden?: true;
                 };
             };
+            name: string;
+            /** @description The account can never do more than its owner. */
+            owner: number;
+            readonly owner_name: string;
+            readonly status: string;
         };
         ServiceAccountCreateRequest: {
             name: string;
+            owner: number;
+        };
+        ServiceAccountRequest: {
+            name: string;
+            /** @description The account can never do more than its owner. */
             owner: number;
         };
         SessionLimitsShown: {
@@ -6752,6 +6767,11 @@ export interface operations {
             query?: {
                 /** @description The pagination cursor value. */
                 cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                is_active?: number;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 owner?: number;
@@ -6759,6 +6779,8 @@ export interface operations {
                 page_size?: number;
                 /** @description A search term. */
                 search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
             };
             header?: never;
             path?: never;
@@ -6829,7 +6851,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -6870,7 +6896,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedServiceAccountRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -6888,7 +6918,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "deactivate";
+                action: "clear_history" | "deactivate";
                 id: number;
             };
             cookie?: never;

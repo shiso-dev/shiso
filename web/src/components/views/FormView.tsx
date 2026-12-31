@@ -35,6 +35,7 @@ import "./CapabilityTable";
 import "./ModuleDescriptionField";
 import "./ModuleForm";
 import "./AccessLines";
+import "./TokenLines";
 import "./CopyValue";
 import "./CodeBranch";
 import styles from "./Views.module.css";
@@ -219,11 +220,11 @@ export function FormView({
     (child) =>
       present(child, record, form, creating) &&
       !(creating && child.type === "smartbutton") &&
-      // the related lists of a record that is not saved yet do not exist
+      // a tab that only lists what hangs on the record (its `id`) has nothing before the save
       !(
         creating &&
         child.type === "tab" &&
-        child.children?.every((field) => field.widget === "related_records")
+        child.children?.every((field) => field.field === "id")
       ),
   );
   const chatter = children.find((child) => child.type === "chatter");

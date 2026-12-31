@@ -1,0 +1,246 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "../ui/Button";
+import { modelRoute, recordPath } from "../../api/model-path";
+import { reportError } from "../../lib/error-routing";
+import { useServices } from "../../lib/services";
+import type { RecordData } from "../../lib/view-types";
+import { notify } from "../Toasts";
+import ConfirmDialog from "./ConfirmDialog";
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogShell,
+} from "./DialogFrame";
+import { FieldGroup, FieldRow } from "./FieldInput";
+import { object, text, type FieldProps } from "./Fields";
+import { failedBefore, RequestState } from "./RequestState";
+import styles from "./Views.module.css";
+import layout from "./MobileRows.module.css";
+
+type Row = Record<string, unknown>;
+
+function day(value: unknown) {
+  return value
+    ? new Date(text(value)).toLocaleDateString("en-GB", { dateStyle: "medium" })
+    : "";
+}
+
+/** Issues a token. The secret lives in this dialog's state only: shown once, never put in the
+ * query cache, gone when the dialog closes. */
+function IssueToken({
+  account,
+  close,
+  issued,
+}: {
+  account: RecordData;
+  close: () => void;
+  issued: () => Promise<void>;
+}) {
+  const { data } = useServices();
+  const [secret, setSecret] = useState("");
+  const [copied, setCopied] = useState(false);
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function issue() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const result = await data.write<{ token: string }>(
+        modelRoute("accounts.apitoken"),
+        "POST",
+        { service_account: Number(account.id) },
+      );
+      setSecret(result.token);
+      await issued();
+    } catch (failure) {
+      reportError(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <DialogShell dismissable={!pending} close={close}>
+      <DialogHeader title="Issue token" close={close} disabled={pending} />
+      <DialogBody>
+        {secret ? (
+          <>
+            <p>
+              Copy this token now. It is shown only once; after you close this
+              window it cannot be shown again.
+            </p>
+            <FieldGroup>
+              <FieldRow label="Token" htmlFor="api-token">
+                <input
+                  id="api-token"
+                  readOnly
+                  value={secret}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </FieldRow>
+            </FieldGroup>
+          </>
+        ) : (
+          <p>
+            This makes a new token for {text(account.name)}. It stops working
+            when it expires.
+          </p>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        {secret ? (
+          <Button
+            kind="primary"
+            onPress={() => {
+              void navigator.clipboard.writeText(secret).then(() => {
+                setCopied(true);
+              });
+            }}
+          >
+            {copied ? "Copied" : "Copy token"}
+          </Button>
+        ) : (
+          <Button kind="primary" loading={pending} onPress={() => void issue()}>
+            Issue
+          </Button>
+        )}
+        <Button onPress={close} isDisabled={pending}>
+          {secret ? "Done" : "Cancel"}
+        </Button>
+      </DialogFooter>
+    </DialogShell>
+  );
+}
+
+/** The `api_tokens` widget: a service account's tokens, each with Revoke, and Issue token. */
+export default function ApiTokens({ record }: FieldProps) {
+  const { data } = useServices();
+  const queryClient = useQueryClient();
+  const [issuing, setIssuing] = useState(false);
+  const [revoking, setRevoking] = useState<Row | null>(null);
+  const queryKey = ["service-accounts", String(record.id), "tokens"];
+  const tokens = useQuery({
+    queryKey,
+    queryFn: () =>
+      data.read<unknown>(
+        `${modelRoute("accounts.apitoken")}?service_account=${record.id}&page_size=100`,
+      ),
+  });
+  const changed = () => queryClient.invalidateQueries({ queryKey });
+  const results = object(tokens.data).results;
+  const list = Array.isArray(results) ? results.map(object) : [];
+  return (
+    <div>
+      {!tokens.data ? (
+        <RequestState
+          error={tokens.error}
+          asking={failedBefore(tokens)}
+          retry={() => tokens.refetch()}
+        />
+      ) : list.length === 0 ? (
+        <p className={styles.muted}>No tokens yet.</p>
+      ) : (
+        <div
+          className={`${styles.frame} ${layout.stacked}`}
+          role="region"
+          aria-label="Tokens"
+          tabIndex={0}
+        >
+          <table className={`${styles.table} ${styles.lineTable}`}>
+            <caption className={styles.sr}>Tokens</caption>
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col">Created</th>
+                <th scope="col">Expires</th>
+                <th scope="col">Last used</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className={styles.sr}>Revoke</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((token) => (
+                <tr key={text(token.id)}>
+                  <td>
+                    <span className="phone-label">Token</span>
+                    <code>{text(token.prefix)}…</code>
+                  </td>
+                  <td>
+                    <span className="phone-label">Created</span>
+                    {day(token.created_at)}
+                  </td>
+                  <td>
+                    <span className="phone-label">Expires</span>
+                    {day(token.expires_at)}
+                  </td>
+                  <td>
+                    <span className="phone-label">Last used</span>
+                    {day(token.last_used_at) || "Never"}
+                  </td>
+                  <td>
+                    <span className="phone-label">Status</span>
+                    {token.revoked_at ? "Revoked" : "Active"}
+                  </td>
+                  <td>
+                    {object(object(token.actions).revoke).allowed === true &&
+                      !token.revoked_at && (
+                        <button
+                          type="button"
+                          className={styles.button}
+                          data-kind="danger-soft"
+                          onClick={() => setRevoking(token)}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {record.is_active === true && (
+        <p>
+          <button
+            type="button"
+            className={styles.button}
+            data-kind="secondary"
+            onClick={() => setIssuing(true)}
+          >
+            Issue token
+          </button>
+        </p>
+      )}
+      {issuing && (
+        <IssueToken
+          account={record}
+          close={() => setIssuing(false)}
+          issued={changed}
+        />
+      )}
+      {revoking && (
+        <ConfirmDialog
+          words={{ title: "Revoke token?", subject: "", toast: "" }}
+          label="Revoke"
+          sentence={`Anything using ${text(revoking.prefix)}… stops working straight away.`}
+          destructive
+          close={() => setRevoking(null)}
+          confirm={async () => {
+            await data.write(
+              recordPath(modelRoute("accounts.apitoken"), text(revoking.id)),
+              "DELETE",
+            );
+            await changed();
+            notify("Token was revoked.");
+          }}
+        />
+      )}
+    </div>
+  );
+}
