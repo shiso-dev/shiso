@@ -368,7 +368,7 @@ def test_a_label_that_edit_moves_is_found_on_a_page(page, live_server, ui_world)
     inject(page, "main article dl > dt { margin-inline-start: 8px !important }")
     assert moved(reading, places(page)), "a moved label is not found"
     inject(page, "main article { margin-block-start: -24px !important }")
-    assert "the sheet" in [element for _, element, _ in moved(reading, places(page))]
+    assert "height of the page top" in [element for _, element, _ in moved(reading, places(page))]
 
 
 def test_a_field_and_a_button_have_one_line_in_every_state(page, live_server, ui_world):
