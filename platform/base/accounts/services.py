@@ -392,6 +392,8 @@ def create_service_account(actor: User, owner: User, name: str) -> User:
         raise ValidationError("The owner must be an active, non-service-account user.")
     sa = User(username=f"svc-{name}", is_service_account=True, service_account_owner=owner)
     sa.set_unusable_password()
+    if User.objects.filter(username=sa.username).exists():  # the field's own words say "person"
+        raise ValidationError({"name": ["A service account with this name already exists."]})
     try:
         sa.full_clean()
     except ValidationError as exc:

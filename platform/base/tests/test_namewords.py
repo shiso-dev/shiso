@@ -8,6 +8,7 @@ import pytest
 from django.db import connection, models, transaction
 from rest_framework.validators import UniqueTogetherValidator, UniqueValidator
 
+from base.accounts.models import User
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.unique_words import word_unique_rules
 from base.view_engine import access
@@ -250,3 +251,25 @@ def test_a_taken_name_out_of_sight_says_nothing_more(world: Any) -> None:
         format="json",
     )
     assert "already" not in mine.content.decode()
+
+
+def test_a_taken_username_says_person(boss: Any) -> None:
+    url = f"{BASE}/accounts.user/"
+    said = {"username": ["A person with this username already exists."]}
+    body = {"username": "ada", "email": "ada@example.com"}
+    assert boss.post(url, body, format="json").status_code == 201
+    again = boss.post(url, body, format="json")
+    assert (again.status_code, again.json()) == (400, said)
+    other = boss.post(url, {**body, "username": "bob"}, format="json")
+    renamed = boss.patch(f"{url}{other.json()['id']}", {"username": "ada"}, format="json")
+    assert (renamed.status_code, renamed.json()) == (400, said)
+
+
+def test_a_taken_service_account_name_is_not_called_a_person(boss: Any) -> None:
+    owner = User.objects.get(username="namewords-admin")
+    accounts = f"{BASE}/accounts.serviceaccount/"
+    body = {"name": "ci", "owner": owner.pk}
+    assert boss.post(accounts, body, format="json").status_code == 201
+    again = boss.post(accounts, body, format="json")
+    said = {"name": ["A service account with this name already exists."]}
+    assert (again.status_code, again.json()) == (400, said)
