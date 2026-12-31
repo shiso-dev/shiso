@@ -89,6 +89,9 @@ func (s server) trial(ctx context.Context, l List) string {
 		var word deploy.Failed
 		switch {
 		case errors.As(err, &word):
+			if !try.Known(string(word)) {
+				return "failed"
+			}
 			return string(word)
 		case err != nil:
 			return "failed"

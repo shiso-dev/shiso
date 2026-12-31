@@ -71,7 +71,9 @@ func (s server) serviceLines(l List, p properties, conf map[string]string) (all 
 	if err != nil {
 		return nil, err
 	}
-	roots := append(strings.Fields(p.one("DropInPaths")), p.one("FragmentPath"))
+	// systemd's order, in which the last line counts: the unit's own file, then the drop-ins as it lists them.
+	roots := append([]string{p.one("FragmentPath")}, strings.Fields(p.one("DropInPaths"))...)
+	slices.SortStableFunc(lines, func(a, b unitLine) int { return slices.Index(roots, a.file) - slices.Index(roots, b.file) })
 	var secrets []string
 	for _, key := range []string{"db_password", "admin_passwd", "smtp_password"} {
 		if v := conf[key]; v != "" && v != "False" && v != "None" {
@@ -90,7 +92,9 @@ func (s server) serviceLines(l List, p properties, conf map[string]string) (all 
 			return nil, errors.New(where + " goes over several lines: write it in one line, and set the environment up again")
 		case strings.Contains(strings.NewReplacer("%%", "", "%h", "").Replace(value), "%"):
 			return nil, errors.New(where + " has a % that means something else in another unit: write the value itself, and set the environment up again")
-		case key == "Environment" && slices.ContainsFunc(secrets, func(secret string) bool { return says(value, secret) }):
+		case key == "Environment" && strings.Contains(value, `\`):
+			return nil, errors.New(where + " has a backslash, which can stand for another character: write the value without it, or move it to an EnvironmentFile that only root reads, and set the environment up again")
+		case key == "Environment" && slices.ContainsFunc(secrets, func(secret string) bool { return says(strings.ReplaceAll(value, "%%", "%"), secret) }):
 			return nil, errors.New(where + " has a password of odoo.conf, which SHISO's unit would show to every user: move it to an EnvironmentFile that only root reads, and set the environment up again")
 		}
 		all = append(all, key+"="+strings.TrimSpace(value))
@@ -129,6 +133,7 @@ TimeoutStopSec=10
 MemoryMax=4G
 MemorySwapMax=0
 TasksMax=512
+OOMScoreAdjust=500
 KillMode=control-group
 LimitCORE=0
 
@@ -139,6 +144,8 @@ ProtectHome=read-only
 {{end}}InaccessiblePaths=-/run/docker.sock
 PrivateTmp=yes
 PrivateDevices=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+PrivateIPC=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

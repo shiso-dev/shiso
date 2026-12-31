@@ -43,6 +43,19 @@ var bad = []struct{ text, word string }{
 	{"invalid module names", "invalid_module_names"},
 }
 
+// closed keeps to Odoo alone what odoo.conf or a variable would start beside it: the command line wins over both. An
+// empty --load is each series' own list, without the add-ons of the server.
+var closed = []string{"--load=", "--dev=", "--test-tags=", "--test-file=", "--load-language=", "--max-cron-threads=0", "--workers=0"}
+
+// words are all that a trial says of why it failed: the code that runs beside it cannot make one up.
+var words = []string{"bad_list", "check_failed", "field_without_column", "no_login_page", "no_port", "not_loaded",
+	"odoo_stopped", "port_taken", "python_failed", "root", "time_limit", "too_much_output"}
+
+// Known says whether a trial has this word.
+func Known(word string) bool {
+	return slices.Contains(words, word) || slices.ContainsFunc(bad, func(b struct{ text, word string }) bool { return b.word == word })
+}
+
 // Trial is what the job has from the administrator's list and from its unit.
 type Trial struct {
 	Databases    []string
@@ -86,7 +99,7 @@ func (t Trial) database(database string) (word string) {
 
 // options are what both Pythons are told.
 func (t Trial) options() []string {
-	return append([]string{"--db_user=" + t.Role, "--db_port=" + strconv.Itoa(t.Port)}, t.Options...)
+	return slices.Concat([]string{"--db_user=" + t.Role, "--db_port=" + strconv.Itoa(t.Port)}, t.Options, closed)
 }
 
 // serve starts Odoo for this database alone on a port of the loopback address, asks it for the login page, ends it, and
@@ -99,7 +112,6 @@ func (t Trial) serve(ctx context.Context, database string) string {
 	args := slices.Concat([]string{t.Odoo, "-c", t.Conf}, t.options(), []string{
 		"-d", database, "--db-filter=^" + regexp.QuoteMeta(database) + "$",
 		"--http-interface=127.0.0.1", "--http-port=" + strconv.Itoa(port),
-		"--max-cron-threads=0", "--workers=0", // no job of the database runs, and one process listens
 		"--logfile=", "--pidfile=", "--log-level=info", "--log-handler=:INFO", // over what odoo.conf says
 	})
 	ctx, cancel := context.WithCancel(ctx) // too much output ends it
