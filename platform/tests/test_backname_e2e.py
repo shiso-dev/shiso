@@ -208,7 +208,7 @@ def many_environments(world: Any) -> Environment:  # noqa: F811
 def test_a_record_opened_by_a_link_in_a_table_opens_at_its_top(opened, world):  # noqa: F811
     last = many_environments(world)
     page = opened("/environments?view=list&ordering=name")
-    name = page.locator("main").get_by_text(last.name, exact=True).first
+    name = page.locator("main").get_by_role("link", name=f"{world.a1.name} / {last.name}")
     expect(name).to_be_visible(timeout=SLOW)
     name.scroll_into_view_if_needed()
     frames(page)
