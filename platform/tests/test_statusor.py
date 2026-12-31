@@ -17,7 +17,6 @@ from base.view_engine.filters import field_of
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
 from discovery.tests.discovery_access_helpers import seed_resource
-from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_host, make_operation
 from monitoring.tests.alerts_helpers import make_incident
 
@@ -57,7 +56,7 @@ GROUPS = {
     ],
     "mail.Notification": [["unread", "read"]],
     "monitoring.AlertRule": [["critical", "warning", "info"]],
-    "monitoring.NotificationChannel": [["archived"]],
+    "monitoring.Channel": [["archived"]],
     "monitoring.Delivery": [
         ["queued", "sent", "failed", "skipped"],
         ["opened", "reminder", "recovered"],
@@ -99,7 +98,9 @@ def seeded(db) -> User:
     seed_resource(make_host("web-2"), "odoo", env)
     seed_resource(make_host("web-3"), "other")
     for state in ("waiting_for_approval", "succeeded", "failed", "queued"):
-        Operation.objects.filter(pk=make_operation().pk).update(state=state)
+        operation = make_operation()
+        operation.state = state
+        operation.save()
     User.objects.filter(pk=make_user("statusor-off").pk).update(is_active=False)
     return admin
 

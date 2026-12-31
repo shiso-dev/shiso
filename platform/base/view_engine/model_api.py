@@ -51,7 +51,7 @@ from base.tracking import Trackable, track
 from base.unique_words import article, word_unique_rules
 from base.view_engine import access
 from base.view_engine.domains import leaves
-from base.view_engine.filters import DECLARED_FILTER_BACKENDS
+from base.view_engine.filters import DECLARED_FILTER_BACKENDS, field_of
 from base.view_engine.grouping import GroupedListMixin
 from base.view_engine.list_schema import grouped_response
 from base.view_engine.registry import VIEWSETS as VIEWSETS
@@ -77,7 +77,7 @@ def mentions_retired(request: Request, ui_model: str, flag: str) -> bool:
     domains = [
         node.domain
         for node in (declaration.filters.children if declaration else ())
-        if node.key in request.query_params.get("filter", "").split(",")
+        if node.key in map(field_of, request.query_params.get("filter", "").split(","))
     ]
     try:
         domains.append(json.loads(request.query_params.get("domain", "[]")))

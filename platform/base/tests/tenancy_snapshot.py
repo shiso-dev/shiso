@@ -96,7 +96,8 @@ def without_added_parts(node: Any) -> Any:
                 out.append(item)
         return out
     if isinstance(node, dict):
-        added = ("clear_history", "address_filters")
+        # `group`: which filters mean "or" (test_statusor.py)
+        added = ("clear_history", "address_filters", "group")
         empty = ("help_field", "input_field")  # later keys: left out only where nothing is set
         return {
             k: without_added_parts(v)

@@ -605,6 +605,7 @@ def search_view(
     search: list[str] = []
     group_by: list[GroupBy] = []
     filters: list[Filter] = []
+    group = 0
     for child in el:
         if child.tag == "field":
             if set(child.attrib) - {"name", SRC}:
@@ -614,7 +615,11 @@ def search_view(
                 raise fail(child, f"{name!r} is not a search field of {ctx.model}")
             search.append(name)
         elif child.tag == "filter":
-            filters_or_group(child, ctx, group_by, filters)
+            filters_or_group(child, ctx, group_by, filters, group)
+        elif child.tag == "separator":
+            if set(child.attrib) - {SRC} or len(child):
+                raise fail(child, "a <separator/> takes nothing")
+            group += 1
         else:
             raise fail(child, f"unknown tag <{child.tag}> in <search>")
     return tuple(search), tuple(group_by), Filters(children=tuple(filters), **attrs)
@@ -630,7 +635,11 @@ def empty_label(model: str, name: str, label: str, labels: dict[str, str]) -> di
 
 
 def filters_or_group(
-    el: etree._Element, ctx: Context, group_by: list[GroupBy], filters: list[Filter]
+    el: etree._Element,
+    ctx: Context,
+    group_by: list[GroupBy],
+    filters: list[Filter],
+    group: int,
 ) -> None:
     name = el.get("name")
     if not name:
@@ -653,11 +662,13 @@ def filters_or_group(
             raise fail(el, f"model {ctx.model} has no field {attrs['field']!r}")
         group_by.append(GroupBy(**attrs))
     else:
-        attrs = collect(el, Filter, {"name": "key", "string": "label"}, ignore=("domain",))
+        attrs = collect(
+            el, Filter, {"name": "key", "string": "label"}, skip=("group",), ignore=("domain",)
+        )
         text = el.get("domain")
         if text is None:
             raise fail(el, "a filter needs a domain or a group_by context")
-        filters.append(Filter(domain=listify(literal(el, text, list)), **attrs))
+        filters.append(Filter(domain=listify(literal(el, text, list)), group=group, **attrs))
 
 
 def workspace_view(el: etree._Element) -> Workspace:

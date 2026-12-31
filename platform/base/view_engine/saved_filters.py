@@ -62,7 +62,7 @@ def effective_state(
     metadata = cache[declaration.model]
     allowed = {node["key"] for node in metadata["filters"]["children"]}
     groups = group_keys(metadata["list"]["group_by"])
-    presets = [key for key in state["presets"] if key in allowed]
+    presets = [key for key in state["presets"] if field_of(key) in allowed]
     group = state["group_by"] if state["group_by"] in groups else ""
     ordering = state["ordering"]
     original_domain = state.get("domain", [])

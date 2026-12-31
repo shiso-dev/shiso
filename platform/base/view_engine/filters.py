@@ -40,8 +40,9 @@ def search_terms(params: Any) -> list[tuple[str, str]]:
 
 
 def field_of(key: str) -> str:
-    """The field a search asks. Its key may carry a number (`name~1`): words added to a favourite
-    that already searches the field, which must match as well as the favourite's."""
+    """The field a search asks, or the filter a key names. The key may carry a number (`name~1`):
+    what was added to a favourite that already holds the field, or a filter of the same group, and
+    so must match as well as the favourite's."""
     return key.partition("~")[0]
 
 
@@ -158,10 +159,23 @@ class DeclaredFilterBackend(BaseFilterBackend):
         mapping: dict[str, Any] = {**view.filter_params, **getattr(view, "filter_text", {})}
         for name, method in searchable(queryset.model).items():
             mapping[name] = partial(getattr(queryset.model, method), request)
+        # one group means "or", two groups "and"; a numbered key (`name~1`, added to a favourite
+        # that holds one of its group) is a group of its own
+        groups: dict[tuple[int, str], list[Q]] = {}
         for key in dict.fromkeys(request.query_params["filter"].split(",")):  # each once
-            if key not in allowed:
+            name = field_of(key)
+            if name not in allowed:
                 raise ValidationError({"filter": "Contains an unsupported filter."})
-            queryset = queryset.filter(to_q(presets[key].domain, mapping, queryset.model))
+            wanted = to_q(presets[name].domain, mapping, queryset.model)
+            groups.setdefault((presets[name].group, key[len(name) :]), []).append(wanted)
+        base = queryset
+        for first, *more in groups.values():
+            if more:  # a subquery each, as for the words of one field: no row twice
+                either = Q()
+                for wanted in (first, *more):
+                    either |= Q(pk__in=base.filter(wanted).values("pk"))
+                first = either
+            queryset = queryset.filter(first)
         return queryset
 
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
@@ -171,7 +185,10 @@ class DeclaredFilterBackend(BaseFilterBackend):
                 "in": "query",
                 "required": False,
                 "schema": {"type": "string"},
-                "description": "Comma-separated server-declared filter keys (AND).",
+                "description": (
+                    "Comma-separated server-declared filter keys: those of one group mean or, "
+                    "groups mean and."
+                ),
             }
         ]
 
