@@ -335,8 +335,15 @@ BRANCH_API = ModelAPI(
     filter_params={"repository": "repository_id", "gone_since": "gone_since"},
     ordering=("name", "id"),
     ordering_fields=("id", "name", "gone_since"),
-    search_fields=("name",),
+    search_fields=("name", "repository__address"),
 )
+
+
+def _branch_holds(request: Request, word: str) -> Q:
+    on = BranchCommit.objects.filter(gone=False, branch__name__icontains=word)
+    return Q(pk__in=on.values("commit_id"))
+
+
 COMMIT_API = ModelAPI(
     model="source.Commit",
     prepare=_with_branches,
@@ -352,7 +359,8 @@ COMMIT_API = ModelAPI(
     filter_text={"author": "author", "state": "state"},
     ordering=("-committed_at", "-id"),
     ordering_fields=("id", "committed_at", "author", "state"),
-    search_fields=("title", "author", "number"),
+    search_fields=("title", "author", "number", "repository__address", "branch_names"),
+    search_words={"branch_names": _branch_holds},
 )
 
 

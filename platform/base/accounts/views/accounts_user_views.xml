@@ -64,6 +64,7 @@
     <field name="model">accounts.User</field>
     <field name="arch" type="xml">
       <search name="people.filters">
+        <field name="display_name"/>
         <field name="username"/>
         <field name="email"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>

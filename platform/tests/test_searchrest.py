@@ -1,0 +1,199 @@
+"""searchrest rules 1 and 2: every text a list shows as a column can be searched, and a search
+over a relation costs no queries."""
+
+from typing import Any
+
+import pytest
+from django.core.exceptions import FieldDoesNotExist
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from base.tenancy.models import Client, Environment, Project
+from base.tests.authority_helpers import world as world  # noqa: F401
+from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.permission_surface_helpers import principal
+from base.view_engine.declarations import Field
+from base.view_engine.registry import declarations
+from fleet.operations import services
+from fleet.operations.models import Operation
+
+pytestmark = pytest.mark.django_db
+
+# column -> why no search reads it
+EXCEPTIONS = {
+    **{
+        ("accounts.Role", name): "the level of one permission, not a text of the role"
+        for name in (
+            "view_inventory_label", "manage_source_label", "approve_prod_change_label",
+            "view_logs_label", "add_servers_label", "discover_hosts_label",
+            "adopt_inventory_label", "receive_alerts_label", "mail_clear_history_label",
+        )
+    },
+    ("accounts.User", "access"): "a summary of the grants, made row by row",
+    ("accounts.User", "status"): "a state, made row by row",
+    ("agents.Host", "state_label"): "a state, judged from the last heartbeat",
+    ("audit.AuditEvent", "target"): "the name is looked up in the target's own table, row by row",
+    ("configuration.Setting", "current"): "a value, read from the setting's own store",
+    ("discovery.Candidate", "looks_like"): "a guess, made row by row",
+    ("discovery.Candidate", "isolation_label"): "a state, judged row by row",
+    ("modules.Module", "origin"): "read from the module's folder",
+    ("modules.Module", "state_label"): "a state, judged from the folder",
+    ("monitoring.AlertRule", "opens_when"): "a sentence made from the numbers of the rule",
+    ("monitoring.Channel", "needs_attention"): "a state, judged from the last delivery",
+    ("source.Branch", "newest_commit"): "a link to the commit, searched in the commits",
+    ("source.Branch", "used_by"): "the environments the person may see, looked up per page",
+    ("source.Commit", "name"): "title and number, which are both searched",
+    ("tenancy.Environment", "odoo_version"): "read from the last look at the server",
+    ("discovery.Resource", "observation"): "how old the last look is, not a text",
+    ("tenancy.Environment", "observation"): "how old the last look is, not a text",
+    ("tenancy.Environment", "health_status"): "a state, judged row by row",
+    ("tenancy.Project", "environment_health"): "the states of its environments, as dots",
+    ("mail.Notification", "state"): "read or unread: a filter",
+    ("monitoring.Incident", "count"): "a number",
+}  # fmt: skip
+
+
+def _has_choices(model, name: str) -> bool:
+    """A choice column has a filter and a group-by (test_list_order_and_search_rules)."""
+    from django.apps import apps
+
+    for candidate in (name, name.removesuffix("_label"), name.removesuffix("_type_label")):
+        try:
+            return bool(apps.get_model(model)._meta.get_field(candidate).choices)
+        except FieldDoesNotExist:
+            continue
+    return False
+
+
+def test_every_text_column_can_be_searched() -> None:
+    from base.view_engine.conditions import column_of
+
+    missing = []
+    for model, views in sorted(declarations().items()):
+        if views.list is None or model.startswith("sample_extension"):
+            continue
+        fields = views.list_serializer().fields
+        visible = set(fields)
+        searched = {
+            column_of(lookup, fields, visible)
+            for lookup in views.list.search
+            if lookup in views.view().search_fields
+        }
+        for column in views.list.children:
+            if not isinstance(column, Field) or column.widget in ("number", "time"):
+                continue
+            name = column.field
+            if name in searched or _has_choices(model, name) or (model, name) in EXCEPTIONS:
+                continue
+            missing.append((model, name))
+    assert missing == []
+
+
+def test_the_exceptions_are_still_columns() -> None:
+    shown = {
+        (model, column.field)
+        for model, views in declarations().items()
+        if views.list is not None
+        for column in views.list.children
+        if isinstance(column, Field)
+    }
+    assert set(EXCEPTIONS) - shown == set()
+
+
+def _rows(api: Any, model: str, query: str) -> list[dict[str, Any]]:
+    response = api.get(f"/api/v1/models/{model}/?{query}")
+    assert response.status_code == 200, response.content
+    rows: list[dict[str, Any]] = response.json()["results"]
+    return rows
+
+
+def test_projects_are_found_by_their_client() -> None:
+    client = Client.objects.create(name="Al Noor", slug="al-noor")
+    Project.objects.create(name="Books", client=client)
+    api = api_as(make_admin())
+    for query in ("search=Al+Noor", "search=noor&search_field=client__name"):
+        assert [r["name"] for r in _rows(api, "tenancy.project", query)] == ["Books"]
+
+
+def _operation(world, admin, key: str, env: str) -> Operation:
+    operation, _ = services.create_operation(
+        admin,
+        action_type="noop.echo",
+        action_version=1,
+        targets=[{"type": "environment", "id": world.envs[env].pk}],
+        arguments={"message": "search"},
+        idempotency_key=key,
+    )
+    return operation
+
+
+def test_operations_are_found_by_the_words_of_their_columns(world) -> None:
+    admin = make_admin("search-admin")
+    _operation(world, admin, "a", "A1-stg")
+    _operation(world, admin, "b", "B1-stg")
+    api = api_as(admin)
+    name_a, name_b = (world.envs[key].name for key in ("A1-stg", "B1-stg"))
+    assert name_a != name_b
+    for query in ("search=echo", "search=echo&search_field=summary"):
+        assert len(_rows(api, "operations.operation", query)) == 2
+    for field in ("summary", "targets"):
+        found = _rows(api, "operations.operation", f"search={name_a}&search_field={field}")
+        assert len(found) == 1
+    assert (
+        len(_rows(api, "operations.operation", "search=search-admin&search_field=requester")) == 2
+    )
+    # the raw stored words are not what the person reads
+    assert _rows(api, "operations.operation", "search=noop&search_field=summary") == []
+
+
+def test_a_search_says_nothing_about_a_name_the_person_may_not_see(world) -> None:
+    admin = make_admin("search-rights")
+    operation, _ = services.create_operation(
+        admin,
+        action_type="noop.echo",
+        action_version=1,
+        targets=[{"type": "environment", "id": world.envs[k].pk} for k in ("A1-stg", "B1-stg")],
+        arguments={"message": "search"},
+        idempotency_key="both",
+    )
+    person = principal(world, "functional_consultant")
+    api = api_as(person)
+    seen = {r["id"] for r in _rows(api, "operations.operation", "")}
+    hidden = world.envs["B1-stg"].project.client.name
+    for query in (f"search={hidden}", f"search={hidden}&search_field=targets"):
+        assert _rows(api, "operations.operation", query) == []
+    assert str(operation.pk) not in seen or _rows(api, "tenancy.project", f"search={hidden}") == []
+
+
+@pytest.mark.parametrize(
+    ("model", "plain", "relation"),
+    [
+        ("tenancy.project", "search=P&search_field=name", "search=Al&search_field=client__name"),
+        ("operations.operation", "", "search=echo"),
+    ],
+)
+def test_a_search_over_a_relation_costs_no_more_queries(model, plain, relation) -> None:
+    admin = make_admin("search-count")
+    client = Client.objects.create(name="Al Noor", slug="al-noor")
+    projects = [Project.objects.create(name=f"P{n}", client=client) for n in range(50)]
+    envs = [
+        Environment.objects.create(name="env", kind="staging", project=p, client=client)
+        for p in projects
+    ]
+    for n, env in enumerate(envs):
+        services.create_operation(
+            admin,
+            action_type="noop.echo",
+            action_version=1,
+            targets=[{"type": "environment", "id": env.pk}],
+            arguments={"message": "count"},
+            idempotency_key=f"count-{n}",
+        )
+    api = api_as(admin)
+    _rows(api, model, plain)  # warm the caches
+    counts = []
+    for query in (plain, relation):
+        with CaptureQueriesContext(connection) as queries:
+            assert _rows(api, model, query)
+        counts.append(len(queries))
+    assert counts[1] <= counts[0], counts

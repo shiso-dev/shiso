@@ -235,7 +235,7 @@ HOST_API = ModelAPI(
     filter_params={"created_by": "created_by_id", "client": "client_group"},
     filter_text={"state": "state", "location": "location", "provider": "provider"},
     ordering_fields=("id", "name", "state", "created_at", "location", "provider"),
-    search_fields=("name", "machine_id", "location", "provider"),
+    search_fields=("name", "machine_id", "location", "provider", "client_name"),
 )
 
 

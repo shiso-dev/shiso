@@ -344,7 +344,7 @@ RESOURCE_API = ModelAPI(
     filter_params={"host": "host_id", "environment": "environment_id"},
     filter_text={"kind": "kind", "state": "state"},
     ordering_fields=("id", "name", "kind", "state", "first_seen"),
-    search_fields=("name", "identity", "kind", "flavor"),
+    search_fields=("name", "identity", "kind", "flavor", "host__name"),
     **INVENTORY,
 )
 ResourceViewSet = model_viewset(RESOURCE_API, **shaped(resource_shape))

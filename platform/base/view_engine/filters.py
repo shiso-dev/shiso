@@ -1,5 +1,6 @@
 """Declared presets and strictly validated typed browser conditions only narrow scoped lists."""
 
+from collections.abc import Mapping
 from functools import partial
 from itertools import zip_longest
 from typing import Any, cast
@@ -13,7 +14,7 @@ from rest_framework.settings import api_settings
 
 from base.accounts.lists import ListSearchFilter
 from base.inheritance import searchable
-from base.view_engine.conditions import condition_query, filter_options, read_conditions, shown_as
+from base.view_engine.conditions import column_of, condition_query, filter_options, read_conditions
 from base.view_engine.domains import to_q
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
@@ -46,7 +47,34 @@ def by_field(terms: list[tuple[str, str]]) -> dict[str, list[str]]:
     return grouped
 
 
-class FieldSearchFilter(ListSearchFilter):
+def keys_named(word: str, names: Mapping[Any, str]) -> list[Any]:
+    """The keys whose word, as a person reads it, holds `word`."""
+    return [key for key, name in names.items() if word.casefold() in str(name).casefold()]
+
+
+class WordSearchFilter(SearchFilter):
+    """A column the database does not hold as text is searched by `search_words`:
+    `{search field: (request, word) -> Q}`. Every word must be in one of the fields."""
+
+    def filter_queryset(
+        self, request: Request, queryset: QuerySet[Any], view: Any
+    ) -> QuerySet[Any]:
+        fields = list(self.get_search_fields(view, request) or ())
+        words = getattr(view, "search_words", {})
+        if not set(fields) & set(words):
+            return super().filter_queryset(request, queryset, view)
+        for term in self.get_search_terms(request):
+            either = Q()
+            for name in fields:
+                if name in words:
+                    either |= words[name](request, term)
+                else:
+                    either |= Q(**{f"{name}__icontains": term})
+            queryset = queryset.filter(either)
+        return queryset
+
+
+class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
     one: tuple[str, str] | None = None  # the search being applied, when there are several
 
     def filter_queryset(
@@ -65,7 +93,7 @@ class FieldSearchFilter(ListSearchFilter):
             either = Q()
             for text in texts:
                 self.one = (field, text)
-                found = SearchFilter.filter_queryset(self, request, queryset, view)
+                found = WordSearchFilter.filter_queryset(self, request, queryset, view)
                 either |= Q(pk__in=found.values("pk"))
             queryset = queryset.filter(either)
         return queryset
@@ -78,11 +106,12 @@ class FieldSearchFilter(ListSearchFilter):
 
     def get_search_fields(self, view: Any, request: Request) -> list[str]:
         declaration = declarations()[view.ui_model]
-        visible = declaration.list_serializer(context={"request": request}).visible_fields()
+        serializer = declaration.list_serializer(context={"request": request})
+        visible, columns = serializer.visible_fields(), serializer.fields
         fields = [
             field
             for field in (super().get_search_fields(view, request) or [])
-            if shown_as(field) in visible and field in declaration.list.search
+            if field in declaration.list.search and column_of(field, columns, visible)
         ]
         key = self.one[0] or None if self.one else request.query_params.get("search_field")
         if key is not None:

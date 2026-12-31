@@ -14,23 +14,68 @@ from collections.abc import Callable
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db.models import Max, OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models import Max, OuterRef, Prefetch, Q, QuerySet, Subquery
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from base.accounts import action_reasons as reasons
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import (
+    AuthorityContext,
+    visible_clients,
+    visible_environments,
+    visible_projects,
+)
 from base.accounts.idempotency import idempotent
 from base.accounts.models import User
-from base.accounts.scoping import Conflict
+from base.accounts.scoping import Conflict, authority_of
+from base.view_engine.filters import keys_named
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from fleet import permission_keys
 from fleet.agents import operation_recovery as recovery
+from fleet.agents.models import Host
 from fleet.operations import approvals, decisions, record_filters, services
-from fleet.operations.models import Operation, PlanRevision
+from fleet.operations.actions import ACTIONS
+from fleet.operations.models import Operation, OperationTarget, PlanRevision
 from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
 from fleet.operations.read_api import OperationSerializer as OperationSerializer
+
+
+def _targets_named(request: Request, word: str) -> Q:
+    """Operations on a record with `word` in its name; only names this person is shown."""
+    ctx = authority_of(request)
+    hosts = (
+        Host.objects.all()
+        if ctx.holds(permission_keys.DISCOVER_HOSTS, "all")
+        else Host.objects.none()
+    )
+    named = Q()
+    for field, rows in (
+        ("target_client", visible_clients(ctx)),
+        ("target_project", visible_projects(ctx)),
+        ("target_environment", visible_environments(ctx)),
+        ("target_host", hosts),
+    ):
+        named |= Q(**{f"{field}__in": rows.filter(name__icontains=word).values("pk")})
+    return Q(pk__in=OperationTarget.objects.filter(named).values("operation_id"))
+
+
+def _summary_holds(request: Request, word: str) -> Q:
+    """The column reads "<title of the action> on <names>".
+    shortcut: what an action adds to its title is not found; store the heading if missed."""
+    titles = {key: action.title for key, action in ACTIONS.items()}
+    return Q(action_type__in=keys_named(word, titles)) | _targets_named(request, word)
+
+
+def _requester_holds(request: Request, word: str) -> Q:
+    return Q(
+        *(
+            (f"principal__{name}__icontains", word)
+            for name in ("first_name", "last_name", "username")
+        ),
+        _connector=Q.OR,
+    )
 
 
 def with_plan_revision(qs: QuerySet[Operation]) -> QuerySet[Operation]:
@@ -188,7 +233,12 @@ OPERATION_API = ModelAPI(
     },
     ordering=("-created_at", "-id"),
     ordering_fields=("id", "state", "action_type", "action_version", "created_at"),
-    search_fields=("targets",),
+    search_fields=("summary", "targets", "requester"),
+    search_words={
+        "summary": _summary_holds,
+        "targets": _targets_named,
+        "requester": _requester_holds,
+    },
 )
 
 
