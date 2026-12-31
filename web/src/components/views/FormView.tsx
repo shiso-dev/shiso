@@ -84,11 +84,14 @@ function GroupFields({
   record,
   form,
   creating = false,
+  addLine,
 }: {
   node: ViewNode;
   record: RecordData;
   form?: RecordForm;
   creating?: boolean;
+  /** Starts Edit with a new line in the table of a field. */
+  addLine: (field: string) => void;
 }) {
   const children = (
     node.children?.filter((child) => present(child, record, form)) ?? []
@@ -121,6 +124,11 @@ function GroupFields({
             : record
         }
         detail
+        add={
+          child.input?.type === "lines" && record.actions?.edit?.allowed
+            ? () => addLine(child.field!)
+            : undefined
+        }
       />
     );
   if (
@@ -222,6 +230,7 @@ export function FormView({
   const chatter = children.find((child) => child.type === "chatter");
   const Chatter = chatter && view_widgets.get("chatter");
   const header = children.find((child) => child.type === "header");
+  const addLine = (field: string) => run("edit", undefined, field);
   // As in Odoo, a button of a record that is not saved yet saves it, then does its work.
   async function saveAndRun(verb: string, label: string) {
     const saved = await form?.save();
@@ -470,6 +479,7 @@ export function FormView({
                                 <h2>{group.label}</h2>
                               )}
                             <GroupFields
+                              addLine={addLine}
                               node={group}
                               record={record}
                               form={form}
@@ -486,6 +496,7 @@ export function FormView({
         {tabs.length === 1 && !lone && (
           <section>
             <GroupFields
+              addLine={addLine}
               node={tabs[0]}
               record={record}
               form={form}
@@ -524,6 +535,7 @@ export function FormView({
               {tabs.map((tab) => (
                 <TabPanel key={tab.key} id={tab.key}>
                   <GroupFields
+                    addLine={addLine}
                     node={tab}
                     record={record}
                     form={form}

@@ -12,6 +12,11 @@
   inset: calc((var(--text-14) - var(--space-6)) / 2);
 }
 
+/* "No people yet." before the Add button of its line */
+.stacked tr[data-add] td > span {
+  margin-inline-end: var(--space-2);
+}
+
 @media (max-width: 40rem) {
   .stacked table {
     display: block;
@@ -52,15 +57,22 @@
     padding-block: 0;
     align-content: center;
   }
+  /* one line stands between the last row and the button, none below */
+  .stacked tbody tr[data-add] {
+    border-block-end: 0;
+  }
   /* The selection box sits on the name's line. */
-  .stacked tbody tr:has(> td:first-child input) {
+  .stacked tbody tr:has(> td:first-child input[type="checkbox"]) {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--space-2);
   }
-  .stacked tbody tr:has(> td:first-child input) > td {
+  .stacked tbody tr:has(> td:first-child input[type="checkbox"]) > td {
     grid-column: 2;
   }
-  .stacked tbody tr:has(> td:first-child input) > td:first-child {
+  .stacked
+    tbody
+    tr:has(> td:first-child input[type="checkbox"])
+    > td:first-child {
     grid-column: 1;
     grid-row: 1;
   }
@@ -97,5 +109,51 @@
     color: var(--text-muted);
     font-size: var(--text-12);
     margin-inline-end: var(--space-2);
+  }
+  /* A line of a table somebody may edit has one layout, read or edited: the label beside its value,
+     the field in the rest of the line, and the remove button's place beside the first line, free while read. */
+  .stacked[data-lines] tbody tr:not([data-add]) {
+    grid-template-columns: minmax(0, 1fr) var(--control-height);
+  }
+  /* only the first line makes room for the button: the others take the full width */
+  .stacked[data-lines] tbody tr:not([data-add]) > td:first-child {
+    grid-column: 1;
+  }
+  .stacked[data-lines] tbody tr:not([data-add]) > td {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    min-block-size: var(--control-height);
+    padding-block: 0;
+    overflow-wrap: anywhere;
+  }
+  .stacked[data-lines] tbody td > :global(.phone-label) {
+    flex: none;
+    margin-block-end: 0;
+  }
+  .stacked[data-lines]
+    tbody
+    td
+    > :is(input:not([type="checkbox"]), div:has(> button)) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  /* a message of a field stands below it */
+  .stacked[data-lines] tbody td:has(> p) {
+    flex-wrap: wrap;
+  }
+  .stacked[data-lines] tbody td > p {
+    flex-basis: 100%;
+  }
+  /* the actions: the button at the end of the first line, a message of the line across it */
+  .stacked[data-lines] tbody tr:not([data-add]) > td:last-child {
+    display: contents;
+  }
+  .stacked[data-lines] tbody td:last-child > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .stacked[data-lines] tbody td:last-child > p {
+    grid-column: 1 / -1;
   }
 }

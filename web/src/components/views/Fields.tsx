@@ -19,6 +19,48 @@ export interface FieldProps {
   node: ViewNode;
   record: RecordData;
   detail?: boolean;
+  /** For a table of lines this person may add to: the reading page's Add button starts Edit. */
+  add?: () => void;
+}
+/** The field whose table adds a line as soon as it is edited: its Add was pressed while reading. */
+export const askedLine = { field: "" };
+/** The last line of a table of lines somebody may edit: the same when read and when edited, with
+ * no line yet beside "No people yet.", so nothing below moves (decision 0223). */
+export function AddRow({
+  id,
+  span,
+  label,
+  singular = "row",
+  none,
+  disabled,
+  onAdd,
+}: {
+  id?: string;
+  span: number;
+  label: string;
+  singular?: string;
+  none: boolean;
+  disabled?: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <tr data-add>
+      <td colSpan={span}>
+        {none && (
+          <span className={styles.muted}>No {label.toLowerCase()} yet.</span>
+        )}
+        <button
+          id={id}
+          type="button"
+          className={styles.button}
+          disabled={disabled}
+          onClick={onAdd}
+        >
+          Add {singular}
+        </button>
+      </td>
+    </tr>
+  );
 }
 export const fields = registry.category<ComponentType<FieldProps>>("fields");
 export const view_widgets =
@@ -484,10 +526,10 @@ function Widths({ columns }: { columns: { name: string; weight?: number }[] }) {
 }
 const empty = (value: unknown) =>
   Array.isArray(value) ? value.length === 0 : text(value) === "";
-fields.add("line_table", ({ value, node }) => {
+fields.add("line_table", ({ value, node, add }) => {
   const rows = Array.isArray(value) ? value.map(object) : [];
-  // A table that can be edited has the columns it has then, so Edit moves none (decision 0223).
-  const writable = node.input?.type === "lines";
+  // A table this person can edit has the columns it has then, so Edit moves none (decision 0223).
+  const writable = Boolean(add);
   // Of another, a column that is empty in every row is left out, as the phone view does.
   const columns = node.columns?.filter(
     (column) =>
@@ -501,6 +543,7 @@ fields.add("line_table", ({ value, node }) => {
       role="region"
       aria-label={node.label}
       tabIndex={0}
+      data-lines={(writable && node.input?.reorderable === false) || undefined}
     >
       <table className={`${styles.table} ${styles.lineTable}`}>
         <caption>
@@ -522,12 +565,9 @@ fields.add("line_table", ({ value, node }) => {
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && (
-            <tr data-add={writable || undefined}>
-              <td
-                colSpan={(columns?.length ?? 0) + Number(writable)}
-                className={styles.muted}
-              >
+          {rows.length === 0 && !writable && (
+            <tr>
+              <td colSpan={columns?.length} className={styles.muted}>
                 No {node.label.toLowerCase()} yet.
               </td>
             </tr>
@@ -538,7 +578,11 @@ fields.add("line_table", ({ value, node }) => {
                 {columns?.map((column, at) => (
                   <td
                     key={column.name}
-                    data-empty={empty(object(row)[column.name]) || undefined}
+                    // a phone leaves an empty value out, unless Edit would bring it back
+                    data-empty={
+                      (!writable && empty(object(row)[column.name])) ||
+                      undefined
+                    }
                   >
                     <span className="phone-label">{column.label}</span>
                     {at === 0 && object(row).production === true && (
@@ -550,9 +594,18 @@ fields.add("line_table", ({ value, node }) => {
                     />
                   </td>
                 ))}
-                {writable && <td data-empty />}
+                {writable && <td className={styles.rowActions} />}
               </tr>
             ))}
+          {add && (
+            <AddRow
+              span={(columns?.length ?? 0) + 1}
+              label={node.label}
+              singular={node.singular || undefined}
+              none={rows.length === 0}
+              onAdd={add}
+            />
+          )}
         </tbody>
       </table>
     </div>

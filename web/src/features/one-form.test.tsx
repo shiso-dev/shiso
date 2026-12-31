@@ -9,6 +9,7 @@ import { startData } from "../test-data";
 import type { RecordForm } from "../lib/use-record-form";
 import type { ViewAction, ViewNode } from "../lib/view-types";
 import "./mail/register";
+import { askedLine } from "../components/views/Fields";
 import { FieldInput } from "../components/views/FieldInput";
 import { FormView } from "../components/views/FormView";
 
@@ -363,8 +364,10 @@ const oneLine = {
 const heads = () =>
   [...document.querySelectorAll("th")].map((th) => th.textContent);
 
+const mayEdit = { actions: { edit: { allowed: true } } };
+
 it("keeps every column of a writable table of lines while reading it", () => {
-  draw(lines(writable), oneLine);
+  draw(lines(writable), { ...oneLine, ...mayEdit });
   // the room of the remove column too, so no column changes its width on Edit
   expect(heads()).toEqual(["Name", "Phone", "Row actions"]);
   cleanup();
@@ -373,12 +376,47 @@ it("keeps every column of a writable table of lines while reading it", () => {
   expect(heads()).toEqual(["Name"]);
 });
 
-it("has Add person in the empty line of a table being edited", async () => {
+it("has No people yet. and Add person in one empty line, read or edited", async () => {
   await import("../components/views/LineTable");
-  draw(lines(writable), { id: "new" }, writing({ contacts: [] }));
-  const add = await screen.findByRole("button", { name: "Add person" });
-  expect(add.closest("tbody")).toBeTruthy();
-  expect(screen.queryByText("No people yet.")).toBeNull();
+  const empty = { id: 1, name: "Acme", city: "", contacts: [], ...mayEdit };
+  for (const state of [undefined, writing({ contacts: [] })]) {
+    draw(lines(writable), empty, state);
+    const add = await screen.findByRole("button", { name: "Add person" });
+    expect(add.closest("tr")?.textContent).toContain("No people yet.");
+    cleanup();
+  }
+});
+
+it("shows neither Add person nor its room to who may not edit", () => {
+  draw(lines(writable), {
+    ...oneLine,
+    actions: { edit: { allowed: false, reason: "No." } },
+  });
+  expect(screen.queryByRole("button", { name: "Add person" })).toBeNull();
+  expect(heads()).toEqual(["Name"]);
+});
+
+it("starts Edit with a new line when Add person is pressed while reading", async () => {
+  await import("../components/views/LineTable");
+  draw(lines(writable), { ...oneLine, ...mayEdit });
+  await userEvent.click(screen.getByRole("button", { name: "Add person" }));
+  expect(run).toHaveBeenCalledWith("edit", undefined, "contacts");
+  cleanup();
+  askedLine.field = "contacts"; // as the page does when Edit starts
+  const edited = () =>
+    draw(
+      lines(writable),
+      { ...oneLine, ...mayEdit },
+      writing({ contacts: oneLine.contacts }),
+    );
+  edited();
+  const first = await screen.findByRole("textbox", { name: "Row 2 Name" });
+  await waitFor(() => expect(document.activeElement).toBe(first));
+  cleanup();
+  // asked once: the next Edit has only what is saved
+  edited();
+  await screen.findByRole("textbox", { name: "Row 1 Name" });
+  expect(screen.queryByRole("textbox", { name: "Row 2 Name" })).toBeNull();
 });
 
 it("draws an unknown yes or no of a new record as an empty box", () => {

@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page
 
-from base.tenancy.models import Environment
+from base.tenancy.models import ClientContact, Environment
 from base.tests.outbox_helpers import committed
 from base.view_engine.registry import declarations
 
@@ -203,6 +203,8 @@ def test_every_page_keeps_the_rules_of_the_screens(page, live_server, ui_world, 
     ui_world["spare"] = Environment.objects.create(
         project=prod.project, client=prod.client, name="Acme ERP / Spare", kind="development"
     )
+    # a client with a person: an empty table swaps one line for another and hides what Edit adds
+    ClientContact.objects.create(client=prod.client, name="Layla Haddad", email="layla@acme.test")
     apps = app_names(page, live_server)
     faults: dict[tuple[str, str, str], list[str]] = {}
     skipped: list[str] = []

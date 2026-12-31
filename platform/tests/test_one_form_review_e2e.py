@@ -346,7 +346,7 @@ def test_the_lines_of_a_table_stand_where_they_stood_on_edit(signed_in, live_ser
     body = page.locator("main article table tbody tr")
     before = body.evaluate_all(rows)
     edit(page)
-    page.get_by_role("button", name="Add person").wait_for()
+    page.get_by_role("textbox", name="Row 1 Name").wait_for()
     assert body.evaluate_all(rows) == before
     expect(body.last).to_contain_text("Add person")
 

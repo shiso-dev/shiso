@@ -143,6 +143,7 @@ export function FieldInput({
           <Suspense fallback={null}>
             <LineTable
               id={id}
+              name={name}
               label={node.label}
               singular={node.singular || undefined}
               help={node.help}

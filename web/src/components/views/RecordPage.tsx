@@ -33,7 +33,7 @@ import { loadRecordForm } from "./record-form-code";
 import { RecordActions } from "./RecordActions";
 import { RecordNew } from "./CreateButton";
 import { FieldGroup, FieldRow } from "./FieldInput";
-import { FieldValue, text, views } from "./Fields";
+import { askedLine, FieldValue, text, views } from "./Fields";
 import { ErrorNotice } from "./ErrorNotice";
 import { refused, RequestState, useToldFailure } from "./RequestState";
 import { NotFound } from "../NotFound";
@@ -330,6 +330,7 @@ export function RecordPage({
     if (verb === "edit") {
       // the click that leaves the page wins: no form opens on the one being left
       if (leaving) return;
+      askedLine.field = label; // "" for Edit itself
       holdPage();
       // With the form's code in (it comes with the page) the form is drawn now, before the next
       // key (`kept` answers `then` at once). Else a transition: the sheet stays meanwhile.

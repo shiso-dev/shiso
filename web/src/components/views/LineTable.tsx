@@ -4,6 +4,7 @@ import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import { Icon } from "./Icon";
 import { LabelUnit } from "./FieldInput";
+import { AddRow, askedLine } from "./Fields";
 import layout from "./MobileRows.module.css";
 import styles from "./Views.module.css";
 
@@ -69,6 +70,7 @@ function otherErrors(error: unknown, names: Set<string>): string {
 
 export default function LineTable({
   id,
+  name,
   label,
   singular = "row",
   help,
@@ -80,6 +82,8 @@ export default function LineTable({
   onChange,
 }: {
   id: string;
+  /** The field's name, under which a line may have been asked for before Edit began. */
+  name?: string;
   label: string;
   /** The word for one line, from the declaration: the Add button reads "Add person". */
   singular?: string;
@@ -133,6 +137,26 @@ export default function LineTable({
     setRows(next);
     onChange(published.current as Record<string, unknown>[]);
   }
+  function add() {
+    const row = {
+      key: sequence.current++,
+      data: Object.fromEntries(
+        columns.map((column) => [
+          column.name,
+          column.input.type === "checkbox" ? false : "",
+        ]),
+      ),
+    };
+    focusNext.current = inputId(row);
+    publish([...rows, row]);
+  }
+  useEffect(() => {
+    if (askedLine.field !== name) return;
+    askedLine.field = "";
+    add();
+    // once, as the table appears
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function move(index: number, direction: number) {
     if (disabled || index + direction < 0 || index + direction >= rows.length)
       return;
@@ -165,6 +189,7 @@ export default function LineTable({
         id={id}
         className={`${styles.frame} ${layout.stacked}`}
         ref={frame}
+        data-lines={!reorderable || undefined}
         role="region"
         tabIndex={0}
         aria-label={`${label} table`}
@@ -319,33 +344,15 @@ export default function LineTable({
                 </tr>
               );
             })}
-            {/* Always the last line, as in Odoo: with no line yet it takes the place of
-                "No people yet.", so nothing below moves. */}
-            <tr key="add" data-add>
-              <td colSpan={columns.length + 1}>
-                <button
-                  id={`${id}-add`}
-                  type="button"
-                  className={styles.button}
-                  disabled={disabled}
-                  onClick={() => {
-                    const row = {
-                      key: sequence.current++,
-                      data: Object.fromEntries(
-                        columns.map((column) => [
-                          column.name,
-                          column.input.type === "checkbox" ? false : "",
-                        ]),
-                      ),
-                    };
-                    focusNext.current = inputId(row);
-                    publish([...rows, row]);
-                  }}
-                >
-                  Add {singular}
-                </button>
-              </td>
-            </tr>
+            <AddRow
+              id={`${id}-add`}
+              span={columns.length + 1}
+              label={label}
+              singular={singular}
+              none={rows.length === 0}
+              disabled={disabled}
+              onAdd={add}
+            />
           </tbody>
         </table>
       </div>

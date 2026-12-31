@@ -18,7 +18,7 @@ const node = (help?: string): ViewNode => ({
   key: "password",
   label: "Password",
   field: "password",
-  input: { type: "text", help_text: "Write only." },
+  input: { type: "text", required: false, help_text: "Write only." },
   help,
 });
 
