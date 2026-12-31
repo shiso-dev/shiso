@@ -26,8 +26,9 @@ ASK_AGAIN = timedelta(hours=1)  # the least between the two answers that say a s
 AT_ONCE = 4
 SNAPSHOT_ID = re.compile(r"[0-9a-f]{64}")
 S = BackupCopy.State
-# what the look at the locks says of a copy; a list neither writes over these nor clears them
-LOCK_WORDS = (Repository.NOT_LOCKED, Repository.LOCK_SHORT, locks.NO_ANSWER)
+# what the look at the locks says of a copy; a list neither writes over a verdict nor clears any
+VERDICTS = (Repository.NOT_LOCKED, Repository.LOCK_SHORT)
+LOCK_WORDS = (*VERDICTS, locks.NO_ANSWER)
 logger = logging.getLogger(__name__)
 
 
@@ -141,7 +142,8 @@ def _back(looked: BackupCopy) -> None:
 def _not_seen(copies: list[BackupCopy], why: str) -> None:
     rows = BackupCopy.objects.filter(pk__in=[one.pk for one in copies])
     rows.filter(unseen_since=None).update(unseen_since=timezone.now())
-    rows.exclude(unseen_why__in=LOCK_WORDS).update(unseen_why=why)
+    # over "no answer" about a lock too: a later answer would clear it, and with it the failed list
+    rows.exclude(unseen_why__in=VERDICTS).update(unseen_why=why)
 
 
 def _compare(store: Repository, copies: list[BackupCopy], found: set[str]) -> None:

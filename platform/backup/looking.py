@@ -168,7 +168,7 @@ def look_at_copies() -> int:
             logger.exception("copy %s could not be looked at", copy.pk)
             broken.append(f"copy {copy.pk}")
     broken += night.list_stores(end)
-    broken += locks.look_at_locks(away | no_locks, end)
+    broken += locks.look_at_locks(no_locks, end)
     if broken:
         raise CommandError(f"not looked at, because of an error: {', '.join(broken)}")
     return looked
