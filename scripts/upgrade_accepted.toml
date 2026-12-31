@@ -131,3 +131,7 @@ reason = "mail 0004_service_account_history: what was written about a service ac
 [[accepted]]
 difference = '''mail_message.model: values changed'''
 reason = "mail 0004_service_account_history: what was written about a service account moves from its person model to its own page."
+
+[[accepted]]
+difference = '''configuration_setting.section: values changed'''
+reason = "How long a session lasts (idle and at most) moved to the page Security; their values stay."
