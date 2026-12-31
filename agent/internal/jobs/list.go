@@ -23,6 +23,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
 	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
@@ -92,6 +93,9 @@ func (l List) checkArguments() error {
 		if !statement.ValidRepository(m) {
 			return bad("--submodule", m, "must have the form of --repository")
 		}
+	}
+	if !fetch.Places(append([]string{l.Repository}, l.Submodules...)) {
+		return bad("--submodule", strings.Join(l.Submodules, " "), "each address needs a form that the fetch can read, and no two may name one repository")
 	}
 	for _, k := range l.HostKeys {
 		if _, _, err := hostKeyOf(k); err != nil {

@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -59,6 +61,7 @@ type world struct {
 	containers string
 	calls      []string
 	broken     bool                 // the helper does not start
+	fails      string               // this program ends with an error
 	repairs    bool                 // the deploy job puts a change back that was cut off
 	comments   map[string]string    // of users
 	owned      map[string][2]string // who owns what was given away, which a test cannot do on its disk
@@ -78,6 +81,17 @@ func newWorld(t *testing.T) *world {
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
+	w.s.chown = func(path string, _, uid, gid int) error {
+		w.owned[path] = [2]string{strconv.Itoa(uid), strconv.Itoa(gid)}
+		return nil
+	}
+	w.s.owner = func(path string, info fs.FileInfo) (string, string) {
+		if o, ok := w.owned[path]; ok {
+			return o[0], o[1]
+		}
+		st := info.Sys().(*syscall.Stat_t)
+		return strconv.Itoa(int(st.Uid)), strconv.Itoa(int(st.Gid))
+	}
 	w.rest = `{"create":false,"tables":0,"lines":""}`
 	w.maps = "[]"
 	w.write("/proc/net/unix", "Num RefCount Protocol Flags Type St Inode Path\n"+unixSocket("/run/postgresql/.s.PGSQL.5432"))
@@ -135,6 +149,9 @@ func execLine(command, flags string) string {
 func (w *world) run(_ context.Context, uid int, name string, args ...string) (string, error) {
 	w.calls = append(w.calls, name+" "+strings.Join(args, " "))
 	last := args[len(args)-1]
+	if name == w.fails {
+		return "", fmt.Errorf("%s failed", name)
+	}
 	switch name {
 	case "systemctl":
 		return w.systemctl(args)
@@ -155,6 +172,11 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 			}
 		}
 		return "", fmt.Errorf("getent: exit status 2")
+	case "userdel":
+		delete(w.users, last)
+		delete(w.groups, last)
+		delete(w.comments, last)
+		return "", nil
 	case "id":
 		if args[0] == "-G" {
 			groups := strings.Fields(w.users[last])[0]
@@ -427,7 +449,7 @@ func TestDeployHostileArguments(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	for _, call := range w.calls {
-		if name, _, _ := strings.Cut(call, " "); !slices.Contains([]string{"systemctl", "getent", "id", "sudo", "psql"}, name) {
+		if name, _, _ := strings.Cut(call, " "); !slices.Contains([]string{"systemctl", "getent", "id", "sudo", "psql", "useradd"}, name) {
 			t.Errorf("started: %s", call)
 		}
 	}
@@ -1016,7 +1038,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	here = w.s
-	if jobs := here.installed(); len(jobs) != 1 || jobs[0].folder != "" {
+	if jobs := here.installed(); len(jobs) != 2 || jobs[0].folder != "" || jobs[1].folder != "" { // the deploy and the fetch
 		t.Fatalf("%+v", jobs)
 	}
 	u := good()
@@ -1029,7 +1051,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
-	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\n") {
+	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\n") {
 		t.Error(out.String())
 	}
 }
