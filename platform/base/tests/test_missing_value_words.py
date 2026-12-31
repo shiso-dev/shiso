@@ -25,7 +25,7 @@ def test_an_empty_value_says_the_field_is_required_at_any_depth():
     response = exception_handler(serializers.ValidationError(form.errors), {})
     assert response is not None and response.data == {
         "owner": ["This field is required."],
-        "lines": [{"target": ["This field is required."]}],
+        "lines": {0: {"target": ["This field is required."]}},
         "note": ["This field may not be blank."],
         "kind": ["Choose a kind."],  # a sentence of its own is kept
     }
