@@ -42,7 +42,7 @@ class Accounts(Controller):
     recovery_codes = route(
         "accounts/2fa/recovery-codes/",
         name="mfa_view_recovery_codes",
-        view=never_cache(recovery_code_views.view_recovery_codes),
+        view=never_cache(trust_views.RecoveryCodesView.as_view()),
     )
     new_recovery_codes = route(
         "accounts/2fa/recovery-codes/generate/",

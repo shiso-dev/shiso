@@ -74,6 +74,9 @@ def mfa_required_roles() -> list[str]:
     return named if "administrator" in named else ["administrator", *named]
 
 
+_ROLES_HINT = "Type everyone, or role codes such as administrator, developer."
+
+
 def check_mfa_required_roles(raw: str, record: object = None) -> None:
     """The setting is `everyone` or names real roles (ValueError names the unknown ones)."""
     named = _role_codes(raw)
@@ -81,10 +84,11 @@ def check_mfa_required_roles(raw: str, record: object = None) -> None:
         return
     unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))
     if unknown:
-        raise ValueError(f"names unknown roles: {', '.join(unknown)}")
+        raise ValueError(f"names unknown roles: {', '.join(unknown)}. {_ROLES_HINT}")
     if "administrator" not in named:
         raise ValueError(
-            "must keep the administrator role (administrators always use two-step sign-in)"
+            "must keep the administrator role (administrators always use two-step sign-in). "
+            f"{_ROLES_HINT}"
         )
 
 
