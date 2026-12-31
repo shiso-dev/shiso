@@ -576,8 +576,8 @@ func (s server) logsInAs(l List, o anOdoo) bool {
 	return o.unknown == "" && o.Role == l.Role && s.oneServer(l, o.odooSettings)
 }
 
-// sameRoleElsewhere names the Odoos of other users that log in as the role of set, "" when none is seen. One that cannot
-// be read is not seen: the lines for a login keep their warning.
+// sameRoleElsewhere names the Odoos of other users that log in as the role of set, and the services of other users that
+// cannot be seen in full or hold an Odoo that cannot be read: each may use the role. "" when there is none.
 func (s server) sameRoleElsewhere(ctx context.Context, service string, who accountOf, set odooSettings) (string, error) {
 	names, err := s.everyService(ctx)
 	if err != nil {
@@ -592,14 +592,21 @@ func (s server) sameRoleElsewhere(ctx context.Context, service string, who accou
 	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		unit, other := p.one("Id"), s.accountOfUnit(ctx, p, accounts)
-		running, _ := s.running(p)
-		if unit == service || p.one("LoadState") != "loaded" && len(running) == 0 || other.uid == who.uid {
+		if unit == service || other.uid == who.uid {
+			continue
+		}
+		running, err := s.running(p)
+		if err != nil {
+			fmt.Fprintf(&found, "  %s: nobody can say as whom it runs: %v\n", unit, err)
+			continue
+		}
+		if p.one("LoadState") != "loaded" && len(running) == 0 {
 			continue
 		}
 		// A unit of root's can run this user's processes beside another's: only his own are left out.
 		running = slices.DeleteFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) })
-		if slices.ContainsFunc(s.odoosOf(ctx, p, running, other.name), func(o anOdoo) bool { return s.logsInAs(l, o) }) {
-			fmt.Fprintf(&found, "  %s %s%s\n", unit, sameRole, set.Role)
+		if why := s.reachedAsOdoo(l, s.odoosOf(ctx, p, running, other.name)); why != "" {
+			fmt.Fprintf(&found, "  %s %s\n", unit, why)
 		}
 	}
 	return found.String(), nil
