@@ -236,7 +236,10 @@ def _optional(text: str, tag: str) -> str:
     """What stands in the first `<tag>`; empty without one."""
     _, _, rest = text.partition(f"<{tag}>")
     value, closed, _ = rest.partition(f"</{tag}>")
-    return html.unescape(value) if closed else ""
+    try:
+        return html.unescape(value) if closed else ""
+    except ValueError:  # a character number with thousands of digits
+        raise StorageError(NO_LIST) from None
 
 
 def _part(text: str, tag: str) -> str:
@@ -316,8 +319,10 @@ def _retention(
     query = {"retention": "", "versionId": version}
     answer = _ask(storage, "GET", storage.remote_key(name), query, link)
     if answer.status == 200:
-        until = _date(_optional(answer.text, "RetainUntilDate"))
-        return _optional(answer.text, "Mode"), until
+        mode = _optional(answer.text, "Mode")
+        if not answer.whole or mode not in ("COMPLIANCE", "GOVERNANCE"):
+            raise StorageError(NO_FILE_LOCK)  # not an answer about a lock
+        return mode, _date(_optional(answer.text, "RetainUntilDate"))
     if answer.status == 404 or answer.value("Code") == "NoSuchObjectLockConfiguration":
         return "", None
     if answer.status == 403:
@@ -392,20 +397,22 @@ def prove(storage: Storage, name: str) -> tuple[str, str]:
 def _unproven(storage: Storage, name: str, file: Version) -> str:
     """What SHISO needs for its looks at a store and the test file does not give; empty: nothing."""
     link = connection_to(storage)
+    listing = False
     try:
         if not file.mode:
             file = lock_of_version(storage, name, file.id, link) or file
         if not _locked_long_enough(file):
             return NOT_LOCKED
-        try:
-            versions(storage, name, link)
-        except StorageError:
-            return NOT_LISTED
+        listing = True
+        listed = versions(storage, name, link)
     except StorageError as error:
-        return str(error)
+        if str(error) in (UNREACHABLE, TOOK_TOO_LONG):
+            raise  # no answer says nothing about the storage: the word stays as it was
+        return NOT_LISTED if listing else str(error)
     finally:
         link.close()
-    return ""
+    own = any(one.id == file.id and not one.marker for one in listed)
+    return "" if own else NOT_LISTED
 
 
 def _locked_long_enough(file: Version) -> bool:

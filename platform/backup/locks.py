@@ -63,8 +63,7 @@ def _files(listed: list[s3.Listed], root: str) -> list[s3.Listed] | None:
         same = len({(one.etag, one.size) for one in real}) == 1 and bool(real[0].etag)
         if (len(real) > 1 and not same) or (hidden and not name.startswith("snapshots/")):
             return None
-        if not hidden:
-            files += real
+        files += real  # a hidden one too: it can be shown again, and restic can find it
     return files
 
 
@@ -76,32 +75,35 @@ def _sum(versions: list[s3.Listed], before: datetime | None) -> str:
     return hashlib.sha256("".join(old).encode()).hexdigest()
 
 
+def _lock_of(storage: Storage, one: s3.Listed, link: HTTPSConnection) -> s3.Version:
+    said = s3.lock_of_version(storage, one.name, one.id, link)
+    if said is None or (one.id != "null" and said.id != one.id):
+        raise connection.StorageError(s3.NO_LIST)  # not the version that was listed
+    return said
+
+
 def _ask_locks(
-    store: Repository, storage: Storage, files: list[s3.Listed], real: list[s3.Listed],
-    start: datetime, link: Callable[[], HTTPSConnection],
+    store: Repository, storage: Storage, files: list[s3.Listed], start: datetime,
+    link: Callable[[], HTTPSConnection],
 ) -> str:  # fmt: skip
     """Ask for the lock of each version not asked before, the oldest first, and keep how far it
-    got. `real`: every version the list holds. A date is the storage's word, and a file sent in
-    parts carries that of its beginning: what appears among the old ones has all asked again."""
-
-    def ask(one: s3.Listed) -> s3.Version:
-        said = s3.lock_of_version(storage, one.name, one.id, link())
-        if said is None or (one.id != "null" and said.id != one.id):
-            raise connection.StorageError(s3.NO_LIST)  # not the version that was listed
-        return said
+    got. A date is the storage's word, and a file sent in parts carries that of its beginning:
+    what appears among the old ones has all asked again."""
 
     through, until = store.lock_seen_through, store.locked_at_least_until
-    if _sum(real, through) != store.lock_seen_sum:
+    if _sum(files, through) != store.lock_seen_sum:
         through = None
     new = [one for one in files if through is None or one.modified >= through]
     new.sort(key=lambda one: one.modified)
-    tested = store.destination.tested_at
+    # a test that failed proved nothing
+    tested = store.destination.tested_at if store.destination.test_ok else None
     unlocked: datetime | None = None  # the youngest file found without a lock
     with ThreadPoolExecutor(THREADS) as pool:
         try:
             for at in range(0, len(new), THREADS):
                 some = new[at : at + THREADS]
-                for one, said in zip(some, pool.map(ask, some), strict=True):
+                answers = pool.map(lambda one: _lock_of(storage, one, link()), some)
+                for one, said in zip(some, answers, strict=True):
                     if said.mode != "COMPLIANCE" or said.until is None:
                         unlocked = one.modified  # they come oldest first
                     elif unlocked is None:
@@ -110,9 +112,13 @@ def _ask_locks(
                 # only a file sent since the last test says something about the destination
                 if unlocked and (tested is None or unlocked > tested):
                     return AND_DESTINATION
+        except connection.StorageError:
+            if unlocked is None:
+                raise
+            return STORE_ONLY  # what was found stays found
         finally:  # also what was found before a run that ended early
             store.lock_seen_through, store.locked_at_least_until = through, until
-            store.lock_seen_sum = _sum(real, through)
+            store.lock_seen_sum = _sum(files, through)
             store.save(
                 update_fields=["lock_seen_through", "locked_at_least_until", "lock_seen_sum"]
             )
@@ -149,11 +155,7 @@ def _scan(store: Repository, start: datetime, last: float) -> str:
             listed = s3.versions(storage, root, link())
             if (files := _files(listed, root)) is None:
                 return STORE_ONLY
-            real = [
-                one for one in listed
-                if not one.marker and not one.name.startswith(f"{root}locks/")
-            ]  # fmt: skip
-            return _ask_locks(store, storage, files, real, start, link)
+            return _ask_locks(store, storage, files, start, link)
         finally:
             for one in links:
                 one.close()
