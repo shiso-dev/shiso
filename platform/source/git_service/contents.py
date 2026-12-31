@@ -42,7 +42,9 @@ from source.git_service.tree import (
     in_module,
 )
 
-MOST_LISTED = 16 * 1024 * 1024  # some 250,000 files
+MOST_LISTED = 16 * 1024 * 1024  # of the list of a commit's files
+# How many files that is, for a person: Odoo's paths take some 128 bytes each in the list.
+ABOUT_FILES = round(MOST_LISTED // 128, -4)
 MOST_MODULES, MOST_LINES, MOST_PROBLEMS = 5000, 5000, 500
 # Real repositories have a link for each module at most, so these are far above them and keep the
 # worst case of one call below 100 MB beside the list of files.

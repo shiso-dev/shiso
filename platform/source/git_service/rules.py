@@ -198,7 +198,8 @@ PROBLEMS = {
     "submodule_path", "submodule_address", "extension",
 }  # fmt: skip
 MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line
-RELATIVE = re.compile(r"(?:\.\.?/)+[A-Za-z0-9._~]" + _PATH)  # to the main repository's address
+# To the main repository's address; the group is what stands behind the leading "./" and "../".
+RELATIVE = re.compile(rf"(?:\.\.?/)+([A-Za-z0-9._~]{_PATH})")
 
 
 def submodule_address(text: str) -> str:

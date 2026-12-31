@@ -2,7 +2,6 @@
 rule; its cases stand in `tests/nested_submodules.json`."""
 
 import posixpath
-import re
 from collections.abc import Iterable
 
 from source.addresses import AddressRefused, parse, place
@@ -20,13 +19,13 @@ def is_enterprise(where: Place) -> bool:
 
 def place_of(address: str, base: Place) -> Place:
     """An address like `../web.git` begins at `base`, the repository whose .gitmodules names it."""
-    if not RELATIVE.fullmatch(address):
+    if not (relative := RELATIVE.fullmatch(address)):
         where = place(parse(address))
         if {".", ".."} & set(where[1].split("/")):  # another spelling of another place
             raise AddressRefused(address)
         return where
     # Git's HTTP library reads "a//.." another way than `normpath`: after going up, only down.
-    down = re.sub(r"^(?:\.\.?/)+", "", address).removesuffix("/").split("/")
+    down = relative[1].removesuffix("/").split("/")
     if "%" in address or {"", ".", ".."} & set(down):
         raise AddressRefused(address)
     path = posixpath.normpath(f"{base[1]}/{address}")

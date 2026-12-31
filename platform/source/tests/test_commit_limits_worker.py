@@ -13,7 +13,7 @@ import pytest
 from django.utils import timezone
 
 from base.tests.authority_helpers import world  # noqa: F401
-from source import checking, git_client, reading, submodules
+from source import checking, commit_problems, git_client, reading, submodules
 from source.addresses import AddressRefused
 from source.git_client import GitServiceError, Link, Requirement, Submodule
 from source.models import Commit, CommitModule, CommitProblem, Repository
@@ -413,3 +413,103 @@ def test_the_largest_commit_that_is_read_has_a_known_cost(
     print(f"worker +{grown} MB, {spent:.1f} s; page {size:.1f} MB, {shown:.1f} s")
     assert page.status_code == 200
     assert grown < 200 and spent < 30 and shown < 60
+
+
+def test_a_package_that_is_spelt_many_ways_is_listed_at_once(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    links = [Link(f"l{i}", "", "a/m", False) for i in range(1600)]
+    holds[number("x")] = contents(
+        modules=[module("a/m", python=[f"a>{n}" for n in range(500)])],
+        links=links,
+        requirements=[
+            Requirement("requirements.txt", n, "a", f"=={n}", "", []) for n in range(5000)
+        ],
+    )
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    commit = Commit.objects.get(pk=commit.pk)
+    assert commit.state == "ready"
+    before = time.process_time()
+    rows = reading.packages(commit)
+    assert time.process_time() - before < 5
+    assert len(rows) == 5000 and rows[0]["asked_by"].endswith("and 1597 more")
+
+
+def test_long_names_do_not_fill_the_table_of_packages(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    packages_ = [f"r{n}" for n in range(5000)]
+    holds[number("x")] = contents(
+        modules=[module("\U00020000" * 499 + str(i), python=packages_) for i in range(5)],
+        requirements=[
+            Requirement("requirements.txt", n, one, "==1", "", [])
+            for n, one in enumerate(packages_)
+        ],
+    )
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    rows = reading.packages(Commit.objects.get(pk=commit.pk))
+    assert len(json.dumps(rows, ensure_ascii=False).encode()) < 10 * 1024**2
+    assert len(rows) == 5000 and rows[0]["asked_by"].endswith("and 1 more")
+
+
+def test_the_commits_that_wait_to_be_read_come_without_their_lines(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left_out = list[set[str]]()
+    real = reading._read
+
+    def seen(commit: Commit) -> None:
+        left_out.append(commit.get_deferred_fields())
+        real(commit)
+
+    monkeypatch.setattr(reading, "_read", seen)
+    asking(repository, "x")
+    assert reading.read_due(repository)
+    assert left_out == [{"submodules", "requirements"}]
+
+
+def test_the_largest_commit_is_told_in_a_number_of_files() -> None:
+    assert "about 130,000 files" in commit_problems.UNREADABLE["contents"][1]
+
+
+# Cases for the server's vectors of submodule addresses.
+@pytest.mark.parametrize(
+    "address",
+    [
+        "../../-x",
+        "../../+x",
+        "./../+x",
+        "git@git.example.com:acme/w%65b%zz",
+        "https://git.example.com/acme/%",
+        "https://git.example.com/acme/%FF",
+        "git@git.example.com:/",
+        "https://git.example.com/.git",
+    ],
+)
+def test_an_address_that_the_server_reads_otherwise_is_refused(address: str) -> None:
+    with pytest.raises(AddressRefused):
+        submodules.place_of(address, ("git.example.com", "org/main"))
+
+
+def test_a_short_address_with_a_scheme_in_its_path_keeps_every_part() -> None:
+    where = submodules.place_of("git@github.com://evil/acme/web", ("github.com", "org/main"))
+    assert where == ("github.com", "evil/acme/web")
+    where = submodules.place_of("git@github.com://odoo/enterprise", ("github.com", "org/main"))
+    assert submodules.is_enterprise(where)
+
+
+def test_a_stored_address_that_is_no_longer_taken_breaks_no_page(repository: Repository) -> None:
+    stored = "git@git.example.com:/"
+    Repository.objects.filter(pk=repository.pk).update(address=stored)
+    api = api_of("boss")
+    assert api.get("/api/v1/models/source.repository/").status_code == 200
+    assert api.get(f"/api/v1/models/source.repository/{repository.pk}").status_code == 200
+    checking.look(repository.pk)
+    repository.refresh_from_db()
+    assert repository.state == "address"
