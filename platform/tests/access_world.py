@@ -833,6 +833,7 @@ def differences(stored: dict[str, Any], taken: dict[str, Any]) -> list[str]:
 
 
 def compare(group: str, world: Any, tmp_path: Path) -> None:
+    replace_key()  # as in `access_snapshot`: an earlier test's flush takes the key
     taken = take_group(group, world)
     report = taken.times()
     (tmp_path / f"time_{group}.txt").write_text(report, encoding="utf-8")
