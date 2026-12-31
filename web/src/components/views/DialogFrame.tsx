@@ -57,6 +57,7 @@ export function DialogShell({
       isKeyboardDismissDisabled={!dismissable}
       className={`${styles.overlay} ${wide ? styles.overlayTop : ""}`}
       restoreFocus={restoreFocus}
+      data-window
       data-over-panel={overPanel || undefined}
       onOpenChange={(open) => {
         if (!open) close();

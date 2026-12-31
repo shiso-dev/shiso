@@ -150,6 +150,7 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
     <ModalOverlay
       isOpen
       isDismissable={false}
+      data-window
       className={styles.overlay}
       onOpenChange={(open) => {
         if (!open) stay.current(); // Escape keeps the person signed in

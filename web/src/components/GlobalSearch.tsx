@@ -44,6 +44,8 @@ export function GlobalSearch({ phone }: { phone: boolean }) {
   const rowCount = armed ? count : 0;
   useShortcut("commands", (event) => {
     event.preventDefault();
+    // over a window the search would open where nothing can be seen or typed
+    if (document.querySelector("[data-window]")) return;
     setArmed(true);
     setOpen(true);
     input.current?.focus({ preventScroll: true });
