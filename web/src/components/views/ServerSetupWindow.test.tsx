@@ -48,6 +48,7 @@ interface World {
   apply?: object;
   refusal?: Error;
   record?: object;
+  choices?: object;
 }
 
 function open({
@@ -57,8 +58,12 @@ function open({
   apply,
   refusal,
   record,
+  choices,
 }: World = {}) {
-  vi.spyOn(client, "writeJSON").mockResolvedValue({ services: given });
+  vi.spyOn(client, "writeJSON").mockResolvedValue({
+    services: given,
+    ...choices,
+  });
   const data = {
     read: vi.fn(async (path: string): Promise<object> =>
       path.includes("server-setup")
@@ -150,10 +155,21 @@ it("leaves out what is ready, and never starts on taking away", async () => {
 it("offers what is ready again where the set-up is outdated", async () => {
   open({
     services: [{ ...service, ready: [done] }],
-    record: { server_setup: "Outdated: another kind of environment" },
+    choices: { outdated: true },
   });
   await screen.findByRole("combobox");
   expect(options()[0]).toBe("Backups of a database: acme");
+});
+
+it("gives its notices the window's width, outside the label column", async () => {
+  const command = "sudo shiso-agent job remove backup --name e5-d41";
+  open({
+    services: [{ ...service, reason: "Serves more than one client." }],
+    choices: { gone: [{ label: "Backups of old", server: "db-9", command }] },
+  });
+  const notice = await screen.findByText("Serves more than one client.");
+  expect(notice.closest("dl")).toBeNull();
+  expect(screen.getByText(command).closest("dl")).toBeNull();
 });
 
 it("shows what was asked as the same rows, not editable", async () => {

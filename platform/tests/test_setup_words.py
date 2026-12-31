@@ -4,11 +4,13 @@ from typing import Any
 
 import pytest
 
+from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import api_as
 from fleet.operations.models import Operation
 from mail.models import Message
 from server_config import services as server_config
 from server_config import setup
+from server_config.models import EnvironmentSetup
 from tests.deploy_check_helpers import World
 from tests.test_environment_setup_screens import said, state, url
 from tests.test_server_heartbeat import OTHER_KEY
@@ -97,3 +99,29 @@ def test_an_old_key_is_one_story(allowed: World) -> None:
     said(allowed, [OTHER_KEY])
     reason = api_as(allowed.admin).get(url(allowed)).json()["actions"]["set_up_server"]["reason"]
     assert reason.startswith(f"{allowed.c.host.name} has an old key of SHISO.")
+
+
+def test_an_environment_named_after_its_project_says_it_once(allowed: World) -> None:
+    named = f"{allowed.env.project.name} / Staging"
+    Environment.objects.filter(pk=allowed.env.pk).update(name=named)
+    (environment,) = operation_of(allowed, looked(allowed))["environment"]
+    assert environment["name"] == named
+
+
+@pytest.mark.parametrize("refusing", [looked, applied])
+def test_refused_links_to_the_operation_with_the_servers_words(
+    allowed: World, refusing: Any
+) -> None:
+    operation = refusing(allowed, {"result": "refused", "reason": "no"})
+    page = api_as(allowed.admin).get(url(allowed)).json()
+    assert page["server_setup"] == "Refused"
+    assert page["server_setup_operation"] == str(operation.pk)
+
+
+def test_the_choices_say_that_a_setup_is_outdated(allowed: World) -> None:
+    applied(allowed, {"result": "done"})
+    api = api_as(allowed.admin)
+    change = url(allowed, "change_server_setup")
+    assert api.post(change).json()["outdated"] is False
+    EnvironmentSetup.objects.update(environment_kind="development")
+    assert api.post(change).json()["outdated"] is True

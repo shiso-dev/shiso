@@ -118,14 +118,18 @@ it.each([
   });
 });
 
+const LAST =
+  "SHISO may then no longer start, stop or read the log of this service.";
+
 it("takes the ticks away with the last thing that is set up", async () => {
   const writes = open({ ready: [backup], logs: true });
   await box("Logs");
   choose("Take away: Backups of acme");
-  expect((await box("Start and stop")).checked).toBe(false);
-  expect((await box("Logs")).checked).toBe(false);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText(LAST)).toBeTruthy();
   await check();
   expect(writes[0].arguments).toMatchObject({ control: false, logs: false });
+  expect(screen.getByText(LAST)).toBeTruthy();
 });
 
 it("keeps the ticks when something else stays set up", async () => {

@@ -68,3 +68,19 @@ it("names the server and the runtime once: no Host row, no runtime link (Runs on
   expect(screen.queryByText("Host")).toBeNull();
   expect(document.querySelector("[data-record-link]")).toBeNull();
 });
+it("keeps the comma behind a name, so that no line begins with one", () => {
+  const Summary = fields.get("environment_summary")!;
+  const databases = [
+    { id: 2, name: "acme" },
+    { id: 3, name: "beta" },
+  ];
+  render(
+    <Summary
+      value={{ runtime: {}, databases, latest_operation: null }}
+      node={{} as never}
+      record={{ id: 1 }}
+    />,
+  );
+  const names = [...document.querySelectorAll("dd span")];
+  expect(names.map((one) => one.textContent)).toEqual(["acme,", "beta"]);
+});
