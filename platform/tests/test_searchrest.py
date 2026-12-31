@@ -47,9 +47,10 @@ EXCEPTIONS = {
             "view_inventory_label", "manage_source_label", "approve_prod_change_label",
             "view_logs_label", "add_servers_label", "discover_hosts_label",
             "adopt_inventory_label", "receive_alerts_label", "mail_clear_history_label",
-            "manage_connections_label",
+            "manage_connections_label", "manage_servers_label",
         )
     },
+    ("accounts.ServiceAccount", "status"): "a state, judged from the account and its owner",
     ("agents.Host", "state_label"): "a state, judged from the last heartbeat",
     ("audit.AuditEvent", "target"): "the name is looked up in the target's own table, row by row",
     ("configuration.Setting", "current"): "a value, read from the setting's own store",

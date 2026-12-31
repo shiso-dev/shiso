@@ -289,10 +289,11 @@ def test_a_hostile_entry_of_the_shared_list_is_never_printed(world):
 
 
 def test_no_core_module_knows_server_config_and_it_adds_no_page():
-    """Holds already: what `server_config` shows, a module that depends on it shows."""
+    """`server_config` puts its buttons on pages that exist. The core never imports it; a module
+    that does names it in its manifest."""
     platform = Path(settings.BASE_DIR)
     importers = []
-    for module in ("base", "mail", "fleet", "discovery", "workflows", "monitoring", "backup"):
+    for module in ("base", "mail", "fleet", "discovery", "workflows", "monitoring"):
         for path in (platform / module).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text("utf-8"))):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
@@ -301,6 +302,11 @@ def test_no_core_module_knows_server_config_and_it_adds_no_page():
                 if any(n.split(".")[0] == "server_config" for n in names):
                     importers.append(str(path))
     assert importers == []
+    assert '"server_config"' in (platform / "backup" / "__manifest__.py").read_text("utf-8")
     folder = platform / "server_config"
-    assert not any((folder / name).exists() for name in ("views", "controllers", "shell.py"))
+    assert not (folder / "shell.py").exists()
     assert "menu" not in (folder / "__manifest__.py").read_text("utf-8")
+    for view in (folder / "views").glob("*.xml"):
+        text = view.read_text("utf-8")
+        assert "act_window" not in text and "<menuitem" not in text, view.name
+        assert text.count("<record ") == text.count('name="inherit_id"'), view.name
