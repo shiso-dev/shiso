@@ -206,7 +206,9 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       config.route,
       location.href,
       filterLabel ||
-        (params.get("search") ? `Search: ${params.get("search")}` : ""),
+        (params.get("search")
+          ? `Search: ${params.get("search")!.split("\n").join(", ")}`
+          : ""),
     );
     // A workspace child opens inside its parent's workspace, whichever list it was found in.
     const parent = metadata.data?.workspace_parent;

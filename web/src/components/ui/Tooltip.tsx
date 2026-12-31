@@ -82,6 +82,37 @@ export function Tooltip({
   );
 }
 
+/** The whole text of a cut table cell, beside it while the keyboard is there. No trigger of
+ * react-aria's: the list says which cell is cut. */
+export function CutTip({
+  cell,
+  text,
+  close,
+}: {
+  cell: HTMLElement;
+  text: string;
+  close: () => void;
+}) {
+  return (
+    <TooltipTrigger
+      isOpen
+      // the arrows scroll a row into view as they reach it: that is not leaving it
+      onOpenChange={(open) => {
+        if (!open && window.event?.type !== "scroll") close();
+      }}
+    >
+      <AriaTooltip
+        triggerRef={{ current: cell }}
+        className={styles.tooltip}
+        offset={GAP}
+        placement="top start"
+      >
+        {text}
+      </AriaTooltip>
+    </TooltipTrigger>
+  );
+}
+
 /** How long a help stays after the pointer left it, to reach the text over the gap. */
 const HELP_CLOSE_DELAY_MS = 200;
 /** From here one side of a column or icon has room for a long help; narrower, it opens above

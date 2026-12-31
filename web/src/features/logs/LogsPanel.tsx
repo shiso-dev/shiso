@@ -161,7 +161,9 @@ function LogsPanel({ value }: FieldProps) {
       type: "list",
       key: "logs",
       label: "Logs",
-      search_options: [{ key: "regex", label: "Regular expression" }],
+      search_options: [
+        { key: "regex", label: "Regular expression", in_box: true },
+      ],
       filter_options: [
         filterField(
           "source",
