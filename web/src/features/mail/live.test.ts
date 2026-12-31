@@ -1,5 +1,6 @@
 /** The browser's side of the long poll: when it asks again, and when it stays quiet. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { signIn } from "../../api/client";
 import { follow } from "./live";
 
 let answers: (() => Promise<Response>)[];
@@ -81,9 +82,49 @@ it("holds nothing in a tab at the back, and asks at once when it is in front", a
   expect(asked).toHaveLength(2);
 });
 
-it("stops when the session ended", async () => {
-  answers = [() => Promise.resolve(new Response("{}", { status: 401 }))];
+const refused = (status: number) => () =>
+  Promise.resolve(new Response("{}", { status }));
+const leaves = () => vi.spyOn(signIn, "go").mockImplementation(() => {});
+
+it.each([
+  [401, 1],
+  [403, 0], // two-step sign-in not set up: the session is there
+])(
+  "stops when the session ended: a %i goes to sign-in %i times",
+  async (status, times) => {
+    const go = leaves();
+    answers = [refused(status)];
+    void follow(page.signal, vi.fn());
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(asked).toHaveLength(1);
+    expect(go).toHaveBeenCalledTimes(times);
+    if (times) expect(go).toHaveBeenCalledWith(signIn.href());
+  },
+);
+
+it("learns that the session ended when a tab at the back comes to the front", async () => {
+  const go = leaves();
+  seen = "hidden";
+  answers = [refused(401)];
   void follow(page.signal, vi.fn());
-  await vi.advanceTimersByTimeAsync(300_000);
-  expect(asked).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(asked).toHaveLength(0);
+  show("visible");
+  await settle();
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("leaves the person's own Sign out to finish, until they stay after all", async () => {
+  const go = leaves();
+  answers = [refused(401)];
+  signIn.signOutStarted();
+  void follow(page.signal, vi.fn());
+  await settle();
+  expect(go).not.toHaveBeenCalled();
+  // "Stay" at the browser's question: the next press means they are still here
+  window.dispatchEvent(new Event("pointerdown"));
+  answers = [refused(401)];
+  void follow(page.signal, vi.fn());
+  await settle();
+  expect(go).toHaveBeenCalledTimes(1);
 });

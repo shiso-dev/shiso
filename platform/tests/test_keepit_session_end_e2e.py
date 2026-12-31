@@ -1,15 +1,18 @@
 """When a session ends by itself the page goes to sign-in at once and without a question, whatever
-is shown or half written (decision 0123)."""
+is shown or half written (decision 0123), and Back does not bring it back."""
 
 import re
 from collections.abc import Callable
 from typing import Any
 
 import pytest
+from django.test import override_settings
 from playwright.sync_api import Page, expect
 
-from base.accounts import session_timeout
+from base.accounts import services, session_timeout
+from base.accounts.models import User
 from base.tests.outbox_helpers import committed
+from mail import live
 
 from .test_chatter_e2e import world as world
 from .test_keepit_e2e import ANSWER, ONCE, visit
@@ -27,32 +30,47 @@ def limits(settings):
     settings.SHISO_SESSION_LIMITS_SECONDS = (IDLE_SECONDS, 36_000)
 
 
-def link_shown(page: Page, server: Any, request: Any) -> None:
-    link_window(page, server, request.getfixturevalue("ui_world"))
+@pytest.fixture
+def bus(monkeypatch):
+    """The long poll as the async process serves it, asked again every half second."""
+    monkeypatch.setattr(live, "POLL_SECONDS", 0.5)
+    with override_settings(ROOT_URLCONF="tests.live_in_web_urls", SHISO_LIVE=True):
+        yield
+        live.wake(list(User.objects.values_list("pk", flat=True)))
 
 
-def token_shown(page: Page, server: Any, request: Any) -> None:
+def link_shown(page: Page, server: Any, request: Any) -> Any:
+    ui_world = request.getfixturevalue("ui_world")
+    link_window(page, server, ui_world)
+    return ui_world["users"]["administrator"]
+
+
+def token_shown(page: Page, server: Any, request: Any) -> Any:
     start, make, label, _copy, _what = ONCE["token"]
-    dialog = start(page, server, request.getfixturevalue("ui_world"), 1440)
+    ui_world = request.getfixturevalue("ui_world")
+    dialog = start(page, server, ui_world, 1440)
     dialog.get_by_role("button", name=make, exact=True).click()
     expect(dialog.get_by_role("textbox", name=label, exact=True)).to_be_visible(timeout=ANSWER)
+    return ui_world["users"]["administrator"]
 
 
-def message_half_written(page: Page, server: Any, request: Any) -> None:
+def message_half_written(page: Page, server: Any, request: Any) -> Any:
     world = request.getfixturevalue("world")
     visit(page, server, world.admin, f"/clients/{world.a.client.pk}", 1440)
     page.get_by_role("button", name="Send message", exact=True).click()
     page.get_by_role("textbox", name="Message", exact=True).fill("half written")
+    return world.admin
 
 
-def form_changed(page: Page, server: Any, request: Any) -> None:
+def form_changed(page: Page, server: Any, request: Any) -> Any:
     world = request.getfixturevalue("world")
     visit(page, server, world.admin, f"/clients/{world.a.client.pk}", 1440)
     page.get_by_role("button", name="Edit", exact=True).click()
     page.get_by_role("textbox", name="Name", exact=True).fill("Not saved")
+    return world.admin
 
 
-@pytest.mark.parametrize("end", ["idle limit", "session_expired"])
+@pytest.mark.parametrize("end", ["idle limit", "session_expired", "signed out elsewhere"])
 @pytest.mark.parametrize("shown", [link_shown, token_shown, message_half_written, form_changed])
 def test_an_ended_session_leaves_without_a_question(
     page: Any,
@@ -60,10 +78,11 @@ def test_an_ended_session_leaves_without_a_question(
     request: Any,
     pass_time: Callable[[int], None],
     monkeypatch: Any,
-    shown: Callable[..., None],
+    bus: None,
+    shown: Callable[..., Any],
     end: str,
 ) -> None:
-    shown(page, live_server, request)
+    person = shown(page, live_server, request)
     asked: list[str] = []
 
     def refuse(dialog: Any) -> None:
@@ -73,6 +92,8 @@ def test_an_ended_session_leaves_without_a_question(
     page.on("dialog", refuse)
     if end == "idle limit":
         pass_time(IDLE_SECONDS + 1)
+    elif end == "signed out elsewhere":
+        services.end_sessions(person)  # the bus says so: no press, no clock
     else:
         # only the server's clock is past the limit: the next activity ping is refused
         later = session_timeout.now() + IDLE_SECONDS + 1
@@ -81,3 +102,42 @@ def test_an_ended_session_leaves_without_a_question(
         page.keyboard.press("Shift")
     expect(page).to_have_url(re.compile(r"/accounts/login/\?next="), timeout=ANSWER)
     assert not asked
+
+
+def test_back_does_not_bring_the_link_back(
+    page: Any, live_server: Any, request: Any, pass_time: Callable[[int], None]
+) -> None:
+    link_shown(page, live_server, request)
+    pass_time(IDLE_SECONDS + 1)
+    expect(page).to_have_url(re.compile(r"/accounts/login/\?next="), timeout=ANSWER)
+    page.go_back()
+    page.wait_for_load_state()
+    expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible(timeout=ANSWER)
+    expect(page.get_by_role("textbox", name="Link")).to_have_count(0)
+    assert "/invite/" not in page.content()
+
+
+def test_sign_out_pressed_here_lands_once_on_sign_in(
+    page: Any, live_server: Any, request: Any, bus: None
+) -> None:
+    ui_world = request.getfixturevalue("ui_world")
+    visit(page, live_server, ui_world["users"]["administrator"], "/projects", 1440)
+    held: list[Any] = []
+    # the server has ended the session, its answer is still on the way: the bus says 401 meanwhile
+    page.route(
+        "**/accounts/logout/",
+        lambda route: held.append((route, route.fetch(max_redirects=0))),
+    )
+    landed: list[str] = []
+    page.on(
+        "request",
+        lambda sent: landed.append(sent.url) if "/accounts/login/" in sent.url else None,
+    )
+    page.get_by_role("button", name="Account menu").click()
+    page.get_by_role("menuitem", name="Sign out").click()
+    page.wait_for_timeout(3000)
+    assert held and not landed
+    route, answer = held[0]
+    route.fulfill(response=answer)
+    expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible(timeout=ANSWER)
+    assert not any("next=" in url for url in landed)
