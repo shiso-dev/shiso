@@ -13,6 +13,7 @@ import {
 } from "../lib/notifications";
 import { TOAST_MS } from "../lib/limits";
 import { useSwipeDismiss } from "../lib/swipe";
+import { RecordLink } from "./views/RecordLink";
 export { notify, notifyStatus, announce } from "../lib/notifications";
 function ToastItem({ item }: { item: Toast }) {
   const [hovered, setHovered] = useState(false);
@@ -52,6 +53,11 @@ function ToastItem({ item }: { item: Toast }) {
     >
       <Icon name={item.kind === "success" ? "check" : "warning"} />
       <span>{item.message}</span>
+      {item.link && (
+        <RecordLink to={item.link.to} label={item.link.label}>
+          {item.link.words}
+        </RecordLink>
+      )}
       {item.undo && (
         <button
           type="button"

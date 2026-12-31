@@ -7,6 +7,13 @@ export interface Toast {
   /** An undo toast (U5r3b): Undo calls `undo`; any other end (timeout, swipe, close) calls
    * `commit`. Exactly one of them runs, once. */
   undo?: { run: () => void; commit: () => void; ms: number };
+  link?: ToastLink;
+}
+/** Where a message leads: the record it is about. `label` names it in the breadcrumbs. */
+export interface ToastLink {
+  to: string;
+  label: string;
+  words: string;
 }
 let state = {
   items: [] as Toast[],
@@ -33,10 +40,14 @@ export function notifyStatus(message: string) {
   if (Date.now() - lastAt > ACTED_MS) notify(message);
 }
 const ACTED_MS = 5000;
-export function notify(message: string, kind: Kind = "success") {
+export function notify(
+  message: string,
+  kind: Kind = "success",
+  link?: ToastLink,
+) {
   if (!message) return;
   lastAt = Date.now();
-  const item = { id: ++serial, message, kind };
+  const item = { id: ++serial, message, kind, link };
   state = {
     ...state,
     items: [...state.items, item],

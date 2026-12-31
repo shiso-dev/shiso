@@ -80,7 +80,7 @@ SELF_APPROVAL_NOBODY = (
     "Give somebody else the permission to approve, "
     'or switch off "The approver must be someone else".'
 )
-REJECT_STATE = "Only an operation waiting for approval can be rejected."
+REJECT_STATE = "This operation cannot be rejected. Its status is now: {}."
 CANCEL_PRINCIPAL = NotAllowed(
     "Only the person who asked for this operation can cancel it. "
     "Once it is rejected, an administrator can too."

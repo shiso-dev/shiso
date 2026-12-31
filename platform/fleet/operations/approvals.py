@@ -307,9 +307,15 @@ REVISABLE = frozenset({S.REQUESTED, S.PLANNING, S.WAITING_FOR_APPROVAL, S.QUEUED
 
 def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
     """Rejecting asks what approving asks (scope, role, MFA), but only while it waits."""
-    if reason := check_decide(ctx, operation):
+    reason = check_decide(ctx, operation)
+    if reason not in (None, reasons.OPERATION_STATE):
         return reason
-    return None if operation.state == S.WAITING_FOR_APPROVAL else reasons.REJECT_STATE
+    if operation.state == S.WAITING_FOR_APPROVAL:
+        return reason
+    # whoever pressed Reject is told about rejecting, and what became of the operation meanwhile
+    from fleet.operations.read_api import STATUS_WORDS  # it imports this module
+
+    return reasons.REJECT_STATE.format(STATUS_WORDS[operation.state])
 
 
 def is_requester(actor: User, operation: Operation, in_scope: bool) -> bool:

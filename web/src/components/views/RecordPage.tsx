@@ -318,7 +318,7 @@ export function RecordPage({
     }
     pending.current = true;
     try {
-      await send(verb, data);
+      const link = await send(verb, data);
       notify(
         verb === "reactivate" || verb === "unarchive"
           ? actionWords(
@@ -337,6 +337,8 @@ export function RecordPage({
                   : verb === "fetch"
                     ? "Fetch started."
                     : "Done.",
+        "success",
+        link || undefined,
       );
       await refresh();
     } catch (error) {
@@ -348,7 +350,7 @@ export function RecordPage({
   /** The verb's own handler, or else the plain call of its action. */
   async function send(verb: string, record: RecordData) {
     const handler = actions.get(verb);
-    if (handler) await handler(record, services, config.endpoint);
+    if (handler) return await handler(record, services, config.endpoint);
     else
       await writeJSON(
         recordPath(config.endpoint, record.id, verb),

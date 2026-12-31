@@ -17,7 +17,9 @@ it("leads to what the message is about", () => {
       words: "Open the operation",
     }),
   );
-  expect(screen.getByText("Scan started.", { selector: "li span" })).toBeTruthy();
+  expect(
+    screen.getByText("Scan started.", { selector: "li span" }),
+  ).toBeTruthy();
   expect(
     screen.getByRole("link", { name: "Open the operation" }),
   ).toHaveProperty("pathname", "/operations/7");
