@@ -167,7 +167,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                       <span
                                         className={`${styles.muted} ${layout.waiting}`}
                                       >
-                                        {lost}
+                                        {`${levelName(row, text(only.effective_level))}. ${lost}`}
                                       </span>
                                     )}
                                     {waiting && (
@@ -220,7 +220,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                     {(row.lines as unknown[]).map(object).map((line) => {
                       // a level that waits is said once, in its row above
                       const level = text(
-                        row.override && !row.differs
+                        row.override && !row.differs && !line.reason
                           ? line.role_level
                           : line.effective_level,
                       );
