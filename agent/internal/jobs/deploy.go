@@ -286,8 +286,10 @@ func (s server) runFinished(l List) error {
 	}
 	switch {
 	case err != nil:
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
 		return unreadRun{fmt.Errorf("The record of the last deploy to environment %d cannot be read (%s). Do not deploy or set up here before a person has looked at the server.", l.Environment, path)}
 	case run.Phase != deploy.RunDone:
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
 		return fmt.Errorf("A deploy to environment %d is not finished. Start %s.service, which settles it, and then run this command again.", l.Environment, l.unitName())
 	}
 	return nil
@@ -534,6 +536,7 @@ func (s server) noForeignRelease(l List) error {
 		return err
 	}
 	if len(there) > 0 {
+		//lint:ignore ST1005 whole sentences, for a person at the terminal and in SHISO
 		return fmt.Errorf("%s holds releases that no deploy of this agent made. Take its folders out of addons_path in %s if they stand there, restart %s, then move the folder away, and run this command again.", l.releases(), l.Conf, l.systemd())
 	}
 	return nil
