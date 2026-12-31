@@ -5,6 +5,8 @@ name: CI
 # A version tag (decision 0157: no `v` prefix) runs the same checks, then the release jobs.
 # A short run (started by hand with `files`, pushed to ci/quick/<branch>) runs only `plan` and `test` on
 # those files. It gives no `ci-passed` check: nothing lands on it.
+# A push to development of a commit that already passed the full run on its ci/ branch repeats nothing:
+# only `plan` and `ci-passed` run. Any other commit gets the full run there.
 on:
   push:
     branches: [development, main, "ci/**", "!ci/quick/**"]
@@ -29,11 +31,16 @@ env:
   COVERAGE_VERSION: "7.18.0" # the shards write the data, the coverage job reads it
 
 jobs:
-  # The shards of the test job: all of them, or in a short run the machines its files need.
+  # Which kind of run this is (full, quick or repeat) and the shards of the test job: all of them, or in
+  # a short run the machines its files need.
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # looks for an earlier full run of the same commit
     outputs:
+      run: ${{ steps.plan.outputs.run }}
       shards: ${{ steps.plan.outputs.shards }}
       total: ${{ steps.plan.outputs.total }}
       files: ${{ steps.plan.outputs.files }}
@@ -44,10 +51,12 @@ jobs:
       - id: plan
         env:
           SHISO_QUICK_INPUT: ${{ inputs.files }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci-plan.py >> "$GITHUB_OUTPUT"
 
   lint:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -74,6 +83,7 @@ jobs:
   # The whole pytest suite, M02/M03/M04 gate suites and workflow replays included, split into shards by
   # recorded file run time (platform/tests/shard.py, shard_weights.json; audit AR66, decision 0152).
   test:
+    if: needs.plan.outputs.run != 'repeat'
     needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 35 # one of 14 shards (about 13 min of tests on 2 workers) plus service and browser setup
@@ -280,8 +290,8 @@ jobs:
   # How much of the platform's code the shards ran, in the run's summary. A report with no threshold:
   # `ci-passed` does not wait for it.
   coverage:
-    if: github.event_name != 'workflow_dispatch'
-    needs: [test]
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -300,7 +310,8 @@ jobs:
           uvx "coverage@$COVERAGE_VERSION" report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   web:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -325,7 +336,8 @@ jobs:
         run: npm audit --audit-level=high
 
   secrets:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -346,7 +358,8 @@ jobs:
           "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts=HEAD --redact --verbose --exit-code 1 .
 
   licenses:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -365,7 +378,8 @@ jobs:
 
   # Go agent (A2): no database and no Temporal, only the toolchain.
   agent:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -408,7 +422,8 @@ jobs:
   # The Git service in its container: what a program started by a flaw in Git can see and reach, and where a
   # key can be found. A stack of its own with two Git hosts; 4 minutes on a slow PC.
   git-service:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -422,7 +437,8 @@ jobs:
   # Backup destinations with the real rclone and a storage server that knows versions and locks. No
   # database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
   storage:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -468,7 +484,8 @@ jobs:
   # An older SHISO with data, upgraded to this code: are the data and the structure right afterwards
   # (scripts/check_upgrade.py)? PostgreSQL only: no Temporal, browser or Go.
   upgrade:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -513,7 +530,8 @@ jobs:
   # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
   # the API, the worker, the agent and the helper. The images are pinned by digest in the script.
   service-control:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -543,7 +561,8 @@ jobs:
   # the backup job, the helper or install.sh changed, and for every release. `ci-passed` takes no skipped job:
   # without such a change `backup` runs once and does nothing.
   backup-needed:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -580,8 +599,8 @@ jobs:
           echo "runs=$(tr -d '\n' <<<"$runs")" >> "$GITHUB_OUTPUT"
 
   backup:
-    if: github.event_name != 'workflow_dispatch'
-    needs: [backup-needed]
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan, backup-needed]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -611,7 +630,8 @@ jobs:
   # The installer run again over an agent that is there, stopped at every place, on real systemd hosts
   # (Debian and Ubuntu). No database and no platform: the script builds the updater and the host image.
   install-again:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -775,7 +795,8 @@ jobs:
   # Developer Certificate of Origin (audit F08, CONTRIBUTING.md): a pull request fails when any of its
   # commits lacks `Signed-off-by: Name <email>`. On pushes the job runs and passes, so `ci-passed` can need it.
   dco:
-    if: github.event_name != 'workflow_dispatch'
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -809,7 +830,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - if: github.event_name != 'workflow_dispatch'
-        run: "! echo '${{ toJSON(needs.*.result) }}' | grep -qE 'failure|cancelled|skipped'"
+        env:
+          PLAN: ${{ needs.plan.result }} ${{ needs.plan.outputs.run }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          if [ "$PLAN" = "success repeat" ]; then echo "This commit already passed the full run."; exit 0; fi
+          [ "$PLAN" = "success full" ] && ! grep -qE 'failure|cancelled|skipped' <<<"$RESULTS"
       - if: github.event_name == 'workflow_dispatch'
         env:
           PLAN: ${{ needs.plan.result }}
