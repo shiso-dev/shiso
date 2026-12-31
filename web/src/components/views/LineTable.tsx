@@ -3,7 +3,7 @@ import type { InputSchema } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import { Icon } from "./Icon";
-import { LabelUnit } from "./FieldInput";
+import { LabelUnit, WrappingText } from "./FieldInput";
 import { AddRow, askedLine } from "./Fields";
 import layout from "./MobileRows.module.css";
 import styles from "./Views.module.css";
@@ -260,38 +260,36 @@ export default function LineTable({
                             describedBy={props["aria-describedby"]}
                             onChange={change}
                           />
-                        ) : (
+                        ) : spec.type === "checkbox" ? (
                           <input
                             {...props}
-                            type={
-                              spec.type === "checkbox" || spec.type === "number"
-                                ? spec.type
-                                : "text"
-                            }
-                            value={
-                              spec.type === "checkbox"
-                                ? undefined
-                                : String(row.data[column.name] ?? "")
-                            }
-                            checked={
-                              spec.type === "checkbox"
-                                ? Boolean(row.data[column.name])
-                                : undefined
-                            }
-                            maxLength={spec.max_length}
-                            minLength={spec.min_length}
+                            type="checkbox"
+                            checked={Boolean(row.data[column.name])}
+                            onChange={(event) => change(event.target.checked)}
+                          />
+                        ) : spec.type === "number" ? (
+                          <input
+                            {...props}
+                            type="number"
+                            value={String(row.data[column.name] ?? "")}
                             min={spec.min_value}
                             max={spec.max_value}
                             onChange={(event) =>
                               change(
-                                spec.type === "checkbox"
-                                  ? event.target.checked
-                                  : spec.type === "number" &&
-                                      event.target.value !== ""
-                                    ? Number(event.target.value)
-                                    : event.target.value,
+                                event.target.value === ""
+                                  ? ""
+                                  : Number(event.target.value),
                               )
                             }
+                          />
+                        ) : (
+                          <WrappingText
+                            {...props}
+                            inputMode={spec.inputmode}
+                            value={String(row.data[column.name] ?? "")}
+                            maxLength={spec.max_length}
+                            minLength={spec.min_length}
+                            onText={change}
                           />
                         )}
                         {message && (

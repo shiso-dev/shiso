@@ -2156,23 +2156,31 @@ section + section > .detailTitle {
   font-size: var(--title-size);
   line-height: var(--title-line);
 }
-/* The box reaches out of its row by what a field has around one line, so the words stand where
-   they are read, however many lines they take. */
-.sheet .titleField .fieldInput[data-title] textarea {
+/* One line of text that wraps (the title, a value of a line): the box reaches out of its row by
+   what a field has around one line, so the words stand where they are read, however many lines
+   they take. */
+:is(.sheet, .dialogBody) .fieldInput textarea[data-wraps] {
   --wrap-room: max(0rem, (var(--control-height) - 1lh) / 2);
+  display: block;
   field-sizing: content;
   resize: none;
   overflow: hidden;
   overflow-wrap: anywhere;
+  min-block-size: 0;
   padding-block: var(--wrap-room)
     max(0rem, var(--wrap-room) - var(--line-width));
-  /* at the end also the line under it: the box takes one line of room exactly, as the heading */
+  /* at the end also the line under it: the box takes one line of room exactly, as read text */
   margin-block: calc(-1 * var(--wrap-room))
     calc(-1 * max(var(--wrap-room), var(--line-width)));
+}
+/* a line of a table is typed in the size it is read in */
+:is(.sheet, .dialogBody) .lineTable textarea[data-wraps] {
+  font-size: inherit;
+}
+.sheet .titleField .fieldInput[data-title] textarea {
   inline-size: auto;
   /* one letter is followed by its star as closely as a long name */
   min-inline-size: calc(var(--star-room) + var(--space-1));
-  min-block-size: 0;
   padding-inline-end: var(--star-room);
   font-size: var(--title-size);
   font-weight: var(--title-weight);

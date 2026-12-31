@@ -100,7 +100,7 @@
     white-space: normal;
   }
   /* a cell that holds an input keeps its label above it */
-  .stacked tbody td:has(input) > :global(.phone-label) {
+  .stacked tbody td:has(input, textarea) > :global(.phone-label) {
     display: block;
     margin-block-end: var(--space-half);
   }
@@ -136,7 +136,7 @@
   .stacked[data-lines]
     tbody
     td
-    > :is(input:not([type="checkbox"]), div:has(> button)) {
+    > :is(input:not([type="checkbox"]), textarea, div:has(> button)) {
     flex: 1;
     min-inline-size: 0;
   }

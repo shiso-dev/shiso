@@ -121,7 +121,7 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
-  inputmode?: "numeric";
+  inputmode?: "numeric" | "email";
   type:
     | "text"
     | "password"

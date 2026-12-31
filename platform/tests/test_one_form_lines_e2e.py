@@ -29,7 +29,7 @@ LINES_JS = r"""() => {
   const words = label => {
     for (let n = label.nextSibling; n; n = n.nextSibling) {
       if (n.nodeType === 3 && n.textContent) { const r = document.createRange(); r.selectNodeContents(n); return [px(box(r).left), getComputedStyle(label.parentElement).fontSize]; }
-      const input = n.nodeType === 1 && (n.matches('input') ? n : n.querySelector('input'));
+      const input = n.nodeType === 1 && (n.matches('input, textarea') ? n : n.querySelector('input, textarea'));
       if (input) { if (!input.value) return null; const s = getComputedStyle(input); return [px(box(input).left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth)), s.fontSize]; }
     }
     return null;
@@ -75,8 +75,53 @@ def test_edit_moves_nothing_of_the_lines(signed_in, live_server, ui_world, width
         expect(page.locator("main article table tbody")).to_contain_text("No people yet.")
     if width == 375:
         assert lines["add"][4] == "0px", "one line between the last row and the button, none below"
-        for box in page.locator("main article table tbody input").all():
-            assert box.evaluate("e => e.scrollWidth <= e.clientWidth"), box.input_value()
+        assert page.evaluate(CUT_JS) == []
+
+
+LONG_EMAILS = (
+    "layla.al-harthy.procurement@acme-trading.example.com",
+    "nadia.phone@acme-trading.example.com",
+)
+# every value of the table that is wider than its cell, or does not fit the box it is typed in (a
+# box reaches past its cell by the room a field has around a line, which cuts nothing)
+CUT_JS = r"""() => [...document.querySelectorAll('main article table tbody :is(td, input, textarea)')]
+  .filter(e => e.scrollWidth > e.clientWidth + 1 ||
+    (e.tagName !== 'TD' && e.scrollHeight > e.clientHeight + 1))
+  .map(e => e.value ?? e.textContent)"""
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_a_long_value_of_a_line_stands_the_same_in_edit(signed_in, live_server, ui_world, width):
+    page = signed_in
+    client = ui_world["prod"].client
+    for number, email in enumerate(LONG_EMAILS):
+        ClientContact.objects.create(client=client, name=f"Person {number}", email=email)
+    go(page, live_server, f"/clients/{client.pk}", width)
+    page.get_by_role("button", name="Add person").wait_for()
+    read = places(page), page.evaluate(LINES_JS)
+    assert page.evaluate(CUT_JS) == []
+
+    def stands() -> None:
+        page.wait_for_load_state("networkidle")
+        assert page.evaluate(LINES_JS) == read[1]
+        assert places(page) == read[0]
+        assert page.evaluate(CUT_JS) == []
+
+    edit(page)
+    email = page.get_by_role("textbox", name="Row 1 Email")
+    email.wait_for()
+    stands()
+    expect(email).to_have_attribute("inputmode", "email")
+    page.get_by_role("button", name="Discard changes").click()
+    page.get_by_role("button", name="Edit", exact=True).wait_for()
+    stands()
+    edit(page)
+    # Enter saves, as in an input, and no line break gets in
+    email.fill(f"x{LONG_EMAILS[0][1:]}")
+    email.press("Enter")
+    page.get_by_role("button", name="Edit", exact=True).wait_for()
+    stands()
+    assert ClientContact.objects.get(client=client, name="Person 0").email.startswith("xayla")
 
 
 @pytest.mark.parametrize("width", WIDTHS)

@@ -66,6 +66,8 @@ def input_schema(
                 if not item.read_only
             ],
         )
+    elif isinstance(field, serializers.EmailField):
+        data["inputmode"] = "email"  # a phone offers its email keys
     elif field.style.get("input_type") == "password":
         data["type"] = "password"  # a write-only secret is typed masked
     elif isinstance(field, serializers.BooleanField):

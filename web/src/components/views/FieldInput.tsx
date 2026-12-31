@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { fields, text } from "./Fields";
@@ -174,25 +174,14 @@ export function FieldInput({
             onChange={(next) => form.set(name, next)}
           />
         ) : title && spec.type === "text" ? (
-          <textarea
+          <WrappingText
             {...props}
-            rows={1}
             // the box is as wide as what it shows: a long placeholder would hold the star away
             placeholder={value ? undefined : placeholder}
-            autoComplete="off"
             value={shortName}
             maxLength={spec.max_length}
             minLength={spec.min_length}
-            // one line, however it wraps: Enter saves, as in an input, and no break gets in
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing)
-                return;
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }}
-            onChange={(event) =>
-              form.set(name, event.target.value.replace(/[\r\n]+/g, " "))
-            }
+            onText={(next) => form.set(name, next)}
           />
         ) : (
           <input
@@ -249,6 +238,30 @@ export function FieldInput({
         </FieldHelp>
       )}
     </div>
+  );
+}
+
+/** One line of text that wraps as it is read and grows with it: Enter saves, as in an input, and
+ * no line break gets in. */
+export function WrappingText({
+  onText,
+  ...props
+}: ComponentProps<"textarea"> & { onText: (text: string) => void }) {
+  return (
+    <textarea
+      {...props}
+      rows={1}
+      data-wraps
+      autoComplete="off"
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.currentTarget.form?.requestSubmit();
+      }}
+      onChange={(event) =>
+        onText(event.target.value.replace(/[\r\n]+/g, " "))
+      }
+    />
   );
 }
 
