@@ -144,8 +144,8 @@ def test_the_screens_say_what_it_is_and_hold_its_access(admin):
     fields = {n["field"]: n for n in walk(meta["form"]) if n.get("field")}
     assert fields["name"]["help"] == about
     assert fields["owner"]["help"] == (
-        "The account can never do more than its owner, and it stops when the owner is "
-        "deactivated. It can do nothing while its owner still has to set up two-step sign-in."
+        "The account never does more than its owner, and nothing while the owner is deactivated "
+        "or still has to set up two-step sign-in."
     )
     assert fields["grants"]["help"] == (
         "The account never gets more than its owner has: a role the owner lacks starts to work "

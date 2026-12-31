@@ -60,19 +60,16 @@ function open(answer: () => Promise<Response>) {
 }
 const role = () => screen.findByRole("button", { name: /Role$/ });
 
-it("says that the roles are still being read, and does not open", async () => {
+it("does not take a click on the roles while they are still being read", async () => {
   await open(() => new Promise<Response>(() => {}));
-  const list = (await role()) as HTMLButtonElement;
-  expect(list.textContent).toContain("Loading…");
-  expect(list.disabled).toBe(true);
+  expect(((await role()) as HTMLButtonElement).disabled).toBe(true);
   vi.unstubAllGlobals();
 });
 
-it("says why the roles did not load, and stops saying Loading", async () => {
+it("says why the roles did not load", async () => {
   await open(async () => new Response("{}", { status: 404 }));
   expect(
     await screen.findByText(/We cannot find that/, {}, { timeout: 10_000 }),
   ).toBeTruthy();
-  expect((await role()).textContent).not.toContain("Loading…");
   vi.unstubAllGlobals();
 }, 15_000);

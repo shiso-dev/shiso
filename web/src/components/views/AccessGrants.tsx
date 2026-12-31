@@ -235,7 +235,6 @@ function GrantDialog({
               invalid={Boolean(errors.role)}
               busy={roles.isPending}
               disabled={roles.isPending}
-              placeholder={roles.isPending ? "Loading…" : undefined}
             />,
             "role",
           )}
@@ -268,7 +267,6 @@ function GrantDialog({
                 invalid={Boolean(errors[kind.value])}
                 busy={targets.isPending}
                 disabled={targets.isPending}
-                placeholder={targets.isPending ? "Loading…" : undefined}
               />,
               kind.value,
             )}
