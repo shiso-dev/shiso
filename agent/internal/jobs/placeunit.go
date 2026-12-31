@@ -30,11 +30,11 @@ func RunPlace(args []string, out io.Writer) int {
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.Int64Var(&environment, "environment", 0, "")
-	f.Int64Var(&group, "group", 0, "") // only close the environment's folder, and give it to this group
+	f.Int64Var(&group, "group", -1, "") // only close the environment's folder, and give it to this group
 	if f.Parse(args) != nil || f.NArg() > 0 || environment < 1 {
 		return 2
 	}
-	if group > 0 {
+	if group >= 0 {
 		return here.closeFolder(List{Environment: environment}, group)
 	}
 	// An end from outside, as after the time limit, is noticed: what is half copied goes.

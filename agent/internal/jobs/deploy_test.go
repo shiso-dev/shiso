@@ -1061,7 +1061,7 @@ func TestDeployClosesTheCodeToOtherUsers(t *testing.T) {
 	const envFolder = "/opt/shiso/envs/41"
 	w := newWorld(t)
 	out := w.mustAllow(argsOf())
-	if got := w.owned[w.s.at(envFolder)]; got != [2]string{strconv.Itoa(os.Getuid()), "4041"} {
+	if got := w.owned[envFolder]; got != [2]string{strconv.Itoa(os.Getuid()), "4041"} {
 		t.Errorf("owner: %v of %v", got, w.owned)
 	}
 	if !strings.Contains(out, "group number 4041") {
@@ -1080,7 +1080,7 @@ func TestDeployClosesTheCodeToOtherUsers(t *testing.T) {
 	}
 	w.units[odoo]["Group"], w.groups["web"] = "web", "4077"
 	w.mustAllow(argsOf())
-	if got := w.owned[w.s.at(envFolder)][1]; got != "4077" {
+	if got := w.owned[envFolder][1]; got != "4077" {
 		t.Errorf("Group= of the unit: %s", got)
 	}
 }
