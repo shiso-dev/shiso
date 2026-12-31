@@ -270,10 +270,12 @@ func TestAnOdooConfThatHidesOdoosLogRefusesTheSetup(t *testing.T) {
 			t.Errorf("%q: the unit is there", lines)
 		}
 	}
-	// Every way in which Odoo reads true.
-	for _, value := range []string{"True", "true", "TRUE", "1", "yes", "on"} {
-		refused(t, "syslog = "+value+"\n", "odoo.conf has syslog = True, so SHISO cannot read Odoo's log when it checks a release. Take the line out of ")
+	// Odoo 17 and 18 read every value but "False", "false" and none at all as true, also "0" and "off".
+	for _, value := range []string{"True", "true", "TRUE", "1", "yes", "on", "0", "no", "off", "FALSE"} {
+		refused(t, "syslog = "+value+"\n", "odoo.conf has syslog = "+value+", so SHISO cannot read Odoo's log when it checks a release. Take the line out of ")
 	}
+	// Odoo 20: a file of its own says where the log goes.
+	refused(t, "log_config = /etc/odoo/log.json\n", "odoo.conf has log_config = /etc/odoo/log.json, so SHISO cannot read Odoo's log when it checks a release. Take the line out of ")
 	refused(t, "Syslog=True\n", "syslog = True")
 	// The value, and the entry that the text names.
 	for value, entry := range map[string]string{
@@ -293,7 +295,8 @@ func TestAnOdooConfThatHidesOdoosLogRefusesTheSetup(t *testing.T) {
 		refused(t, "log_handler = "+value+"\n", "quiets odoo.modules in log_handler", entry)
 	}
 	for _, fine := range []string{
-		"", "syslog = False\n", "syslog = false\n", "log_handler = :INFO\n", "log_handler = odoo.modules:INFO\n", "log_handler = odoo.modules:DEBUG\n",
+		"", "syslog = False\n", "syslog = false\n", "syslog =\n", "log_config =\n", "log_config = False\n", "log_handler = :INFO\n",
+		"log_handler = :ERROR\n", // the check's own `:INFO` comes after it "log_handler = odoo.modules:INFO\n", "log_handler = odoo.modules:DEBUG\n",
 		"log_handler = odoo:ERROR,odoo.modules.loading:INFO\n", "log_handler = odoo.modules.loading:INFO,odoo:ERROR\n",
 		"log_handler = odoo.modules:ERROR,odoo.modules:INFO\n", "log_handler = odoo.mod:ERROR\n", "log_handler = odoo.http:WARNING,werkzeug:CRITICAL\n",
 		"log_handler = odoo.modules:LOUD\n", // Odoo takes a level that it does not know for INFO
