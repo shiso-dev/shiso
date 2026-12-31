@@ -1,5 +1,7 @@
 """What can happen to a setting with levels after it was declared, and keys that cannot be."""
 
+# ruff: noqa: F811  (fixtures imported from the tests of own values)
+
 from typing import Any
 
 import pytest
@@ -7,6 +9,7 @@ import pytest
 from base.configuration import values
 from base.configuration.models import Setting
 from base.tenancy.models import Environment
+from base.tests.invitations_grants_helpers import api_as
 from tests.test_settings_levels_declared import declaration
 from tests.test_settings_own_values import (  # noqa: F401  (fixtures)
     FIELD,
@@ -15,7 +18,6 @@ from tests.test_settings_own_values import (  # noqa: F401  (fixtures)
     _fresh_cache,
     address,
     admin,
-    api_as,
     declare,
     make_env,
     save,
