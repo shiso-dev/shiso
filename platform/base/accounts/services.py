@@ -523,16 +523,17 @@ def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[Use
     return users.annotate(holds_administrator=models.Exists(held))
 
 
-def end_sessions(person: User) -> None:
-    """Sign a person out everywhere: their session rows go, and allauth's list of them."""
+def end_sessions(person: User, keep: str = "") -> None:
+    """Sign a person out everywhere: their session rows go, and allauth's list of them. The
+    session with the key `keep` stays."""
     # shortcut: scans every session, because Django keeps no user column; index it if they grow.
     keys = [
         s.session_key
         for s in Session.objects.iterator()
-        if s.get_decoded().get(SESSION_KEY) == str(person.pk)
+        if s.session_key != keep and s.get_decoded().get(SESSION_KEY) == str(person.pk)
     ]
     Session.objects.filter(session_key__in=keys).delete()
-    UserSession.objects.filter(user=person).delete()
+    UserSession.objects.filter(user=person).exclude(session_key=keep).delete()
 
 
 @audit.audit_denial("person.sign_in_reset", "accounts.user")
