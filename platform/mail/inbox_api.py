@@ -30,7 +30,7 @@ from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.accounts.scoping import authority_of
-from base.audit.targets import describe, type_label
+from base.audit.targets import describe, type_label, type_words
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from base.view_engine.registry import declarations
 from mail import access, live, mention
@@ -256,6 +256,7 @@ NOTIFICATION_API = ModelAPI(
     ordering=("-id",),
     ordering_fields=("id",),
     filter_text={"state": "state"},
-    search_fields=("record", "author", "text"),
+    search_fields=("record", "record_type", "author", "text"),
+    search_words={"record_type": type_words("message__model")},
 )  # fmt: skip
 NotificationViewSet = model_viewset(NOTIFICATION_API)

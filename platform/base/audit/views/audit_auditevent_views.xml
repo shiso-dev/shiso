@@ -41,6 +41,8 @@
     <field name="arch" type="xml">
       <search name="audit_events.filters">
         <field name="action"/>
+        <field name="actor_name"/>
+        <field name="target_type_label"/>
         <field name="target_type"/>
         <field name="target_id"/>
         <filter name="denied" string="Denied" domain="[('outcome', '=', 'denied')]"/>

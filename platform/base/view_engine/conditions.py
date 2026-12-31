@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from django.core.exceptions import FieldDoesNotExist
@@ -40,6 +41,16 @@ LABELS = {
 def shown_as(lookup: str) -> str:
     """The serializer field that shows a search lookup: `client__name` is read as `client_name`."""
     return lookup.replace("__", "_")
+
+
+def column_of(lookup: str, fields: Mapping[str, Any], visible: Collection[str]) -> str:
+    """The visible column that shows a search lookup, "" for none: by its name, or by its
+    `source` (`incident__subject` is read as `subject`)."""
+    name = shown_as(lookup)
+    if name in visible:
+        return name
+    source = lookup.replace("__", ".")
+    return next((n for n in visible if n in fields and fields[n].source == source), "")
 
 
 def query_field(model: Any, lookup: str) -> Any:

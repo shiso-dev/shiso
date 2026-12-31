@@ -148,6 +148,6 @@ INCIDENT_API = ModelAPI(
     },
     ordering=("worst", "-id"),
     ordering_fields=("id", "state", "severity", "worst", "count", "opened_at", "last_seen_at"),
-    search_fields=("subject", "event_label", "rule__event_type"),
+    search_fields=("subject", "event_label", "rule__event_type", "environment__client__name"),
 )
 IncidentViewSet = model_viewset(INCIDENT_API)

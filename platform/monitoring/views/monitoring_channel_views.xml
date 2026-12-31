@@ -63,6 +63,7 @@
       <search name="channels.filters">
         <field name="name"/>
         <field name="url"/>
+        <field name="kind_label"/>
         <filter name="kind" string="Kind" context="{'group_by': 'kind'}" label_field="kind_label"/>
         <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
       </search>

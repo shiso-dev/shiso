@@ -13,6 +13,7 @@ idempotency record keeps it encrypted, and no read serializer has a field for it
 from typing import Any
 
 from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -123,6 +124,13 @@ def _person_action(key: str, run: Any, **extra: Any) -> ModelAction:
     return ModelAction(key=key, run=run, atomic=False, **extra)
 
 
+def _person_holds(request: Request, word: str) -> Q:
+    return Q(
+        *((f"{name}__icontains", word) for name in ("first_name", "last_name", "username")),
+        _connector=Q.OR,
+    )
+
+
 USER_API = ModelAPI(
     model="accounts.User",
     prepare=lambda rows, ctx, action: people(rows),
@@ -151,7 +159,8 @@ USER_API = ModelAPI(
         "two_step_missing": "two_step_missing",
     },
     ordering_fields=("id", "username"),
-    search_fields=("username", "first_name", "last_name", "email"),
+    search_fields=("display_name", "username", "first_name", "last_name", "email"),
+    search_words={"display_name": _person_holds},
 )
 
 

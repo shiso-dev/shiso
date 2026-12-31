@@ -49,6 +49,8 @@
       <search name="recipients.filters">
         <field name="address"/>
         <field name="channel__name"/>
+        <field name="environment__name"/>
+        <field name="project__name"/>
       </search>
     </field>
   </record>
