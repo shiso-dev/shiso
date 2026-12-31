@@ -10,14 +10,13 @@ from base.tests.authority_helpers import api_as
 from fleet.operations import decisions
 from fleet.operations.models import Operation
 
-from .backup_helpers import begin, finished, start, take
+from .backup_helpers import begin, end, finished, start, take
 from .test_backup_in_turn import (
     OPERATIONS,
     WAIT,
     ask,
     boss,
     close,
-    end,
     one_connection,
     server,
     shown,
