@@ -467,9 +467,7 @@ def test_a_key_file_inside_the_release_is_refused(release, tmp_path, where):
     refused(run("sh", CHECK, release.folder, given), "inside the release")
 
 
-@pytest.mark.parametrize(
-    "name", ["release.json", "release.json.sig", "shiso-1.2.0-deploy.tar.gz"]
-)
+@pytest.mark.parametrize("name", ["release.json", "release.json.sig", "shiso-1.2.0-deploy.tar.gz"])
 def test_a_link_is_refused(release, tmp_path, name):
     (release.folder / name).rename(tmp_path / "real")
     (release.folder / name).symlink_to(tmp_path / "real")
