@@ -19,7 +19,12 @@ from base.accounts.models import AccountToken, Grant, Role, User
 from base.tenancy.models import Client, Environment, Project
 
 from .authority_helpers import world as world
-from .invitations_grants_helpers import api_as, make_admin, make_user
+from .invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+)
 from .mfa_helpers import add_totp
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
@@ -229,7 +234,7 @@ def test_roles_are_visible_to_any_authenticated_user_but_not_anonymous(developer
         "functional_consultant",
     }
     assert (
-        len(roles["developer"]) == 22
+        len(roles["developer"]) == 23
     )  # 16 of the matrix, two of 0049, add_servers (0117), receive_alerts (0170), Clear history,
     # manage_connections
     assert roles["developer"]["manage_connections"] == "none"
@@ -288,7 +293,7 @@ def test_database_rejects_a_grant_with_two_scopes(acme):
 
 
 def test_unscoped_grant_is_allowed_only_for_administrators(admin):
-    target = make_user("target")
+    target = make_user_without_two_step("target")
     with pytest.raises(ValidationError, match="administrator role"):
         services.create_grant(admin, target, Role.objects.get(key="developer"))
     assert not Grant.objects.filter(user=target).exists()

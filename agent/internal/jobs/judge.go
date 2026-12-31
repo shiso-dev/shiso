@@ -634,7 +634,7 @@ func (s server) ownFacts(unit string, environment int64, p properties) bool {
 	return err == nil
 }
 
-// ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.
+// ownBackup: the unit is this service's backup job, letter for letter as a setup writes it.
 func (s server) ownBackup(unit, service string, p properties) bool {
 	path := unitDir + "/" + unit
 	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || !s.onlyMemory(unit, p.one("DropInPaths")) {
@@ -667,6 +667,9 @@ func (s server) onlyMemory(unit, dropIns string) bool {
 var backupValues = regexp.MustCompile(`(?s)\nDescription=SHISO backup of ([^\n]*): database [^\n]*\n.*\nUser=([^\n]*)\n.* --database (\S+) --filestore (\S+) --socket (\S+) --port ([0-9]+) --role (\S+)\n.*` +
 	`\nBindReadOnlyPaths=([^\n]*):/run/shiso-job/data\n.*\nBindPaths=([^\n]*):/run/shiso-job/folder\nInaccessiblePaths=-/srv -/mnt -/media -([^\n]*)\n`)
 
+// The first line of a backup's unit while the backup was allowed by a typed command; all else is the same.
+const typedBackup = "# Made by \"shiso-agent job allow backup\". Run that command again to change it.\n"
+
 // parseBackupUnit reads the values out of a unit and accepts them when they give the same unit again.
 func parseBackupUnit(name, text string) (backupUnit, bool) {
 	m := backupValues.FindStringSubmatch(text)
@@ -675,7 +678,9 @@ func parseBackupUnit(name, text string) (backupUnit, bool) {
 	}
 	port, _ := strconv.Atoi(m[6])
 	u := backupUnit{Name: name, Service: m[1], User: m[2], Database: m[3], Filestore: m[4], Socket: m[5], Port: port, Role: m[7], FilesRoot: m[8], Folder: m[9], Conf: m[10]}
-	return u, u.check() == nil && u.render() == text
+	made := u.render()
+	_, rest, _ := strings.Cut(made, "\n")
+	return u, u.check() == nil && (text == made || text == typedBackup+rest)
 }
 
 // roleQuery asks what a role reaches, through every role it is a member of. The list of names are roles that read or

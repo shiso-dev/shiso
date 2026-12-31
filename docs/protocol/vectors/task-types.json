@@ -30,6 +30,10 @@
       "mutation": false
     },
     {
+      "name": "core.setup.look",
+      "mutation": false
+    },
+    {
       "name": "core.deploy.facts",
       "mutation": false
     },
@@ -63,6 +67,10 @@
     },
     {
       "name": "core.backup.cancel",
+      "mutation": true
+    },
+    {
+      "name": "core.setup.apply",
       "mutation": true
     },
     {

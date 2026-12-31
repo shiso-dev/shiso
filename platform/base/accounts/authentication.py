@@ -48,15 +48,7 @@ class ApiTokenAuthentication(BaseAuthentication):
             raise invalid
         sa = token.service_account
         now = timezone.now()
-        owner = sa.service_account_owner
-        if (
-            token.revoked_at is not None
-            or token.expires_at <= now
-            or not sa.is_service_account
-            or not sa.is_active
-            or owner is None
-            or not owner.is_active
-        ):
+        if token.status != "Active" or not sa.is_service_account:
             raise invalid
         if token.last_used_at is None or now - token.last_used_at >= LAST_USED_INTERVAL:
             ApiToken.objects.filter(pk=token.pk).update(last_used_at=now)

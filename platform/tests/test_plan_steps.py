@@ -25,6 +25,9 @@ from fleet.operations.actions import ACTIONS, agent_step
 from fleet.operations.models import Operation, PlanRevision, ResourceLease
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.u6b1_retry_helpers import agent_operation
+from server_config import services as server_config
+from tests import test_server_setup as server_setup
+from tests.deploy_check_helpers import World
 from workflows import activities, discovery_activities
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 from workflows.tests.service_control_helpers import one_connection as one_connection
@@ -34,6 +37,7 @@ S = Operation.State
 KEYS = ("step_id", "task_type", "args", "resource", "host_id")
 # these do their work in the worker and hand no step to an agent
 WITHOUT_STEPS = {"noop.echo", "source.repository.verify", "source.repository.fetch"}
+SERVER_SETUP = {"core.setup.look", "core.setup.apply"}  # they need a world of their own
 
 
 def boss() -> Any:
@@ -205,7 +209,19 @@ def test_every_action_with_steps_has_them_accepted(world, settings, monkeypatch)
 
     accepted |= {operation.action_type for operation in backup_transfers(world, settings)}
 
-    assert accepted == set(ACTIONS) - WITHOUT_STEPS  # a new action is proved here too
+    # a new action is proved here too
+    assert accepted == set(ACTIONS) - WITHOUT_STEPS - SERVER_SETUP
+
+
+def test_a_look_at_a_server_and_its_order_have_their_step_accepted(monkeypatch):
+    server_config.replace_key()
+    made = World(monkeypatch)
+    type(made.c.host).objects.filter(pk=made.c.host.pk).update(machine_id="a" * 32)
+    seen = server_setup.looked(made)
+    order = server_setup.applied(made, {"result": "done", "text": []})
+    assert {seen.action_type, order.action_type} == SERVER_SETUP
+    for operation in (seen, order):  # a refused step leaves no task
+        assert AgentTask.objects.filter(operation=operation).exists()
 
 
 def test_a_kind_that_shiso_no_longer_knows_is_refused_not_a_crash():

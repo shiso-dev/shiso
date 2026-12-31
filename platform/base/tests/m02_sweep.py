@@ -22,6 +22,7 @@ API route that escapes the sweep.
 
 SEGMENT_KIND = {
     "operations": "operation",  # the audit-events route (0154, point 6)
+    "server-setup": "operation",  # what a server said to a look
     "navigation-entries": "navigation_entry",
     "trusted-browsers": "trusted_browser",
     "sessions": "user_session",  # a person's own signed-in sessions (SEC-13)

@@ -1,4 +1,5 @@
-"""The one hook by which a write names who made it, for the chatter's tracked changes.
+"""The hooks by which a write reaches the record's chatter: who made it, for the tracked changes,
+and a line for what is not a field of the record (access given, a token issued).
 
 A model that carries a chatter has `Trackable` in its bases; `track_changes` does nothing until the
 `mail` module overrides it by inheritance (decision 0163), so `base` never names `mail`. A write
@@ -17,9 +18,19 @@ class Trackable:
     def track_changes(self, actor: Any) -> None:
         """No-op here; `mail` writes the tracked changes of the last saves under `actor`."""
 
+    def log_line(self, actor: Any, text: str) -> None:
+        """No-op here; `mail` writes `text` into the record's history under `actor`."""
+
 
 def track(instance: Any, actor: Any) -> None:
     """Tell `instance` who made its last save; nothing for a model that has no chatter."""
     if isinstance(instance, Trackable):
         instance.audit_actor = None
         instance.track_changes(actor)
+
+
+def log(instance: Any, actor: Any, text: str) -> None:
+    """One line in the history of `instance`, as `track` names the actor; nothing without a
+    chatter."""
+    if isinstance(instance, Trackable):
+        instance.log_line(actor, text)

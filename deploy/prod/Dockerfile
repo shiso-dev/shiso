@@ -53,7 +53,7 @@ FROM os AS app
 COPY --from=node /node/ /usr/local/
 COPY --from=deps /opt/venv /opt/venv
 COPY platform /opt/shiso/platform
-COPY pyproject.toml /opt/shiso/
+COPY pyproject.toml LICENSE COPYING NOTICE /opt/shiso/
 COPY agent/release-key.pub /opt/shiso/agent/
 COPY docs/protocol/schemas /opt/shiso/docs/protocol/schemas
 COPY --from=web /opt/shiso/web /opt/shiso/web

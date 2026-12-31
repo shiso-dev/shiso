@@ -15,7 +15,8 @@ import {
   DialogHeader,
   DialogShell,
 } from "./DialogFrame";
-import { object, text, type FieldProps } from "./Fields";
+import { object, Status, text, type FieldProps } from "./Fields";
+import { rowName } from "./ReferencePicker";
 import PermissionsSection from "./PermissionsSection";
 import styles from "./Views.module.css";
 import layout from "./MobileRows.module.css";
@@ -42,6 +43,7 @@ const SCOPES = [
     path: "tenancy.environment",
   },
 ] as const;
+const EXPIRED = { label: "Expired", tone: "neutral", icon: "clock" } as const;
 const FIELDS = new Set([
   "role",
   "client",
@@ -113,8 +115,9 @@ function RevokeLine({
       />
       <DialogBody>
         <p>
-          This person loses the {text(grant.role_name)} role for{" "}
-          {text(grant.scope_label)} straight away. You can grant it again later.
+          {grant.expired === true
+            ? "This access has already expired. Revoke removes it from the list."
+            : `${text(grant.user_display_name)} loses the ${text(grant.role_name)} role for ${text(grant.scope_label)} straight away. You can grant it again later.`}
         </p>
       </DialogBody>
       <DialogFooter>
@@ -149,6 +152,11 @@ function GrantDialog({
     queryKey: ["access", "roles"],
     queryFn: () => readJSON<unknown>("/api/v1/roles?page_size=100"),
   });
+  // A service account can never hold the administrator role.
+  const offered = options(roles.data, "key", "name").filter(
+    (option) =>
+      !("service_account_owner" in person && option.value === ADMINISTRATOR),
+  );
   // The administrator role is granted without a limit; every other role needs one.
   const everything = role === ADMINISTRATOR;
   const kind = everything ? undefined : SCOPES.find((s) => s.value === scope);
@@ -172,7 +180,7 @@ function GrantDialog({
           : {}),
       });
       await invalidate();
-      notify(`Access granted to ${text(person.display_name)}.`);
+      notify(`Access granted to ${rowName(person)}.`);
       close();
     } catch (failure) {
       if (
@@ -188,6 +196,12 @@ function GrantDialog({
     }
   }
   const ready = role !== "" && (everything || (kind && target !== ""));
+  // a list that did not load says why, where its own errors stand
+  const unread: Record<string, string | undefined> = {
+    role: roles.error?.message,
+    ...(kind ? { [kind.value]: targets.error?.message } : {}),
+  };
+  const problem = (field: string) => errors[field]?.join(" ") ?? unread[field];
   const row = (
     id: string,
     label: string,
@@ -196,9 +210,9 @@ function GrantDialog({
   ) => (
     <FieldRow label={label} htmlFor={id}>
       {control}
-      {errors[field] && (
+      {problem(field) && (
         <FieldHelp id={`${id}-help`} tone="error">
-          {errors[field].join(" ")}
+          {problem(field)}
         </FieldHelp>
       )}
     </FieldRow>
@@ -206,7 +220,7 @@ function GrantDialog({
   return (
     <DialogShell dismissable={!pending} close={close}>
       <DialogHeader
-        title={`Grant access to ${text(person.display_name)}`}
+        title={`Grant access to ${rowName(person)}`}
         close={close}
         disabled={pending}
       />
@@ -223,8 +237,10 @@ function GrantDialog({
                 setRole(value);
                 setTarget("");
               }}
-              options={options(roles.data, "key", "name")}
+              options={offered}
               invalid={Boolean(errors.role)}
+              busy={roles.isPending}
+              disabled={roles.isPending}
             />,
             "role",
           )}
@@ -255,6 +271,8 @@ function GrantDialog({
                 onChange={setTarget}
                 options={options(targets.data, "id", "name")}
                 invalid={Boolean(errors[kind.value])}
+                busy={targets.isPending}
+                disabled={targets.isPending}
               />,
               kind.value,
             )}
@@ -299,6 +317,10 @@ function Grants({ value, record }: FieldProps) {
   >(null);
   if (String(record.id) === "new" || !Array.isArray(value)) return null;
   const lines = value.map(object);
+  // Nothing new for a service account that is switched off, or whose owner is: the server refuses it.
+  const off =
+    "service_account_owner" in record &&
+    (record.is_active === false || record.status === "Owner inactive");
   return (
     <div>
       {lines.length === 0 ? (
@@ -344,6 +366,12 @@ function Grants({ value, record }: FieldProps) {
                             { dateStyle: "medium" },
                           )
                         : "Never"}
+                      {line.expired === true && (
+                        <>
+                          {" "}
+                          <Status value="Expired" look={EXPIRED} />
+                        </>
+                      )}
                     </td>
                     <td>
                       {!state.hidden && (
@@ -382,16 +410,18 @@ function Grants({ value, record }: FieldProps) {
           </table>
         </div>
       )}
-      <p>
-        <button
-          type="button"
-          className={styles.button}
-          data-kind="secondary"
-          onClick={() => setDialog({ kind: "grant" })}
-        >
-          Grant access
-        </button>
-      </p>
+      {!off && (
+        <p>
+          <button
+            type="button"
+            className={styles.button}
+            data-kind="secondary"
+            onClick={() => setDialog({ kind: "grant" })}
+          >
+            Grant access
+          </button>
+        </p>
+      )}
       {dialog?.kind === "grant" && (
         <GrantDialog person={record} close={() => setDialog(null)} />
       )}

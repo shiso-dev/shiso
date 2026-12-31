@@ -637,7 +637,8 @@
    "search": [
     "name",
     "location",
-    "provider"
+    "provider",
+    "client_name"
    ],
    "visible": null
   },

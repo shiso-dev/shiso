@@ -339,7 +339,7 @@ REPOSITORY_API = ModelAPI(
     filter_text={"use": "use", "state": "state"},
     ordering=("use", "address", "id"),
     ordering_fields=("id", "address", "use", "state", "checked_at", "project_id"),
-    search_fields=("address",),
+    search_fields=("address", "project__name"),
 )
 RepositoryViewSet = model_viewset(
     REPOSITORY_API, perform_destroy=_destroy, get_throttles=_throttles, throttled=_throttled

@@ -194,4 +194,6 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
         MigrationExecutor(connection).migrate(leaves)
         values.forget()
     assert len(before) >= 38
+    # the one choice that an upgrade takes back: two-step sign-in is for every person (0181)
+    before["base.mfa_required_roles"] = "everyone"
     assert {key: values.settings_value(MOVED.get(key, key)) for key in before} == before

@@ -79,11 +79,14 @@ export interface ViewNode {
   visible?: unknown[];
   /** A verb with a sentence in `confirm` asks first; a destructive one with a red button. */
   destructive?: boolean;
+  /** No way back for this record: no Undo is offered. */
+  final?: boolean;
   confirm?: string;
   /** The fields of the form that this question shows with it, separated by commas. */
   confirm_fields?: string;
-  /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
-  dialog?: "operation" | "module" | "history";
+  /** The dialog this button opens in place of acting at once. */
+  dialog?:
+    "operation" | "module" | "history" | "allow_operations" | "server_setup";
   input?: InputSchema;
   columns?: {
     name: string;

@@ -5,7 +5,6 @@ from typing import Any
 
 from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import serializers
-from rest_framework.filters import SearchFilter
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
@@ -15,6 +14,8 @@ from base import shell_parts
 from base.accounts.list_permissions import may_read
 from base.accounts.scoping import authority_of
 from base.configuration.values import settings_value
+from base.view_engine.filters import WordSearchFilter, sent_fields
+from base.view_engine.registry import declarations
 
 SEARCH = shell_parts.load().search
 KINDS = tuple((search.kind, search.route, search.viewset) for search in SEARCH)
@@ -29,8 +30,16 @@ class SearchThrottle(UserRateThrottle):
         return f"{settings_value('base.search_rate_per_minute')}/min"
 
 
-class GlobalSearchFilter(SearchFilter):
+class GlobalSearchFilter(WordSearchFilter):
+    """The list's own search. What only this search reads stays; a column of the list that the
+    person is not sent is not searched."""
+
     search_param = "q"
+
+    def get_search_fields(self, view: Any, request: Request) -> list[str]:
+        declared = declarations()[view.ui_model].list.search
+        hidden = set(declared) - set(sent_fields(view, request, declared))
+        return [field for field in view.search_fields if field not in hidden]
 
 
 @extend_schema_field({"oneOf": [{"type": "integer"}, {"type": "string", "format": "uuid"}]})

@@ -20,7 +20,13 @@ from base.tenancy.models import Client
 from base.tracking import track
 
 from .authority_helpers import world as world
-from .invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
+from .invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+    require_mfa_for,
+)
 from .mfa_helpers import add_totp
 from .model_urls import TOKENS, token_url, tokens_of
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
@@ -287,9 +293,10 @@ def test_losing_mfa_costs_the_service_account_the_scope_it_took_from_an_mfa_role
 def test_only_service_accounts_are_exempt_from_the_totp_gate(admin, owner, world):
     sa, _, _ = make_sa(admin, owner, world.a)
     require_mfa_for("administrator", "developer")
+    Authenticator.objects.filter(user=owner).delete()
     assert services.active_grants(owner).count() == 0  # human without TOTP: gated
     assert services.active_grants(sa).count() == 1  # service account: exempt
-    peer = make_user("peer")
+    peer = make_user_without_two_step("peer")
     Grant.objects.create(user=peer, role=role("developer"), client=world.a)
     assert services.active_grants(peer).count() == 0
 

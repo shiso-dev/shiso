@@ -114,22 +114,6 @@ def test_more_names_fit_and_the_current_one_is_in_view(page, live_server, admin,
     assert page.evaluate("scrollY") == 0
 
 
-def test_the_buttons_of_a_service_account_stand_beside_each_other(page, live_server, admin):
-    owner = User.objects.get(username="u4a-administrator")
-    User.objects.create(username="ci-bot", is_service_account=True, service_account_owner=owner)
-    for width in (1440, 1280, 1000):
-        page.set_viewport_size({"width": width, "height": 900})
-        go(page, live_server, "/service-accounts")
-        row = page.get_by_role("row").filter(has_text="ci-bot")
-        tokens = row.get_by_role("button", name="Tokens", exact=True).bounding_box()
-        deactivate = row.get_by_role("button", name="Deactivate", exact=True).bounding_box()
-        cell = row.get_by_role("cell").last.bounding_box()
-        assert tokens and deactivate and cell
-        assert tokens["y"] == deactivate["y"], width
-        assert tokens["x"] + tokens["width"] < deactivate["x"], width
-        assert deactivate["x"] + deactivate["width"] <= cell["x"] + cell["width"], width
-
-
 def test_the_audit_log_shows_its_whole_target_beside_the_list(page, live_server, admin):
     """Which environment was restarted; the type of the target waits among the optional columns."""
     page.set_viewport_size({"width": 1280, "height": 900})

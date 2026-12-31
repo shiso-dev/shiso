@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.utils import timezone
 
-from base.accounts.models import ServiceAccount
+from base.accounts.models import ServiceAccount, User
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 MODELS = {
     "accounts.User", "accounts.Role", "tenancy.Client", "tenancy.Project",
     "tenancy.Environment", "agents.Host", "operations.Operation", "monitoring.Incident",
-    "source.Repository", "discovery.Resource",
+    "source.Repository", "discovery.Resource", "accounts.ServiceAccount",
 }  # fmt: skip
 
 
@@ -105,7 +105,7 @@ def test_a_change_named_after_its_commit_is_told_once(world, django_capture_on_c
     assert "second-boss" in cw.notified(change.pk)
 
 
-@pytest.mark.parametrize("way", ["record", "queryset"])
+@pytest.mark.parametrize("way", ["record", "queryset", "user", "users"])
 def test_a_service_account_leaves_no_chatter_behind(world, way):
     from mail.models import Follower, Message
 
@@ -115,11 +115,15 @@ def test_a_service_account_leaves_no_chatter_behind(world, way):
     track(account, world.admin)
     key = {"record_id": str(account.pk), "model__startswith": "accounts."}
     kept: list[Any] = [Follower.objects.filter(**key), Message.objects.filter(**key)]
-    assert [[row.model for row in rows] for rows in kept] == [["accounts.user"]] * 2
+    assert [[row.model for row in rows] for rows in kept] == [["accounts.serviceaccount"]] * 2
     if way == "record":
         account.delete()
-    else:
+    elif way == "queryset":
         ServiceAccount.objects.filter(pk=account.pk).delete()
+    elif way == "user":
+        User.objects.get(pk=account.pk).delete()
+    else:
+        User.objects.filter(pk=account.pk).delete()
     assert not any(rows.all().exists() for rows in kept)
 
 
@@ -309,7 +313,11 @@ def test_the_chatter_and_clear_history_work_on_every_model(world):
     track(repository, world.admin)
     database = seed_resource(host, "db")
     track(database, None)
+    from base.accounts import services
+
+    robot = services.create_service_account(world.admin, world.admin, "every")
     records = [
+        ServiceAccount.objects.get(pk=robot.pk),
         world.ann, Role.objects.get(key="developer"), world.a.client, world.a.project, world.a.env,
         host, rules_world.operation("every-op", world.admin), cw.incident(world.a.env, world.admin),
         repository, database,
@@ -331,14 +339,10 @@ def test_the_chatter_and_clear_history_work_on_every_model(world):
 
 
 def test_a_model_without_a_chatter_offers_no_clear_history(world):
-    from base.accounts import services
     from base.view_engine.registry import VIEWSETS
 
     offered = {m for m, v in VIEWSETS.items() if "clear_history" in {a.key for a in v.api.actions}}
     assert offered == MODELS
-    account = services.create_service_account(world.admin, world.admin, "robot")
-    where = f"/api/v1/models/accounts.serviceaccount/{account.pk}"
-    assert "clear_history" not in api_as(world.admin).get(where).json()["actions"]
 
 
 def chatters(declaration):

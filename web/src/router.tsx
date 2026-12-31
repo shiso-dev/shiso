@@ -131,13 +131,7 @@ export function makeRouter(history?: RouterHistory) {
       path: "/",
       ...plain(() => import("./components/actions/StartPage")),
     }),
-    ...[
-      "/attention",
-      "/preferences",
-      "/security",
-      "/service-accounts",
-      "/settings/$section",
-    ].map((path) =>
+    ...["/attention", "/preferences", "/security", "/settings/$section"].map((path) =>
       createRoute({
         getParentRoute: () => root,
         path,

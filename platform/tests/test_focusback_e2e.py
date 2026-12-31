@@ -113,6 +113,21 @@ def test_another_window_gives_it_back_too(page, live_server, world):  # noqa: F8
         back_on_the_gear(page, (turn, how))
 
 
+def test_the_buttons_stay_where_they_are_when_the_count_arrives(page, live_server, world):  # noqa: F811
+    lone = client_page(page, live_server)
+    held = hold(page, f"**/{lone.pk}/messages/?page_size=1")
+    open_window(page, "Clear history", False)
+    reached(page, held)
+    window = page.get_by_role("dialog")
+    expect(window.get_by_text("Counting the entries")).to_be_visible(timeout=SLOW)
+    page.wait_for_timeout(600)  # the window has come in
+    buttons = [window.get_by_role("button", name=n, exact=True) for n in ("Cancel", "Close")]
+    before = [button.bounding_box() for button in buttons]
+    held[0].continue_()
+    expect(window.get_by_text("deleted for good")).to_be_visible(timeout=SLOW)
+    assert [button.bounding_box() for button in buttons] == before
+
+
 def start_save(page: Any, lone: Client, name: str = "Renamed", at: int = 0) -> list[Any]:
     press(page, page.get_by_role("button", **EDIT))
     page.get_by_role("textbox", name="Name", exact=True).fill(name)

@@ -223,7 +223,7 @@ def test_the_administrator_role_cannot_be_dropped_from_the_two_step_roles(raw):
         services.change(make_user("plain"), row, raw)
     response = patch(api_as(make_admin("setting-admin")), "base.mfa_required_roles", raw)
     assert response.status_code == 400 and "administrator" in json.dumps(response.json())
-    assert settings_value("base.mfa_required_roles") == "administrator"
+    assert settings_value("base.mfa_required_roles") == "everyone"
 
 
 @pytest.mark.parametrize(

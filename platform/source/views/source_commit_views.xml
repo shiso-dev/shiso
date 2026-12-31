@@ -80,7 +80,9 @@
       <search name="commits.filters">
         <field name="title"/>
         <field name="author"/>
+        <field name="branch_names"/>
         <field name="number"/>
+        <field name="repository__address"/>
         <filter name="author" string="Author" context="{'group_by': 'author'}"/>
         <filter name="committed_at" string="Date" context="{'group_by': 'committed_at'}"/>
         <filter name="repository" string="Repository" context="{'group_by': 'repository'}"

@@ -92,7 +92,11 @@ def _proposal_items(request: Request, view: Any) -> list[dict[str, Any]]:
 
 def _resource_clients(request: Request, view: Any) -> Iterable[int | None]:
     """Of the shared services; a database that nobody adopted belongs to no client."""
-    return [client for _, members in separations(view) for client in {m["client"] for m in members}]
+    return [
+        client
+        for _, members in separations(view.authority)
+        for client in {m["client"] for m in members}
+    ]
 
 
 def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
@@ -108,7 +112,7 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
                     "unassigned_database", resource, label, resource.first_seen, route, set()
                 )
             )
-    shared = separations(view)
+    shared = separations(view.authority)
     seen = {m["environment"] for _, members in shared for m in members}
     names = workspace.environment_targets(seen)
     production = set(

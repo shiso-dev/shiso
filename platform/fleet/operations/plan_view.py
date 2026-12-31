@@ -77,11 +77,13 @@ def _hide(document: Any, seen: set[int]) -> Any:
     }
 
 
-def rows(operation: Operation, effects: list[dict[str, Any]], viewer: User) -> list[dict[str, Any]]:
+def rows(
+    operation: Operation, effects: list[dict[str, Any]], viewer: User, ctx: AuthorityContext
+) -> list[dict[str, Any]]:
     """The action's own rows, or the general shape, then whom the plan reaches beyond them."""
     action = ACTIONS.get(operation.action_type)  # None: its module is not loaded any more
     # an action gets no number that the reader may not see, so its rows cannot show one
-    read = counted(scrub_document(effects), AuthorityContext.for_user(viewer))
+    read = counted(scrub_document(effects), ctx)
     return _own_or_general(operation.action_type, action, read, viewer) + _reached(effects, viewer)
 
 

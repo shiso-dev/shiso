@@ -45,6 +45,7 @@ from mail.thread_api import (
     MessageView,
 )
 from monitoring.logs_api import ContextView, ExportView, LogsView, SourcesView
+from server_config.api import ServerSetupTextView
 from shiso.attention import AttentionView
 from shiso.client_actions import ClientActionView
 from shiso.interface_preferences import (
@@ -155,12 +156,13 @@ def test_one_context_is_built_per_request(users, world, django_assert_num_querie
     # Backups add two (attention): those that SHISO did not start, and what the last backup of each
     # database says about Odoo Enterprise. They are other rows, so one query cannot read both.
     # Repositories add one (attention): those that SHISO did not reach for one day.
+    # The client list's own questions share one reading of the grants (test_rights_read_once).
     with (
-        django_assert_num_queries(20),
+        django_assert_num_queries(16),
         patch.object(AuthorityContext, "for_user", wraps=AuthorityContext.for_user) as context,
     ):
         assert api_as(users["client_a"]).get("/api/v1/models/tenancy.client/").status_code == 200
-    assert sum(len(call.args) == 1 and not call.kwargs for call in context.call_args_list) == 1
+    assert sum(not any(call.args[1:]) for call in context.call_args_list) == 1
 
 
 # --- A01: a client A user cannot reach client B through any implemented path ------------------
@@ -350,6 +352,10 @@ ALLOWLIST = {
     ),
     ColumnPreferencesView: "own user/view preferences from trimmed lists (test_u4c_preferences)",
     CsvExportView: "scoped lists, trimmed columns, audited export (test_u4c_export)",
+    ServerSetupTextView: (
+        "an operation the record rules show, and only with Manage servers at All; else 404 "
+        "(test_server_setup)"
+    ),
     ViewsView: "read-only declarations; unknown and forbidden list models both return 404",
     AttentionView: "read-only; each kind checks its list permission and scoped queryset",
     NavigationView: "read-only menu metadata filtered through each item's list permissions",

@@ -74,6 +74,7 @@
         <field name="name"/>
         <field name="slug"/>
         <field name="email"/>
+        <field name="phone"/>
         <field name="tax_id"/>
         <filter name="inactive" string="Inactive" domain="[('is_active', '=', False)]"/>
       </search>

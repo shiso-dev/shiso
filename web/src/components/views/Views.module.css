@@ -574,10 +574,14 @@
     flex-shrink: 1;
   }
 }
+/* The box is half the row and grows wider with its tags before it takes another line. The pager
+   keeps a fixed room, so its text, which arrives with the rows, never re-wraps the tags. */
 [data-page-frame] .toolbar {
   align-items: start;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns:
+    minmax(calc((100% - var(--space-3)) / 2), max-content)
+    minmax(min(18rem, calc((100% - var(--space-3)) / 2)), 1fr);
 }
 [data-page-frame] .toolbar > .fieldHelp {
   grid-column: 1 / -1;
@@ -679,6 +683,10 @@
 }
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+/* The tags lie in the box itself; only a phone gives them a box of their own, to scroll in. */
+.searchTags {
+  display: contents;
 }
 .searchBox .filterChip {
   min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
@@ -1584,6 +1592,10 @@ section + section > .detailTitle {
   /* a taller neighbour in the groups grid must not stretch these rows */
   align-content: start;
 }
+/* before the phone's rule for .kv, which has the same weight and so still wins there */
+.kvFixed {
+  grid-template-columns: var(--label-max) minmax(0, 1fr);
+}
 /* Every field label: weight 500 in the text colour, optional ones too (owner, 9 November; this
    overrides the mock's muted optional labels). */
 .kv dt,
@@ -1884,6 +1896,10 @@ section + section > .detailTitle {
 .trackerTime {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A time and its date never break apart. */
+.oneLine {
   white-space: nowrap;
 }
 /* A step's colour goes over, not at once. */
@@ -2281,11 +2297,6 @@ section + section > .detailTitle {
 .wideTable {
   min-inline-size: 36rem;
 }
-/* The last column of a table whose rows have two buttons: they stay beside each other. */
-.twoButtons {
-  inline-size: 14rem;
-  white-space: nowrap;
-}
 .lineTable tbody tr {
   cursor: default;
 }
@@ -2367,6 +2378,16 @@ span + .frame:has(> .lineTable) {
   /* the content keeps its width when few rows need no scrollbar */
   scrollbar-gutter: stable both-edges;
 }
+/* the footer's ground reaches both edges, and none can cover that room */
+.modal[data-wide]:has(.dialogFooter) {
+  scrollbar-gutter: auto;
+}
+/* A choice list in a wide window is never as wide as the window: a field covers half. */
+@media (min-width: 48rem) {
+  .modal[data-wide] .fieldInput select {
+    max-inline-size: 50%;
+  }
+}
 /* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
 .modal [role="dialog"] {
   outline: none;
@@ -2446,6 +2467,19 @@ span + .frame:has(> .lineTable) {
   }
   .searchBox {
     flex-basis: 100%;
+  }
+  /* at most three lines of tags, then they scroll inside; the pictures at the ends stand still */
+  /* from the fourth tag on: up to three tags never need more than three lines */
+  .searchTags:has(> :nth-child(4)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tag-space) var(--space-1);
+    min-inline-size: 0;
+    max-block-size: calc(3 * var(--control-compact) - 2 * var(--tag-space));
+    margin-block: calc(-1 * var(--tag-space));
+    padding-block: var(--tag-space);
+    overflow-y: auto;
   }
   .pager {
     gap: 0;
@@ -2645,6 +2679,13 @@ span + .frame:has(> .lineTable) {
 }
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
+}
+/* A list to choose from keeps its caret at the end: the mark stands before it. */
+.fieldControl:has([data-picker]) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] [data-picker] input {
+  padding-inline-end: var(--space-12);
 }
 /* Fields sit in Odoo-style groups on the one column grid (decision 0137): a label column and a field
    column. A field fills the field column of its group and never goes past it, on a record form,
@@ -3153,6 +3194,19 @@ span + .frame:has(> .lineTable) {
   visibility: visible;
 }
 
+/* A token shown once, whole on every width. */
+textarea.secret {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  resize: none;
+}
+
+@media (max-width: 45rem) {
+  textarea.secret {
+    block-size: 3lh;
+  }
+}
+
 /* The module description frame: a page of its own inside the form. */
 .description {
   inline-size: 100%;
@@ -3240,4 +3294,28 @@ span + .frame:has(> .lineTable) {
 /* A section of a sheet has that padding already. */
 .sheet > section .failed {
   padding-inline: 0;
+}
+
+/* root's words, as they came: plain, fixed width, scrolled inside the window */
+.said {
+  margin: 0;
+}
+
+/* apart from the row or the hint above it, as the window's rows are from each other */
+.modal .said {
+  margin-block-start: var(--space-4);
+}
+
+.said pre {
+  /* ends in the middle of a line, so that a cut text is seen to be cut; the box's own top padding
+     stands on top of the lines */
+  max-height: calc(18.5lh + var(--space-3));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  scrollbar-color: var(--text-muted) transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--text-13) / var(--line-height) var(--font-mono);
 }

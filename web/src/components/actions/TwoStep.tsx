@@ -23,6 +23,7 @@ interface TwoStepFacts {
   browsers: TrustedBrowser[];
   two_step_on: boolean;
   two_step_required: boolean;
+  two_step_for_everyone: boolean;
 }
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
@@ -87,8 +88,12 @@ export default function TwoStep() {
                 <span>Your authenticator app is {on ? "on" : "off"}.</span>
               </FieldRow>
               {required && (
-                <FieldRow label="Requirement" field={false}>
-                  <span>Your role requires it.</span>
+                <FieldRow label="Required" field={false}>
+                  <span>
+                    {facts.data.two_step_for_everyone
+                      ? "SHISO asks everyone for it."
+                      : "Your role requires it."}
+                  </span>
                 </FieldRow>
               )}
               <FieldRow label="Actions" field={false}>

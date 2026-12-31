@@ -647,7 +647,8 @@
    "search": [
     "name",
     "location",
-    "provider"
+    "provider",
+    "client_name"
    ],
    "visible": null
   },
@@ -1544,7 +1545,8 @@
    "label": "Resources",
    "permission": "",
    "search": [
-    "name"
+    "name",
+    "host__name"
    ],
    "visible": null
   },
@@ -2094,7 +2096,8 @@
    "search": [
     "name",
     "project__name",
-    "client__name"
+    "client__name",
+    "client__email"
    ],
    "visible": null
   },
@@ -2345,7 +2348,8 @@
    "label": "Projects",
    "permission": "",
    "search": [
-    "name"
+    "name",
+    "client__name"
    ],
    "visible": null
   },

@@ -614,7 +614,7 @@ func TestDeployShared(t *testing.T) {
 	w := newWorld(t)
 	w.pg = ""
 	w.refuses("nobody can tell", "cannot be asked", argsOf())
-	// Case 14: the backup job of this environment, as `job allow backup` wrote it.
+	// Case 14: the backup job of this environment, as a setup wrote it.
 	w = newWorld(t)
 	w.backup(odoo, "")
 	if out := w.mustAllow(staging()); strings.Contains(out, "SHARED") {

@@ -147,7 +147,7 @@ Revoke on the server's page, or `POST /api/v1/models/agents.host/<id>/actions/re
 What the agent does on revocation is the declared safe stop. It is tested in `test_m04_gate.py` and on the fixtures by `scripts/acceptance/m04_gate.sh`.
 
 - It takes no new task and polls no more.
-- A running task keeps its effect for at most the shutdown grace. That is 150 s today, the longest task timeout (`shutdownGrace` in `agent/internal/agentcmd/agentcmd.go`).
+- A running task keeps its effect for at most the shutdown grace. That is 360 s today, the longest task timeout (`shutdownGrace` in `agent/internal/agentcmd/agentcmd.go`).
 - The task finishes and is journalled, or is abandoned and journalled `interrupted` at the next start. Its result is never accepted.
 - The journal and state directory are kept.
 - The process exits 3 and systemd does not restart it.

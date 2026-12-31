@@ -80,6 +80,7 @@
       <search name="monitoring.incident.filters">
         <field name="subject"/>
         <field name="event_label"/>
+        <field name="environment__client__name"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="severity" string="Severity" context="{'group_by': 'severity'}"/>
         <filter name="event_type" string="Kind" context="{'group_by': 'event_type'}"

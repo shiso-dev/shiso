@@ -26,6 +26,16 @@ class ApiToken(models.Model):
 
     pruned_when_unusable = True  # `prune_expired_rows` deletes it 30 days after it stops (0178)
 
+    status_look = {  # the words of `status`
+        "status": {
+            "Active": ("success", "check"),
+            "Revoked": ("neutral", "cross"),
+            "Expired": ("neutral", "clock"),
+            "Account inactive": ("neutral", "cross"),
+            "Owner inactive": ("neutral", "cross"),
+        }
+    }
+
     service_account = models.ForeignKey(User, on_delete=models.CASCADE, related_name="api_tokens")
     prefix = models.CharField(max_length=8, unique=True)
     token_hash = models.CharField(max_length=64, unique=True)
@@ -34,3 +44,12 @@ class ApiToken(models.Model):
     expires_at = models.DateTimeField(default=_default_token_expiry)
     last_used_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def status(self) -> str:
+        """One word for the token. With any other word than "Active" the server refuses it."""
+        if self.revoked_at is not None:
+            return "Revoked"
+        if self.expires_at <= timezone.now():
+            return "Expired"
+        return self.service_account.account_status

@@ -4,7 +4,7 @@
     "summary": "Backups of an Odoo's database and files, made on its own server",
     "author": "The SHISO Authors",
     "license": "LGPL-3.0-only",
-    "depends": ["base", "fleet", "discovery", "workflows"],
+    "depends": ["base", "fleet", "discovery", "workflows", "server_config"],
     "data": [
         "security/ir.model.access.csv",
         "security/backup_backup_security.xml",

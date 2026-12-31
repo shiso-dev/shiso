@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The yes for the server is typed on it: SHISO only shows the line. -->
+  <record id="agents_host_view_form_inherit_server_config" model="ir.ui.view">
+    <field name="name">hosts.form.server_config</field>
+    <field name="model">agents.Host</field>
+    <field name="inherit_id" ref="fleet.agents_host_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//button[@name='revoke']" position="before">
+        <button name="allow_operations" string="Allow operations…" class="btn-menu"
+                dialog="allow_operations" invisible="[('state', '!=', 'enrolled')]"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -11,5 +11,4 @@ export const clientActions =
 clientActions.add("attention", () => import("./Attention"));
 clientActions.add("preferences", () => import("./Preferences"));
 clientActions.add("security", () => import("./Security"));
-clientActions.add("service_accounts", () => import("./ServiceAccounts"));
 clientActions.add("settings_section", () => import("./SettingsPage"));

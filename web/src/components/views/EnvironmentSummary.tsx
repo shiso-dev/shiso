@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Look } from "../../lib/view-types";
 import { RecordLink } from "./RecordLink";
 import { fields, object, Status, text, type FieldProps } from "./Fields";
@@ -20,7 +21,7 @@ function ResourceLink({
     />
   );
 }
-function EnvironmentSummary({ value }: FieldProps) {
+function EnvironmentSummary({ value, record }: FieldProps) {
   const summary = object(value);
   const runtime = object(summary.runtime);
   const operation = object(summary.latest_operation);
@@ -50,34 +51,37 @@ function EnvironmentSummary({ value }: FieldProps) {
             {databases.map((item, index) => {
               const database = object(item);
               return (
-                <span key={text(database.id)}>
-                  {index > 0 && ", "}
-                  <ResourceLink resource={database}>
-                    {text(database.name)}
-                  </ResourceLink>
-                </span>
+                <Fragment key={text(database.id)}>
+                  <span>
+                    <ResourceLink resource={database}>
+                      {text(database.name)}
+                    </ResourceLink>
+                    {index < databases.length - 1 && ","}
+                  </span>{" "}
+                </Fragment>
               );
             })}
           </dd>
         </>
       )}
-      <dt>Latest operation</dt>
-      <dd>
-        {operation.id ? (
+      {/* none, or none that this person may open: the two cannot be told apart, so neither is said */}
+      {/* the one that "Server setup" links to already is not linked twice */}
+      {Boolean(operation.id) &&
+        operation.id !== record.server_setup_operation && (
           <>
-            <RecordLink
-              to={`/operations/${text(operation.id)}`}
-              label={text(operation.summary)}
-            />{" "}
-            <Status
-              value={operation.status}
-              look={operation.status_look as Look | undefined}
-            />
+            <dt>Latest operation</dt>
+            <dd>
+              <RecordLink
+                to={`/operations/${text(operation.id)}`}
+                label={text(operation.summary)}
+              />{" "}
+              <Status
+                value={operation.status}
+                look={operation.status_look as Look | undefined}
+              />
+            </dd>
           </>
-        ) : (
-          "No operations yet"
         )}
-      </dd>
     </dl>
   );
 }

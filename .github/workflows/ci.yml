@@ -440,7 +440,7 @@ jobs:
     if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -467,6 +467,45 @@ jobs:
           image=$(grep -om1 'python:[^ ]*' deploy/prod/Dockerfile)
           for try in 1 2 3; do docker pull -q "$image" && break; sleep 30; done
       - run: bash scripts/acceptance/prod_image.sh "$RUNNER_TEMP/agent-dist" "$RUNNER_TEMP/agent.key"
+      # The image of the step before, started as the whole stack of deploy/prod/compose.yaml.
+      - run: bash scripts/acceptance/prod_stack.sh
+      # A whole release with a throwaway key: the image again with its list of contents, the archive,
+      # release.json signed, then the check that the installer makes.
+      - name: Make a test release and check it
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          bash scripts/release/test_release.sh "$version" "$RUNNER_TEMP/release"
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release-extra/release-key.pub" "$version"
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same test release on a machine of the other processor type.
+  stack-arm:
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # every tag: the version asked for below is newer than all of them
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: false
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - run: uv sync --locked
+      - name: Make a test release and check it
+        run: |
+          # Another version than the commit's, as an upgrade test will ask for.
+          version=$(uv run python scripts/release/next_version.py)
+          bash scripts/release/test_release.sh "$version" "$RUNNER_TEMP/release"
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release-extra/release-key.pub" "$version"
 
   # Backup destinations with the real rclone and restic and a storage server that knows versions and
   # locks. No database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
@@ -474,7 +513,7 @@ jobs:
     if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       RCLONE_VERSION: "1.76.1"
       RCLONE_SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
@@ -526,6 +565,24 @@ jobs:
           bunzip2 -c "$RUNNER_TEMP"/tools/restic_*_linux_amd64.bz2 > "$RUNNER_TEMP/restic"
           chmod 0755 "$RUNNER_TEMP/restic"
           echo "SHISO_TEST_RESTIC=$RUNNER_TEMP/restic" >> "$GITHUB_ENV"
+      # A look opens the storage from SHISO's side and keeps what it found, so it needs the database.
+      - name: Start PostgreSQL 16.15 and run the init scripts
+        run: |
+          {
+            echo "SHISO_DB_HOST=localhost"
+            for name in POSTGRES_PASSWORD SHISO_DB_PASSWORD SHISO_MIGRATE_DB_PASSWORD SHISO_PRUNE_DB_PASSWORD; do
+              echo "$name=$(openssl rand -hex 16)"
+            done
+          } >> "$RUNNER_TEMP/db.env"
+          cat "$RUNNER_TEMP/db.env" >> "$GITHUB_ENV"
+          set -a; . "$RUNNER_TEMP/db.env"; set +a
+          export PGHOST=localhost PGPORT=5432 PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD"
+          for try in 1 2 3; do docker pull -q postgres:16.15-bookworm && break; sleep 30; done
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_USER -e POSTGRES_PASSWORD postgres:16.15-bookworm
+          timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 2; done'
+          for script in deploy/dev/postgres-init/*.sh; do bash "$script"; done
+      - name: Look at a store with the real restic
+        run: uv run python -m pytest -q platform/backup/tests/test_look_real_storage.py
       # A name that matches no test passes `go test`, so the line that says it passed is looked for.
       - name: Send and test with restic against the storage server, and into a small disk
         working-directory: agent
@@ -894,7 +951,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, stack, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, stack, stack-arm, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
