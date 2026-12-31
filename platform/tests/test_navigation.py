@@ -19,7 +19,7 @@ pytestmark = pytest.mark.django_db
 
 # Client-action items (no model, so `groups` decides) whose data is read from an administrator API.
 MODEL_LESS_BEHIND_A_LIST = {
-    "base.accounts_menu_service_accounts",
+    "base.accounts_serviceaccount_menu",
     "base.accounts_menu_security",
 }
 
@@ -65,7 +65,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "base.accounts_user_menu": "grants",
                 "base.accounts_menu_security": "session-limits",
                 "base.accounts_role_menu": "role-settings",
-                "base.accounts_menu_service_accounts": "service-accounts",
+                "base.accounts_serviceaccount_menu": "service-accounts",
                 "base.tenancy_project_menu": "projects",
                 "base.tenancy_client_menu": "clients",
                 "fleet.operations_operation_menu": "operations",
@@ -108,7 +108,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "discovery.discovery_candidate_menu",
             "base.accounts_user_menu",
             "base.accounts_role_menu",
-            "base.accounts_menu_service_accounts",
+            "base.accounts_serviceaccount_menu",
             "base.accounts_menu_security",
             "base.modules_module_menu",
             "monitoring.monitoring_delivery_menu",

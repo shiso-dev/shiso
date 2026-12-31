@@ -238,6 +238,7 @@ def test_core_add_ons_add_their_permissions_and_one_right_to_read_projects():
         ("permission", "discover_hosts"),
         ("permission", "adopt_inventory"),
         ("permission", "add_servers"),
+        ("permission", "manage_servers"),
         ("permission", "view_logs"),
         ("records", "accounts.RoleCapability"),  # what the ready-made roles may do with them
         ("access", "tenancy.Project"),  # whoever may adopt a database reads the projects

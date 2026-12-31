@@ -19,7 +19,7 @@ class EnvironmentSetup(models.Model):
     environment_kind = models.CharField(max_length=16)
     # the two ticks belong to the service: the same on every row of one unit
     control = models.BooleanField(default=False)
-    logs = models.BooleanField(default=False)
+    read_logs = models.BooleanField(default=False)
     set_up = models.BooleanField(default=False)
     refused = models.BooleanField(default=False)
     others = models.PositiveIntegerField(null=True, blank=True)
