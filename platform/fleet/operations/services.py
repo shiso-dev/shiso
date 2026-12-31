@@ -41,9 +41,10 @@ from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
 # not in a reason: control characters except line breaks, characters that turn the direction of
-# writing, and lone surrogates, which PostgreSQL does not take
+# writing, break a line unseen or are unseen themselves, and lone surrogates, which PostgreSQL
+# does not take
 MISLEADING = re.compile(
-    "[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
+    "[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b\u2028\u2029\ufeff\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
 )
 
 
