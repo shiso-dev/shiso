@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/shiso-dev/shiso/agent/internal/discover"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -187,6 +188,8 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 			return "conf_not_writable", "", err
 		}
 		e.Conf, after = l.Conf, a.After
+	} else if err := s.variableSetsFolders(ctx, l); err != nil { // mayChangeConf looks at this for the others
+		return "not_in_use", "", err
 	}
 	switch err := e.Ready(order); {
 	case errors.Is(err, releases.ErrBadRelease):
@@ -240,13 +243,15 @@ func (s server) leadsToCurrent(l List, folders []string) error {
 		}
 		folders = strings.Split(discover.ParseOptions(conf)["addons_path"], ",")
 	}
+	// A folder is named by its place and never by its value: a line indented below addons_path is part of it, and can be
+	// anything of the file, a password too.
 	current, found := l.folder()+"/current/", false
-	for _, folder := range folders {
+	for i, folder := range folders {
 		folder = strings.TrimSpace(folder)
 		switch {
 		case folder == "":
-		case !filepath.IsAbs(folder) || strings.ContainsAny(folder, "$~*?[") || strings.Contains(folder+"/", "/../"):
-			return fmt.Errorf("only Odoo can say what the add-ons folder %.200q is", folder)
+		case !filepath.IsAbs(folder) || strings.ContainsFunc(folder, unicode.IsControl) || strings.ContainsAny(folder, "$~*?[") || strings.Contains(folder+"/", "/../"):
+			return fmt.Errorf("only Odoo can say what add-ons folder %d is", i+1)
 		case strings.HasPrefix(path.Clean(folder)+"/", current):
 			found = true
 		default:
@@ -255,10 +260,10 @@ func (s server) leadsToCurrent(l List, folders []string) error {
 			case errors.Is(err, fs.ErrNotExist): // Odoo passes over it
 				real = s.at(path.Clean(folder))
 			case err != nil:
-				return err
+				return fmt.Errorf("add-ons folder %d cannot be looked at", i+1) // the error repeats the value
 			}
 			if inside(strings.TrimPrefix(real, s.root), l.releases()) {
-				return fmt.Errorf("the add-ons folder %.200q leads into one release, whatever runs", folder)
+				return fmt.Errorf("add-ons folder %d leads into one release, whatever runs", i+1)
 			}
 		}
 	}

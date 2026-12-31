@@ -1,11 +1,16 @@
 package jobs
 
 import (
+	"bytes"
+	"context"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
 )
 
 // An Odoo that failed or restarts has no process either, and is not deployed to.
@@ -52,13 +57,48 @@ func TestARunThatWasCutOffKeepsThePlaceJobWaitingUntilAStart(t *testing.T) {
 	d := deployable(t)
 	d.write(run41, deploy.Run{Version: 1, Order: hashOf(d.order()), Operation: agentID, Phase: deploy.RunAccepted, AcceptedAt: "2027-01-15T08:00:00Z"}.Text())
 	os.Chmod(d.s.at(run41), 0o600)
-	if err := d.s.runFinished(d.list()); err == nil {
-		t.Error("nothing waits")
+	// Of a commit that was never fetched: a request that gets past the record ends there.
+	text := place.Request{ID: requestID, Environment: 41, Release: theCommit, Commit: theCommit, ContentNumber: d.content["r2"], Keep: []string{"r2"}}.Text()
+	asks := func() string {
+		d.write(RequestFolder(place.Unit(41))+"/"+deploy.RequestFile, text)
+		var out bytes.Buffer
+		d.s.runPlace(context.Background(), 41, &out)
+		return out.String()
+	}
+	kept := func() string {
+		releases, err := os.ReadDir(d.s.at(env41 + "/releases"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(releases, d.read(run41))
+	}
+	before := kept()
+	if said := asks(); !strings.Contains(said, `"unfinished"`) || kept() != before {
+		t.Error(said)
 	}
 	d.starts41()
-	if err := d.s.runFinished(d.list()); err != nil {
+	if said := asks(); !strings.Contains(said, `"not_fetched"`) {
+		t.Error(said)
+	}
+}
+
+// The add-ons path is judged as Odoo takes it, and what is said of it never repeats a value of odoo.conf.
+func TestWhatOdooWouldLoadInsteadRefusesTheRun(t *testing.T) {
+	d := deployable(t)
+	l := d.list()
+	for _, folder := range []string{"/x\nadmin_passwd = planted-secret", currentCode + "/code\nfoo", "relative", currentCode + "/../x"} {
+		err := d.s.leadsToCurrent(l, []string{currentCode, folder})
+		if err == nil || strings.Contains(err.Error(), "planted-secret") || !strings.Contains(err.Error(), "folder 2") {
+			t.Errorf("%q: %v", folder, err)
+		}
+	}
+	if err := d.s.leadsToCurrent(l, []string{"\n" + currentCode, odooFolder}); err != nil {
 		t.Error(err)
 	}
+	// Odoo 19 takes the variable over odoo.conf, also when the order leaves odoo.conf alone.
+	o := d.order()
+	d.write("/proc/"+d.units[odoo]["MainPID"]+"/environ", "ODOO_ADDONS_PATH=/srv/x\x00")
+	d.refusedAfter(o, "not_in_use")
 }
 
 // An end that cannot be written is no answer: the next start ends the run, and that is the one answer.
