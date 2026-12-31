@@ -10,9 +10,8 @@ docker compose -f deploy/dev/compose.yaml exec -T dev bash -c 'cd web && npm ci 
 ```
 
 `npm run dev` watches production builds in `dist`; Django serves them at the same
-origin with start data and CSP. Run `uv run python platform/manage.py runserver` in
-another container terminal (`UV_PROJECT_ENVIRONMENT=/tmp/venv`). The asset base is
-`/static/web/`. Routes are placeholders; product screens arrive after the view engine.
+origin with start data and CSP. The dev container already runs Django on port 8000.
+The asset base is `/static/web/`.
 
 Production: run `npm ci && npm run build`, then
 `SHISO_STATIC_COLLECTED=true uv run python platform/manage.py collectstatic --noinput`.

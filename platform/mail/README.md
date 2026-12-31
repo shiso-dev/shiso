@@ -4,7 +4,7 @@ The chatter: the history of a record, written when it changes.
 
 ## Django apps
 
-- `mail`: messages, notes and tracked changes with their values, followers and the subtypes they choose, notifications, files, and each person's choice of bell or email.
+- `mail`: messages, notes and tracked changes with their values, followers and the subtypes they choose, notifications and files.
 
 A record's form shows the chatter when it has `<chatter/>` as the last node and its model has a `MailThread` extension. Whoever can read the record can read and post, with one exception: the chatter of a client or project takes a grant that covers it, so a person who has only one of its environments does not see it. Every route, mention and notification asks `mail.access`. A mention is stored by the person's ID and shown with the name they have now: whatever shows a stored text goes through `mail.mention`. A text has at most 65,536 characters.
 
@@ -16,7 +16,7 @@ The browser part is `web/src/features/mail`, registered as the view widget `chat
 
 An open page waits on `/api/v1/bus`, which the async process answers (`mail/live.py`). PostgreSQL's `NOTIFY` carries the person's ID and nothing else. When nobody answers there, the number is read with each page and when the window gets the focus.
 
-Every notification stands in the bell until SHISO can send them by email.
+Notifications show in the bell only. SHISO sends none by email, although a person's settings can already store that choice.
 
 ## Files
 
