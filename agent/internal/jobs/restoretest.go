@@ -38,6 +38,8 @@ type restoreUnit struct {
 	Port                       int         // of the live PostgreSQL
 	Closed                     []string    // odoo.conf and the live files, by every name they have
 	Code                       [][2]string // folders the test may read, and what was mounted there
+	others                     []neighbourFile
+	unseen                     []string // services of which the setup cannot say what an Odoo there keeps
 }
 
 func (u restoreUnit) unit() string   { return "shiso-job-restoretest-" + u.Name }
@@ -141,6 +143,7 @@ func (s server) allowRestoreTest(ctx context.Context, u restoreUnit, code []stri
 	text := u.render()
 	if !ticks.changes() && !open.missing && s.restoreIsThere(ctx, u, text, agentUser) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
+		u.sayUnseen(out)
 		return nil
 	}
 	fmt.Fprintf(out, `SHISO may restore backups of this environment here and test them in a closed place, and nothing else about it:
@@ -159,6 +162,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Environment, u.Service, strings.Join(u.folders(), "\n               "), strings.Join(u.Closed, "\n               "), u.Files(),
 		u.User(), who.name, u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
+	u.sayUnseen(out)
 	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
@@ -510,18 +514,38 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 			return who, unclosable(path)
 		}
 	}
-	others, data, err := s.otherOdoos(ctx, u.Service, who)
+	// The process says what it likes about itself. The start line is root's: what it names stays closed too.
+	for _, argv := range startLines(p) {
+		path := configPath(argv)
+		if !startsOdoo(argv) || path == "" {
+			continue
+		}
+		paths := []string{path}
+		if text, _, err := s.readSmall(path, 0); err == nil && isOdooConf(text) {
+			if set, err := readSettings(argv, text, who.name, s.dataDefault(who)); err == nil && filepath.IsAbs(set.DataDir) {
+				paths = append(paths, set.DataDir, set.DataDir+"/filestore")
+			}
+		}
+		for i, path := range paths {
+			if err := closed(path, i == 0); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return who, unclosable(path)
+			}
+		}
+	}
+	others, unseen, err := s.otherOdoos(ctx, u.Service, who)
+	u.unseen = unseen
 	if err != nil {
 		return who, err
 	}
-	for i, path := range append(others, data...) {
-		// One that never ran has no data folder.
-		if err := closed(path, i < len(others)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return who, unclosable(path)
+	for _, n := range others {
+		real, err := s.real(n.path)
+		if err != nil {
+			continue // one that never ran has no data folder
+		}
+		for _, name := range []string{filepath.Clean(n.path), real} {
+			u.others = append(u.others, neighbourFile{n.unit, name, n.conf})
 		}
 	}
-	slices.Sort(u.Closed)
-	u.Closed = slices.Compact(u.Closed)
 	for _, folder := range code {
 		real, err := s.codeAt(*u, who, folder, confs)
 		if err != nil {
@@ -541,7 +565,50 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 	if len(u.Code) == 0 {
 		return who, errors.New("--code FOLDER is missing: once for each folder with code of this Odoo, its Python included")
 	}
+	mounts, err := restoretest.Mounts(s.at(mountTable))
+	if err != nil {
+		return who, err
+	}
+	// Of the other Odoos only what would be in the test needs closing. The rest is named nowhere.
+	for _, n := range u.others {
+		if !s.inTest(ground(mounts), *u, n.path) {
+			continue
+		}
+		if checkPath("a path that stays closed", n.path) != nil {
+			return who, unclosable(n.unit + ": " + n.path)
+		}
+		u.Closed = append(u.Closed, n.path)
+	}
+	slices.Sort(u.Closed)
+	u.Closed = slices.Compact(u.Closed)
 	return who, nil
+}
+
+// libraryFolders are those that the unit puts into the test beside /usr.
+var libraryFolders = []string{"/bin", "/sbin", "/lib", "/lib64"}
+
+// inTest: path lies below something that the unit puts into the test. What is or holds a folder of the system, or is a
+// folder right in /usr, is left as it is: the test could not run without it.
+func (s server) inTest(g ground, u restoreUnit, path string) bool {
+	system := append([]string{"/usr"}, libraryFolders...)
+	for _, folder := range system {
+		if _, holds := g.overlap(path, s.realFolder(folder)); holds {
+			return false
+		}
+	}
+	if info, err := os.Stat(s.at(path)); err == nil && info.IsDir() && filepath.Dir(path) == "/usr" {
+		return false
+	}
+	return slices.ContainsFunc(append(system, u.folders()...), func(folder string) bool {
+		in, _ := g.overlap(path, s.realFolder(folder))
+		return in
+	})
+}
+
+// neighbourFile is an odoo.conf or a data folder of another Odoo.
+type neighbourFile struct {
+	unit, path string
+	conf       bool
 }
 
 // codeAt is where a folder of code really is. The name is judged before the disk is looked at, and one answer covers
@@ -564,15 +631,17 @@ func (s server) codeAt(u restoreUnit, who accountOf, folder string, confs []stri
 		return "", unreachable
 	}
 	real, err := s.real(folder)
-	if err != nil {
+	if err != nil || s.mayEnter(who, real) != nil { // a link can be changed between the two looks
 		return "", unreachable
 	}
 	return real, judged(s.checkCode, real)
 }
 
-// otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they stay closed too.
-// One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test.
-func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (confs, data []string, err error) {
+// otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they are not for the
+// test either.
+// One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test;
+// a service that cannot be seen in full, or holds another Odoo whose files nobody can see, is named in unseen.
+func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (files []neighbourFile, unseen []string, err error) {
 	names, err := s.everyService(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -586,11 +655,15 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 		if p.one("Id") == unit || p.one("LoadState") != "loaded" {
 			continue
 		}
-		running, unseen := s.running(p)
+		running, unread := s.running(p)
 		if !slices.ContainsFunc(startLines(p), startsOdoo) && !slices.ContainsFunc(running, func(r process) bool { return startsOdoo(r.argv) }) {
+			if unread != nil { // an Odoo can be among what was not read
+				unseen = append(unseen, p.one("Id"))
+			}
 			continue
 		}
 		hidden := false // one of the same user that nobody can read
+		missed := false // one of any user
 		// look reads one Odoo of the unit, which runs as the user of this name or number.
 		look := func(argv []string, name string) (read bool) {
 			user, err := s.account(ctx, name)
@@ -599,12 +672,14 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 				if text, _, err := s.readSmall(path, 0); err == nil && isOdooConf(text) {
 					set, err := readSettings(argv, text, user.name, s.dataDefault(user))
 					if read = err == nil && filepath.IsAbs(set.DataDir); read {
-						confs = append(confs, path)
-						data = append(data, set.DataDir, set.DataDir+"/filestore")
+						id := p.one("Id")
+						files = append(files, neighbourFile{id, path, true}, neighbourFile{id, set.DataDir, false},
+							neighbourFile{id, set.DataDir + "/filestore", false})
 					}
 				}
 			}
 			hidden = hidden || !read && (err != nil || user.uid == who.uid)
+			missed = missed || !read
 			return read
 		}
 		running = slices.DeleteFunc(running, func(r process) bool { return !startsOdoo(r.argv) || strings.HasPrefix(r.argv[0], "odoo: ") })
@@ -613,20 +688,32 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 			known = look(r.argv, r.uids[1]) || known
 		}
 		// What a start line leaves open says nothing when the Odoo that runs there is known.
-		was := hidden
+		was, wasMissed := hidden, missed
 		for _, argv := range startLines(p) {
 			if startsOdoo(argv) {
 				look(argv, s.accountOfUnit(ctx, p, accounts).name)
 			}
 		}
 		if known {
-			hidden = was
+			hidden, missed = was, wasMissed
 		}
-		if hidden || unseen != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
-			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
+		if hidden || unread != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
+			err = errors.Join(err, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name))
+		}
+		if missed || unread != nil {
+			unseen = append(unseen, p.one("Id"))
 		}
 	}
-	return confs, data, nil
+	return files, unseen, err
+}
+
+// sayUnseen: the names of the services can be those of clients, so only the server shows them.
+func (u restoreUnit) sayUnseen(out io.Writer) {
+	if len(u.unseen) == 0 {
+		return
+	}
+	fmt.Fprintf(out, "\nNOT CLOSED: %d other service(s) of this server cannot be seen in full, or run an Odoo whose files nobody can see.\n", len(u.unseen))
+	paste(out, "# "+strings.Join(u.unseen, "\n# "))
 }
 
 // real is path without links, when something is there.
@@ -691,6 +778,13 @@ func (s server) codeName(u restoreUnit, path string, confs []string) error {
 		hidden := slices.Contains(confs, closed) && inside(closed, path)
 		if in, holds := g.overlap(path, closed); in || holds && !hidden {
 			return fmt.Errorf("it is or holds %s, which stays closed: name the folders with code one by one", closed)
+		}
+	}
+	for _, n := range u.others {
+		// As above, one that the unit hides by its name may lie in the folder.
+		if in, holds := g.overlap(path, n.path); in || holds && !(n.conf && inside(n.path, path)) {
+			return withLines{errors.New("it is, holds or lies in what another Odoo of this server keeps, which stays closed: name the folders with code one by one. " + seeLast),
+				linesFor([]reached{{lines: "# " + spelled(n.unit+": "+n.path)}})}
 		}
 	}
 	for _, j := range s.installed() {
@@ -802,7 +896,7 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 
 func (u restoreUnit) render() string {
 	var b strings.Builder
-	if err := restoreTemplate.Execute(&b, map[string]any{"U": u, "Request": RequestFolder(u.unit())}); err != nil {
+	if err := restoreTemplate.Execute(&b, map[string]any{"U": u, "Request": RequestFolder(u.unit()), "Libraries": libraryFolders}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()
@@ -849,7 +943,7 @@ RootDirectory={{.U.Root}}
 MountAPIVFS=yes
 ProtectSystem=strict
 TemporaryFileSystem=/run:ro /dev/shm:mode=1777 /tmp:mode=1777 /var/tmp:mode=1777
-BindReadOnlyPaths=/usr -/bin -/sbin -/lib -/lib64
+BindReadOnlyPaths=/usr{{range .Libraries}} -{{.}}{{end}}
 BindReadOnlyPaths=/etc/passwd /etc/group -/etc/hosts -/etc/nsswitch.conf -/etc/ld.so.cache -/etc/localtime -/etc/alternatives
 {{range .U.Code}}BindReadOnlyPaths=-{{index . 0}}
 {{end}}BindPaths={{.Request}}:/run/shiso-job/request

@@ -37,7 +37,7 @@ const (
 	unclear = "?" // the address of a submodule that .gitmodules says in two ways; it means no place
 )
 
-// entry is one file, program, link or submodule of a commit.
+// entry is one file, program, link, submodule or folder of a commit.
 type entry struct {
 	mode, object string
 	size         int64
@@ -45,7 +45,7 @@ type entry struct {
 }
 
 const (
-	modeFile, modeProgram, modeLink, modeModule = "100644", "100755", "120000", "160000"
+	modeFile, modeProgram, modeLink, modeModule, modeFolder = "100644", "100755", "120000", "160000", "040000"
 )
 
 // room is what the files of one version may still take, and what they have taken of the counted things.
@@ -66,6 +66,9 @@ func (r *room) take(e entry, last string) error {
 		return fail(tooManyLinks)
 	case r.kept > maxKept:
 		return fail(linksTooLong)
+	}
+	if e.mode == modeFolder { // on the disk it counts with the first file in it
+		return nil
 	}
 	r.left -= (e.size + block - 1) / block * block
 	if e.size == 0 {
@@ -110,9 +113,11 @@ func (g *git) list(ctx context.Context, commit string, r *room) (entries []entry
 			if err := r.take(e, last); err != nil {
 				return err
 			}
-			entries, last = append(entries, e), e.path
+			if e.mode != modeFolder { // no file is written for one, but Git walks it, so it is listed and counted
+				entries, last = append(entries, e), e.path
+			}
 		}
-	}, "ls-tree", "-r", "-z", "-l", "--full-tree", commit)
+	}, "ls-tree", "-r", "-t", "-z", "-l", "--full-tree", commit)
 	return entries, err
 }
 
@@ -132,7 +137,7 @@ func parseEntry(text string) (e entry, good bool) {
 	}
 	e = entry{mode: f[0], object: f[2], path: name}
 	switch {
-	case e.mode == modeModule && f[1] == "commit" && f[3] == "-":
+	case e.mode == modeModule && f[1] == "commit" && f[3] == "-", e.mode == modeFolder && f[1] == "tree" && f[3] == "-":
 		return e, true
 	case (e.mode == modeFile || e.mode == modeProgram || e.mode == modeLink) && f[1] == "blob":
 		var err error
