@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -150,14 +151,22 @@ func (s server) obey(ctx context.Context, r setup.Request) deploy.Result {
 
 // part runs the function of a command with arguments that this program builds.
 func (s server) part(ctx context.Context, environment int64, kind string, o statement.Setup, out io.Writer) error {
-	switch {
-	case environment == 0 || o.Part != "deploy":
-		return errors.New("this version of the agent sets up deploys and nothing else from SHISO: update the agent")
-	case o.Control || o.Logs:
-		return errors.New("this version of the agent cannot set up \"Start and stop\" or \"Logs\": take the tick away, or update the agent")
+	if environment == 0 || o.Part == "restoretest" {
+		return errors.New("this version of the agent sets up backups, deploys and the two ticks, and nothing else from SHISO: update the agent")
 	}
 	if err := s.agentAsIs(ctx); err != nil {
 		return err
+	}
+	if o.Part == "service" {
+		return s.allowService(ctx, environment, o, out)
+	}
+	if o.Action == "allow" {
+		if err := s.othersService(environment, o.Unit); err != nil {
+			return err
+		}
+	}
+	if o.Part == "backup" {
+		return s.backupPart(ctx, environment, o, out)
 	}
 	name := fmt.Sprintf("e%d", environment)
 	lists, err := s.lists()
@@ -177,6 +186,7 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 		if there == nil || there.systemd() != o.Unit {
 			return fmt.Errorf("deploys to %s are not set up for environment %d", o.Unit, environment)
 		}
+		s.ticks = &o
 		return s.removeDeploy(ctx, []string{"--name", name}, strings.NewReader(""), out)
 	}
 	args := []string{"--name", name, "--environment", fmt.Sprint(environment), "--kind", kind, "--unit", o.Unit, "--repository", o.Deploy.Repository}
@@ -192,7 +202,36 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 	if err != nil {
 		return err
 	}
+	s.ticks = &o
 	return s.allowDeploy(ctx, args, conf.AgentUser, strings.NewReader(""), out)
+}
+
+// backupPart is the backup of one database: its job is named by the numbers that SHISO has for both.
+func (s server) backupPart(ctx context.Context, environment int64, o statement.Setup, out io.Writer) error {
+	u := backupUnit{Name: fmt.Sprintf("e%d-d%d", environment, o.Backup.DatabaseNumber), Service: o.Unit, Database: o.Backup.Database}
+	if err := s.idle(ctx, u.unit()); err != nil {
+		return err
+	}
+	s.ticks = &o
+	if o.Action == "remove" {
+		there := slices.ContainsFunc(s.installed(), func(j installedJob) bool {
+			return j.unit == u.unit() && j.description == Owner(o.Unit)+" database "+u.Database
+		})
+		if !there {
+			return fmt.Errorf("backups of %s from %s are not set up for environment %d", u.Database, o.Unit, environment)
+		}
+		return s.removeBackup(ctx, u, strings.NewReader(""), out)
+	}
+	y, err := s.readYes()
+	if err != nil {
+		return err
+	}
+	u.Folder = y.Backups + "/" + u.Name
+	conf, err := s.helperConfig()
+	if err != nil {
+		return err
+	}
+	return s.allowBackup(ctx, u, fmt.Sprint(environment), conf.AgentUser, strings.NewReader(""), out)
 }
 
 func (s server) helperConfig() (helper.Config, error) {

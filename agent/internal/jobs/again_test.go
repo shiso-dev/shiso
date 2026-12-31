@@ -218,7 +218,7 @@ func TestBackupFolderBesideAChangedUnit(t *testing.T) {
 	u := good()
 	u.Name, u.Folder = "new", "/var/backups/new"
 	w.write("/etc/systemd/system/shiso-job-backup-old.service", "[Unit]\nDescription=SHISO backup of x\n")
-	if err := checkFolder(u, "1", "1"); err == nil || !strings.Contains(err.Error(), "shiso-job-backup-old") {
+	if err := here.checkFolder(u, "1", "1"); err == nil || !strings.Contains(err.Error(), "shiso-job-backup-old") {
 		t.Errorf("%v", err)
 	}
 }
@@ -234,7 +234,7 @@ func TestBackupFolderBesideJobsWithoutAFolder(t *testing.T) {
 	for _, unit := range []string{setupName, "shiso-job-restoretest-acme"} {
 		w.write("/etc/systemd/system/"+unit+".service", "[Unit]\nDescription=SHISO\n")
 	}
-	if err := checkFolder(u, "1", "1"); err != nil {
+	if err := here.checkFolder(u, "1", "1"); err != nil {
 		t.Error(err)
 	}
 }
@@ -249,7 +249,7 @@ func TestNoBackupFolderInAFolderOfSHISOs(t *testing.T) {
 		for _, at := range []string{folder, folder + "/x"} {
 			u := good()
 			u.Folder = at
-			if err := checkFolder(u, "1", "1"); err == nil || !strings.Contains(err.Error(), "SHISO's own") {
+			if err := here.checkFolder(u, "1", "1"); err == nil || !strings.Contains(err.Error(), "SHISO's own") {
 				t.Errorf("%s: %v", at, err)
 			}
 			if err := outsideOurs("--backup-folder", at); err == nil {
@@ -270,16 +270,18 @@ func TestBackupGroupThatIsThereAlready(t *testing.T) {
 	here = w.s
 	mine := fmt.Sprint(os.Getgid())
 	u := good()
-	u.Folder = t.TempDir()
-	if !u.groupInUse(mine) || u.groupInUse(mine+"1") {
+	u.Folder = "/var/backups/mine"
+	os.MkdirAll(w.s.at(u.Folder), 0o755)
+	if !here.groupInUse(u, mine) || here.groupInUse(u, mine+"1") {
 		t.Error("the folder of this job does not count, or a group that it does not have does")
 	}
 	u.Folder += "/new"
-	if u.groupInUse(mine) {
+	if here.groupInUse(u, mine) {
 		t.Error("nothing here has that group")
 	}
-	w.write("/etc/systemd/system/shiso-job-backup-other.service", "[Service]\nBindPaths="+t.TempDir()+":/run/shiso-job/folder\n")
-	if !u.groupInUse(mine) {
+	os.MkdirAll(w.s.at("/var/backups/theirs"), 0o755)
+	w.write("/etc/systemd/system/shiso-job-backup-other.service", "[Service]\nBindPaths=/var/backups/theirs:/run/shiso-job/folder\n")
+	if !here.groupInUse(u, mine) {
 		t.Error("the folder of another job does not count")
 	}
 }

@@ -118,6 +118,8 @@ const everything = "find /etc /opt/shiso /var/lib/shiso-deploy /var/lib/shiso-cl
 
 func TestServer6Setup(t *testing.T) {
 	sh(t, "printf '{\"agent_id\":\""+setupAgent+"\",\"machine_id\":\"%s\"}\\n' $(cat /etc/machine-id) >/etc/shiso-agent/enrolled.json")
+	// A backup of this service that was allowed by hand says no environment, and would refuse the setup.
+	command("yes", "job", "remove", "backup", "--name", "acme")
 	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
 		t.Fatal(err, out)
 	}
