@@ -30,20 +30,18 @@ function fieldsOf(form: HTMLElement) {
       box.bottom <= window.innerHeight
     );
   };
-  return { all, seen, wordOf };
+  return { all, seen };
 }
 
 /** Edit stays where the person is: the first field in sight (the title field comes first). With
- * none in sight the page goes to the title field, now and not at the first letter. Never the form,
- * unless it has no field. */
+ * none in sight it is the title field, and the page goes there at the first letter, not before.
+ * Never the form, unless it has no field. */
 function focusInView(form: HTMLElement | null) {
   if (!form) return;
-  const { all, seen, wordOf } = fieldsOf(form);
-  const inSight = all.find(seen);
-  const field = inSight ?? all[0];
+  const { all, seen } = fieldsOf(form);
+  const field = all.find(seen) ?? all[0];
   if (!field) form.tabIndex = -1;
   (field ?? form).focus({ preventScroll: true });
-  if (field && !inSight) wordOf(field).scrollIntoView?.({ block: "center" });
 }
 
 /** After a refused save, focus the first invalid field, else the message list. `focusFirst` also

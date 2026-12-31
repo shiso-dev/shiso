@@ -230,12 +230,13 @@ def test_edit_takes_the_cursor_to_a_field_of_the_record(page, live_server, world
     now = page.evaluate(TYPING)
     assert now["field"], now
     at = page.evaluate("scrollY")
-    if not seen:  # the title, in sight with its label, directly on the click
-        assert page.evaluate(TITLE_SEEN), (now, at)
     page.keyboard.type("q")
     expect(page.locator(":focus")).to_have_value(re.compile("q"))
     page.wait_for_timeout(500)
-    assert abs(page.evaluate("scrollY") - at) <= 2, (at, page.evaluate("scrollY"), now)
+    if seen:
+        assert abs(page.evaluate("scrollY") - at) <= 2, (at, page.evaluate("scrollY"), now)
+    else:  # Edit left the page where it was; the first letter brings the title with its label
+        assert page.evaluate(TITLE_SEEN), (now, at)
 
 
 # every message under a field that lies over a label or a value of another row
