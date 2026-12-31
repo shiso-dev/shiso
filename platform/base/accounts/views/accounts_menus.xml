@@ -11,7 +11,7 @@
             action="accounts_user_action" sequence="10" web_icon="users"/>
   <menuitem id="accounts_role_menu" name="Roles" parent="menu_settings"
             action="accounts_role_action" sequence="20" web_icon="shield-check"/>
-  <menuitem id="accounts_menu_service_accounts" name="Service accounts" parent="menu_settings"
+  <menuitem id="accounts_serviceaccount_menu" name="Service accounts" parent="menu_settings"
             action="accounts_serviceaccount_action" sequence="30" web_icon="bot"/>
   <!-- No model of its own, so `groups` says who sees it. -->
   <menuitem id="accounts_menu_security" name="Security" parent="menu_settings"
