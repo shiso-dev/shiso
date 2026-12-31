@@ -24,6 +24,8 @@ class BackupCopy(models.Model):
     )  # of the last attempt; let go when the operation is pruned
     error = models.CharField(max_length=40, blank=True)  # a word of `texts.SEND_ERRORS`
     code = models.CharField(max_length=20, blank=True)  # with `storage`: a word of `texts.CODES`
+    retries = models.PositiveSmallIntegerField(default=0)  # attempts that SHISO began again itself
+    retry_at = models.DateTimeField(null=True)  # not before
     snapshot = models.CharField(max_length=64, blank=True)  # restic's, once it was read back
     checked_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

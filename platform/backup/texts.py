@@ -137,6 +137,7 @@ MEMORY_LIMIT = (
 NEEDS_COMMAND = ("job_not_allowed", "template_outdated", "bad_arguments")
 
 # What a copy on a destination says.
+COPY_RETRY = "The server does not have restic yet. SHISO tries again by itself."
 COPY_WAITING = "Waiting to be sent."
 COPY_SENDING = "Being sent. It counts once it was read back and compared."
 STORED = "Stored: sent, read back from the storage and compared with the backup."
@@ -213,3 +214,8 @@ SHARED = (
     "backup holds the service, so one client's work would stop the other's."
 )
 REFUSAL = "Your role does not allow a backup of these environments."
+
+AGENT_UPDATE_NEEDED = (
+    'This server needs the agent\'s update for backups to run: set auto_update = "on" in '
+    "/etc/shiso-agent/agent.toml, then run sudo systemctl restart shiso-agent."
+)

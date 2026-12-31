@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from django.utils import timezone
+from tests.tenancy_helpers import api_as
 
 from backup import send, shell
 from backup.models import BackupCopy
@@ -26,7 +27,6 @@ from backup.tests.test_send import (  # noqa: F401  # fixtures
     world,
 )
 from base.accounts.models import User
-from tests.tenancy_helpers import api_as
 
 pytestmark = pytest.mark.django_db
 

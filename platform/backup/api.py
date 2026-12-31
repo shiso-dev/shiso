@@ -28,6 +28,8 @@ class CopySerializer(serializers.ModelSerializer[BackupCopy]):
         if obj.state == BackupCopy.State.FAILED:
             sentence = texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"])
             return texts.CODES.get(obj.code, sentence)
+        if obj.state == BackupCopy.State.WAITING and obj.error:
+            return texts.COPY_RETRY
         return {
             BackupCopy.State.WAITING: texts.COPY_WAITING,
             BackupCopy.State.SENDING: texts.COPY_SENDING,

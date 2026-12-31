@@ -76,6 +76,8 @@ On a SHISO without internet, the SHISO administrator carries the file over. Down
 uv run python platform/manage.py get_programs --file restic_0.20.0_linux_amd64.bz2
 ```
 
+A backup that reaches its server before restic does is sent again by itself. If automatic updates of the agent are off (`auto_update = "off"`) and SHISO is newer, the server cannot get restic: Attention then says what to do.
+
 SHISO takes only the file whose checksum it knows. Every process of SHISO needs the same files folder, the one named by `SHISO_FILESTORE_DIR`.
 
 ## See it and take it back

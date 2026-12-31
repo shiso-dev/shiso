@@ -9,6 +9,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from backup import actions, answers, operations, stores, texts
@@ -38,6 +39,8 @@ SNAPSHOT = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 S = BackupCopy.State
 OS = Operation.State
+# The pauses before a copy is sent again by itself: its server may not have restic yet.
+RETRY_PAUSES = tuple(timedelta(minutes=n) for n in (1, 5, 15, 60, 240))
 SENDABLE = (Backup.State.CAPTURED, Backup.State.UNSURE, Backup.State.USABLE)
 
 
@@ -217,7 +220,8 @@ def send_copies() -> int:
     """Start what waits and can start: its store is made first, and its password by another
     process. Returns how many were started."""
     started = 0
-    waiting = BackupCopy.objects.filter(state=S.WAITING, operation=None)
+    due = Q(retry_at=None) | Q(retry_at__lte=timezone.now())
+    waiting = BackupCopy.objects.filter(due, state=S.WAITING, operation=None)
     for copy in waiting.select_related("backup__environment", "destination").order_by("pk"):
         started += _send(copy)
     return started
@@ -241,7 +245,7 @@ def _send(copy: BackupCopy) -> bool:
             backup.operation.principal, action_type=SEND, action_version=1,
             arguments={"backup": backup.pk, "destination": copy.destination_id},
             targets=[{"type": "environment", "id": environment.pk}],
-            idempotency_key=f"copy:{copy.pk}",
+            idempotency_key=f"copy:{copy.pk}:{copy.retries}",
         )  # fmt: skip
     except (ValidationError, PermissionDenied):
         _fail(copy, "not_started")
@@ -265,6 +269,17 @@ def _under_way(copy: BackupCopy) -> bool:
 def _fail(copy: BackupCopy, error: str, code: str = "") -> None:
     copy.state, copy.error, copy.code = S.FAILED, error, code
     copy.save(update_fields=["state", "error", "code"])
+
+
+def _ended(copy: BackupCopy, error: str, code: str) -> None:
+    """A server without restic gets it by itself: its copy waits and is sent by a new operation."""
+    if error != "restic_missing" or copy.retries >= len(RETRY_PAUSES):
+        _fail(copy, error, code)
+        return
+    copy.state, copy.error, copy.code, copy.operation = S.WAITING, error, code, None
+    copy.retry_at = timezone.now() + RETRY_PAUSES[copy.retries]
+    copy.retries += 1
+    copy.save(update_fields=["state", "error", "code", "operation", "retry_at", "retries"])
 
 
 def start_given(task: AgentTask) -> None:
@@ -291,7 +306,7 @@ def follow(operation: Operation) -> None:
     elif operation.state == OS.SUCCEEDED:
         _stored(copy, operation)
     elif operation.state in services.TERMINAL:
-        _fail(copy, *_why(operation))
+        _ended(copy, *_why(operation))
 
 
 def _link(operation: Operation) -> BackupCopy | None:
@@ -310,7 +325,8 @@ def _link(operation: Operation) -> BackupCopy | None:
     if (last and last.state not in services.TERMINAL) or _under_way(copy):
         raise _refuse(texts.UNDER_WAY)
     copy.operation, copy.state, copy.error, copy.code = operation, S.WAITING, "", ""
-    copy.save(update_fields=["operation", "state", "error", "code"])
+    copy.retry_at = None
+    copy.save(update_fields=["operation", "state", "error", "code", "retry_at"])
     return copy
 
 

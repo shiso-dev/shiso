@@ -18,7 +18,7 @@ import time
 from collections.abc import Iterator
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import urljoin, urlsplit
 
 from django.conf import settings
@@ -92,14 +92,27 @@ def folder() -> Path:
     return Path(settings.MEDIA_ROOT) / "tools"
 
 
+def _manifest() -> dict[str, Any]:
+    try:
+        text = (Path(settings.SHISO_AGENT_DIST_DIR) / "manifest.json").read_text()
+        found = json.loads(text)
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def release_version() -> str:
+    """The version of the release that SHISO serves. An agent takes programs only at this one."""
+    return str(_manifest().get("version", ""))
+
+
 def named(name: str) -> Entry | None:
     """What the signed list of the release that SHISO serves says about a program."""
     try:
-        text = (Path(settings.SHISO_AGENT_DIST_DIR) / "manifest.json").read_text()
-        entry = json.loads(text)["files"][name]
+        entry = _manifest()["files"][name]
         found = Entry(entry["sha256"], entry["size"])
         ok = re.fullmatch(r"[0-9a-f]{64}", found.sha256) and 0 < found.size <= MAX_PROGRAM
-    except (OSError, ValueError, KeyError, TypeError):
+    except (KeyError, TypeError):
         return None
     return found if ok else None
 
