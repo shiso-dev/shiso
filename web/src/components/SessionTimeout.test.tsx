@@ -336,7 +336,10 @@ it("Stay signed in during the question does not undo a refusal", async () => {
   await pass(3600);
   await stay();
   await server.settle(
-    Response.json({ detail: "Not signed in." }, { status: 403 }),
+    Response.json(
+      { code: "not_signed_in", detail: "Not signed in." },
+      { status: 403 },
+    ),
   );
   await pass(30);
   expect(go).toHaveBeenCalledTimes(1);
