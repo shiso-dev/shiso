@@ -30,7 +30,6 @@ from base.audit.redaction import (
 )
 from base.tenancy.models import Environment
 from base.view_engine.looks import look
-from discovery.workspace import environment_title
 from fleet import permission_keys
 from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
@@ -45,6 +44,7 @@ from fleet.operations.actions import (
     step_title,
 )
 from fleet.operations.models import Approval, Operation
+from fleet.service_control.planning import under_project
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
 UNREAD_REASON = "You do not see the reason: that needs full access to the logs."
@@ -87,7 +87,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             env.pk: {
                 "type": "environment",
                 "id": env.pk,
-                "name": environment_title(env),
+                "name": under_project(env),
                 "production": env.kind == Environment.Kind.PRODUCTION,
                 "project": env.project_id,
             }

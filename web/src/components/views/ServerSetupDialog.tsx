@@ -78,7 +78,11 @@ interface Choice {
 /** What was asked, as it was asked: the steps after the first show this. */
 type Asked = Choice &
   Ticks &
-  Pick<Service, "host" | "server" | "unit"> & { service: number };
+  Pick<Service, "host" | "server" | "unit"> & {
+    service: number;
+    last: boolean; // the last thing that is set up is taken away
+    goes: boolean; // and with it a right that was given
+  };
 
 /** A check that was closed while the server looked, to go on with. */
 interface Kept {
@@ -214,6 +218,8 @@ export default function ServerSetupDialog({
     ticked ?? (options.length ? ticksFor(given!, options[chosen]) : null);
   const last =
     options[chosen]?.action === "remove" && given!.ready.length === 1;
+  // the last thing takes the rights along, where one was given
+  const goes = last && (given!.control || given!.logs);
 
   const looked = useOperation(look);
   const lookState = looked.data?.state ?? "queued";
@@ -265,7 +271,7 @@ export default function ServerSetupDialog({
     if (!id) return;
     const { host, server, unit, id: service } = given!;
     const ticked = { control, logs, host, server, unit, service };
-    const now = { ...choice, action, ...ticked };
+    const now = { ...choice, action, ...ticked, last, goes };
     setAsked(now);
     setLook(id);
     queryClient.setQueryData<Kept>(keptKey, { look: id, asked: now });
@@ -415,7 +421,7 @@ export default function ServerSetupDialog({
               )}
               {ticks && !last && <TickRows ticks={ticks} change={setTicked} />}
             </FieldGroup>
-            {last && <p>{TICKS_GO}</p>}
+            {goes && <p>{TICKS_GO}</p>}
             {given?.reason && (
               <p role="alert" className={styles.notice}>
                 {given.reason}
@@ -529,7 +535,6 @@ const TICKS_GO =
   "SHISO may then no longer start, stop or read the log of this service.";
 
 function AskedRows({ asked }: { asked: Asked }) {
-  const goes = asked.action === "remove" && !asked.control && !asked.logs;
   return (
     <>
       <FieldGroup>
@@ -542,9 +547,9 @@ function AskedRows({ asked }: { asked: Asked }) {
         <FieldRow label="What to do" field={false}>
           <span>{asked.label}</span>
         </FieldRow>
-        {!goes && <TickRows ticks={asked} />}
+        {!asked.last && <TickRows ticks={asked} />}
       </FieldGroup>
-      {goes && <p>{TICKS_GO}</p>}
+      {asked.goes && <p>{TICKS_GO}</p>}
     </>
   );
 }
