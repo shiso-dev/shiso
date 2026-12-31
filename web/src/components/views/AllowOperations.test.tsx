@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as client from "../../api/client";
 import * as services from "../../lib/services";
 import AllowOperationsDialog from "./AllowOperationsDialog";
@@ -9,6 +9,9 @@ import { installCommand } from "./AddServer";
 
 const issued = { platform_url: "https://shiso.example.com", release_key: null };
 
+beforeEach(() => {
+  vi.spyOn(client, "readJSON").mockResolvedValue({ id: 1 });
+});
 afterEach(() => vi.restoreAllMocks());
 
 function open(queries: QueryClient, answers = true) {
@@ -71,13 +74,13 @@ it("names the server, and says what a removal takes with it", async () => {
 
 it("reads the server's page again while it is open", async () => {
   vi.useFakeTimers();
-  const queries = new QueryClient();
-  const read = vi.spyOn(queries, "invalidateQueries");
-  open(queries);
+  const read = vi.spyOn(client, "readJSON").mockResolvedValue({ id: 1 });
+  open(new QueryClient());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+  const first = read.mock.calls.length;
   await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
-  expect(read).toHaveBeenCalledWith({
-    queryKey: ["record", "/api/v1/models/agents.host/", "1"],
-  });
+  expect(read.mock.calls.length).toBe(first + 1);
+  expect(read.mock.lastCall![0]).toBe("/api/v1/models/agents.host/1");
   vi.useRealTimers();
 });
 

@@ -2952,8 +2952,9 @@ span + .frame:has(> .lineTable) {
 }
 
 .said pre {
-  /* ends in the middle of a line, so that a cut text is seen to be cut */
-  max-height: 14.5lh;
+  /* ends in the middle of a line, so that a cut text is seen to be cut; the box's own top padding
+     and borders stand on top of the lines */
+  max-height: calc(18.5lh + var(--space-3) + 2px);
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);

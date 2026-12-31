@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -59,7 +60,7 @@ function open({
 }: World = {}) {
   vi.spyOn(client, "writeJSON").mockResolvedValue({ services: given });
   const data = {
-    read: async (path: string) =>
+    read: vi.fn(async (path: string): Promise<object> =>
       path.includes("server-setup")
         ? {
             result: "ready",
@@ -73,12 +74,13 @@ function open({
         : path.endsWith("/A")
           ? { id: "A", state: "succeeded", ...apply }
           : { id: "L", state: "succeeded", ...look },
-    write: async (_path: string, _method: string, body: unknown) => {
+    ),
+    write: vi.fn(async (_path: string, _method: string, body: unknown) => {
       const kind = (body as { action_type: string }).action_type;
       if (kind === "core.setup.look") return { id: "L" };
       if (refusal) throw refusal;
       return { id: "A" };
-    },
+    }),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -242,4 +244,36 @@ it("asks every two seconds for a minute, then every ten", () => {
   vi.spyOn(Date, "now").mockReturnValue(100_000);
   expect(waitPoll(99_000)).toBe(POLL_WAITING_MS);
   expect(waitPoll(39_000)).toBe(POLL_OPERATION_MS);
+});
+
+it("reads nothing of a check before one is asked for", async () => {
+  open();
+  await screen.findByRole("button", { name: "Check" });
+  expect(vi.mocked(services.useServices().data.read)).not.toHaveBeenCalled();
+});
+
+it("asks every two seconds again for a check made long after the first", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  open({ said: { result: "refused", reason: "no", lines: [] } });
+  const reads: string[] = [];
+  const data = services.useServices().data;
+  let looks = 0;
+  vi.mocked(data.read).mockImplementation(async (path: string) => {
+    if (path.includes("server-setup"))
+      return { result: "refused", reason: "no", lines: [], service: "s" };
+    const id = path.split("/").at(-1)!;
+    reads.push(id);
+    const first = id === "L1" && reads.length === 1;
+    return { id, state: first || id === "L2" ? "queued" : "succeeded" };
+  });
+  vi.mocked(data.write).mockImplementation(async () => ({ id: `L${++looks}` }));
+  await press("Check");
+  await press("Check again");
+  await act(() => vi.advanceTimersByTimeAsync(120_000));
+  await press("Check");
+  await screen.findByText(/The server is looking/);
+  await waitFor(() => expect(reads).toContain("L2"));
+  await act(() => vi.advanceTimersByTimeAsync(4500));
+  expect(reads.filter((id) => id === "L2").length).toBeGreaterThan(2);
+  vi.useRealTimers();
 });

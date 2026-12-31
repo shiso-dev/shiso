@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { useServices } from "../../lib/services";
 import { useAskedOnce } from "../../lib/use-asked-once";
 import { waitPoll } from "../../lib/limits";
+import { recordQuery } from "../../lib/view-data";
 import type { RecordData } from "../../lib/view-types";
 import { Button } from "../ui/Button";
 import { CommandBox } from "./CopyValue";
@@ -21,22 +23,12 @@ interface Line {
 }
 
 /** The yes is typed on the server, so the page behind is read again while the window is open. */
-function useReadAgain(endpoint: string, id: string) {
-  const { queryClient } = useServices();
-  useEffect(() => {
-    const since = Date.now();
-    let timer: ReturnType<typeof setTimeout>;
-    const wait = () => {
-      timer = setTimeout(() => {
-        void queryClient.invalidateQueries({
-          queryKey: ["record", endpoint, id],
-        });
-        wait();
-      }, waitPoll(since));
-    };
-    wait();
-    return () => clearTimeout(timer);
-  }, [queryClient, endpoint, id]);
+function useReadAgain(endpoint: string, id: RecordData["id"]) {
+  const [since] = useState(() => Date.now());
+  useQuery({
+    ...recordQuery(endpoint, id),
+    refetchInterval: () => waitPoll(since),
+  });
 }
 
 /** The yes for a server is typed on the server: this shows the line with SHISO's key. */
@@ -57,7 +49,7 @@ export default function AllowOperationsDialog({
       startData.csrf_token,
     ),
   );
-  useReadAgain(endpoint, String(record.id));
+  useReadAgain(endpoint, record.id);
   return (
     <DialogShell close={close}>
       <DialogHeader

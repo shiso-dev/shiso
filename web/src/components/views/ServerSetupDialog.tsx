@@ -150,7 +150,10 @@ function useOperation(id: string) {
     enabled: Boolean(id),
     refetchInterval: (query) => {
       const state = query.state.data?.state ?? "";
-      if (!UNDER_WAY.includes(state)) return false;
+      if (!UNDER_WAY.includes(state)) {
+        since.current = { state: "", at: 0 }; // the next one starts its own minute
+        return false;
+      }
       if (since.current.state !== state)
         since.current = { state, at: Date.now() };
       return waitPoll(since.current.at);

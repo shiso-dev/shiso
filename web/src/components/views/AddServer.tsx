@@ -139,8 +139,9 @@ export default function AddServer({
                 </p>
                 {issued.approval_key && (
                   <p>
-                    It then asks whether SHISO may run operations here. You can
-                    say no and allow it later on the server&apos;s page.
+                    The installer then asks whether SHISO may run operations
+                    here. You can say no and allow it later on the server&apos;s
+                    page.
                   </p>
                 )}
               </>

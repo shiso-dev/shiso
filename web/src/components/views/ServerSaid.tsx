@@ -25,6 +25,7 @@ export function useServerWords(operation: string, state: string) {
       data.read(
         `/api/v1/server-setup/${operation}/text`,
       ) as Promise<ServerWords>,
+    enabled: Boolean(operation),
   });
 }
 
