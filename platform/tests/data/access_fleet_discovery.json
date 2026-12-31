@@ -839,7 +839,7 @@
      "fail": "Only an operation that needs attention can be closed as failed.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Only an operation that needs attention can be retried.",
-     "revise": null
+     "revise": "The plan of this operation can no longer be changed."
     },
     "allows": {
      "create": null,
@@ -875,8 +875,8 @@
       "Only an operation that needs attention can be retried."
      ],
      "action:revise": [
-      500,
-      "The server could not finish this request. Quote the error ID when you ask for help."
+      409,
+      "The plan of this operation can no longer be changed."
      ],
      "create": [
       400,
