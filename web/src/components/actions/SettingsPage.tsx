@@ -115,18 +115,15 @@ function node(field: Field): ViewNode {
   };
 }
 
-/** What the amber line says of the typed value, or of the stored one. */
+/** What the amber line says: of the stored value what the server says of it, of a typed one
+ * that is not saved yet the sentence for a value outside the range. */
 function warningOf(field: Field, typed: string, stored: string) {
+  if (typed === stored) return field.other_warning;
   const counts = Number(typed || field.default);
   const outside =
     (field.minimum !== null && counts < field.minimum) ||
     (field.maximum !== null && counts > field.maximum);
-  return [
-    outside ? field.warning : "",
-    typed === stored ? field.other_warning : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  return outside ? field.warning : "";
 }
 
 function SettingRow({
@@ -141,7 +138,7 @@ function SettingRow({
   const drawn = node(field);
   const typed = String(form.values[field.name] ?? "");
   const preset = choiceOf(field, field.default);
-  const issue = warningOf(field, typed, stored) || undefined;
+  const warning = warningOf(field, typed, stored);
   // A selection holds one of its words; choosing the default's puts the default back.
   const shown = chooses(field)
     ? {
@@ -154,8 +151,23 @@ function SettingRow({
   const changed = typed !== "" && choiceOf(field, typed) !== preset;
   // a time box has no grey text to show the default in
   const unsaid = field.value_input.type === "time" && typed === "";
+  const reset = changed && (
+    <Button kind="link" onPress={() => form.set(field.name, "")}>
+      Reset
+    </Button>
+  );
+  // a stored value is reset from the amber line; a typed one is still to be saved or discarded
+  const issue = warning ? (
+    <>
+      {warning}
+      {typed === stored && reset}
+    </>
+  ) : undefined;
   // room for the longest amber sentence, however many lines it takes at this width
-  const room = [field.warning, field.other_warning].filter(Boolean).join(" ");
+  const room =
+    field.warning.length > field.other_warning.length
+      ? field.warning
+      : field.other_warning;
   return (
     <FieldRow field={false} label={<InputLabel node={drawn} form={form} />}>
       <div className={styles.settingField} data-room={room || undefined}>
@@ -173,11 +185,7 @@ function SettingRow({
           {(changed || unsaid) && !issue && !form.errors.fields[field.name] && (
             <FieldHelp>
               Default: {field.default_text}
-              {changed && (
-                <Button kind="link" onPress={() => form.set(field.name, "")}>
-                  Reset
-                </Button>
-              )}
+              {reset}
             </FieldHelp>
           )}
         </div>
@@ -254,7 +262,10 @@ function Fields({ data, form }: { data: Section; form: RecordForm }) {
   useNamedField(form);
   return (
     // a record's sheet: the line with Save and Discard stays in view by the same rule
-    <article data-record-sheet className={styles.sheet}>
+    <article
+      data-record-sheet
+      className={`${styles.sheet} ${styles.settingsSheet}`}
+    >
       <section>
         <div className={styles.groups} data-grid>
           {data.form.map((group) => (

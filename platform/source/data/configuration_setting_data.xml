@@ -47,7 +47,7 @@
     </record>
     <record id="configuration_setting_check_interval_minutes" model="configuration.Setting">
       <field name="key">source.check_interval_minutes</field>
-      <field name="label">Look for new commits every (minutes)</field>
+      <field name="label">Check interval (minutes)</field>
       <field name="help">How often SHISO asks each Git host for new commits. Higher finds them later and asks the host less often. Suggested: 1 to 60.</field>
       <field name="type">int</field>
       <field name="default">2</field>

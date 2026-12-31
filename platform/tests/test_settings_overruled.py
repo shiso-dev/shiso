@@ -59,7 +59,7 @@ def test_the_warning_about_the_suggested_range_stays_beside_it():
     api = api_as(make_admin("setting-admin"))
     body = api.patch(url("base.api_token_default_days"), {"value": "400"}, format="json").json()
     assert body["warning_level"] == "security"
-    assert "suggested range (30 to 365)" in body["warning"]
+    assert "Suggested: 30 to 365." in body["warning"]
     assert "API tokens last at most (days)" in body["warning"]
 
 
