@@ -17,6 +17,7 @@ from .test_web_e2e import page as page
 pytestmark = [pytest.mark.e2e, committed]
 RECORD_API = re.compile(r"/api/v1/models/tenancy.project/\d+/?$")
 ATTENTION_API = re.compile(r"/api/v1/attention\?ordering")
+FORM_CODE = re.compile(r"/RecordForm-[^/]*\.js")
 
 
 def hang_first(page: Page, pattern: re.Pattern[str]):
@@ -59,6 +60,26 @@ def test_try_again_keeps_the_list_until_the_record_answers(page: Page, live_serv
     expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
     held[1].continue_()
     expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible(timeout=10000)
+
+
+def open_record_holding(page: Page, live_server, ui_world, code: re.Pattern[str]):
+    """A record from its first load, with no answer yet for the form's code that matches."""
+    held: list[Route] = []
+    page.route(code, lambda route: held.append(route))
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}", wait_until="commit")
+    settled(page)
+    expect(page.get_by_role("tab").first).to_be_visible()
+    assert held
+    return held
+
+
+def lose_form_code(page: Page, held: list[Route]):
+    lose_network(page)
+    for route in held:
+        route.abort()
+    held.clear()
+    page.unroute(FORM_CODE)
 
 
 def fail(route: Route):
@@ -221,29 +242,36 @@ def test_the_search_panel_without_a_network_keeps_the_rows(page: Page, live_serv
     assert page.evaluate("window.__same") == 1
 
 
-def test_edit_without_a_network_keeps_the_record_on_screen(page: Page, live_server, ui_world):
+def test_edit_without_a_network_opens_the_form_at_once(page: Page, live_server, ui_world):
     authenticate(page, live_server, ui_world["users"]["administrator"])
-    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
+    project = ui_world["prod"].project
+    page.goto(f"{live_server.url}/projects/{project.pk}")
     settled(page)
+    page.wait_for_load_state("networkidle")  # the form's code has come with the page
     title = page.locator("main h1").inner_text()
-    tabs = page.get_by_role("tab")
     lose_network(page)
     page.get_by_role("button", name="Edit", exact=True).click()
-    expect(page.get_by_role("button", name="Retry now")).to_be_visible(timeout=10000)
-    expect(page.locator("main h1")).to_have_text(title)
-    expect(tabs.first).to_be_visible()
+    expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=10000)
+    name = page.locator("main form input:visible").first
+    expect(name).to_have_value(title)
+    expect(page.get_by_role("tab").first).to_be_visible()
+    page.wait_for_timeout(2000)
+    expect(page.get_by_text("Waiting for the connection…")).to_have_count(0)
+    expect(page.get_by_role("button", name="Retry now")).to_have_count(0)
     back_on_the_same_page(page)
-    expect(page.get_by_role("button", name="Discard")).to_be_visible(timeout=10000)
+    name.fill("Changed after the network was lost")
+    page.keyboard.press("Control+s")
+    expect(page.locator("main h1")).to_have_text("Changed after the network was lost")
+    project.refresh_from_db()
+    assert project.name == "Changed after the network was lost"
 
 
 def test_a_form_that_opens_late_leaves_the_note_being_written(page: Page, live_server, ui_world):
-    authenticate(page, live_server, ui_world["users"]["administrator"])
-    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
-    settled(page)
+    held = open_record_holding(page, live_server, ui_world, FORM_CODE)
     title = page.locator("main h1").inner_text()
     page.get_by_role("button", name="Log note").first.click()
     note = page.locator("main textarea:visible").last
-    lose_network(page)
+    lose_form_code(page, held)
     page.get_by_role("button", name="Edit", exact=True).click()
     expect(page.get_by_text("Waiting for the connection…")).to_be_visible(timeout=10000)
     note.click()
@@ -392,28 +420,38 @@ def test_failed_favourites_say_only_the_heading_and_the_button(page: Page, live_
 
 
 def test_the_form_comes_with_the_parts_it_draws(page: Page, live_server, ui_world):
-    authenticate(page, live_server, ui_world["users"]["administrator"])
-    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
-    settled(page)
-    held: list[Route] = []
     parts = re.compile(r"/(ReferencePicker|LineTable)-[^/]*\.js")
-    page.route(parts, lambda route: held.append(route))
+    held = open_record_holding(page, live_server, ui_world, parts)
     page.get_by_role("button", name="Edit", exact=True).click()
     page.wait_for_timeout(1000)
-    assert held
     expect(page.get_by_role("button", name="Discard changes")).to_have_count(0)
     for route in held:
         route.continue_()
+    page.unroute(parts)
     expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=10000)
+
+
+def test_the_record_does_not_wait_for_the_forms_code(page: Page, live_server, ui_world):
+    held = open_record_holding(page, live_server, ui_world, FORM_CODE)
+    page.get_by_role("button", name="Log note").first.click()
+    note = page.get_by_role("textbox", name="Note", exact=True)
+    note.fill("Written while the form is on its way")
+    discard = page.get_by_role("button", name="Discard changes")
+    page.get_by_role("button", name="Edit", exact=True).click()
+    page.wait_for_timeout(1000)
+    expect(discard).to_have_count(0)
+    for route in held:
+        route.continue_()
+    page.unroute(FORM_CODE)
+    expect(discard).to_be_visible(timeout=10000)
+    expect(note).to_have_value("Written while the form is on its way")
 
 
 @pytest.mark.parametrize("box", ["new note", "old note"])
 def test_the_cursor_stays_in_a_note_when_the_form_opens_and_closes(
     page: Page, live_server, ui_world, box
 ):
-    authenticate(page, live_server, ui_world["users"]["administrator"])
-    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
-    settled(page)
+    held = open_record_holding(page, live_server, ui_world, FORM_CODE)
     title = page.locator("main h1").inner_text()
     page.get_by_role("button", name="Log note").first.click()
     note = page.get_by_role("textbox", name="Note", exact=True)
@@ -423,9 +461,6 @@ def test_the_cursor_stays_in_a_note_when_the_form_opens_and_closes(
         page.get_by_role("button", name="Edit note").click()
         note = page.get_by_role("textbox", name="Text of the note")
         expect(note).to_be_focused()
-    held: list[Route] = []
-    code = re.compile(r"/RecordForm-[^/]*\.js")
-    page.route(code, lambda route: held.append(route))
     page.get_by_role("button", name="Edit", exact=True).click()
     note.click()
     page.keyboard.press("Control+End")
@@ -433,7 +468,7 @@ def test_the_cursor_stays_in_a_note_when_the_form_opens_and_closes(
     page.keyboard.type(" before ")
     for route in held:
         route.continue_()
-    page.unroute(code)
+    page.unroute(FORM_CODE)
     # one key at a time, across the moment the form opens
     discard = page.get_by_role("button", name="Discard changes")
     for _ in range(100):
@@ -496,15 +531,12 @@ def test_a_window_waited_for_does_not_open_over_writing(page: Page, live_server,
 
 
 def test_the_waiting_badge_stays_until_the_part_is_there(page: Page, live_server, ui_world):
-    authenticate(page, live_server, ui_world["users"]["administrator"])
-    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
-    settled(page)
+    held = open_record_holding(page, live_server, ui_world, FORM_CODE)
     waiting = page.get_by_text("Waiting for the connection…")
-    lose_network(page)
+    lose_form_code(page, held)
     page.get_by_role("button", name="Edit", exact=True).click()
     expect(waiting).to_be_visible(timeout=10000)
-    held: list[Route] = []
-    page.route(re.compile(r"/RecordForm-[^/]*\.js"), lambda route: held.append(route))
+    page.route(FORM_CODE, lambda route: held.append(route))
     back_on_the_same_page(page)
     page.wait_for_timeout(2000)
     assert held
