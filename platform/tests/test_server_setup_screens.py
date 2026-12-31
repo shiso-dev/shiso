@@ -47,7 +47,7 @@ def test_agent_permissions_say_what_the_agent_reports(world: World) -> None:
     said(world, [server_config.public_key(), OTHER_KEY])
     assert permissions(world) == "Operations allowed since 3 January 2027"  # no new yes
     said(world, [OTHER_KEY])
-    assert permissions(world) == "Has an old key of SHISO"
+    assert permissions(world).startswith("Has an old key of SHISO. ")
     said(world, [])
     assert permissions(world) == "Monitoring only"
     said(world, [server_config.public_key()])
@@ -65,10 +65,8 @@ def test_the_line_that_allows_operations(world: World) -> None:
     given = api_as(world.admin).post(host_url(world, "allow_operations"))
     key = server_config.public_key()
     assert given.status_code == 200
-    assert given.json() == {
-        "command": f"sudo shiso-agent job allow server --approval-key {key}",
-        "key": key,
-    }
+    # the line alone: the window shows no second copy of the key
+    assert given.json() == {"command": f"sudo shiso-agent job allow server --approval-key {key}"}
 
 
 def test_the_line_is_for_who_manages_servers(world: World) -> None:

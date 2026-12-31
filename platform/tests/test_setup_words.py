@@ -126,3 +126,23 @@ def test_the_choices_say_that_a_setup_is_outdated(allowed: World) -> None:
     assert api.post(change).json()["outdated"] is False
     EnvironmentSetup.objects.update(environment_kind="development")
     assert api.post(change).json()["outdated"] is True
+
+
+def test_ready_only_for_what_was_seen_since_the_server_said_yes_again(allowed: World) -> None:
+    applied(allowed, {"result": "done"})
+    said(allowed, [])  # `job remove server` removes every job
+    assert state(allowed) == "Outdated: the server allows no operations from SHISO"
+    said(allowed, [server_config.public_key()])
+    assert state(allowed) == "Outdated: the server was allowed again since the last check"
+    change = url(allowed, "change_server_setup")
+    assert api_as(allowed.admin).post(change).json()["outdated"] is True
+    looked(allowed, {"result": "nothing", "text": []})
+    assert state(allowed).startswith("Ready: backups")
+
+
+def test_the_page_of_a_server_says_what_to_do_about_an_old_key(allowed: World) -> None:
+    said(allowed, [OTHER_KEY])
+    page = api_as(allowed.admin).get(f"/api/v1/models/agents.host/{allowed.c.host.pk}").json()
+    assert page["agent_permissions"] == (
+        "Has an old key of SHISO. Choose Allow operations… in the gear menu."
+    )

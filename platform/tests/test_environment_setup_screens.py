@@ -153,7 +153,7 @@ def test_an_outdated_key_and_a_yes_taken_back(allowed: World) -> None:
     said(allowed, [])
     # kept: a held agent may say so while the jobs stand, and "Take away" needs the record
     assert EnvironmentSetup.objects.exists()
-    assert state(allowed) == "Outdated: the server has an old key of SHISO"
+    assert state(allowed) == "Outdated: the server allows no operations from SHISO"
 
 
 def test_what_the_dialog_is_given(allowed: World) -> None:
