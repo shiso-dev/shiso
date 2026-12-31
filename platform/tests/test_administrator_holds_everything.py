@@ -18,8 +18,7 @@ from base.accounts import (
 from base.accounts.authority import (
     CAPABILITY_LEVELS,
     AuthorityContext,
-    capable_grants,
-    effective_level,
+    Reading,
     has_capability,
 )
 from base.accounts.models import Grant, PersonCapability, Role, RoleCapability, User
@@ -123,6 +122,22 @@ def test_any_other_administrator_line_is_as_before(world, how):
     assert not adoption.adopt_context(late).is_administrator
 
 
+def lines_of(grants: Any, users: list[User]) -> dict[int, Any]:
+    """Each grant of `grants` with what the access reading has on that line, by the grant's ID."""
+    reading = Reading([u.pk for u in users], grants)
+    fields = ("pk", "user_id", "role__key", "client_id", "project_id", "environment_id")
+    ids = {tuple(scope): pk for pk, *scope in grants.values_list(*fields)}
+    return {
+        ids[user, line.role, line.client, line.project, line.environment]: line
+        for user, found in reading.lines.items()
+        for line in found
+    }
+
+
+def counted(grants: Any, users: list[User], capability: str, levels: Any) -> set[int]:
+    return {pk for pk, line in lines_of(grants, users).items() if line.counts(capability, levels)}
+
+
 def test_only_the_unscoped_administrator_line_is_counted_anew(world):
     """Every permission, the four roles, each stored level or none, against the old filter."""
     a = world.a
@@ -158,10 +173,8 @@ def test_only_the_unscoped_administrator_line_is_counted_anew(world):
                     for pk, had in level.items()
                     if (had in levels if levels else had not in (None, "none"))
                 }
-                now = capable_grants(grants, capability, levels)
-                assert set(now.values_list("pk", flat=True)) == expected, (
-                    capability, stored, levels
-                )  # fmt: skip
+                now = counted(grants, users, capability, levels)
+                assert now == expected, (capability, stored, levels)
 
 
 def test_the_administrator_roles_own_level_still_counts(world):
@@ -176,11 +189,11 @@ def test_the_administrator_roles_own_level_still_counts(world):
 
 
 def page_matches_the_query(user: User) -> None:
-    """Each line of the page says what the access query reads on that line."""
+    """Each line of the page says what the access reading has on that line."""
+    read = lines_of(Grant.objects.filter(user=user), [user])
     for row in person_permissions.permissions_of(user):
-        query = Grant.objects.annotate(level=effective_level(row["capability"]))
         for line in row["lines"]:
-            found = query.get(pk=line["grant"]).level
+            found = read[line["grant"]].levels.get(row["capability"])
             assert line["effective_level"] == (found or "none"), row["capability"]
 
 
@@ -248,9 +261,10 @@ def test_a_line_that_makes_no_administrator_leaves_the_stored_level(world, how):
     person_permissions.set_override(world.admin, late, "view_logs", "all")
 
 
-def test_the_roles_level_stands_once_in_the_access_query():
-    query = Grant.objects.annotate(level=effective_level("view_logs")).query
-    assert str(query).count('FROM "accounts_rolecapability"') == 1
+def test_the_roles_level_stands_once_in_the_access_query(django_assert_num_queries):
+    with django_assert_num_queries(1) as read:
+        Reading([], Grant.objects.all())
+    assert read.captured_queries[0]["sql"].count('FROM "accounts_rolecapability"') == 1
 
 
 def test_a_service_account_of_that_administrator_is_limited_by_its_own_lines_only(world):

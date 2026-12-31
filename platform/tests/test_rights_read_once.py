@@ -13,12 +13,7 @@ from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from base.accounts import permission_files, permission_keys, services
-from base.accounts.authority import (
-    CAPABILITY_LEVELS,
-    AuthorityContext,
-    capable_grants,
-    effective_level,
-)
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
 from base.accounts.models import ADMINISTRATOR, Grant, PersonCapability, Role, User
 from base.accounts.scoping import authority_of
 from base.tenancy.models import Environment, Project
@@ -29,6 +24,7 @@ from discovery.permission_keys import ADOPT_INVENTORY
 from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_operation
 from fleet.tests.operations_helpers import set_state
+from tests.sql_levels import capable_grants, effective_level
 
 pytestmark = pytest.mark.django_db
 
