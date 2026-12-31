@@ -17513,6 +17513,11 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "What is wrong and where. The page shows the project before it, so a place that already\nstarts with the project's name gives that start up.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17539,7 +17544,8 @@
                     "severity",
                     "severity_look",
                     "state",
-                    "subject"
+                    "subject",
+                    "title"
                 ]
             },
             "IncidentListResponse": {

@@ -17,7 +17,7 @@ type Choice = components["schemas"]["NotificationChoice"];
 const URL = "/api/v1/mail/preferences";
 const HELP = [
   "In SHISO: the bell at the top shows new notifications.",
-  "By email: each new one is emailed to you and the bell does not count it.",
+  "By email: each new one is emailed to you instead. It appears in the bell and the inbox only if it cannot be sent.",
   "You are told about: records you follow, and messages that mention you. Creating a record or writing on it makes you follow it.",
 ].join("\n");
 const NO_SERVER =

@@ -35,7 +35,7 @@ def test_list_card_and_form_show_the_kind_as_a_field_of_its_own():
     columns = [node["field"] for node in shown["list"]["children"]]
     assert columns[:2] == ["subject", "event_label"]
     assert (shown["card"]["title"], shown["card"]["secondary"]) == ("subject", "event_label")
-    assert shown["form"]["title"] == "subject"
+    assert shown["form"]["title"] == "title"  # "Service stopped on Production"
     assert '"event_label"' in str(shown["form"]).replace("'", '"')
 
 

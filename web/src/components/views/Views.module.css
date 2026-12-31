@@ -2115,6 +2115,7 @@ section + section > .detailTitle {
   font-size: var(--text-12);
 }
 .fieldHelp svg {
+  flex: none;
   inline-size: var(--text-13);
   block-size: var(--text-13);
 }
