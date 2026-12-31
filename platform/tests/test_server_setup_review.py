@@ -63,8 +63,12 @@ def test_changed_keys_say_one_message_an_hour_and_keep_the_records(world: Any) -
     for keys in ([key], [], [key], []):
         heartbeat(world, keys)
     host = world.c.host
-    said = Message.objects.filter(model=host._meta.label_lower, record_id=str(host.pk))
-    assert said.count() == 1
+    said = Message.objects.filter(
+        model=host._meta.label_lower,
+        record_id=str(host.pk),
+        body__endswith="Reported by the agent.",
+    )
+    assert said.count() == 1  # the server's own "Created" is another message
     assert AuditEvent.objects.filter(action__startswith="server_config.server_").count() == 4
     assert EnvironmentSetup.objects.count() == 1
 
