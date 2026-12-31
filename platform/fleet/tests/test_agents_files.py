@@ -69,8 +69,6 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     )
     # A server's own page also carries its own values of settings.
     expected[MODEL]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
-    # The server's yes came after the XML move (`server_config`): tests/test_server_setup_screens.
-    expected[MODEL]["verbs"].append("allow_operations")
     assert dump(without_the_yes(views_snapshot(declarations()))) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"
 

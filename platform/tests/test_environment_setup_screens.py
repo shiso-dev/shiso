@@ -150,25 +150,29 @@ def test_an_outdated_key_and_a_yes_taken_back(allowed: World) -> None:
     applied(allowed, {"result": "done"})
     said(allowed, ["A" * 43 + "="])
     assert state(allowed) == "Outdated: the server has an old key of SHISO"
-    said(allowed, [])  # `job remove server` removes every job
-    assert not EnvironmentSetup.objects.exists()
-    assert state(allowed) == "Not set up"
+    said(allowed, [])
+    # kept: a held agent may say so while the jobs stand, and "Take away" needs the record
+    assert EnvironmentSetup.objects.exists()
+    assert state(allowed) == "Outdated: the server has an old key of SHISO"
 
 
 def test_what_the_dialog_is_given(allowed: World) -> None:
     given = api_as(allowed.admin).post(url(allowed, "set_up_server")).json()
-    assert given["host"] == allowed.c.host.pk and given["unit"] == "odoo18.service"
-    assert given["control"] is True and given["logs"] is False  # a first setup
-    assert given["ready"] == []
-    backup = next(p for p in given["parts"] if p["key"] == "backup")
+    (service,) = given["services"]  # one of them is chosen in the window
+    assert given["gone"] == []
+    assert service["host"] == allowed.c.host.pk and service["unit"] == "odoo18.service"
+    assert service["control"] is False and service["logs"] is False  # a right is not offered ticked
+    assert service["ready"] == []
+    backup = next(p for p in service["parts"] if p["key"] == "backup")
     assert backup["label"] == "Backups of a database"
     assert backup["databases"] == [{"id": database(allowed), "name": "acme_prod"}]
-    assert [p["key"] for p in given["parts"]] == [k for k in setup.PARTS if setup.PARTS[k].label]
+    assert [p["key"] for p in service["parts"]] == [k for k in setup.PARTS if setup.PARTS[k].label]
     applied(allowed, {"result": "done"})
     EnvironmentSetup.objects.update(control=False, logs=True)
     given = api_as(allowed.admin).post(url(allowed, "change_server_setup")).json()
-    assert (given["control"], given["logs"]) == (False, True)
-    assert given["ready"] == [
+    (service,) = given["services"]
+    assert (service["control"], service["logs"]) == (False, True)
+    assert service["ready"] == [
         {"part": "backup", "database": database(allowed), "label": "Backups of acme_prod"}
     ]
 

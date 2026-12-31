@@ -742,7 +742,7 @@
       "core.service.restart": "Restart service",
       "core.service.start": "Start service",
       "core.service.stop": "Stop service",
-      "core.setup.apply": "Set up server",
+      "core.setup.apply": "Set up on server",
       "core.setup.look": "Check server setup",
       "host.discover": "Host scan",
       "noop.echo": "Echo test",

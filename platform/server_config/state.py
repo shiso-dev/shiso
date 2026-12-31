@@ -209,8 +209,8 @@ def _service(
         "server": runtime.host.name,
         "unit": str(runtime.attributes.get("unit") or runtime.name),
         "reason": reason or "",
-        # a first set-up starts with "Start and stop" ticked; every order carries both
-        "control": first.control if first else True,
+        # a right is given by a tick and never offered ticked; every order carries both
+        "control": first.control if first else False,
         "logs": first.logs if first else False,
         "parts": parts,
         "ready": [

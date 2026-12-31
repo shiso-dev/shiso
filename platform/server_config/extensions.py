@@ -147,7 +147,11 @@ class SetupAnswer(Extends):
         """The server's name where a set-up failed and this person may read why: the page then
         asks for the server's words, which leave by their own address only."""
         found: dict[Any, Any] = {record.pk: None for record in records}
-        failed = [r for r in records if r.action_type == setup.APPLY and r.state == Operation.State.FAILED]
+        failed = [
+            r
+            for r in records
+            if r.action_type == setup.APPLY and r.state == Operation.State.FAILED
+        ]
         if failed and setup.manages_servers(authority_of(request)):
             names = dict(
                 Host.objects.filter(pk__in=[r.targets[0]["id"] for r in failed]).values_list(
