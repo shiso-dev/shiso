@@ -131,7 +131,7 @@ def test_a_reply_and_a_bounce_address_verify_and_nothing_else_does(w, settings):
     assert addresses().read_reply(bounce) is None and addresses().read_bounce(made) is None
     swapped = "bounce+" + local.removeprefix("reply+")
     assert addresses().read_bounce(f"{swapped}@{DOMAIN}") is None
-    for junk in ("", "reply+", "reply+\u212a.1.1.x@example.com", "reply+_1.+1. 1.x", "a@example.com"):
+    for junk in ("", "reply+", "reply+\u212a.1.1.x@example.com", "reply+_1.+1. 1.x", "a@b"):
         assert addresses().read_reply(junk) is None and addresses().read_bounce(junk) is None
 
     old = settings.SECRET_KEY
@@ -271,7 +271,7 @@ def test_the_domain_setting_takes_a_plain_domain_only(w):
     check = import_module("mail.outgoing.addresses").check_domain
     for good in ("", "mail.example.com", "xn--bcher-kva.example"):
         check(good)
-    for bad in ("a@b.example", "https://b.example", "b.example/x", "b.example:25", "localhost",
+    for bad in ("a@example.com", "https://b.example", "b.example/x", "b.example:25", "localhost",
                 "b .example", "b.example\r\n", "-b.example", "b..example"):  # fmt: skip
         with pytest.raises((ValueError, ValidationError)):
             check(bad)
