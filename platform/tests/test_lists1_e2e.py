@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.utils import timezone
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import FloatRect, Page, Route, expect
 
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
@@ -650,3 +650,73 @@ def test_a_search_saved_before_its_answer_is_saved_whole(page: Page, live_server
         page.get_by_role("button", name="Save", exact=True).click()
     assert (saved.value.post_data_json or {}).get("search") == "beta"
     answer(page, held)
+
+
+def paint(page: Page, area: tuple[float, float, float, float]) -> bytes:
+    x, y, width, height = area
+    clip = FloatRect(x=x, y=y, width=width, height=height)
+    return page.screenshot(clip=clip, animations="disabled")
+
+
+@WIDTHS
+def test_the_tint_and_ring_of_a_cross_stay_inside_its_tag(page: Page, live_server, ui_world, width):
+    words = start(
+        page, live_server, ui_world, "environments?search=acme&search_field=client__name", width
+    )
+    cross = chip(page, "Client: acme")
+    tag = page.locator("#list-search").locator("xpath=../span").bounding_box()
+    button = cross.bounding_box()
+    assert tag and button
+    left, wide = button["x"], button["width"]
+    above = (left, button["y"], wide, tag["y"] - button["y"])
+    under = tag["y"] + tag["height"]
+    below = (left, under, wide, button["y"] + button["height"] - under)
+    corner = (left + wide - 2, tag["y"], 2, 2)  # outside the round end
+    outside = [area for area in (above, below, corner) if area[3] > 0]
+    inside = (left, tag["y"], wide, tag["height"])
+    page.mouse.move(1, 800)
+    rest = [paint(page, area) for area in [*outside, inside]]
+    cross.hover()
+    page.wait_for_timeout(300)  # the hover's own transition
+    pointed = [paint(page, area) for area in [*outside, inside]]
+    page.mouse.move(1, 800)
+    words.focus()
+    page.keyboard.press("Shift+Tab")
+    expect(cross).to_be_focused()
+    words.blur()
+    cross.focus()
+    page.wait_for_timeout(300)
+    ringed = [paint(page, area) for area in [*outside, inside]]
+    for state, seen in (("hover", pointed), ("focus", ringed)):
+        assert seen[-1] != rest[-1], state
+        unchanged = [a == b for a, b in zip(seen[:-1], rest[:-1], strict=True)]
+        assert all(unchanged), (state, unchanged, button, tag)
+
+
+# the room for the words of the field against the words of its placeholder
+PLACEHOLDER = """() => {
+  const field = document.querySelector('#list-search'), style = getComputedStyle(field)
+  const pen = document.createElement('canvas').getContext('2d')
+  pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  return {room: field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    words: pen.measureText(field.placeholder).width}
+}"""
+
+
+@pytest.mark.parametrize("address", ["", "?search=acme&search_field=client__name"])
+def test_the_placeholder_is_whole_on_a_phone(page: Page, live_server, ui_world, address):
+    start(page, live_server, ui_world, f"environments{address}", 375)
+    at = page.evaluate(PLACEHOLDER)
+    assert at["room"] >= at["words"], at
+
+
+def test_two_tags_and_the_field_stand_in_one_line(page: Page, live_server, ui_world):
+    address = "environments?search=staging%0Aacme&search_field=%2Cclient__name"
+    start(page, live_server, ui_world, address)
+    expect(chip(page, "All fields: staging")).to_be_visible()
+    at = page.evaluate(BOX)
+    tags = at["tags"]
+    need = tags[0]["width"] + tags[1]["width"] + 2 * at["gap"] + 64  # the field's smallest width
+    room = at["end"] - tags[0]["left"]
+    print(f"one line: room {room:.1f}, need {need:.1f}, box {at['box']['width']:.1f}")
+    assert abs(at["field"]["middle"] - tags[0]["middle"]) <= 1, (room, need, at)

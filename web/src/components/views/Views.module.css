@@ -611,9 +611,7 @@
   box-shadow: 0 0 0 var(--line-width) var(--border);
 }
 .searchBox:has(> .iconButton) {
-  padding-inline-end: calc(
-    var(--space-2) + var(--control-compact) + var(--space-1)
-  );
+  padding-inline-end: calc(var(--control-compact) + var(--space-1));
 }
 .searchBox:has(input:focus) {
   background: var(--surface-selected);
@@ -646,29 +644,15 @@
 .searchBox input:placeholder-shown::-webkit-search-cancel-button {
   display: none;
 }
-.searchBox > .iconButton {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: var(--space-2);
-  padding: 0;
-  min-block-size: var(--control-compact);
-  min-inline-size: var(--control-compact);
-}
-.searchBox .filterChip {
-  min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
-}
-/* The cross keeps its size (44px on a phone) and reaches into the space around its tag. */
-.searchBox .filterChip button {
-  min-block-size: var(--control-compact);
-  min-inline-size: var(--control-compact);
-  margin-block: calc(-1 * var(--tag-space));
-  /* the focus ring is drawn as high as the tag */
-  outline-offset: calc(-1 * (var(--tag-space) + var(--focus-width)));
-}
 /* A button inside a field stays in the field: its tint and ring are a tile with the same room
    above, below and at its end. The button itself reaches the field's edge, so it is hit as far. */
 .searchBox > .iconButton {
-  margin-inline-end: calc(-1 * var(--space-2));
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
   isolation: isolate;
 }
 .searchBox > .iconButton::before {
@@ -692,13 +676,24 @@
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
 }
-/* The cross of a filter stands in the chip's round end, and so do its tint and ring. */
+.searchBox .filterChip {
+  min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
+}
+/* The cross keeps its size (44px on a phone) and reaches into the space around its tag. That
+   space is a see-through border: tint and inset ring are drawn inside it, as high as the tag and
+   with its round end. */
 .searchBox .filterChip button {
-  border-radius: var(--radius-pill);
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
+  margin-block: calc(-1 * var(--tag-space));
+  border-block: var(--tag-space) solid transparent;
+  background-clip: padding-box;
+  border-radius: calc(var(--control-compact) / 2 - var(--tag-space)) /
+    calc(var(--control-compact) / 2);
   cursor: pointer;
 }
 .searchBox .filterChip button:hover {
-  background: var(--accent-shade);
+  background-color: var(--accent-shade);
 }
 .searchBox .filterChip button:focus-visible {
   outline: none;
