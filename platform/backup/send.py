@@ -324,7 +324,7 @@ def follow(operation: Operation) -> None:
     if copy is None:
         copy = _link(operation)
     # not in the storage: its old operation still says that it succeeded
-    if copy is None or copy.state == S.STORED or copy.error == NOT_IN_STORAGE:
+    if copy is None or copy.state in (S.STORED, S.MISSING) or copy.error == NOT_IN_STORAGE:
         return
     if operation.state == OS.RUNNING and copy.state == S.UNHEARD:
         copy.state = S.SENDING  # else it waits until its job is started (`start_given`)
@@ -378,7 +378,13 @@ def _stored(copy: BackupCopy, operation: Operation) -> None:
     Repository.objects.filter(pk=copy.repository_id, stored_at=None).update(stored_at=now)
     # A send that waited can end after a later run replaced the backup: the row stays, for it is
     # the only record of the snapshot.
-    Backup.objects.filter(pk=copy.backup_id, state=Backup.State.EXPIRED).update(
+    kept_again(copy)
+
+
+def kept_again(copy: BackupCopy) -> None:
+    """The copy is stored: its backup is one that is kept."""
+    gone = (Backup.State.EXPIRED, Backup.State.LOST)
+    Backup.objects.filter(pk=copy.backup_id, state__in=gone).update(
         state=Backup.State.UNSURE, expires_at=None
     )
     use_if_counting(copy)
@@ -391,7 +397,13 @@ def use_if_counting(copy: BackupCopy) -> None:
 
 def not_in_storage(copy: BackupCopy) -> None:
     """SHISO opened the store and the backup is not in it as it was made."""
+    from backup import services as backups  # it imports this module
+
+    # before anything lets go of it: the snapshot's number stays in the history
+    backups.say(copy.backup, "backup.copy_missing", copy.destination, snapshot=copy.snapshot)
     _ended(copy, NOT_IN_STORAGE, "")
+    if copy.backup.state == Backup.State.USABLE:
+        backups.left_without(copy)
 
 
 def _why(operation: Operation) -> tuple[str, str]:

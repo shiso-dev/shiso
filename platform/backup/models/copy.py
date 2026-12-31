@@ -17,6 +17,7 @@ class BackupCopy(models.Model):
         STORED = "stored"
         FAILED = "failed"
         UNHEARD = "unheard", "Not heard"
+        MISSING = "missing"  # SHISO's own list of its store did not show it
 
     backup = models.ForeignKey(Backup, on_delete=models.CASCADE, related_name="copies")
     destination = models.ForeignKey(Destination, on_delete=models.PROTECT, related_name="+")

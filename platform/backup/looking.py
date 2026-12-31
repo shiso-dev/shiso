@@ -1,6 +1,6 @@
 """SHISO's own look: it opens the store of a copy that a server called stored, finds the snapshot
 and compares the manifest in it with the backup's. Only what it saw counts; when it could not look,
-nothing changes but that it says since when."""
+nothing changes but that it says since when. What it saw once it lists every night (`night`)."""
 
 import hashlib
 import json
@@ -15,7 +15,7 @@ from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
 from backup import restic, send
-from backup.models import BackupCopy
+from backup.models import BackupCopy, Repository
 from base.vault import services as vault
 
 MOST_PATH = 4096
@@ -23,26 +23,39 @@ RUN_SECONDS = 20 * 60  # a run begins no look after this; read at each use
 logger = logging.getLogger(__name__)
 
 
-def _unseen() -> QuerySet[BackupCopy]:
-    """What is to be looked for, each only in the environment's own store on a destination of its
-    client or of everybody."""
+def own_copies() -> QuerySet[BackupCopy]:
+    """The copies that SHISO may look for, each only in the environment's own store on a destination
+    of its client or of everybody. Of a deleted environment only the store still says whose."""
+    deleted = Q(backup__environment=None)
     mine = Q(destination__client=None) | Q(destination__client=F("backup__environment__client"))
+    same = Q(repository__environment=F("backup__environment"))
     return BackupCopy.objects.filter(
-        mine,
-        state=BackupCopy.State.STORED,
-        seen_at=None,
+        mine | deleted,
+        same | (deleted & Q(repository__environment=None)),
         destination__kind="s3",
-        repository__environment=F("backup__environment"),
         repository__destination=F("destination"),
     )
 
 
-def _still(looked: BackupCopy) -> QuerySet[BackupCopy]:
+def _unseen() -> QuerySet[BackupCopy]:
+    """What is to be looked for."""
+    return own_copies().filter(
+        state=BackupCopy.State.STORED, seen_at=None, backup__environment__isnull=False
+    )
+
+
+def still(looked: BackupCopy) -> QuerySet[BackupCopy]:
     """The copy, while it is what was looked for."""
     return BackupCopy.objects.filter(
-        pk=looked.pk, state=BackupCopy.State.STORED, seen_at=None, snapshot=looked.snapshot,
+        pk=looked.pk, state=looked.state, seen_at=looked.seen_at, snapshot=looked.snapshot,
         operation=looked.operation_id, repository=looked.repository_id,
     )  # fmt: skip
+
+
+def _number(hostname: str) -> int | None:
+    """The environment that a snapshot's host name `e<number>` stands for."""
+    number = hostname.removeprefix("e")
+    return int(number) if hostname == f"e{number}" and number.isdecimal() else None
 
 
 def _folder(listed: Any, copy: BackupCopy) -> str | None:
@@ -50,7 +63,8 @@ def _folder(listed: Any, copy: BackupCopy) -> str | None:
     for one in listed or []:
         if (
             one["id"] == copy.snapshot
-            and one["hostname"] == f"e{copy.backup.environment_id}"
+            # of a deleted environment its number is gone; the store is its own
+            and copy.backup.environment_id in (None, _number(one["hostname"]))
             and copy.backup.name in (one.get("tags") or [])
         ):
             path = one["paths"][0]
@@ -61,20 +75,21 @@ def _folder(listed: Any, copy: BackupCopy) -> str | None:
     return None
 
 
-def _held(copy: BackupCopy) -> bool:
+def held(copy: BackupCopy) -> bool:
     """Whether the store holds the backup as it was made."""
     store = copy.repository
-    assert store is not None  # `_unseen`
+    assert store is not None  # `own_copies`
     password = vault.get(store.secret_name)
     with restic.opened(copy.destination, password, store.path) as opened:
         listed, manifest = bytearray(), hashlib.sha256()
         try:
-            opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
+            tag = f"--tag={copy.backup.name}"
+            opened.read("snapshots", "--json", tag, most=restic.MOST_LIST, take=listed.extend)
         except restic.NoStoreThere:
             return False
         try:
             folder = _folder(json.loads(listed), copy)
-        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
             raise restic.CouldNotLook("unreachable", reached=True) from None
         if folder is None:
             return False
@@ -92,7 +107,7 @@ def _held(copy: BackupCopy) -> bool:
 
 @transaction.atomic
 def _found(looked: BackupCopy, there: bool) -> None:
-    if (copy := _still(looked).select_for_update(of=("self",)).first()) is None:
+    if (copy := still(looked).select_for_update(of=("self",)).first()) is None:
         return
     copy.unseen_since, copy.unseen_why = None, ""
     copy.seen_at = timezone.now() if there else None
@@ -103,23 +118,41 @@ def _found(looked: BackupCopy, there: bool) -> None:
         send.not_in_storage(copy)
 
 
+def ends_destination(error: restic.CouldNotLook) -> bool:
+    """Whether nothing more is to be asked of the destination in this run."""
+    refused = not error.reached and error.why in ("unreachable", "login")
+    return refused or error.slow or error.why == "too_much"
+
+
+def put_behind(model: type[BackupCopy] | type[Repository], rows: list[Any]) -> None:
+    """Rows of a destination that is left out, those not tried first. They must not come first again
+    in the next run. They keep their order and the bad one goes last, or it would hold them up in
+    every run."""
+    now = timezone.now()
+    for place, one in enumerate(rows):
+        one.look_tried_at = now + timedelta(microseconds=place)
+    model._default_manager.bulk_update(rows, ["look_tried_at"], batch_size=500)
+
+
 def _look(copy: BackupCopy) -> bool:
     """False when nothing more is to be asked of the destination in this run."""
     BackupCopy.objects.filter(pk=copy.pk).update(look_tried_at=timezone.now())
     try:
-        there = _held(copy)
+        there = held(copy)
     except restic.CouldNotLook as error:
-        _still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
-        _still(copy).update(unseen_why=error.why)
-        refused = not error.reached and error.why in ("unreachable", "login")
-        return not (refused or error.slow or error.why == "too_much")
+        still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
+        still(copy).update(unseen_why=error.why)
+        return not ends_destination(error)
     _found(copy, there)
     return True
 
 
 def look_at_copies() -> int:
-    """One look at each copy not seen yet, the one whose last try is longest ago first. Returns how
-    many; after all of them, raises when one broke."""
+    """One look at each copy not seen yet, the one whose last try is longest ago first; then the
+    lists of the stores that are due (`night`). Returns how many copies; after all of them, raises
+    when one broke."""
+    from backup import night  # it imports this module
+
     end = time.monotonic() + RUN_SECONDS
     looked, broken, away = 0, [], set()
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
@@ -132,17 +165,13 @@ def look_at_copies() -> int:
         try:
             if not _look(copy):
                 away.add(copy.destination_id)
-                # They were not tried, but must not come first again in the next run. They keep
-                # their order and this one goes last, or it would hold them up in every run.
-                now = timezone.now()
                 behind = [one for one in rows[at:] if one.destination_id == copy.destination_id]
-                for place, one in enumerate([*behind, copy]):
-                    one.look_tried_at = now + timedelta(microseconds=place)
-                BackupCopy.objects.bulk_update([*behind, copy], ["look_tried_at"], batch_size=500)
+                put_behind(BackupCopy, [*behind, copy])
             looked += 1
         except Exception:  # one copy never stops the others
             logger.exception("copy %s could not be looked at", copy.pk)
-            broken.append(str(copy.pk))
+            broken.append(f"copy {copy.pk}")
+    broken += night.list_stores(end)
     if broken:
-        raise CommandError(f"not looked at, because of an error: copies {', '.join(broken)}")
+        raise CommandError(f"not looked at, because of an error: {', '.join(broken)}")
     return looked

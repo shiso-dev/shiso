@@ -20,6 +20,10 @@ UNHEARD = (
 )
 UNSURE = "A later run on the server may have deleted this backup, so do not rely on it."
 EXPIRED = "This backup is no longer kept."
+LOST = (
+    "No copy of this backup is left: a later run replaced it on its server, "
+    "and no storage shows it."
+)
 ON_ITS_SERVER = "It is on its own server only. If that server is lost, so is this backup."
 LEFT_OUT = (
     "Whole tables or sequences are not in this backup. Ask who looks after the database why, "
@@ -142,6 +146,7 @@ COPY_WAITING = "Waiting to be sent."
 COPY_SENDING = "Being sent. It counts once it was read back and compared."
 STORED = "Stored: sent, read back from the storage and compared with the backup."
 AS_SAID = "Stored, as its server says. SHISO has not seen it yet."
+COPY_MISSING = "The storage no longer shows this backup, so it does not count."
 COPY_UNHEARD = (
     "SHISO has not heard how sending ended, so it does not count. An administrator has to look at "
     "its operation."

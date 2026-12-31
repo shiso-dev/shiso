@@ -62,6 +62,22 @@
    "plan_revision",
    "reason"
   ],
+  "backup.copy_found_again": [
+   "backup",
+   "database",
+   "destination"
+  ],
+  "backup.copy_missing": [
+   "backup",
+   "database",
+   "destination",
+   "snapshot"
+  ],
+  "backup.lost": [
+   "backup",
+   "database",
+   "destination"
+  ],
   "backup.not_started_by_shiso": [
    "database",
    "server"

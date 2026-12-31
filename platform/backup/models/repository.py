@@ -27,6 +27,10 @@ class Repository(models.Model):
     stored_at = models.DateTimeField(null=True)
     # Since when nothing is in it any more; with it the recovery key is no longer needed.
     expires_at = models.DateTimeField(null=True)
+    looked_at = models.DateTimeField(null=True)  # its last complete list
+    look_tried_at = models.DateTimeField(null=True)
+    # Snapshots of the last complete list that no copy names; SHISO never touches them.
+    unknown_snapshots = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [
