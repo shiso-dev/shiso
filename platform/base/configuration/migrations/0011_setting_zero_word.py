@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('configuration', '0009_values_by_type_and_help'),
+        ('configuration', '0010_two_step_for_everyone'),
     ]
 
     operations = [
