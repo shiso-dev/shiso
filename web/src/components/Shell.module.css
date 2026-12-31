@@ -57,8 +57,8 @@
   outline: none;
 }
 :global(::selection) {
-  background: var(--accent-subtle);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .shell {
   min-block-size: 100dvh;
