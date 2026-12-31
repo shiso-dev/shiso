@@ -23,6 +23,11 @@ import (
 type factsJob struct {
 	unit, text string
 	gid        string // the group of Odoo's user, which may enter the request folder
+
+	// What was found of the service on the way, for the unit of the private check.
+	service                properties
+	argv, files, folders   []string
+	python, script, groups string
 }
 
 // planFacts writes the unit from what root wrote of the service: never from the running process, whose command
@@ -71,6 +76,7 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 		}
 		command = append(command, o.name, value)
 	}
+	folders := command[4:]
 	var files []string
 	for _, line := range p["EnvironmentFiles"] {
 		path, rest, _ := strings.Cut(line, " (ignore_errors=")
@@ -113,9 +119,10 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 		}
 		socket, command = "", append(command, "--database-addresses", strings.Join(allow, ","))
 	}
-	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid}
+	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid,
+		service: p, argv: argv, files: files, folders: folders, python: python, script: script, groups: strings.Join(slices.Compact(groups), " ")}
 	var b strings.Builder
-	if err := factsTemplate.Execute(&b, map[string]any{"L": l, "Groups": strings.Join(slices.Compact(groups), " "), "Files": files, "Command": strings.Join(command, " "),
+	if err := factsTemplate.Execute(&b, map[string]any{"L": l, "Groups": f.groups, "Files": files, "Command": strings.Join(command, " "),
 		"PythonPath": l.pythonPath(), "Socket": socket, "Allow": strings.Join(allow, " ")}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}

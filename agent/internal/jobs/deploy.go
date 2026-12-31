@@ -383,6 +383,15 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err := s.noForeignRelease(l); err != nil {
 		return w, err
 	}
+	who, err := s.account(ctx, l.User)
+	if err != nil {
+		return w, err
+	}
+	trying, err := s.planTry(l, who, w.facts)
+	if err != nil {
+		return w, err
+	}
+	tried := tryName(l.Environment) + ".service" // only root's job starts it: it is not on the helper's lists
 	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
 	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
 		fingerprint = []byte(deploy.NewFingerprintKey())
@@ -406,7 +415,8 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + w.facts.unit, w.facts.text, 0o644},
+		{unitDir + "/" + tried, trying, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -419,7 +429,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, fetching.unit, w.facts.unit, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, fetching.unit, w.facts.unit, tried, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -579,11 +589,11 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil {
+	if err := s.jobsIdle(ctx, l); err != nil {
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, and the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, the job that checks a release, and the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -619,7 +629,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil { // the question may have waited for hours
+	if err := s.jobsIdle(ctx, l); err != nil { // the question may have waited for hours
 		return err
 	}
 	if s.pythonPathAfter(l) != python {
@@ -641,10 +651,15 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := errors.Join(s.removeFacts(ctx, l.Environment), s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
+	if err := errors.Join(s.removeFacts(ctx, l.Environment), s.removeTry(l.Environment), s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
+}
+
+// jobsIdle: no job of this environment is running, and none has to repair the service first.
+func (s server) jobsIdle(ctx context.Context, l List) error {
+	return errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment)), s.idle(ctx, tryName(l.Environment)))
 }
 
 // pythonPathAfter is what the drop-in still sets without the job. Before the first release Odoo needs nothing of ours,

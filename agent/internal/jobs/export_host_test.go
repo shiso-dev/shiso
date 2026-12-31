@@ -36,6 +36,16 @@ func AllowDeploy(answer string, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// Trial is what root's job hears of the private check of this list.
+func Trial(name string) (string, error) {
+	os.Setenv("PATH", systemPath)
+	l, err := here.readList(name)
+	if err != nil {
+		return "", err
+	}
+	return here.trial(context.Background(), l), nil
+}
+
 // AllowRestoreTest runs what the setup job runs for a restore test, with in as the administrator's answer.
 func AllowRestoreTest(in io.Reader, args ...string) (string, error) {
 	os.Setenv("PATH", systemPath)
