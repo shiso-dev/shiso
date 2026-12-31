@@ -5,6 +5,9 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"flag"
+	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -33,11 +36,37 @@ func AllowDeploy(answer string, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// AllowRestoreTest runs what the setup job runs for a restore test, with in as the administrator's answer.
+func AllowRestoreTest(in io.Reader, args ...string) (string, error) {
+	os.Setenv("PATH", systemPath)
+	ctx := context.Background()
+	var u restoreUnit
+	var code several
+	f := flag.NewFlagSet("job", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	f.StringVar(&u.Name, "name", "", "")
+	f.StringVar(&u.Environment, "environment", "", "")
+	f.StringVar(&u.Service, "unit", "", "")
+	f.Var(&code, "code", "")
+	if err := f.Parse(args); err != nil || !jobName.MatchString(u.Name) {
+		return "", fmt.Errorf("arguments of the test: %v, name %q", err, u.Name)
+	}
+	conf, err := ready(ctx, u.unit())
+	if err != nil {
+		return "", err
+	}
+	var out bytes.Buffer
+	if err = here.allowRestoreTest(ctx, u, code, conf.AgentUser, in, &out); err != nil {
+		out.WriteString(onTerminal(err))
+	}
+	return out.String(), err
+}
+
 // Logins is what the rules of every PostgreSQL of this server say about this system user: the roles as
 // "folder:port role", and what cannot be said for sure.
 func Logins(system string) (roles, doubts []string, err error) {
 	ctx := context.Background()
-	all, err := here.sockets()
+	all, _, err := here.sockets()
 	if err != nil {
 		return nil, nil, err
 	}

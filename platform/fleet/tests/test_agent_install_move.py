@@ -48,7 +48,7 @@ def run(server: Path, body: str, stop_at: int = 0) -> subprocess.CompletedProces
     script = (
         f"set -eu\nCONF_DIR={server}/etc HELPER_CONF={server}/etc/helper.toml OLD_URL=\n"
         f"OLD_DIR={server}/old DEPLOY_DIR={server}/deploy HELPER_UNIT={server}/none TMP={server}\n"
-        f"SETUP_DIR={server}/setup\n"
+        f"SETUP_DIR={server}/setup FETCH_DIR={server}/fetch\n"
         f"JOBS_LOCK={server}/jobs.lock\n"
         f"{function('say')}\n{function('allowed_before')}\n{function('drop_yes')}\n"
         f"{function('set_aside')}\n{body}"
@@ -118,3 +118,28 @@ def test_a_server_where_only_the_setup_jobs_text_is_left_moves_it_too(server):
     (server / "setup").mkdir()
     (server / "setup" / "last.txt").write_text("of the old one")
     assert run(server, "allowed_before").returncode == 0
+
+
+def test_the_fetched_code_of_the_old_shiso_does_not_stay_for_the_next(server):
+    """Also where the fetch job could not be removed: the stub of the agent fails for every job."""
+    (server / "fetch" / "e41" / "ready").mkdir(parents=True)
+    done = run(server, "set_aside")
+    assert done.returncode == 0, done.stderr
+    assert not (server / "fetch").exists()
+    assert (server / "old" / "shiso-fetch" / "e41" / "ready").is_dir()
+
+
+def test_the_setup_job_goes_without_a_command_that_does_not_know_it(server):
+    units = server / "units"
+    units.mkdir()
+    for job in ("setup-server", "deploy-acme"):
+        (units / f"shiso-job-{job}.service").write_text("")
+    agent = server / "agent.new"
+    agent.write_text(f'#!/bin/sh\necho "$*" >>{server}/asked\n')
+    agent.chmod(0o755)
+    body = function("set_aside").replace("/etc/systemd/system", str(units))
+    done = run(server, f"BIN={server}/agent\n{function('marked')}\n{body}\nset_aside")
+    assert done.returncode == 0, done.stderr
+    assert (server / "asked").read_text() == "job remove deploy --name acme\n"
+    assert not list(units.iterdir())
+    assert "failed" not in done.stdout + done.stderr

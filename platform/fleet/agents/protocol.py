@@ -18,9 +18,10 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from rest_framework.exceptions import APIException
 
+from base.http import MAX_BODY_BYTES as MAX_BODY_BYTES  # the agents read it here
+
 WINDOW_SECONDS = 300  # signature `created` must be within this of server time (inclusive)
 NONCE_RETENTION_SECONDS = 700  # at least the 660 s a signature can stay acceptable
-MAX_BODY_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_INT = 2**53 - 1
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.ASCII)

@@ -286,7 +286,7 @@ var (
 	hostName       = `[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?`
 	repositoryPath = `[A-Za-z0-9_~][A-Za-z0-9._~-]*(/[A-Za-z0-9_~][A-Za-z0-9._~-]*)*`
 	// The three ways to write an address. None starts with a hyphen, holds a password or names a program or a file.
-	repositoryRe = regexp.MustCompile(`^([a-z_][a-z0-9_-]{0,31}@` + hostName + `:/?|ssh://([a-z_][a-z0-9_-]{0,31}@)?` + hostName + `(:[0-9]{1,5})?/|https://` + hostName + `(:[0-9]{1,5})?/)` + repositoryPath + `$`)
+	repositoryRe = regexp.MustCompile(`^([a-z_][a-z0-9_-]{0,31}@` + hostName + `:/?|ssh://[a-z_][a-z0-9_-]{0,31}@` + hostName + `(:[0-9]{1,5})?/|https://` + hostName + `(:[0-9]{1,5})?/)` + repositoryPath + `$`)
 	hostKeyRe    = regexp.MustCompile(`^(` + hostName + `|\[` + hostName + `\]:[0-9]{1,5}) ([a-z0-9@.-]{1,64}) ([A-Za-z0-9+/]{16,1000}={0,2})$`)
 	folderRe     = regexp.MustCompile(`^(/[A-Za-z0-9_.+@=][A-Za-z0-9_.+@=-]*)+$`)
 )

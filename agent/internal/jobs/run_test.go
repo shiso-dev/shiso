@@ -632,7 +632,7 @@ func TestTheLookKeepsNothingOfWhatIsTooMuch(t *testing.T) {
 		for i := range processes {
 			pid := fmt.Sprint(5000 + i)
 			w.write("/proc/"+pid+"/environ", c.environ)
-			running = append(running, process{pid, []string{"4042", "4042", "4042", "4042"}, []string{"/usr/bin/odoo", "-c", "/etc/odoo/b.conf"}})
+			running = append(running, process{pid, []string{"4042", "4042", "4042", "4042"}, []string{"/usr/bin/odoo", "-c", "/etc/odoo/b.conf"}, nil})
 		}
 		used := func() uint64 {
 			var m runtime.MemStats

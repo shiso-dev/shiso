@@ -10,7 +10,7 @@ State of this version: the server takes a setup from SHISO, and SHISO can ask it
 sudo shiso-agent job allow server --approval-key '<the key of your SHISO>'
 ```
 
-This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy is refused. Backups and restore tests that you allowed with their own command need no such yes.
+This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy, and every setup from SHISO, is refused. Backups that you allowed with their own command need no such yes.
 
 | Option | Meaning |
 |---|---|
@@ -40,9 +40,13 @@ The wrong service? What Odoo needs for its next start stays with the first one, 
 
 While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. The same holds while a change of the release was cut off, for example by a power cut: the server names the service to start, which puts back what ran before.
 
-On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user `postgres` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
+On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user that PostgreSQL runs as, `postgres` or that of `--postgres-user` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
 
 After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and set up the environment again. If the agent was not updated since, find out first who changed the file.
+
+## Start and stop, and logs
+
+Two ticks in the setup of an environment, one for starting, stopping and restarting its Odoo service and one for reading its log. SHISO writes them into `allow_units` and `allow_log_units` of `/etc/shiso-agent/helper.toml`, only for a service that is an Odoo with a database on this server, does not run as root and belongs to no other environment. Which lines it wrote stands in `/etc/shiso-agent/lines.json`. Taking a tick away, or `sudo shiso-agent job remove server`, removes those lines and leaves the ones you wrote yourself. A service that is ticked can be started and stopped by whoever takes over the program `shiso-agent` on this server, without an order and without a code.
 
 ## When a deploy is refused
 
@@ -56,7 +60,7 @@ A deploy, and its setup, is refused when the code of the environment could reach
 - rules that cannot be read for sure: a line with a mistake, an included file, a regular expression, another method than a password, `trust`, `peer`, `ident` or `reject`, or a file that changed and was not loaded;
 - a PostgreSQL that does not answer or is on another server.
 
-A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing.
+A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing, also when the server's own PostgreSQL listens on the same path.
 
 Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 
@@ -160,7 +164,7 @@ This is about what the code of this environment reaches. Whether another one rea
 
 Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and `template1` count only while another role can connect to them.
 
-Close each database to the others, as PostgreSQL's administrator: in `psql`, as the user `postgres`, never in a shell. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
+Close each database to the others, as PostgreSQL's administrator: in `psql`, as the user that PostgreSQL runs as (`postgres`, or that of `--postgres-user`), never in a shell. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 
 ```sql
 \connect "dbname='acme_prod' host='/run/postgresql' port='5432'" \\

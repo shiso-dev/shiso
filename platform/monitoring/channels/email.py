@@ -110,12 +110,14 @@ class EmailKind(ChannelKind):
     takes_address = True
 
     def send(self, message: Message, channel: "Channel", recipient: Any) -> SendResult:
-        if services.first_active() is None:
+        delivery_id = contract.current_delivery_id.get()
+        # for a delivery `compose` decides: one that was tried waits for the server
+        if delivery_id is None and services.first_active() is None:
             return SendResult(ok=False, error=services.NO_SERVER, skipped=True)
         address = address_of(recipient)
         if not address:
             return SendResult(ok=False, error=NO_ADDRESS, skipped=True)
-        if (delivery_id := contract.current_delivery_id.get()) is None:  # tried once
+        if delivery_id is None:  # tried once
             row = queue.add(address, priority=queue.ALERT, attempts=1)
             row = queue.attempt(row, content_of(message))
         else:

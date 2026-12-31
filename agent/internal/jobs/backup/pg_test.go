@@ -768,15 +768,20 @@ func TestPGFolderBelongsToTheTransferGroup(t *testing.T) {
 	dir, _ := w.finished()
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, _ error) error {
 		i, _ := d.Info()
-		want := fs.FileMode(0o660)
+		want := fs.FileMode(0o640) // the transfer job's group reads
 		if d.IsDir() {
-			want = 0o770
+			want = 0o750
 		}
 		if i.Mode().Perm() != want || int(i.Sys().(*syscall.Stat_t).Gid) != group {
 			t.Errorf("%s: %v, group %d", p, i.Mode(), i.Sys().(*syscall.Stat_t).Gid)
 		}
 		return nil
 	})
+}
+
+// sending marks a backup as the agent does before its transfer.
+func (w *world) sending(backup string) {
+	write(w.t, filepath.Join(w.job.Request, SendingMark+filepath.Base(backup)), "")
 }
 
 // One finished backup waits in the folder, never a row of them.
@@ -788,7 +793,7 @@ func TestPGOneFinishedBackup(t *testing.T) {
 	if e := w.entries(); len(e) != 2 || filepath.Join(w.job.Folder, e[0]) != second {
 		t.Fatalf("%v after %s and %s", e, first, second)
 	}
-	write(t, filepath.Join(second, SendingMark), "") // the transfer job is reading it
+	w.sending(second) // the transfer job is reading it
 	w.finished()
 	if e := w.entries(); len(e) != 3 {
 		t.Fatalf("%v", e)
@@ -811,7 +816,7 @@ func TestPGNoRoomBesideAnUnsentBackup(t *testing.T) {
 		dir, m := w.finished()
 		sum := w.last().ManifestSHA256
 		if mark {
-			write(t, filepath.Join(dir, SendingMark), "")
+			w.sending(dir)
 		}
 		w.job.disk = func(string) (free, total uint64, err error) {
 			if _, err := os.Stat(dir); err == nil {
@@ -827,7 +832,6 @@ func TestPGNoRoomBesideAnUnsentBackup(t *testing.T) {
 		if e := w.entries(); len(e) != 1 || filepath.Join(w.job.Folder, e[0]) != dir {
 			t.Fatalf("sending %v: %v in the folder", mark, e)
 		}
-		os.Remove(filepath.Join(dir, SendingMark))
 		if again, err := copydb.Check(t.Context(), dir, sum, t.TempDir()); err != nil || again.Cutoff != m.Cutoff {
 			t.Errorf("sending %v: the waiting backup changed: %v", mark, err)
 		}
@@ -864,7 +868,7 @@ func TestPGOldBackupGoesOnlyAfterTheNewOneIsReported(t *testing.T) {
 
 	w.job.Out = w.out
 	second := filepath.Join(w.job.Folder, w.entries()[0]) // its transfer starts while the next run works
-	w.at("copied", 0, func() { write(t, filepath.Join(second, SendingMark), "") })
+	w.at("copied", 0, func() { w.sending(second) })
 	w.finished()
 	if _, err := os.Stat(filepath.Join(second, copydb.ManifestFile)); err != nil {
 		t.Errorf("a backup that is being sent was removed: %v", err)
@@ -918,7 +922,7 @@ func TestPGNoRoomBesideANotCompleteBackup(t *testing.T) {
 	} {
 		w, first := notCompleteWaiting(t, c.size)
 		if c.sending {
-			write(t, filepath.Join(first, SendingMark), "")
+			w.sending(first)
 		}
 		w.job.disk = func(string) (free, total uint64, err error) {
 			if _, err := os.Stat(first); err == nil {

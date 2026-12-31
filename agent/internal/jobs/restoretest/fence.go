@@ -78,8 +78,11 @@ func waysOut(port int, closed []string) (open []string) {
 
 // Source is what is mounted where path lies: its place in its own filesystem. systemd follows links when it binds a
 // folder, and a user of the server may have put one in its place since the administrator said yes.
-func Source(path string) (string, error) {
-	mounts, err := Mounts()
+func Source(path string) (string, error) { return SourceIn("/proc/self/mountinfo", path) }
+
+// SourceIn is Source by the table of mounts in this file.
+func SourceIn(table, path string) (string, error) {
+	mounts, err := Mounts(table)
 	if err != nil {
 		return "", err
 	}
@@ -89,8 +92,8 @@ func Source(path string) (string, error) {
 // Mount is a line of the server's table of mounts: at At lies what the filesystem Disk has at Root.
 type Mount struct{ Disk, Root, At string }
 
-func Mounts() ([]Mount, error) {
-	text, err := os.ReadFile("/proc/self/mountinfo")
+func Mounts(table string) ([]Mount, error) {
+	text, err := os.ReadFile(table)
 	return mountsIn(string(text)), err
 }
 

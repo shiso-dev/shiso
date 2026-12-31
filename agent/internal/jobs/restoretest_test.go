@@ -11,7 +11,7 @@ import (
 func TestTheUnitOfARestoreTest(t *testing.T) {
 	u := restoreUnit{Name: "acme", Environment: "41", Service: "odoo-17.service", Port: 5433,
 		Closed: []string{"/etc/odoo.conf", "/srv/data"}, Code: [][2]string{{"/opt/a", "/a"}, {"/opt/b", "/b"}}}
-	const want = `# Made by "shiso-agent job allow restoretest". Run that command again to change it.
+	const want = `# Made by the setup of this environment in SHISO. Set it up there again to change it.
 [Unit]
 Description=SHISO restore test of odoo-17.service: environment 41
 
@@ -94,16 +94,16 @@ func TestFoldersThatAreNotForCode(t *testing.T) {
 	for path, want := range map[string]string{
 		folder: "/tmp is not for", "/usr": "first level", "/usr/share": "home of the user odoo", "/usr/lib/ssl": "PostgreSQL", "/usr/share/none": "not a folder", "/etc/ssl": "/etc is not for",
 	} {
-		if err := u.checkCode(path, nil); err == nil || !strings.Contains(err.Error(), want) {
+		if err := here.checkCode(u, path, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", path, err)
 		}
 	}
 	u.homes = [][2]string{{"odoo", "/usr/share/doc/odoo"}}
-	if err := u.checkCode("/usr/share", nil); err == nil || !strings.Contains(err.Error(), "home of") {
+	if err := here.checkCode(u, "/usr/share", nil); err == nil || !strings.Contains(err.Error(), "home of") {
 		t.Errorf("above the home: %v", err)
 	}
 	u.homes = [][2]string{{"odoo", "/usr"}}
-	if err := u.checkCode("/usr/share", nil); err != nil {
+	if err := here.checkCode(u, "/usr/share", nil); err != nil {
 		t.Errorf("below the home: %v", err)
 	}
 }

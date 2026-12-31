@@ -381,6 +381,7 @@ jobs:
         working-directory: agent
       - run: go vet ./...
         working-directory: agent
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server # the Git host of the fetch job's tests
       - run: go test -race -cover ./...
         working-directory: agent
       - run: go vet -tags a7test ./... # the acceptance script's deliberately broken builds
@@ -561,7 +562,7 @@ jobs:
           case $GITHUB_REF in refs/heads/ci/*) BASE=origin/development ;; refs/tags/*) BASE=no-such-commit ;; esac
           changed=$(git diff --name-only "$BASE...HEAD") || changed=scripts/acceptance/backup_unit.sh
           runs='[{"run": "none"}]'
-          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy|fetch)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore|fetch)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
             runs='[
               {"run": "backup_capture.sh pg postgres:13-bookworm", "images": "postgres:13-bookworm"},
               {"run": "backup_capture.sh pg postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
@@ -570,6 +571,8 @@ jobs:
               {"run": "backup_unit.sh ubuntu", "images": "ubuntu:24.04"},
               {"run": "restore_unit.sh debian", "images": "debian:12-slim"},
               {"run": "restore_unit.sh ubuntu", "images": "ubuntu:24.04"},
+              {"run": "fetch_unit.sh debian", "images": "debian:12-slim"},
+              {"run": "fetch_unit.sh ubuntu", "images": "ubuntu:24.04"},
               {"run": "backup_capture.sh 17", "images": "odoo:17.0 postgres:16.15-bookworm"},
               {"run": "backup_capture.sh 20", "images": "odoo:20.0 postgres:16.15-bookworm"}
             ]'
@@ -604,6 +607,34 @@ jobs:
           done
       - if: matrix.run != 'none'
         run: bash scripts/acceptance/${{ matrix.run }}
+
+  # The installer run again over an agent that is there, stopped at every place, on real systemd hosts
+  # (Debian and Ubuntu). No database and no platform: the script builds the updater and the host image.
+  install-again:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: debian, image: "debian:12-slim" }
+          - { os: ubuntu, image: "ubuntu:24.04" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - name: Pull the image, which Docker Hub sometimes refuses at first
+        run: for try in 1 2 3; do docker pull -q ${{ matrix.image }} && break; sleep 30; done
+      # The script makes a user namespace as the agent's user, as a program that hides would. The
+      # runner's kernel refuses that to others than root, also inside a privileged container.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: bash scripts/acceptance/install_again.sh ${{ matrix.os }}
 
   # Release (A7, decisions 0033, 0034 and 0157; audit F06): on a version tag only, after every check above
   # passed (`ci-passed`), in three jobs so that no job both runs the repository's code and holds a power:
@@ -773,7 +804,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, upgrade, service-control, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

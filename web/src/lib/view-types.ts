@@ -40,7 +40,8 @@ export interface ViewNode {
     endpoint: string;
     title: string;
   }[];
-  search_options?: { key: string; label: string }[];
+  /** `in_box`: a kind of search, not a field (a regular expression): it stays in the box. */
+  search_options?: { key: string; label: string; in_box?: boolean }[];
   field?: string;
   widget?: string;
   ordering?: string;
@@ -84,7 +85,12 @@ export interface ViewNode {
   /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
   dialog?: "operation" | "module" | "history";
   input?: InputSchema;
-  columns?: { name: string; label: string; input: InputSchema }[];
+  columns?: {
+    name: string;
+    label: string;
+    input: InputSchema;
+    weight?: number;
+  }[];
   weight?: number;
   phone_priority?: number;
   context?: string;
@@ -219,6 +225,8 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
 }
 export interface ListContext {
   page: ListPage;

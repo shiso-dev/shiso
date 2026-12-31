@@ -222,6 +222,7 @@ class RecordView(APIView):
 @extend_schema(parameters=[OpenApiParameter("record_id", str, OpenApiParameter.PATH)])
 class MessagesView(RecordView):
     parser_classes = [JSONParser, MultiPartParser]
+    takes_large_form = True  # `LimitHandler` limits its files (`base.http.LARGE_FORM`)
     ordering = ("-id",)  # newest first
     ordering_fields = ("id",)
 
