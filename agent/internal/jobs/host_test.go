@@ -477,6 +477,17 @@ func TestHost1ThePrintedLinesLetInOneRole(t *testing.T) {
 	}
 }
 
+// otherLines is the helper's file without the two lines that a setup changes.
+func otherLines(conf []byte) string {
+	var kept []string
+	for _, l := range strings.Split(strings.TrimSpace(string(conf)), "\n") {
+		if !strings.HasPrefix(l, "allow_units = ") && !strings.HasPrefix(l, "allow_log_units = ") {
+			kept = append(kept, l)
+		}
+	}
+	return strings.TrimSpace(strings.Join(kept, "\n"))
+}
+
 func TestHost2Allow(t *testing.T) {
 	before, _ := os.ReadFile(conf)
 	out, err := command("yes", allowArgs(nil)...)
@@ -485,8 +496,8 @@ func TestHost2Allow(t *testing.T) {
 	}
 	t.Log(out)
 	first, _ := os.ReadFile(conf)
-	if !strings.HasPrefix(string(first), strings.TrimRight(string(before), "\n")) || strings.Count(string(first), unit) != 2 {
-		t.Errorf("helper.toml:\n%s", first)
+	if otherLines(first) != otherLines(before) || strings.Count(string(first), unit) != 2 {
+		t.Errorf("helper.toml:\n%s\nbefore:\n%s", first, before)
 	}
 	if out, err := command("yes", allowArgs(nil)...); err != nil {
 		t.Fatal(err, out)
