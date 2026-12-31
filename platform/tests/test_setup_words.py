@@ -116,6 +116,7 @@ def test_refused_links_to_the_operation_with_the_servers_words(
     page = api_as(allowed.admin).get(url(allowed)).json()
     assert page["server_setup"] == "Refused"
     assert page["server_setup_operation"] == str(operation.pk)
+    assert operation_of(allowed, operation)["server_answer"] == allowed.c.host.name
 
 
 def test_the_choices_say_that_a_setup_is_outdated(allowed: World) -> None:

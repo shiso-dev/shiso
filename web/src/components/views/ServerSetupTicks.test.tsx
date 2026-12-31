@@ -132,6 +132,16 @@ it("takes the ticks away with the last thing that is set up", async () => {
   expect(screen.getByText(LAST)).toBeTruthy();
 });
 
+it("says nothing about rights that go where none was given", async () => {
+  open({ ready: [backup], control: false, logs: false });
+  await screen.findByRole("combobox");
+  choose("Take away: Backups of acme");
+  expect(screen.queryByText(LAST)).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await check();
+  expect(screen.queryByText(LAST)).toBeNull();
+});
+
 it("keeps the ticks when something else stays set up", async () => {
   open({ ready: [backup, restore] });
   await box("Logs");
