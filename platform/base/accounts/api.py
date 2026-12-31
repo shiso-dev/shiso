@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -30,14 +31,19 @@ from base.unique_words import taken_in_database
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
-    """Service-level ValidationError and a taken unique value become a 400 instead of a 500."""
+    """Service-level ValidationError and a taken unique value become a 400 instead of a 500. A
+    request of nobody signed in carries a code, so the web app goes to sign-in instead of saying
+    "not found"."""
     if isinstance(exc, IntegrityError) and (said := taken_in_database(exc, context.get("view"))):
         exc = serializers.ValidationError(said)
     if isinstance(exc, DjangoValidationError):
         exc = serializers.ValidationError(
             exc.message_dict if hasattr(exc, "error_dict") else exc.messages
         )
-    return drf_exception_handler(exc, context)
+    response = drf_exception_handler(exc, context)
+    if response is not None and isinstance(exc, NotAuthenticated):
+        response.data["code"] = "not_signed_in"
+    return response
 
 
 class IsAdministrator(BasePermission):
