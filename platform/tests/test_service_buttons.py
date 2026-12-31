@@ -9,17 +9,22 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world  # noqa: F401
-from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.view_engine import access
 from discovery.models import DriftProposal, Relation, Resource
 from discovery.models.resource import UNCONFIRMED
+from fleet.agents.models import Host
 from fleet.operations.models import Operation
-from monitoring import health
+from fleet.tests.agents_helpers import make_agent
+from monitoring import health, probes
 from monitoring.ingest import environment_uuid
 from monitoring.models.metric import SubjectKind
 from monitoring.tests.alerts_helpers import array, minute, put_row
-from monitoring.tests.monitoring_helpers import probe_position
+from monitoring.tests.monitoring_helpers import agent_sample, probe_position
 from monitoring.tests.test_planned_stops import BAD, Odoo
+from workflows.tests.service_control_helpers import host, make_runtime
 from workflows.tests.service_control_helpers import one_connection as one_connection
 
 pytestmark = pytest.mark.django_db
@@ -109,7 +114,6 @@ def test_the_operations_page_shows_the_reason_only_when_there_is_one() -> None:
 
 def answering(odoo: Odoo) -> None:
     """Its server has an agent that calls."""
-    from fleet.tests.agents_helpers import make_agent
 
     make_agent(host=odoo.host)
 
@@ -172,8 +176,6 @@ def test_with_both_of_two_services_stopped_it_is_on_purpose(world: Any) -> None:
 
 def test_connected_only_when_the_agents_of_all_its_servers_are(world: Any) -> None:
     from fleet.agents.models import Agent
-    from fleet.tests.agents_helpers import make_agent
-    from workflows.tests.service_control_helpers import host, make_runtime
 
     odoo = Odoo(world)
     make_agent(host=odoo.host)
@@ -282,3 +284,77 @@ def test_a_restart_that_stopped_halfway_names_the_service_whose_step_did_not_run
     second = [row for row in page["steps"] if "b.service" in json.dumps(row)]
     assert second, page["steps"]
     assert "skip" in json.dumps(second).lower() or "not run" in json.dumps(second).lower()
+
+
+# --- which service a failing layer names ---------------------------------------------------------
+
+
+def failing_process(user: Any, odoo: Odoo) -> str:
+    """Health as this person reads it, once the Process layer is failing; as text, to find names."""
+    got = health_of(user, odoo)
+    assert got["status"] == "service_stopped", got["status"]
+    return json.dumps(got)
+
+
+def another_server(odoo: Odoo, name: str, unit: str) -> Any:
+    """A second server of the environment with one Odoo service; its agent."""
+    second = host()
+    Host.objects.filter(pk=second.pk).update(name=name)
+    agent, _ = make_agent(host=second)
+    make_runtime(second, unit, [odoo.env])
+    return agent
+
+
+def one_service(world: Any) -> Odoo:
+    odoo = Odoo(world, "odoo-hr.service")
+    answering(odoo)
+    sample(odoo.env, **BAD)
+    return odoo
+
+
+def test_a_failing_layer_names_the_only_service_on_its_server(world: Any) -> None:
+    odoo = one_service(world)
+    assert "odoo-hr" in failing_process(make_admin(), odoo)
+
+
+def test_with_two_services_on_one_server_the_failing_layer_names_neither(world: Any) -> None:
+    odoo = one_service(world)
+    boss = make_admin()
+    assert "odoo-hr" in failing_process(boss, odoo)
+    make_runtime(odoo.host, "odoo-jobs.service", [odoo.env])
+    text = failing_process(boss, odoo)
+    assert "odoo-hr" not in text and "odoo-jobs" not in text
+
+
+def test_two_services_on_two_servers_are_each_named(world: Any) -> None:
+    odoo = Odoo(world, "odoo-hr.service")
+    Host.objects.filter(pk=odoo.host.pk).update(name="web-server-1")
+    first, _ = make_agent(host=odoo.host)
+    second = another_server(odoo, "web-server-2", "odoo-web.service")
+    probe = probes.probe_id(odoo.env.pk)
+    for agent, ago in ((first, 20), (second, 0)):  # each server's agent runs its own check
+        now = timezone.now()
+        values = {f"{probe}.state": 0}
+        agent.on_samples([agent_sample(now - timedelta(seconds=ago), **values)], now)
+    text = failing_process(make_admin(), odoo)
+    for words in ("web-server-1", "odoo-hr", "web-server-2", "odoo-web"):
+        assert words in text, words
+
+
+def test_a_service_the_reader_may_not_see_is_not_named(world: Any, monkeypatch: Any) -> None:
+    odoo = one_service(world)
+    reader = make_user("ops")
+    grant(reader, "operations", client=world.a)
+    rules = type(access.load())
+    scoped = rules.scoped
+
+    def without_services(self: Any, model: str, ctx: Any, *args: Any, **kwargs: Any) -> Any:
+        found = scoped(self, model, ctx, *args, **kwargs)
+        if model.lower() == "discovery.resource" and ctx.user_id == reader.pk:
+            return found.exclude(kind="runtime")
+        return found
+
+    # the shipped rules show every service of an environment one sees: narrow them for this reader
+    monkeypatch.setattr(rules, "scoped", without_services)
+    assert "odoo-hr" in failing_process(make_admin(), odoo)
+    assert "odoo-hr" not in failing_process(reader, odoo)
