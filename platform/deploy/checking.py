@@ -232,6 +232,8 @@ def next_step(operation: Operation) -> dict[str, Any]:
 def steps_of(operation: Operation) -> list[dict[str, Any]]:
     """`Action.steps`: the plan's check of the server, the questions already asked and the one the
     answers lead to. Not by the deployment or the age: a step just decided stays one."""
+    # as the database has it: the caller's object can be older than what the server's answer left
+    operation = Operation.objects.get(pk=operation.pk)
     tasks = _questions(operation)
     asked = [
         {
