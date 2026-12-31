@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('source', '0007_look_client'),
+        ('source', '0009_content_number'),
         ('tenancy', '0008_alter_client_slug_and_more'),
     ]
 
