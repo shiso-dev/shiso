@@ -224,7 +224,7 @@ func TestReleasesThatNoDeployOfThisAgentMadeRefuseTheSetup(t *testing.T) {
 	w.hasRelease("earlier")
 	before := w.tree()
 	out, err := w.allow("yes", argsOf())
-	if err == nil || !strings.Contains(err.Error(), env41) || !strings.Contains(err.Error(), "holds releases that no deploy of this agent made. Move the folder away, and run this command again.") {
+	if err == nil || !strings.Contains(err.Error(), env41) || !strings.Contains(err.Error(), "holds releases that no deploy of this agent made. Take its folders out of addons_path in "+odooConf+" if they stand there, restart "+odoo+", then move the folder away, and run this command again.") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if w.tree() != before {
