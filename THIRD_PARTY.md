@@ -17,7 +17,7 @@ are pulled at build/run time.
 | Temporal admin-tools (`temporalio/admin-tools`: `temporal` CLI 1.9.1, `temporal-sql-tool`) | 1.32.1 | MIT | https://github.com/temporalio/temporal and https://github.com/temporalio/cli | Schema setup and namespace creation |
 | Docker Engine in Docker (`docker` image, `dind` tag) | 29.8.1 | Apache-2.0 | https://github.com/docker-library/docker and https://github.com/moby/moby | Fixture Docker daemon for the helper probes (A6; dev only, privileged) |
 | BusyBox (`busybox` image) | 1.37 | GPL-2.0-only | https://busybox.net/ | Test container started inside the sidecar (A6 acceptance); pulled at run time, not distributed |
-| Python (`python` image, slim-bookworm) | 3.12.15 | PSF License 2.0 | https://www.python.org/ | Dev container base image and platform runtime |
+| Python (`python` image, slim-bookworm) | 3.12.16 | PSF License 2.0 | https://www.python.org/ | Dev container base image and platform runtime |
 | Debian GNU/Linux (bookworm, inside Python image) | 12 | Various (mostly GPL/LGPL/MIT/BSD) | https://www.debian.org/ | Dev container OS |
 | Go | 1.27.5 | BSD-3-Clause | https://go.dev/ | Agent toolchain (dev container) |
 | Node.js | 24.22.0 (LTS "Krypton") | MIT (with bundled third-party licenses) | https://nodejs.org/ | Web client toolchain (dev container) |
