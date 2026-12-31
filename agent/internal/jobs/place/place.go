@@ -108,7 +108,7 @@ func (j Job) Run(ctx context.Context) int {
 	}
 	out.Done(result)
 	if err != nil {
-		os.Stderr.WriteString("place: " + err.Error() + "\n") // for the administrator, who reads the journal
+		os.Stderr.WriteString("place: " + shown(err.Error()) + "\n") // for the journal; a name in it could be a line of its own
 		return 1
 	}
 	return 0
