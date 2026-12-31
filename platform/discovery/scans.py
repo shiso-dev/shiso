@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from base.accounts.services import system_actor
 from base.audit import services as audit
-from base.audit.redaction import scrub_secrets
+from base.audit.redaction import scrub_error_text
 from discovery.ingest import ingest
 from discovery.models import Scan
 from fleet.agents import protocol
@@ -63,7 +63,7 @@ def finish_scan(operation: Operation, reason: str) -> str:
     if not reason:
         outputs, reason = _outputs(operation)
     if reason:
-        scan.state, scan.reason = Scan.State.FAILED, scrub_secrets(reason)[:MAX_REASON]
+        scan.state, scan.reason = Scan.State.FAILED, scrub_error_text(reason)[:MAX_REASON]
         scan.finished_at = timezone.now()
         scan.save()
         detail = {"scan_id": scan.pk, "reason": scan.reason}
