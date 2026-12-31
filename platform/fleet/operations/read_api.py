@@ -197,7 +197,8 @@ class OperationSerializer(ActionSerializer[Operation]):
 
     @cached_property
     def approval_authority(self) -> AuthorityContext:
-        return approvals.approval_context(self.context["request"].user)
+        request = self.context["request"]
+        return approvals.approval_context(request.user, request)
 
     def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
         user = self.context["request"].user
@@ -372,7 +373,8 @@ class OperationDetailSerializer(OperationSerializer):
         if not self.reads_plan(obj):
             return []
         request = self.context["request"]
-        return plan_view.rows(obj, services.latest_effects(obj), request.user)
+        ctx = authority_of(request, fresh_in_writes=True)
+        return plan_view.rows(obj, services.latest_effects(obj), request.user, ctx)
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_also_affects(self, obj: Operation) -> list[str]:
@@ -397,7 +399,8 @@ class OperationDetailSerializer(OperationSerializer):
             return "This operation needs no approval." if self.get_skips_approval(obj) else ""
         viewer = self.context["request"].user
         if approvals.is_own_request(viewer.pk, obj):
-            if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
+            ctx = approvals.approval_context(viewer, self.context["request"])
+            if approvals.check_decide(ctx, obj) is None:
                 return approvals.own_request_reason(obj)
         effects = services.latest_effects(obj)
         if obj.is_request:
@@ -454,12 +457,18 @@ class OperationDetailSerializer(OperationSerializer):
 
     @cached_property
     def log_contexts(self) -> tuple[AuthorityContext, AuthorityContext]:
-        user = self.context["request"].user
-        full = AuthorityContext.for_user(
-            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned"})
+        request = self.context["request"]
+        full = authority_of(
+            request,
+            permission_keys.VIEW_LOGS,
+            frozenset({"all", "assigned"}),
+            fresh_in_writes=True,
         )
-        sanitized = AuthorityContext.for_user(
-            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned", "sanitized"})
+        sanitized = authority_of(
+            request,
+            permission_keys.VIEW_LOGS,
+            frozenset({"all", "assigned", "sanitized"}),
+            fresh_in_writes=True,
         )
         return full, sanitized
 

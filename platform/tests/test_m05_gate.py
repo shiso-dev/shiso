@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 from base.accounts import services as account_services
 from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import make_admin
+from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 from base.view_engine.menu import declared_groups
@@ -56,20 +57,21 @@ SCOPED = ROLES[1:]
 @pytest.fixture(autouse=True)
 def browser_errors(page):
     """A script error or console error fails the test. Not-found pages are expected here, so the
-    browser's own line for a 4xx answer is not an error; the API's answers are asserted instead."""
+    browser's own line for a 4xx answer is not an error; the API's answers are asserted instead.
+    Nor is Chromium's word that it dropped the fade between two sign-in pages."""
+    faded = re.compile(r"ViewTransition opt-in disabled|Transition was aborted because of invalid")
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on(
         "console",
         lambda message: (
             errors.append(message.text)
-            if message.type == "error"
-            and not re.search(r"status of 40[34]|ViewTransition opt-in disabled", message.text)
+            if message.type == "error" and not re.search(r"status of 40[34]", message.text)
             else None
         ),
     )
     yield
-    assert [e for e in errors if "ViewTransition opt-in disabled" not in e] == []
+    assert [e for e in errors if not faded.search(e)] == []
 
 
 def look(page: Page, live_server: Any, path: str, *, refused: bool = False) -> None:
@@ -356,6 +358,7 @@ def test_sign_in_open_a_list_open_a_record_and_go_back_with_no_mouse(page, live_
     user = gate_world["users"]["functional_consultant"]
     user.set_password(PASSWORD)
     user.save()
+    secret = add_totp(user)
     page.add_init_script(NO_MOUSE)
     page.goto(f"{live_server.url}/accounts/login/")
     axe(page)
@@ -364,7 +367,12 @@ def test_sign_in_open_a_list_open_a_record_and_go_back_with_no_mouse(page, live_
     page.keyboard.press("Tab")
     page.keyboard.type(PASSWORD)
     page.keyboard.press("Enter")
-    expect(page.get_by_role("heading", name="Attention", exact=True)).to_be_visible()
+    with clock():
+        expect(page.locator("[name=code]")).to_be_visible()
+        tab_to(page, "[name=code]")
+        page.keyboard.type(code_at(secret))
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name="Attention", exact=True)).to_be_visible()
     settled(page)
     axe(page)
     # the list: the switcher and the app's tile are reached by Tab and opened with Enter

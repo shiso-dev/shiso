@@ -10,6 +10,7 @@ from django.db.models import (
     Prefetch,
     Q,
     QuerySet,
+    TextField,
     Value,
 )
 from django.db.models.functions import Coalesce, Concat, NullIf, Trim
@@ -25,9 +26,25 @@ def display_name(user: User) -> str:
     return user.get_full_name() or user.username
 
 
+def shown_name(prefix: str) -> Coalesce:
+    """`display_name` of the person at `prefix`, for the database to search."""
+    full = Trim(Concat(f"{prefix}first_name", Value(" "), f"{prefix}last_name"))
+    return Coalesce(NullIf(full, Value("")), f"{prefix}username", output_field=TextField())
+
+
+NO_ACCESS = "No access"
+# the words of the Status column, and the rows of `people()` that read each
+STATUS_ROWS = {
+    "Active": Q(is_active=True),
+    "Inactive": Q(inactive=True),
+    "Invited": Q(pending_invitation=True),
+    "Not invited": Q(is_active=False, inactive=False, pending_invitation=False),
+}
+
+
 def access_words(user: User) -> str:
     """The live access of a person or a service account, as their lists say it."""
-    return ", ".join(g.words for g in user.grants.all() if not g.expired) or "No access"
+    return ", ".join(g.words for g in user.grants.all() if not g.expired) or NO_ACCESS
 
 
 class UserSerializer(ActionSerializer[User]):
@@ -35,11 +52,14 @@ class UserSerializer(ActionSerializer[User]):
     status = serializers.SerializerMethodField()
     access = serializers.SerializerMethodField()
     inactive = serializers.SerializerMethodField()
+    two_step_missing = serializers.BooleanField(read_only=True)  # the filter's field
+    pending_invitation = serializers.BooleanField(read_only=True)  # the filter's field
 
     class Meta:
         model = User
         fields = [
             "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
+            "two_step_missing", "pending_invitation",
             "is_archived", "is_service_account", "last_login", "actions",
         ]  # fmt: skip
         read_only_fields = fields
@@ -56,7 +76,7 @@ class UserSerializer(ActionSerializer[User]):
             return "Active"
         if self.get_inactive(obj):
             return "Inactive"
-        return "Invited" if getattr(obj, "invited", False) else "Not invited"
+        return "Invited" if getattr(obj, "pending_invitation", False) else "Not invited"
 
     def get_access(self, obj: User) -> str:
         return access_words(obj)
@@ -103,9 +123,20 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
                 NullIf(Trim(Concat("first_name", Value(" "), "last_name")), Value("")), "username"
             ),
             invited=Exists(pending),
+            # The filter is for who can still set it up: never an archived person.
+            two_step_missing=ExpressionWrapper(
+                ~services.totp_of("pk") & Q(is_archived=False), output_field=BooleanField()
+            ),
             # Deactivated after signing in: not active, and the password still works once back.
             inactive=ExpressionWrapper(
                 Q(is_active=False) & ~Q(password__startswith="!"), output_field=BooleanField()
+            ),
+        )
+        .annotate(
+            # "Invited": never signed in, with a link that still works
+            pending_invitation=ExpressionWrapper(
+                Q(is_active=False, invited=True, password__startswith="!"),
+                output_field=BooleanField(),
             ),
         )
         .prefetch_related(

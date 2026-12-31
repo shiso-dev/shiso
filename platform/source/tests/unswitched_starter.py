@@ -60,7 +60,8 @@ def main() -> None:
     if sys.argv[1] == "service":
         libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)  # as the container ends it
         del sys.argv[1]
-        vars(service)["is_own"] = lambda address: False
+        # The tests call from this machine itself, which the service refuses in two ways.
+        vars(service).update(is_own=lambda address: False, is_neighbour=lambda address: True)
         service.main()
     else:
         libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)  # as the first process of a container is

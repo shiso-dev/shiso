@@ -55,24 +55,55 @@ def _live_grants() -> models.QuerySet[Grant]:
     return _unended_grants().filter(user__is_active=True)
 
 
+# The value of base.mfa_required_roles that asks every person, with or without a role.
+EVERYONE = "everyone"
+
+
+def _role_codes(raw: str) -> list[str]:
+    return [code for code in (part.strip() for part in raw.split(",")) if code]
+
+
+def mfa_for_everyone() -> bool:
+    """True when every person needs two-step sign-in. So do stored values that only a shell or a
+    data file can write: empty, `everyone` in any spelling, or no real role code at all."""
+    named = _role_codes(str(settings_value("base.mfa_required_roles")))
+    if not named or EVERYONE in (code.lower() for code in named):
+        return True
+    return ADMINISTRATOR not in named and not Role.objects.filter(key__in=named).exists()
+
+
 def mfa_required_roles() -> list[str]:
-    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles)."""
-    named = [r.strip() for r in str(settings_value("base.mfa_required_roles")).split(",")]
-    named = [r for r in named if r]
+    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles). While
+    `mfa_for_everyone` is true every grant needs it, whatever this list says."""
+    named = _role_codes(str(settings_value("base.mfa_required_roles")))
     # read rule (0187 point 3): a stored value from a shell or data file never drops it
     return named if "administrator" in named else ["administrator", *named]
 
 
+# no full stop: the form ends the sentence
+_ROLES_HINT = "Type everyone, or role codes such as administrator, developer"
+
+
 def check_mfa_required_roles(raw: str, record: object = None) -> None:
-    """The setting names real roles (ValueError names the unknown ones)."""
-    named = [r.strip() for r in raw.split(",") if r.strip()]
+    """The setting is `everyone` or names real roles (ValueError names the unknown ones)."""
+    named = _role_codes(raw)
+    if named == [EVERYONE]:
+        return
     unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))
     if unknown:
-        raise ValueError(f"names unknown roles: {', '.join(unknown)}")
+        raise ValueError(f"names unknown roles: {', '.join(unknown)}. {_ROLES_HINT}")
     if "administrator" not in named:
         raise ValueError(
-            "must keep the administrator role (administrators always use two-step sign-in)"
+            "must keep the administrator role (administrators always use two-step sign-in). "
+            f"{_ROLES_HINT}"
         )
+
+
+def totp_of(user: str = "user") -> models.Exists:
+    """Whether the person of the outer row (`user` names the column) has the authenticator app."""
+    return models.Exists(
+        Authenticator.objects.filter(user=models.OuterRef(user), type=Authenticator.Type.TOTP)
+    )
 
 
 def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
@@ -81,11 +112,10 @@ def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     Evaluated on every call (the setting is read now), so resetting a user's MFA removes their
     authority from sessions that already exist.
     """
-    has_totp = models.Exists(
-        Authenticator.objects.filter(user=models.OuterRef("user"), type=Authenticator.Type.TOTP)
-    )
+    if mfa_for_everyone():
+        return grants.filter(totp_of())
     required = mfa_required_roles()
-    return grants.filter(~models.Q(role__key__in=required) | models.Q(has_totp))
+    return grants.filter(~models.Q(role__key__in=required) | models.Q(totp_of()))
 
 
 def active_grants(user: User) -> models.QuerySet[Grant]:
@@ -153,7 +183,12 @@ def administrator_exists() -> bool:
 
 
 def mfa_required_for(user: User) -> bool:
-    """True if the user holds a live grant of an MFA-required role (the setting is read now)."""
+    """True if the person must use two-step sign-in (the setting is read now): everyone, or the
+    holders of a live grant of a named role. A service account is never asked."""
+    if user.is_service_account:
+        return False
+    if mfa_for_everyone():
+        return True
     return _live_grants().filter(user=user, role__key__in=mfa_required_roles()).exists()
 
 
@@ -163,7 +198,7 @@ def has_totp(user: User) -> bool:
 
 
 def mfa_enrolment_required(user: User) -> bool:
-    """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
+    """True if the person must use two-step sign-in but has no TOTP yet."""
     return mfa_required_for(user) and not has_totp(user)
 
 
@@ -538,16 +573,17 @@ def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[Use
     return users.annotate(holds_administrator=models.Exists(held))
 
 
-def end_sessions(person: User) -> None:
-    """Sign a person out everywhere: their session rows go, and allauth's list of them."""
+def end_sessions(person: User, keep: str = "") -> None:
+    """Sign a person out everywhere: their session rows go, and allauth's list of them. The
+    session with the key `keep` stays."""
     # shortcut: scans every session, because Django keeps no user column; index it if they grow.
     keys = [
         s.session_key
         for s in Session.objects.iterator()
-        if s.get_decoded().get(SESSION_KEY) == str(person.pk)
+        if s.session_key != keep and s.get_decoded().get(SESSION_KEY) == str(person.pk)
     ]
     Session.objects.filter(session_key__in=keys).delete()
-    UserSession.objects.filter(user=person).delete()
+    UserSession.objects.filter(user=person).exclude(session_key=keep).delete()
 
 
 @audit.audit_denial("person.sign_in_reset", "accounts.user")

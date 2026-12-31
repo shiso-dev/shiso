@@ -1,0 +1,1030 @@
+{
+ "administrator": {
+  "count": 29,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "kind": "enterprise_ended",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): ended on D",
+    "detail": "",
+    "status": "Odoo Enterprise ended",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "failed_operation",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Failed",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "foreign_backup",
+    "id": "N",
+    "label": "Database acme, A1-prod",
+    "detail": "",
+    "status": "A backup that SHISO did not start",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "tool_missing",
+    "id": "restic",
+    "label": "restic",
+    "detail": "",
+    "status": "Not downloaded",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/servers",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "scheduled_work",
+    "id": "workers",
+    "label": "Scheduled work",
+    "detail": "",
+    "status": "Not running",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/audit-log?filter=failed",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "rejected_operation",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Rejected",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "agent_update_needed",
+    "id": "N",
+    "label": "host-X",
+    "detail": "This server needs the agent's update for backups to run: set auto_update = \"on\" in /etc/shiso-agent/agent.toml, then run sudo systemctl restart shiso-agent.",
+    "status": "Update the agent",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "needs_separation",
+    "id": "N",
+    "label": "both-clients (Odoo service) is used by A1 / A1-stg, B1 / B1-stg",
+    "detail": "",
+    "status": "Needs separation",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/hosts/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A and 1 more",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "offline_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Offline",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_incident",
+    "id": "N",
+    "label": "service_down test",
+    "detail": "Critical \u00b7 Service stopped",
+    "status": "Open incident",
+    "tone": "danger",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/incidents/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_incident",
+    "id": "N",
+    "label": "agent_offline test",
+    "detail": "Critical \u00b7 Agent offline",
+    "status": "Open incident",
+    "tone": "danger",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/incidents/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "operation_needs_attention",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Needs attention",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A and 1 more",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "enterprise_ends_soon",
+    "id": "N",
+    "label": "db-B1-prod (B1 / B1-prod): valid until D",
+    "detail": "",
+    "status": "Odoo Enterprise ends soon",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "B",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "enterprise_not_checked",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): last ran on D",
+    "detail": "",
+    "status": "Odoo's weekly check is overdue",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "enterprise_not_checked",
+    "id": "N",
+    "label": "db-B1-prod (B1 / B1-prod): last ran on D",
+    "detail": "",
+    "status": "Odoo's weekly check is overdue",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "B",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_project_not_approved",
+    "id": "N",
+    "label": "one-project (Odoo service) is used by A1 / A1-stg, A1 / A1-prod",
+    "detail": "",
+    "status": "Same project and host, not approved",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/hosts/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_odoo_id",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod) and db-B1-prod (B1 / B1-prod)",
+    "detail": "",
+    "status": "Same Odoo ID",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A and 1 more",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "stale_environment",
+    "id": "N",
+    "label": "A2-stg",
+    "detail": "",
+    "status": "Out of date",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "silent_repository",
+    "id": "N",
+    "label": "https://git.example.com/acme/x.git (A1)",
+    "detail": "",
+    "status": "Repository not reached for one day",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/repositories/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "waiting_for_approval",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Waiting for approval",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "pending_host",
+    "id": "N",
+    "label": "host-X",
+    "detail": "",
+    "status": "Waiting to enrol",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "unknown_environment",
+    "id": "N",
+    "label": "B1-stg",
+    "detail": "A part is not adopted or no longer found: scan the server, then adopt what was found.",
+    "status": "Not checked yet",
+    "tone": "neutral",
+    "icon": "unknown",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "B",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_proposal",
+    "id": "N",
+    "label": "old",
+    "detail": "",
+    "status": "Suggested change",
+    "tone": "info",
+    "icon": "bell",
+    "raised_at": "T",
+    "route": "/hosts/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "unassigned_database",
+    "id": "N",
+    "label": "Database loose on a host",
+    "detail": "",
+    "status": "Not adopted",
+    "tone": "neutral",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/hosts/N?view=workspace&child=N",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   }
+  ],
+  "folded": 0,
+  "filters": [
+   {
+    "key": "open_incident",
+    "label": "Open incident"
+   },
+   {
+    "key": "scheduled_work",
+    "label": "Not running"
+   },
+   {
+    "key": "tool_missing",
+    "label": "Not downloaded"
+   },
+   {
+    "key": "failed_operation",
+    "label": "Failed"
+   },
+   {
+    "key": "rejected_operation",
+    "label": "Rejected"
+   },
+   {
+    "key": "offline_host",
+    "label": "Offline"
+   },
+   {
+    "key": "needs_separation",
+    "label": "Needs separation"
+   },
+   {
+    "key": "agent_update_needed",
+    "label": "Update the agent"
+   },
+   {
+    "key": "enterprise_ended",
+    "label": "Odoo Enterprise ended"
+   },
+   {
+    "key": "operation_needs_attention",
+    "label": "Needs attention"
+   },
+   {
+    "key": "foreign_backup",
+    "label": "A backup that SHISO did not start"
+   },
+   {
+    "key": "waiting_for_approval",
+    "label": "Waiting for approval"
+   },
+   {
+    "key": "stale_environment",
+    "label": "Out of date"
+   },
+   {
+    "key": "same_project_not_approved",
+    "label": "Same project and host, not approved"
+   },
+   {
+    "key": "silent_repository",
+    "label": "Repository not reached for one day"
+   },
+   {
+    "key": "enterprise_ends_soon",
+    "label": "Odoo Enterprise ends soon"
+   },
+   {
+    "key": "enterprise_not_checked",
+    "label": "Odoo's weekly check is overdue"
+   },
+   {
+    "key": "same_odoo_id",
+    "label": "Same Odoo ID"
+   },
+   {
+    "key": "pending_host",
+    "label": "Waiting to enrol"
+   },
+   {
+    "key": "unknown_environment",
+    "label": "Not checked yet"
+   },
+   {
+    "key": "open_proposal",
+    "label": "Suggested change"
+   },
+   {
+    "key": "unassigned_database",
+    "label": "Not adopted"
+   }
+  ]
+ },
+ "person of A": {
+  "count": 13,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "kind": "enterprise_ended",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): ended on D",
+    "detail": "",
+    "status": "Odoo Enterprise ended",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "failed_operation",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Failed",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "foreign_backup",
+    "id": "N",
+    "label": "Database acme, A1-prod",
+    "detail": "",
+    "status": "A backup that SHISO did not start",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "rejected_operation",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Rejected",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "needs_separation",
+    "id": "N",
+    "label": "both-clients (Odoo service) is shared with other environments, including A1 / A1-stg",
+    "detail": "",
+    "status": "Needs separation",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_incident",
+    "id": "N",
+    "label": "service_down test",
+    "detail": "Critical \u00b7 Service stopped",
+    "status": "Open incident",
+    "tone": "danger",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/incidents/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "enterprise_not_checked",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): last ran on D",
+    "detail": "",
+    "status": "Odoo's weekly check is overdue",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_project_not_approved",
+    "id": "N",
+    "label": "one-project (Odoo service) is used by A1 / A1-stg, A1 / A1-prod",
+    "detail": "",
+    "status": "Same project and host, not approved",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_odoo_id",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod) and another database",
+    "detail": "",
+    "status": "Same Odoo ID",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "stale_environment",
+    "id": "N",
+    "label": "A2-stg",
+    "detail": "",
+    "status": "Out of date",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "silent_repository",
+    "id": "N",
+    "label": "https://git.example.com/acme/x.git (A1)",
+    "detail": "",
+    "status": "Repository not reached for one day",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/repositories/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "waiting_for_approval",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Waiting for approval",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_proposal",
+    "id": "N",
+    "label": "old",
+    "detail": "",
+    "status": "Suggested change",
+    "tone": "info",
+    "icon": "bell",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   }
+  ],
+  "folded": 0,
+  "filters": [
+   {
+    "key": "open_incident",
+    "label": "Open incident"
+   },
+   {
+    "key": "failed_operation",
+    "label": "Failed"
+   },
+   {
+    "key": "rejected_operation",
+    "label": "Rejected"
+   },
+   {
+    "key": "needs_separation",
+    "label": "Needs separation"
+   },
+   {
+    "key": "enterprise_ended",
+    "label": "Odoo Enterprise ended"
+   },
+   {
+    "key": "foreign_backup",
+    "label": "A backup that SHISO did not start"
+   },
+   {
+    "key": "waiting_for_approval",
+    "label": "Waiting for approval"
+   },
+   {
+    "key": "stale_environment",
+    "label": "Out of date"
+   },
+   {
+    "key": "same_project_not_approved",
+    "label": "Same project and host, not approved"
+   },
+   {
+    "key": "silent_repository",
+    "label": "Repository not reached for one day"
+   },
+   {
+    "key": "enterprise_not_checked",
+    "label": "Odoo's weekly check is overdue"
+   },
+   {
+    "key": "same_odoo_id",
+    "label": "Same Odoo ID"
+   },
+   {
+    "key": "open_proposal",
+    "label": "Suggested change"
+   }
+  ]
+ },
+ "may not acknowledge": {
+  "count": 12,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "kind": "enterprise_ended",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): ended on D",
+    "detail": "",
+    "status": "Odoo Enterprise ended",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "failed_operation",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Failed",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "foreign_backup",
+    "id": "N",
+    "label": "Database acme, A1-prod",
+    "detail": "",
+    "status": "A backup that SHISO did not start",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "needs_separation",
+    "id": "N",
+    "label": "both-clients (Odoo service) is shared with other environments, including A1 / A1-stg",
+    "detail": "",
+    "status": "Needs separation",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_incident",
+    "id": "N",
+    "label": "service_down test",
+    "detail": "Critical \u00b7 Service stopped",
+    "status": "Open incident",
+    "tone": "danger",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/incidents/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "enterprise_not_checked",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod): last ran on D",
+    "detail": "",
+    "status": "Odoo's weekly check is overdue",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_project_not_approved",
+    "id": "N",
+    "label": "one-project (Odoo service) is used by A1 / A1-stg, A1 / A1-prod",
+    "detail": "",
+    "status": "Same project and host, not approved",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "same_odoo_id",
+    "id": "N",
+    "label": "db-A1-prod (A1 / A1-prod) and another database",
+    "detail": "",
+    "status": "Same Odoo ID",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/resources/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "stale_environment",
+    "id": "N",
+    "label": "A2-stg",
+    "detail": "",
+    "status": "Out of date",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "silent_repository",
+    "id": "N",
+    "label": "https://git.example.com/acme/x.git (A1)",
+    "detail": "",
+    "status": "Repository not reached for one day",
+    "tone": "warning",
+    "icon": "warning",
+    "raised_at": "T",
+    "route": "/repositories/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "waiting_for_approval",
+    "id": "N",
+    "label": "Echo test",
+    "detail": "",
+    "status": "Waiting for approval",
+    "tone": "warning",
+    "icon": "clock",
+    "raised_at": "T",
+    "route": "/operations/N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "open_proposal",
+    "id": "N",
+    "label": "old",
+    "detail": "",
+    "status": "Suggested change",
+    "tone": "info",
+    "icon": "bell",
+    "raised_at": "T",
+    "route": "/projects/N?view=workspace&child=N",
+    "client": "N",
+    "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   }
+  ],
+  "folded": 0,
+  "filters": [
+   {
+    "key": "open_incident",
+    "label": "Open incident"
+   },
+   {
+    "key": "failed_operation",
+    "label": "Failed"
+   },
+   {
+    "key": "needs_separation",
+    "label": "Needs separation"
+   },
+   {
+    "key": "enterprise_ended",
+    "label": "Odoo Enterprise ended"
+   },
+   {
+    "key": "foreign_backup",
+    "label": "A backup that SHISO did not start"
+   },
+   {
+    "key": "waiting_for_approval",
+    "label": "Waiting for approval"
+   },
+   {
+    "key": "stale_environment",
+    "label": "Out of date"
+   },
+   {
+    "key": "same_project_not_approved",
+    "label": "Same project and host, not approved"
+   },
+   {
+    "key": "silent_repository",
+    "label": "Repository not reached for one day"
+   },
+   {
+    "key": "enterprise_not_checked",
+    "label": "Odoo's weekly check is overdue"
+   },
+   {
+    "key": "same_odoo_id",
+    "label": "Same Odoo ID"
+   },
+   {
+    "key": "open_proposal",
+    "label": "Suggested change"
+   }
+  ]
+ }
+}

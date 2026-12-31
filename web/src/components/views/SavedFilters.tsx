@@ -238,6 +238,8 @@ export default function SavedFilters({
           setSaving(!saving);
           setEditing(undefined);
           setName("");
+          // opening: the keyboard is for the name
+          requestAnimationFrame(() => document.getElementById(id)?.focus());
         }}
       >
         Save current search

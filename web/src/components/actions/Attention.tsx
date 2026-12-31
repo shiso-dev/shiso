@@ -1,3 +1,4 @@
+import { ClearSearch, clearerOf } from "../views/EmptyState";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PageLocation, usePageLocation } from "../../lib/use-page-location";
@@ -112,6 +113,28 @@ export default function Attention() {
   const data =
     page.data ??
     (page.isPending && page.errorUpdateCount === 0 ? last.current : undefined);
+  function change(
+    values: Record<string, string | undefined>,
+    replace?: boolean,
+  ) {
+    const next = new URLSearchParams(params);
+    next.delete("cursor");
+    next.delete("start");
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    void navigate({
+      to: location.pathname,
+      replace,
+      search: () => Object.fromEntries(next),
+      state: {
+        ...location.state,
+        navigationKind: "menu",
+        pointer: false,
+      },
+    });
+  }
   return (
     <section>
       <p id="attention-order" className={styles.sr}>
@@ -129,24 +152,7 @@ export default function Attention() {
         params={params}
         page={data}
         start={start}
-        change={(values) => {
-          const next = new URLSearchParams(params);
-          next.delete("cursor");
-          next.delete("start");
-          for (const [key, value] of Object.entries(values)) {
-            if (value) next.set(key, value);
-            else next.delete(key);
-          }
-          void navigate({
-            to: location.pathname,
-            search: () => Object.fromEntries(next),
-            state: {
-              ...location.state,
-              navigationKind: "menu",
-              pointer: false,
-            },
-          });
-        }}
+        change={change}
         step={(link, at) => {
           const next = pageAddress(link, location.pathname, at);
           delete next.search.ordering; // the page's own, as in `FIRST_PAGE`
@@ -168,113 +174,115 @@ export default function Attention() {
       )}
       <div className={data ? styles.card : undefined}>
         {data ? (
-          <PageLocation value={here}>
-            <ListView
-              routeField="route"
-              describedBy="attention-order"
-              recordField="label"
-              below={wrong}
-              node={{
-                type: "list",
-                key: "attention",
-                label: "Attention",
-                items: "items needing attention",
-                empty: "Nothing needs attention.",
-                children: [
-                  {
-                    type: "field",
-                    key: "state",
-                    field: "kind",
-                    label: "Status",
-                    widget: "attention_state",
-                    weight: 1,
-                    phone_priority: 2,
-                  },
-                  {
-                    type: "field",
-                    key: "label",
-                    field: "label",
-                    label: "Item",
-                    weight: 3,
-                  },
-                  {
-                    type: "field",
-                    key: "client",
-                    field: "client_name",
-                    label: "Client",
-                    phone_priority: 2,
-                    widget: "reference",
-                    route: "/clients",
-                    reference_id: "client",
-                    weight: 2,
-                  },
-                  {
-                    type: "field",
-                    key: "raised",
-                    field: "raised_at",
-                    widget: "time",
-                    label: "Raised",
-                    phone_priority: 3,
-                  },
-                ],
-              }}
-              rows={data.results.map((row) => ({
-                ...row,
-                id: `${row.kind}:${row.id}`,
-              }))}
-              filtered={["search", "filter", "client"].some((key) =>
-                params.has(key),
-              )}
-              route=""
-              ordering=""
-              sort={() => {}}
-              open={(row) => {
-                const href = String(row.route);
-                // A line of several opens their list: no record, so nothing to page through.
-                if (row.list_label) {
+          <ClearSearch value={clearerOf(params, change)}>
+            <PageLocation value={here}>
+              <ListView
+                routeField="route"
+                describedBy="attention-order"
+                recordField="label"
+                below={wrong}
+                node={{
+                  type: "list",
+                  key: "attention",
+                  label: "Attention",
+                  items: "items needing attention",
+                  empty: "Nothing needs attention.",
+                  children: [
+                    {
+                      type: "field",
+                      key: "state",
+                      field: "kind",
+                      label: "Status",
+                      widget: "attention_state",
+                      weight: 1,
+                      phone_priority: 2,
+                    },
+                    {
+                      type: "field",
+                      key: "label",
+                      field: "label",
+                      label: "Item",
+                      weight: 3,
+                    },
+                    {
+                      type: "field",
+                      key: "client",
+                      field: "client_name",
+                      label: "Client",
+                      phone_priority: 2,
+                      widget: "reference",
+                      route: "/clients",
+                      reference_id: "client",
+                      weight: 2,
+                    },
+                    {
+                      type: "field",
+                      key: "raised",
+                      field: "raised_at",
+                      widget: "time",
+                      label: "Raised",
+                      phone_priority: 3,
+                    },
+                  ],
+                }}
+                rows={data.results.map((row) => ({
+                  ...row,
+                  id: `${row.kind}:${row.id}`,
+                }))}
+                filtered={["search", "filter", "client"].some((key) =>
+                  params.has(key),
+                )}
+                route=""
+                ordering=""
+                sort={() => {}}
+                open={(row) => {
+                  const href = String(row.route);
+                  // A line of several opens their list: no record, so nothing to page through.
+                  if (row.list_label) {
+                    open(href, {
+                      navigationKind: "drill-in",
+                      breadcrumbs: [
+                        ...crumbs,
+                        { label: String(row.list_label), href },
+                      ],
+                    });
+                    return;
+                  }
+                  // The pager walks this page's records, kept under the list's own cache key.
+                  const url = new URL(address, window.location.origin);
+                  queryClient.setQueryData(
+                    listQuery("/api/v1/attention", url.search).queryKey,
+                    data,
+                  );
+                  const recordTrail = {
+                    model: "",
+                    endpoint: "/api/v1/attention",
+                    route: location.pathname,
+                    label: "Attention",
+                    listHref: location.href,
+                    pageHref: location.pathname + url.search,
+                    start,
+                    // Two items may open one page, so the row is found by kind and id.
+                    index: records(data).results.findIndex(
+                      (item) => `${item.kind}:${item.id}` === row.id,
+                    ),
+                    crumbs,
+                    routeField: "route",
+                    titleField: "label",
+                  };
                   open(href, {
                     navigationKind: "drill-in",
+                    recordTrail,
                     breadcrumbs: [
                       ...crumbs,
-                      { label: String(row.list_label), href },
+                      { label: String(row.label), href, recordTrail },
                     ],
                   });
-                  return;
-                }
-                // The pager walks this page's records, kept under the list's own cache key.
-                const url = new URL(address, window.location.origin);
-                queryClient.setQueryData(
-                  listQuery("/api/v1/attention", url.search).queryKey,
-                  data,
-                );
-                const recordTrail = {
-                  model: "",
-                  endpoint: "/api/v1/attention",
-                  route: location.pathname,
-                  label: "Attention",
-                  listHref: location.href,
-                  pageHref: location.pathname + url.search,
-                  start,
-                  // Two items may open one page, so the row is found by kind and id.
-                  index: records(data).results.findIndex(
-                    (item) => `${item.kind}:${item.id}` === row.id,
-                  ),
-                  crumbs,
-                  routeField: "route",
-                  titleField: "label",
-                };
-                open(href, {
-                  navigationKind: "drill-in",
-                  recordTrail,
-                  breadcrumbs: [
-                    ...crumbs,
-                    { label: String(row.label), href, recordTrail },
-                  ],
-                });
-              }}
-              prefetch={(row) => prefetch.path(String(row.route))}
-            />
-          </PageLocation>
+                }}
+                prefetch={(row) => prefetch.path(String(row.route))}
+              />
+            </PageLocation>
+          </ClearSearch>
         ) : (
           <RequestState error={page.error} retry={() => page.refetch()} />
         )}

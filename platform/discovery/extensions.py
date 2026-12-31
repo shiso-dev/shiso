@@ -213,7 +213,7 @@ class EnvironmentDiscovery(Extends):
 
     @staticmethod
     def _inventory(request: Request) -> AuthorityContext:
-        return AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
+        return authority_of(request, permission_keys.VIEW_INVENTORY, fresh_in_writes=True)
 
     @classmethod
     def _sharing(cls, records: Sequence[Environment], request: Request, key: str) -> dict[Any, Any]:

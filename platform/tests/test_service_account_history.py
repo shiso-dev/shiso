@@ -15,11 +15,10 @@ from base.accounts import services
 from base.accounts.models import ApiToken, Grant, Role, ServiceAccount, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client, Project
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.model_urls import TOKENS
 from base.tracking import track
 from mail.models import Message
-
-from .invitations_grants_helpers import api_as, make_admin, make_user
-from .model_urls import TOKENS
 
 pytestmark = pytest.mark.django_db
 

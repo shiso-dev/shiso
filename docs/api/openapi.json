@@ -2479,6 +2479,14 @@
                         }
                     },
                     {
+                        "name": "pending_invitation",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "search",
                         "required": false,
                         "in": "query",
@@ -2495,6 +2503,14 @@
                             "type": "string"
                         },
                         "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "two_step_missing",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
                     }
                 ],
                 "tags": [
@@ -22204,6 +22220,14 @@
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
                         "readOnly": true
                     },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "pending_invitation": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "is_archived": {
                         "type": "boolean",
                         "readOnly": true
@@ -22274,6 +22298,10 @@
                         "type": "string",
                         "maxLength": 150
                     },
+                    "two_step": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "grants": {
                         "type": "array",
                         "items": {
@@ -22302,8 +22330,11 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "permissions",
                     "status",
+                    "two_step",
+                    "two_step_missing",
                     "username"
                 ]
             },
@@ -25577,11 +25608,15 @@
                     },
                     "two_step_required": {
                         "type": "boolean"
+                    },
+                    "two_step_for_everyone": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "browsers",
                     "days",
+                    "two_step_for_everyone",
                     "two_step_on",
                     "two_step_required"
                 ]
@@ -25633,6 +25668,14 @@
                     "inactive": {
                         "type": "boolean",
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
+                        "readOnly": true
+                    },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "pending_invitation": {
+                        "type": "boolean",
                         "readOnly": true
                     },
                     "is_archived": {
@@ -25709,7 +25752,9 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "status",
+                    "two_step_missing",
                     "username"
                 ]
             },

@@ -15,7 +15,7 @@ from base.accounts.models import Grant, Role
 from base.configuration.models import Setting
 from base.configuration.values import forget
 
-from .invitations_grants_helpers import make_user
+from .invitations_grants_helpers import make_user, make_user_without_two_step
 
 ROLES = "base.mfa_required_roles"
 
@@ -39,7 +39,7 @@ def test_a_stored_role_list_without_the_administrator_still_lists_it_when_read(s
 @pytest.mark.django_db
 @pytest.mark.parametrize("stored", ["", "developer", "no_such_role"])
 def test_an_administrator_without_an_authenticator_has_no_authority_whatever_is_stored(stored):
-    boss = make_user("no-totp-admin")  # no TOTP authenticator
+    boss = make_user_without_two_step("no-totp-admin")
     Grant.objects.create(user=boss, role=Role.objects.get(key="administrator"))
     store_directly(ROLES, stored)
     assert not services.active_grants(boss).filter(role__key="administrator").exists()

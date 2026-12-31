@@ -194,6 +194,11 @@ async def _poll(client: Client, queue: str) -> None:
             await stop.wait()
 
 
+async def probe() -> None:
+    """What `--check` asks: Temporal answers. Importing this module has loaded the workflows."""
+    await _connect()
+
+
 async def serve() -> None:
     client = await _connect()
     await reconcile_schedules(client)

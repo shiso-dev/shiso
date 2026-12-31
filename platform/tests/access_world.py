@@ -305,7 +305,8 @@ contexts: dict[Any, Any] = {}
 def contexts_once() -> Iterator[None]:
     original = AuthorityContext.__dict__["for_user"]
 
-    def once(cls: Any, user: Any, *args: Any, **kwargs: Any) -> Any:
+    # `readings` only saves queries: no part of the question
+    def once(cls: Any, /, user: Any, *args: Any, readings: Any = None, **kwargs: Any) -> Any:
         key = (getattr(user, "pk", None), args, tuple(sorted(kwargs.items())))
         if key not in contexts:
             contexts[key] = original.__func__(cls, user, *args, **kwargs)
@@ -833,6 +834,7 @@ def differences(stored: dict[str, Any], taken: dict[str, Any]) -> list[str]:
 
 
 def compare(group: str, world: Any, tmp_path: Path) -> None:
+    replace_key()  # as in `access_snapshot`: an earlier test's flush takes the key
     taken = take_group(group, world)
     report = taken.times()
     (tmp_path / f"time_{group}.txt").write_text(report, encoding="utf-8")

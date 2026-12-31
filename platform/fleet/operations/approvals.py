@@ -18,12 +18,14 @@ from allauth.mfa.base.forms import BaseAuthenticateForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.utils import timezone
+from rest_framework.request import Request
 
 from base.accounts import action_reasons as reasons
 from base.accounts import permission_files, permission_keys
 from base.accounts.authority import AuthorityContext, covers_targets
 from base.accounts.models import User
 from base.accounts.read_api import display_name
+from base.accounts.scoping import authority_of
 from base.accounts.services import has_totp, system_actors
 from base.audit import services as audit
 from base.configuration import values
@@ -63,10 +65,14 @@ FEW_APPROVERS = (
 )
 
 
-def approval_context(actor: User) -> AuthorityContext:
+def approval_context(actor: User, request: Request | None = None) -> AuthorityContext:
+    """Where `actor` may approve. `request`: the one `actor` is asking with, for a page."""
     if actor.is_service_account:
         return AuthorityContext(user_id=actor.pk)
-    return AuthorityContext.for_user(actor, APPROVE, frozenset({"all", "assigned"}))
+    levels = frozenset({"all", "assigned"})
+    if request is None:
+        return AuthorityContext.for_user(actor, APPROVE, levels)
+    return authority_of(request, APPROVE, levels, fresh_in_writes=True)
 
 
 def _covers_reach(ctx: AuthorityContext, targets: Targets, effects: list[dict[str, Any]]) -> bool:

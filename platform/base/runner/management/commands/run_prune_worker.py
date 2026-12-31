@@ -1,5 +1,7 @@
+import asyncio
 from typing import Any
 
+from base.runner.check import Ask
 from base.runner.management.commands.run_worker import Command as WorkerCommand
 
 
@@ -14,3 +16,11 @@ class Command(WorkerCommand):
         from base.runner.prune_worker import serve  # loads the secrets of the roles: only here
 
         return serve()
+
+    def asks(self) -> list[Ask]:
+        from base.runner.prune_worker import check_secrets, probe
+
+        return [
+            ("A secret is missing", check_secrets),
+            ("Temporal does not answer", lambda: asyncio.run(probe())),
+        ]

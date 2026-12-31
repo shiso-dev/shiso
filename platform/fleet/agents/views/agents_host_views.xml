@@ -81,6 +81,7 @@
         <field name="name"/>
         <field name="location"/>
         <field name="provider"/>
+        <field name="client_name"/>
         <filter name="location" string="Location" context="{'group_by': 'location'}"/>
         <filter name="provider" string="Provider" context="{'group_by': 'provider'}"/>
         <filter name="client" string="Client" context="{'group_by': 'client'}"

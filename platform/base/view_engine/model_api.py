@@ -206,6 +206,8 @@ class ModelAPI:
     ordering: tuple[str, ...] = ("id",)
     ordering_fields: tuple[str, ...] = ("id",)
     search_fields: tuple[str, ...] = ()
+    # The search fields whose text the database does not hold: `(request, word) -> Q`.
+    search_words: Mapping[str, Callable[[Any, str], Q]] = data_field(default_factory=dict)
 
     def __post_init__(self) -> None:
         model = self.model
@@ -414,15 +416,7 @@ class DeclaredModelViewSet(ScopedModelViewSet):
 
     @property
     def authority(self) -> AuthorityContext:
-        if not self.api.capability:
-            return authority_of(self.request)
-        # One for each permission: a request can ask lists that need different ones.
-        found: dict[str, AuthorityContext] = getattr(self.request, "capability_authorities", {})
-        if self.api.capability not in found:
-            ctx = AuthorityContext.for_user(self.request.user, self.api.capability)
-            found = {**found, self.api.capability: ctx}
-            self.request.capability_authorities = found  # type: ignore[attr-defined]
-        return found[self.api.capability]
+        return authority_of(self.request, self.api.capability or None)
 
     def get_serializer_context(self) -> dict[str, Any]:
         context = dict(super().get_serializer_context())
@@ -565,6 +559,7 @@ def model_viewset(
             "ordering": api.ordering,
             "ordering_fields": api.ordering_fields,
             "search_fields": api.search_fields,
+            "search_words": dict(api.search_words),
             **members,
         },
     )

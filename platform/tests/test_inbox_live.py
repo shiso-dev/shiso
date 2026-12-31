@@ -13,7 +13,12 @@ from django.urls import Resolver404, resolve
 from base import bus
 from base.accounts import session_timeout
 from base.accounts.models import Grant, Role, User
-from base.tests.invitations_grants_helpers import api_as, make_user, require_mfa_for
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_user,
+    make_user_without_two_step,
+    require_mfa_for,
+)
 from base.tests.m02_world import ensure_roles
 from mail import live
 from mail.models import Message
@@ -157,7 +162,8 @@ def test_the_person_comes_from_the_session_only(world, short):
 
 
 def test_without_a_full_session_nothing_is_held(world, monkeypatch):
-    people = {name: make_user(name) for name in ("out", "late", "off", "half")}
+    people = {name: make_user(name) for name in ("out", "late", "off")}
+    people["half"] = make_user_without_two_step("half")
     held = {name: cookies(person) for name, person in people.items()}
     User.objects.filter(pk=people["off"].pk).update(is_active=False)
     Grant.objects.create(user=people["half"], role=Role.objects.get(key="developer"),
