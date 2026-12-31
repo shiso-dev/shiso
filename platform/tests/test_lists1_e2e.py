@@ -386,8 +386,8 @@ BOX = """() => {
   const style = getComputedStyle(box)
   return {box: r(box), field: r(field), glass: r(box.querySelector(':scope > svg')),
     arrow: r(box.querySelector(':scope > button')),
-    tags: [...box.querySelectorAll(':scope > span')].map(r),
-    crosses: [...box.querySelectorAll(':scope > span button')].map(r),
+    tags: [...box.querySelectorAll('span:has(> button)')].map(r),
+    crosses: [...box.querySelectorAll('span > button')].map(r),
     end: r(box).right - parseFloat(style.paddingRight),
     gap: parseFloat(style.columnGap)}
 }"""
@@ -410,7 +410,7 @@ def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, u
         field = page.get_by_role("combobox", name="Search this list")
         expect(field).to_be_visible(timeout=45000)
         expect(page.locator("#list-search ~ button, #list-search ~ * button").first).to_be_visible()
-        expect(page.locator("#list-search").locator("xpath=../span")).to_have_count(number)
+        expect(page.locator("[data-search-box] [data-cross]")).to_have_count(number)
         at = page.evaluate(BOX)
         box, tags = at["box"], at["tags"]
         heights[number] = box["height"]
