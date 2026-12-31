@@ -85,9 +85,10 @@ expect "the Git service's users have names" "$(inside 'getent passwd 20001' | cu
 
 expect "the agent's folder holds what was built and nothing else" \
   "$(inside 'LC_ALL=C ls -A /opt/shiso/agent-dist')" "$(LC_ALL=C ls -A "$DIST")"
-expect "no set-user or set-group program" "$(inside 'find / -xdev -type f -perm /6000')" ""
-# Without --read-only, so that the modes answer. The one allowed place is /tmp, a tmpfs when it runs.
-expect "user 10001 owns nothing and can write only in /tmp" "$(docker run --rm -u 10001:10001 \
+expect "no set-user or set-group program" "$(inside 'find / -xdev -type f -perm /6000 && echo searched')" searched
+# Without --read-only, so that the modes answer. The one allowed place in the image's files is /tmp, a
+# tmpfs when it runs. -xdev leaves out Docker's own memory mounts, /dev/shm and /dev/mqueue.
+expect "of the image's files, user 10001 owns none and can write only in /tmp" "$(docker run --rm -u 10001:10001 \
   --entrypoint sh "$IMAGE" -c 'find / -xdev ! -type l \( -writable -o -user 10001 \) -prune 2>/dev/null')" /tmp
 
 expect "the image runs as user 10001" "$(docker image inspect -f '{{.Config.User}}' "$IMAGE")" 10001:10001
