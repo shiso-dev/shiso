@@ -440,7 +440,7 @@ jobs:
     if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -469,6 +469,41 @@ jobs:
       - run: bash scripts/acceptance/prod_image.sh "$RUNNER_TEMP/agent-dist" "$RUNNER_TEMP/agent.key"
       # The image of the step before, started as the whole stack of deploy/prod/compose.yaml.
       - run: bash scripts/acceptance/prod_stack.sh
+      # A whole release with a throwaway key: the image again with its list of contents, the archive,
+      # release.json signed, then the check that the installer makes.
+      - name: Make a test release and check it
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          bash scripts/release/test_release.sh "$version" "$RUNNER_TEMP/release"
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release/release-key.pub" "$version"
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same test release on a machine of the other processor type.
+  stack-arm:
+    if: needs.plan.outputs.run == 'full'
+    needs: [plan]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: false
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - run: uv sync --locked
+      - name: Make a test release and check it
+        run: |
+          # Another version than the commit's, as an upgrade test will ask for.
+          bash scripts/release/test_release.sh 1.0.0-alpha.1 "$RUNNER_TEMP/release"
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release/release-key.pub" 1.0.0-alpha.1
 
   # Backup destinations with the real rclone and a storage server that knows versions and locks. No
   # database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
@@ -861,7 +896,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, stack, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, stack, stack-arm, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -13,6 +13,8 @@ are pulled at build/run time.
 | OpenSSH client (Debian `openssh-client`, production image) | bookworm's | BSD-style (OpenSSH) | https://www.openssh.com/ | A program of its own, used by the Git service (runtime) |
 | Python, Debian and Node.js in the production image | as in the rows below | as in the rows below | https://hub.docker.com/_/python and https://nodejs.org/ | Base image by digest and Node tarball by checksum (runtime; Node builds an add-on's browser bundle) |
 | uv (`ghcr.io/astral-sh/uv` image) | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Build stage of the production image only; not in the image |
+| BuildKit (`moby/buildkit` image) | 0.35.1 | Apache-2.0 | https://github.com/moby/buildkit | Builds a release's image and its list of contents; pinned by digest, not distributed |
+| BuildKit Syft scanner (`docker/buildkit-syft-scanner` image) | stable-1 | Apache-2.0 | https://github.com/docker/buildkit-syft-scanner | Makes a release's list of contents (SPDX); pinned by digest, not distributed |
 | Temporal server (`temporalio/server`) | 1.32.1 | MIT | https://github.com/temporalio/temporal | Workflow engine |
 | Temporal admin-tools (`temporalio/admin-tools`: `temporal` CLI 1.9.1, `temporal-sql-tool`) | 1.32.1 | MIT | https://github.com/temporalio/temporal and https://github.com/temporalio/cli | Schema setup and namespace creation |
 | Docker Engine in Docker (`docker` image, `dind` tag) | 29.8.1 | Apache-2.0 | https://github.com/docker-library/docker and https://github.com/moby/moby | Fixture Docker daemon for the helper probes (A6; dev only, privileged) |

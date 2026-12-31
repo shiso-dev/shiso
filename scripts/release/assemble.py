@@ -79,7 +79,9 @@ def read_layout(layout: Path) -> dict[str, tuple[str, dict[str, Any] | None]]:
                 if predicate.startswith("https://spdx.dev/"):
                     lists[notes["vnd.docker.reference.digest"]] = blob(layout, layer)["predicate"]
         else:
-            platform = descriptor.get("platform") or blob(layout, blob(layout, descriptor)["config"])
+            platform = descriptor.get("platform") or blob(
+                layout, blob(layout, descriptor)["config"]
+            )
             images[f"{platform['os']}/{platform['architecture']}"] = descriptor["digest"]
     return {platform: (digest, lists.get(digest)) for platform, digest in images.items()}
 
@@ -92,7 +94,8 @@ def check_list(name: str, listed: dict[str, Any]) -> None:
     ]
     for wanted in NAMED.get(name, ()):
         if not any(re.match(wanted, purl) for purl in purls):
-            sys.exit(f"assemble: the list of contents of {name} names no {wanted.split('(')[0]}")
+            kind = wanted.split("(")[0]
+            sys.exit(f"assemble: the list of contents of {name} names no {kind}")
 
 
 def other_images(compose: str, built: dict[str, Any]) -> list[str]:

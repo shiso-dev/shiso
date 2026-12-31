@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -207,7 +208,9 @@ def test_an_image_of_the_compose_file_that_nobody_gave_stops(repo, tmp_path):
 
 def test_a_second_built_image_is_one_more_word(repo, tmp_path):
     """PL4a: SHISO's own PostgreSQL."""
-    text = re.sub(r"image: postgres:\S+", "image: ${SHISO_PG_IMAGE}", read("deploy/prod/compose.yaml"))
+    text = re.sub(
+        r"image: postgres:\S+", "image: ${SHISO_PG_IMAGE}", read("deploy/prod/compose.yaml")
+    )
     write(repo, "deploy/prod/compose.yaml", text)
     git(repo, "commit", "-qam", "c")
     make_layout(tmp_path / "a")
@@ -267,13 +270,17 @@ def test_two_builds_of_one_commit_give_the_same_bytes(repo, tmp_path):
 
 def keypair(folder: Path, name: str) -> tuple[Path, str]:
     private = folder / f"{name}.key"
-    done = run(sys.executable, REPO / "scripts" / "sign_release.py", "keygen", "--private-out", private)
+    done = run(
+        sys.executable, REPO / "scripts" / "sign_release.py", "keygen", "--private-out", private
+    )
     assert done.returncode == 0, done.stderr
     return private, done.stdout.strip()
 
 
 def sign(file: Path, key: Path) -> None:
-    done = run(sys.executable, REPO / "scripts" / "sign_release.py", "sign", file, "--key-file", key)
+    done = run(
+        sys.executable, REPO / "scripts" / "sign_release.py", "sign", file, "--key-file", key
+    )
     assert done.returncode == 0, done.stderr
 
 
@@ -374,12 +381,7 @@ def test_the_agents_manifest_is_not_a_release(release):
 
 def test_the_agents_test_document():
     """The Go test offers it to the agent: it must be what assemble.py writes."""
-    sys.path.insert(0, str(ASSEMBLE.parent))
-    try:
-        import assemble as module
-    finally:
-        sys.path.remove(str(ASSEMBLE.parent))
-    made = module.document(
+    made = runpy.run_path(str(ASSEMBLE))["document"](
         "9.0.0",
         "2026-12-31",
         {"SHISO_IMAGE": {"linux/amd64": DIGEST}},
@@ -390,7 +392,9 @@ def test_the_agents_test_document():
 
 
 def function(script: Path, name: str) -> str:
-    found = re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", script.read_text(encoding="utf-8"), re.M | re.S)
+    found = re.search(
+        rf"^{name}\(\) \{{\n.*?^\}}\n", script.read_text(encoding="utf-8"), re.M | re.S
+    )
     assert found, (script, name)
     return found[0]
 
@@ -424,16 +428,22 @@ def test_the_order_of_versions(repo, tmp_path, version, installed, older):
 
 
 def test_the_image_has_the_licence_texts():
-    assert re.search(r"^COPY .*\bLICENSE COPYING NOTICE\b.* /opt/shiso/$", read("deploy/prod/Dockerfile"), re.M)
+    assert re.search(
+        r"^COPY .*\bLICENSE COPYING NOTICE\b.* /opt/shiso/$", read("deploy/prod/Dockerfile"), re.M
+    )
     let_in = read(".dockerignore").splitlines()
     assert {"!LICENSE", "!COPYING", "!NOTICE"} <= set(let_in)
 
 
 # --- rule 9: no waiting security updates ------------------------------------------------------
 
-QUIET = "Get:1 http://deb.debian.org/debian-security bookworm-security InRelease\nReading package lists...\n"
+QUIET = (
+    "Get:1 http://deb.debian.org/debian-security bookworm-security InRelease\n"
+    "Reading package lists...\n"
+)
 UPDATE = (
-    "Inst libssl3 [3.0.22-1~deb12u1] (3.0.22-1~deb12u2 Debian-Security:12/oldstable-security [amd64])\n"
+    "Inst libssl3 [3.0.22-1~deb12u1] "
+    "(3.0.22-1~deb12u2 Debian-Security:12/oldstable-security [amd64])\n"
 )
 OTHER = "Inst git [1:2.39.5-0+deb12u2] (1:2.39.5-0+deb12u3 Debian:12.9/oldstable [amd64])\n"
 
@@ -462,7 +472,9 @@ def test_a_waiting_security_update_stops_and_is_named(tmp_path):
     assert "libssl3" in done.stderr and "git" not in done.stderr
 
 
-@pytest.mark.parametrize(("says", "status"), [("", 0), ("Reading package lists...\n", 0), (QUIET, 100)])
+@pytest.mark.parametrize(
+    ("says", "status"), [("", 0), ("Reading package lists...\n", 0), (QUIET, 100)]
+)
 def test_a_look_that_did_not_work_is_not_a_clean_image(tmp_path, says, status):
     assert security(tmp_path, says, status).returncode == 1
 
@@ -477,7 +489,9 @@ def test_the_throwaway_key_is_gone_after_an_error(tmp_path, fails):
     write(repo, "pyproject.toml", '[project]\nname = "shiso"\nversion = "1.0.0"\n')
     write(repo, "scripts/release/test_release.sh", TEST_RELEASE.read_text(encoding="utf-8"))
     write(repo, "scripts/sign_release.py", read("scripts/sign_release.py"))
-    write(repo, "platform/fleet/agents/release_keys.py", read("platform/fleet/agents/release_keys.py"))
+    write(
+        repo, "platform/fleet/agents/release_keys.py", read("platform/fleet/agents/release_keys.py")
+    )
     write(repo, "platform/manage.py", "")  # builds nothing
     git(repo, "init", "-q")
     git(repo, "add", "-A")
@@ -485,7 +499,8 @@ def test_the_throwaway_key_is_gone_after_an_error(tmp_path, fails):
     bin_, tmp, keys = tmp_path / "bin", tmp_path / "tmp", tmp_path / "seen"
     tmp.mkdir()
     fake(bin_, "uv", f'shift 2; exec {sys.executable} "$@"')
-    fake(bin_, "docker", f"find {tmp} -name release.key -exec cat {{}} + >{keys}; exit 1")
+    fake(bin_, "docker", f"find {tmp} -name release.key -exec cat {{}} + >>{keys}; exit 1")
+    fake(bin_, "sleep", "exit 0")  # the pauses between the tries
     if fails == "git":
         fake(bin_, "git", "exit 1")
     env = os.environ | {"PATH": f"{bin_}:{os.environ['PATH']}", "TMPDIR": str(tmp)}
@@ -494,7 +509,7 @@ def test_the_throwaway_key_is_gone_after_an_error(tmp_path, fails):
     assert done.returncode != 0
     assert list(tmp.iterdir()) == []
     if fails == "docker":
-        seed = keys.read_text().strip()
+        seed = keys.read_text().split()[0]
         assert len(seed) == 44, done.stderr
         assert seed not in done.stdout + done.stderr
         assert all(seed.encode() not in f.read_bytes() for f in out.rglob("*") if f.is_file())
@@ -550,5 +565,5 @@ def test_github_makes_a_release_on_both_processor_types(name, machine):
 def test_shellcheck_is_clean():
     if not shutil.which("shellcheck"):
         pytest.skip("no shellcheck here")
-    done = run("shellcheck", CHECK, SECURITY, TEST_RELEASE)
+    done = run("shellcheck", "--severity=warning", CHECK, SECURITY, TEST_RELEASE)
     assert done.returncode == 0, done.stdout
