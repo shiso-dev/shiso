@@ -774,6 +774,7 @@
    "label": "People and access",
    "permission": "",
    "search": [
+    "display_name",
     "username",
     "email"
    ],

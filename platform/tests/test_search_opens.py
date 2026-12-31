@@ -8,6 +8,7 @@ import pytest
 from base.accounts.models import Grant, Role, User
 from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.model_urls import model_url
+from base.tests.mfa_helpers import add_totp
 
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5c3a_e2e import found as found
@@ -80,7 +81,9 @@ def test_every_hit_opens_for_every_role(found: Any, ui_world: Any) -> None:
 
 
 def test_a_shared_service_without_a_page_is_not_offered(found: Any, ui_world: Any) -> None:
-    consultant = api_as(ui_world["users"]["functional_consultant"])
+    user = ui_world["users"]["functional_consultant"]
+    add_totp(user)  # without two-step sign-in a person finds nothing (0181)
+    consultant = api_as(user)
     offered = {pk for kind, pk in search(consultant) if kind == "resource"}
     assert str(found.shared.pk) not in offered
     assert str(found.acme_live.pk) in offered  # what has a page is found as before
