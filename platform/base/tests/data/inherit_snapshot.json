@@ -78,6 +78,9 @@
    "fields",
    "lines"
   ],
+  "deployment.ticks_changed": [
+   "ticks"
+  ],
   "destination.archived": [],
   "destination.created": "<time>",
   "destination.deleted": [],
