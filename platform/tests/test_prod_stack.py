@@ -369,7 +369,7 @@ def test_the_dispatcher_outlives_an_outage_of_postgresql(error, monkeypatch):
 
     monkeypatch.setattr(dispatcher, "step", step)
     monkeypatch.setattr(dispatch, "POLL_INTERVAL", 0)
-    monkeypatch.setattr(dispatch.signal, "signal", lambda *_: None)
+    monkeypatch.setattr("signal.signal", lambda *_: None)
     dispatcher.run(once=False)
     assert len(steps) == 2
     steps.clear()
