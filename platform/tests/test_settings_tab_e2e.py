@@ -1,5 +1,5 @@
 """The tab Settings of a record in a real browser: an own value and the way back, a value that
-comes from a server, a refusal from another tab, New, and that nothing moves."""
+comes from a server, a refusal from another tab, New without the tab, and that nothing moves."""
 
 from typing import Any
 
@@ -67,6 +67,12 @@ def press(page, name: str) -> None:  # noqa: F811
     page.get_by_role("button", name=name, exact=True).click()
 
 
+def save(page) -> None:  # noqa: F811
+    """Save, and wait for the reading form: the lines below a field stand while editing too."""
+    press(page, "Save changes")
+    expect(page.get_by_role("button", name="Edit", exact=True)).to_be_visible()
+
+
 def set_value(world, key: str, record: Any, raw: str) -> None:
     services.change_own(world["admin"], Setting.objects.get(key=key), record, raw)
 
@@ -87,17 +93,17 @@ def place(locator) -> tuple[int, ...]:
 def test_a_longer_fetch_timeout_for_one_project_and_back(page, world, width):  # noqa: F811
     project = world["project"]
     world["go"](f"/projects/{project.pk}#tab=settings", width)
-    expect(panel(page)).to_contain_text("or from the record named beside them")
+    expect(panel(page)).to_contain_text("or from the record named below them")
     press(page, "Edit")
     expect(box(page, TIMEOUT)).to_have_attribute("placeholder", "30")
     expect(box(page, UPLOAD)).to_have_attribute("placeholder", "No limit")
     box(page, TIMEOUT).fill("90")
-    press(page, "Save changes")
+    save(page)
     expect(panel(page)).to_contain_text("Inherited: 30")
     assert SettingValue.objects.get().value == "90"
     press(page, "Edit")
     box(page, TIMEOUT).fill("")
-    press(page, "Save changes")
+    save(page)
     expect(panel(page)).not_to_contain_text("Inherited:")
     expect(panel(page).get_by_text("30", exact=True)).to_be_visible()
     assert not SettingValue.objects.exists()
@@ -121,7 +127,7 @@ def test_a_value_outside_a_narrowed_range_is_shown_with_its_reason(page, world):
     expect(panel(page)).to_contain_text("must be at most 100")
     press(page, "Edit")
     box(page, TIMEOUT).fill("")
-    press(page, "Save changes")
+    save(page)
     expect(panel(page)).not_to_contain_text("must be at most 100")
     assert not SettingValue.objects.exists()
 
@@ -182,7 +188,7 @@ def test_opening_the_tab_typing_and_discarding_move_nothing(page, world, width):
 
 
 @pytest.mark.parametrize("kind", ["client", "project", "environment"])
-def test_a_new_record_has_the_tab_without_fields_and_is_saved(page, world, kind):  # noqa: F811
+def test_a_new_record_has_no_tab_settings_and_is_saved(page, world, kind):  # noqa: F811
     # the chooser for the record above is filled from the address, as "New project" does
     address = {
         "client": "/clients/new",
@@ -192,6 +198,8 @@ def test_a_new_record_has_the_tab_without_fields_and_is_saved(page, world, kind)
     world["go"](address)
     name = page.get_by_role("textbox", name="Name", exact=True)
     name.fill(f"Brand new {kind}")
+    if kind == "client":
+        page.get_by_role("textbox", name="Short name").fill("brand-new")
     if kind != "client":
         above = "Client" if kind == "project" else "Project"
         page.get_by_role("combobox", name=above, exact=True).fill(
@@ -200,9 +208,7 @@ def test_a_new_record_has_the_tab_without_fields_and_is_saved(page, world, kind)
         page.get_by_role("option").first.click()
     if kind == "environment":
         choose(page, "Environment type", "Staging")
-    page.get_by_role("tab", name="Settings").click()
-    expect(panel(page)).to_contain_text(f"Save the {kind} to give it values of its own.")
-    expect(panel(page).get_by_role("textbox")).to_have_count(0)
+    expect(page.get_by_role("tab", name="Settings")).to_have_count(0)
     press(page, "Save changes")
     expect(page.get_by_role("button", name="Edit", exact=True)).to_be_visible()
     assert not SettingValue.objects.exists()
@@ -228,6 +234,7 @@ def test_a_developer_of_the_client_sees_no_tab(page, world, live_server):  # noq
     )
     page.context.clear_cookies()
     authenticate(page, live_server, developer)
+    page.goto("about:blank")  # a new hash alone would keep the administrator's page
     world["go"](f"/projects/{project.pk}#tab=settings")
     expect(page.get_by_role("heading", name="Warehouse rollout")).to_be_visible()
     expect(page.get_by_role("tab", name="Settings")).to_have_count(0)

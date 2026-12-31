@@ -31,9 +31,10 @@ pytestmark = pytest.mark.django_db
 
 UPLOAD, BEFORE = "backup.upload_limit", "backup.enterprise_notice_days"
 SIZE, TIMEOUT = "source.largest_repository_gb", "source.longest_fetch_minutes"
+MODULES = "deploy.modules"
 FORMS = {
     "tenancy.Client": [UPLOAD, BEFORE],
-    "tenancy.Project": [UPLOAD, SIZE, TIMEOUT],
+    "tenancy.Project": [UPLOAD, SIZE, TIMEOUT, MODULES],
     "tenancy.Environment": [UPLOAD],
     "agents.Host": [UPLOAD],
 }
@@ -115,9 +116,9 @@ def test_a_heading_is_the_name_of_the_page_in_settings_in_the_menu_order(admin, 
         for app in tree["apps"]
         if app["key"] == "base.menu_settings"
         for item in app["items"]
-        if item["label"] in ("Backups", "Code")
+        if item["label"] in ("Backups", "Code", "Deployments")
     ]
-    wanted = ["Backups", "Code"] if model == "tenancy.Project" else ["Backups"]
+    wanted = ["Backups", "Code", "Deployments"] if model == "tenancy.Project" else ["Backups"]
     tab = tab_of(admin, model)
     top = [n["label"] for n in tab["children"]]
     assert top == [page for page in pages if page in wanted]
@@ -128,7 +129,7 @@ def test_a_heading_is_the_name_of_the_page_in_settings_in_the_menu_order(admin, 
 
 def test_a_small_heading_stands_only_where_a_subject_has_two_of_them(admin):
     project = tab_of(admin, "tenancy.Project")
-    assert headings(project) == ["Backups", "Code", "Repositories", "Fetching"]
+    assert headings(project) == ["Backups", "Code", "Repositories", "Fetching", "Deployments"]
     assert headings(tab_of(admin, "tenancy.Client")) == ["Backups", "Storage", "Subscription"]
     assert headings(tab_of(admin, "agents.Host")) == ["Backups"]
 
@@ -209,7 +210,9 @@ def of_no_administrator(user: User, opens: set[str] = RECORDS_ABOVE) -> None:
             continue
         form = answer.json()["form"]
         assert not [n for n in walk(form) if n.get("key") == "settings"], model
-        assert not [f for f in fields_of(form) if f.startswith(("backup__", "source__"))], model
+        assert not [
+            f for f in fields_of(form) if f.startswith(("backup__", "source__", "deploy__"))
+        ], model
         text = answer.content.decode()
         for key in FORMS[model]:
             setting = Setting.objects.get(key=key)
@@ -266,7 +269,7 @@ def test_a_service_account_and_its_token_get_no_tab(admin):
         tab_of(admin, model)
         answer = api.get(f"/api/v1/views/{model}")
         assert answer.status_code == (200 if model in RECORDS_ABOVE else 404), model
-        assert b"backup__" not in answer.content and b"source__" not in answer.content
+        assert not any(p in answer.content for p in (b"backup__", b"source__", b"deploy__"))
 
 
 # ---- A module made here ----------------------------------------------------------------------

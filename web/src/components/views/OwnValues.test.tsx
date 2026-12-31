@@ -342,7 +342,7 @@ it("keeps a typed value that equals the inherited one", async () => {
   expect(await sent()).toEqual({ [DAYS]: "30" });
 });
 
-it("has the tab on a new client with one line and no field, and sends no setting", async () => {
+it("has no tab Settings on a new client, and sends no setting", async () => {
   const router = makeRouter(
     createMemoryHistory({ initialEntries: ["/clients/new"] }),
   );
@@ -352,10 +352,7 @@ it("has the tab on a new client with one line and no field, and sends no setting
     await screen.findByRole("textbox", { name: "Name" }, { timeout: 5000 }),
     "New one",
   );
-  await user.click(screen.getByRole("tab", { name: "Settings" }));
-  expect(said()).toContain("Save the client to give it values of its own.");
-  expect(within(panel()).queryAllByRole("textbox")).toHaveLength(0);
-  expect(said()).not.toContain("Upload speed");
+  expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
   await save(user);
   const body = await sent();
   expect(body.name).toBe("New one");
