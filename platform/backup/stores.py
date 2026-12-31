@@ -109,8 +109,9 @@ def _make_password(pk: int) -> bool:
 
 @transaction.atomic
 def _expire_unused(now: datetime) -> None:
-    """Stores that no server was ever given, no new backup goes to and no copy is on its way to. One that a server had can
-    hold backups: only whoever removes the last of them may say that it is over."""
+    """Stores that no server was ever given, no new backup goes to and no copy is on its way to.
+    One that a server had can hold backups: only whoever removes the last of them may say that it
+    is over."""
     key = keys.key_for_new_store()
     past = ~Q(period=keys.ALWAYS) & Q(period__lt=f"{now:%Y-%m}")
     replaced = ~Q(key=key.fingerprint) if key else Q()

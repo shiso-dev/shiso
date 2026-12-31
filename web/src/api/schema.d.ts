@@ -2384,7 +2384,7 @@ export interface components {
                 };
             };
             readonly copies: components["schemas"]["Copy"][];
-            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            /** @description Only when SHISO saw a copy that counts. SHISO removes nothing by this. */
             readonly server_copy_removable: boolean;
         };
         /** @description With the command, which costs queries of its own. */
@@ -2440,7 +2440,7 @@ export interface components {
                 };
             };
             readonly copies: components["schemas"]["Copy"][];
-            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            /** @description Only when SHISO saw a copy that counts. SHISO removes nothing by this. */
             readonly server_copy_removable: boolean;
             /**
              * @description What the server's administrator types to allow this backup; empty when that is not what
