@@ -12412,6 +12412,7 @@
             "AttentionKindEnum": {
                 "enum": [
                     "scheduled_work",
+                    "tool_missing",
                     "waiting_for_approval",
                     "failed_operation",
                     "operation_needs_attention",
@@ -12426,6 +12427,7 @@
                     "same_project_not_approved",
                     "open_incident",
                     "silent_repository",
+                    "agent_update_needed",
                     "foreign_backup",
                     "enterprise_ended",
                     "enterprise_ends_soon",
@@ -12433,7 +12435,7 @@
                     "same_odoo_id"
                 ],
                 "type": "string",
-                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
+                "description": "* `scheduled_work` - scheduled_work\n* `tool_missing` - tool_missing\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `pending_host` - pending_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `agent_update_needed` - agent_update_needed\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
             },
             "AttentionPage": {
                 "type": "object",

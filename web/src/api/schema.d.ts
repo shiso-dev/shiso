@@ -2270,6 +2270,7 @@ export interface components {
         };
         /**
          * @description * `scheduled_work` - scheduled_work
+         *     * `tool_missing` - tool_missing
          *     * `waiting_for_approval` - waiting_for_approval
          *     * `failed_operation` - failed_operation
          *     * `operation_needs_attention` - operation_needs_attention
@@ -2284,6 +2285,7 @@ export interface components {
          *     * `same_project_not_approved` - same_project_not_approved
          *     * `open_incident` - open_incident
          *     * `silent_repository` - silent_repository
+         *     * `agent_update_needed` - agent_update_needed
          *     * `foreign_backup` - foreign_backup
          *     * `enterprise_ended` - enterprise_ended
          *     * `enterprise_ends_soon` - enterprise_ends_soon
@@ -2291,7 +2293,7 @@ export interface components {
          *     * `same_odoo_id` - same_odoo_id
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "pending_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
+        AttentionKindEnum: "scheduled_work" | "tool_missing" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "pending_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "agent_update_needed" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
         AttentionPage: {
             count: number;
             /** Format: uri */
