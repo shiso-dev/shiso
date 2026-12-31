@@ -63,13 +63,14 @@ func (s Send) valid(environment int64) bool {
 // repository is one store and how restic reaches it.
 type repository struct {
 	restic string
+	held   *os.File // that file, opened at the start of the run
 	args   []string // before the command
 	env    []string
 	s3     *client // nil for a folder
 }
 
 func (r repository) command(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, r.restic, append(slices.Clone(r.args), args...)...)
+	cmd := resticCommand(ctx, r.restic, r.held, append(slices.Clone(r.args), args...)...)
 	cmd.Env = r.env
 	// Killed, restic would leave its lock behind; asked, it removes it.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
@@ -91,7 +92,7 @@ func code(err error) int {
 
 // send gives the snapshot that was stored and read back.
 func (j Job) send(ctx context.Context, q Request) (string, error) {
-	if _, err := os.Stat(j.Restic); err != nil {
+	if j.held == nil {
 		return "", &failure{word: resticMissing}
 	}
 	// The values first: the agent offers them for a short time only, and reading a large capture takes longer.
@@ -194,7 +195,7 @@ func (r readerFunc) Read(p []byte) (int, error) { return r(p) }
 
 // repository says where the store of a send is. For S3 it opens the forwarder, which stop closes.
 func (j Job) repository(ctx context.Context, q Request) (repository, func(), error) {
-	r := repository{restic: j.Restic}
+	r := repository{restic: j.Restic, held: j.held}
 	values, err := j.Secrets(q.SecretNames()...)
 	if err != nil || values[passwordName] == "" {
 		return r, nil, &failure{word: noSecrets}
@@ -216,8 +217,7 @@ func (j Job) repository(ctx context.Context, q Request) (repository, func(), err
 	if err != nil {
 		return r, nil, err
 	}
-	at := strings.TrimPrefix(c.folder+"/"+q.Send.Store, "/")
-	r.args = []string{"-r", "s3:https://" + c.host + "/" + c.bucket + "/" + at, "-o", "s3.bucket-lookup=path", "--no-cache"}
+	r.args = []string{"-r", c.resticAddress(q.Send.Store), "-o", "s3.bucket-lookup=path", "--no-cache"}
 	r.env = c.environment(way, values[passwordName])
 	r.s3 = c
 	return r, stop, nil

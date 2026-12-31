@@ -3,9 +3,11 @@ the transfer job of the environment encrypts it into its store, reads it back an
 operation holds only the server's turn for jobs, so Odoo can be restarted while it runs, and a
 failure stays with its copy, which can be tried again with the same operation."""
 
+import logging
 import re
 from datetime import timedelta
 from typing import Any
+from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -36,6 +38,7 @@ START, ASK, CANCEL = "core.transfer.send", "core.transfer.status", "core.transfe
 LONGEST = timedelta(hours=12, minutes=10)
 ERRORS = frozenset(texts.SEND_ERRORS)
 SNAPSHOT = re.compile(r"[0-9a-f]{64}", re.ASCII)
+logger = logging.getLogger(__name__)
 
 S = BackupCopy.State
 OS = Operation.State
@@ -223,7 +226,10 @@ def send_copies() -> int:
     due = Q(retry_at=None) | Q(retry_at__lte=timezone.now())
     waiting = BackupCopy.objects.filter(due, state=S.WAITING, operation=None)
     for copy in waiting.select_related("backup__environment", "destination").order_by("pk"):
-        started += _send(copy)
+        try:
+            started += _send(copy)
+        except Exception:  # one copy never stops the ones after it; it waits for the next run
+            logger.exception("copy %s could not be sent", copy.pk)
     return started
 
 
@@ -245,10 +251,13 @@ def _send(copy: BackupCopy) -> bool:
             backup.operation.principal, action_type=SEND, action_version=1,
             arguments={"backup": backup.pk, "destination": copy.destination_id},
             targets=[{"type": "environment", "id": environment.pk}],
-            idempotency_key=f"copy:{copy.pk}:{copy.retries}",
+            idempotency_key=f"copy:{copy.pk}:{uuid4()}",  # no request of a person can hold it
         )  # fmt: skip
     except (ValidationError, PermissionDenied):
-        _fail(copy, "not_started")
+        # only one that still waits: another run may have started it, and then `_link` refuses
+        BackupCopy.objects.filter(pk=copy.pk, state=S.WAITING, operation=None).update(
+            state=S.FAILED, error="not_started"
+        )
         return False
     return True
 

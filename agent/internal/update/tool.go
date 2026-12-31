@@ -13,10 +13,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
-	"github.com/shiso-dev/shiso/agent/internal/parts"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 )
 
@@ -37,13 +35,6 @@ func needed(units string) bool {
 	return len(found) > 0
 }
 
-// inUse: a transfer job holds the program.
-func inUse(path string) bool {
-	held, err := parts.Hold(path, syscall.LOCK_EX|syscall.LOCK_NB)
-	held.Close()
-	return err != nil
-}
-
 func exists(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil
@@ -52,7 +43,7 @@ func exists(path string) bool {
 func (s *Stager) toolWanted() bool { return s.Layout.Tool != "" && needed(s.Layout.Units) }
 
 func (s *Stager) toolLeftOver() bool {
-	return s.Layout.Tool != "" && !needed(s.Layout.Units) && exists(s.Layout.Tool) && !inUse(s.Layout.Tool)
+	return s.Layout.Tool != "" && !needed(s.Layout.Units) && exists(s.Layout.Tool)
 }
 
 // stageTool stages the program when the release of this very version names another one than the one here.
@@ -71,7 +62,7 @@ func (s *Stager) stageTool(ctx context.Context, root *os.Root, manifestRaw, sig 
 	if f, err := os.Open(s.Layout.Tool); err == nil {
 		sum, n, err := release.Digest(f, release.MaxBinaryBytes)
 		f.Close()
-		if err == nil && m.CheckFile(name, sum, n) == nil || inUse(s.Layout.Tool) {
+		if err == nil && m.CheckFile(name, sum, n) == nil {
 			return nil
 		}
 	}
@@ -118,14 +109,9 @@ func (s *Stager) wait(ctx context.Context, sleep func(context.Context, time.Dura
 	return nil
 }
 
-// tool is the root half. A refusal is only logged: last-update.json says what became of the agent's own update.
+// tool is the root half. A refusal is only logged: last-update.json says what became of the agent's own update. The file
+// is replaced and removed by name: a transfer job that runs has it open and keeps what it began with.
 func (a *Applier) tool(ctx context.Context, root *os.Root) (Result, error) {
-	held, err := parts.Hold(a.Layout.Tool, syscall.LOCK_EX|syscall.LOCK_NB)
-	if err != nil {
-		a.Log.Info("a transfer job uses the program: it stays as it is for now", "program", tool.name, "detail", err.Error())
-		return Result{Outcome: OutcomeNone}, nil
-	}
-	defer held.Close()
 	if !needed(a.Layout.Units) {
 		return Result{Outcome: OutcomeNone}, gone(os.Remove(a.Layout.Tool))
 	}

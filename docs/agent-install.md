@@ -305,7 +305,7 @@ The journal keeps its history through an update. The new agent may migrate it fo
 
 ### restic
 
-restic comes to a server after the agent, with the setup of backups, and takes the same way as an update. The agent downloads it from SHISO only when the signed manifest is of the installed version. The updater (root) checks its own copy, runs `restic version` on it and moves it to `/usr/local/bin/shiso-agent-restic`. It leaves the file alone while a transfer job runs. It takes the file away when the last transfer job of the server is gone. `auto_update = "off"` does not stop this. When you remove the agent by hand, remove this file too.
+restic comes to a server after the agent, with the setup of backups, and takes the same way as an update. The agent downloads it from SHISO only when the signed manifest is of the installed version. The updater (root) checks its own copy, runs `restic version` on it and moves it to `/usr/local/bin/shiso-agent-restic`. A transfer job that runs keeps the version it began with. It takes the file away when the last transfer job of the server is gone. `auto_update = "off"` does not stop this. When you remove the agent by hand, remove this file too.
 
 ## Fixture hosts and the acceptance run
 

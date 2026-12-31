@@ -16,6 +16,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"os"
 	"syscall"
 	"time"
 
@@ -42,9 +43,10 @@ type Job struct {
 	Backups     []string // the folders of this environment's backups, from the same side
 	Requests    string   // the request folder, which only the agent writes to
 	Restic      string
-	Invocation  string // the run's, from systemd: a request to cancel names it
-	Base        string // what a folder of the list is walked from: "/"
-	Owner       uint32 // who alone may write the parents of such a folder: root
+	held        *os.File // Restic, opened by Run
+	Invocation  string   // the run's, from systemd: a request to cancel names it
+	Base        string   // what a folder of the list is walked from: "/"
+	Owner       uint32   // who alone may write the parents of such a folder: root
 	List        List
 	Secrets     func(names ...string) (map[string]string, error)
 	Lookup      func(ctx context.Context, host string) ([]netip.Addr, error)
@@ -83,13 +85,16 @@ func (j Job) Run(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	// Root does not change restic while this is held: one run uses one version of it.
-	held, err := parts.Hold(j.Restic, syscall.LOCK_SH)
-	if err != nil {
+	// Opened once: one run uses one version of restic. A server without it still tests a folder.
+	held, err := os.OpenFile(j.Restic, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		j.say(Line{Event: "failed", Error: resticMissing})
 		return
 	}
-	defer held.Close()
+	if err == nil {
+		defer held.Close()
+		j.held = held
+	}
 	if q.Send != nil {
 		var stop func()
 		ctx, stop = backup.WatchCancel(ctx, j.Requests, j.Invocation, time.Second)

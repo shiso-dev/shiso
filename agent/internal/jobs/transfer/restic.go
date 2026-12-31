@@ -23,7 +23,7 @@ const (
 // restic asks restic to open a store that is not there. Exit code 10 says that it reached the storage, was let in and
 // found nothing: its own way to S3 works from this server. It writes nothing and the password is a made-up one.
 func (j Job) restic(ctx context.Context, c *client) error {
-	if _, err := os.Stat(j.Restic); err != nil {
+	if j.held == nil {
 		return &failure{word: resticMissing}
 	}
 	way, stop, err := j.forward(ctx, c.hostPort(), c.address)
@@ -33,8 +33,7 @@ func (j Job) restic(ctx context.Context, c *client) error {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	store := strings.TrimPrefix(c.folder+"/"+name(), "/")
-	cmd := exec.CommandContext(ctx, j.Restic, "-r", "s3:https://"+c.host+"/"+c.bucket+"/"+store, "-o", "s3.bucket-lookup=path", "--no-cache", "cat", "config")
+	cmd := resticCommand(ctx, j.Restic, j.held, "-r", c.resticAddress(name()), "-o", "s3.bucket-lookup=path", "--no-cache", "cat", "config")
 	cmd.WaitDelay = 5 * time.Second
 	cmd.Env = c.environment(way, rand.Text())
 	var exit *exec.ExitError
@@ -42,6 +41,22 @@ func (j Job) restic(ctx context.Context, c *client) error {
 		return &failure{word: resticFailed}
 	}
 	return nil
+}
+
+// resticCommand runs the file that was opened at the start of the run, whatever its name leads to by now: an update
+// during the run changes nothing for it, and nobody can make the job wait for the file.
+func resticCommand(ctx context.Context, path string, held *os.File, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, path, args...)
+	if held != nil {
+		cmd.Path, cmd.ExtraFiles = "/proc/self/fd/3", []*os.File{held} // the first extra file is descriptor 3
+	}
+	return cmd
+}
+
+// resticAddress is where restic finds a store below the folder. restic reads it as a URL, so every sign is escaped.
+func (c *client) resticAddress(store string) string {
+	at := strings.TrimPrefix(c.folder+"/"+store, "/")
+	return "s3:https://" + c.host + "/" + escape(c.bucket+"/"+at, "/")
 }
 
 // environment is restic's whole environment, made from nothing: it finds the storage through the forwarder, and the login

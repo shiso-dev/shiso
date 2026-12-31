@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-
-	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
 const (
@@ -114,29 +112,17 @@ func TestRootChecksItsOwnCopy(t *testing.T) {
 	}
 }
 
-func TestATransferThatRunsKeepsItsProgram(t *testing.T) {
+// Any user can lock a file that he can read: it must hold nothing back.
+func TestALockOnTheProgramDoesNotKeepTheOldOne(t *testing.T) {
 	w, p := toolWorld(t)
 	must(t, os.WriteFile(w.l.Tool, []byte("old"), 0o755))
-	held, err := parts.Hold(w.l.Tool, syscall.LOCK_SH)
+	f, err := os.Open(w.l.Tool)
 	must(t, err)
-	// staged before the transfer began
-	held.Close()
-	if _, err := w.stager(p).Check(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	held, err = parts.Hold(w.l.Tool, syscall.LOCK_SH)
-	must(t, err)
-	defer held.Close()
-	w.run(w.applier())
-	if w.read(w.l.Tool) != "old" {
-		t.Fatalf("replaced while in use\n%s", w.logs)
-	}
-	p.paths = nil
-	w.stager(p).Check(context.Background())
-	for _, path := range p.paths {
-		if filepath.Base(path) == toolName {
-			t.Error("downloaded again while in use")
-		}
+	defer f.Close()
+	must(t, syscall.Flock(int(f.Fd()), syscall.LOCK_EX))
+	w.checkAndPlace(t, p)
+	if w.read(w.l.Tool) != restic {
+		t.Fatalf("the old program stayed\n%s", w.logs)
 	}
 }
 

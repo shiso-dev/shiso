@@ -29,7 +29,7 @@ const (
 // fake is a restic that answers from files beside it: <command>.code, backup.out, dump.<file name>.
 // It writes down every call with its environment.
 const fake = `#!/bin/sh
-here=$(dirname "$0")
+here=$(dirname "$(readlink /proc/$$/fd/3)") # the job runs the file it opened, not its name
 all="$*"
 while [ $# -gt 0 ]; do case "$1" in -r|-o) shift 2;; --*) shift;; *) break;; esac; done
 cmd=$1
