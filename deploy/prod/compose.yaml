@@ -2,9 +2,13 @@
 #   /etc/shiso/shiso.env    settings that are not secret: SHISO_IMAGE, SHISO_VERSION, COMPOSE_PROFILES,
 #                           SHISO_BASE_URL, SHISO_ALLOWED_HOSTS, SHISO_TRUSTED_PROXY_COUNT,
 #                           WEB_CONCURRENCY
-#   /etc/shiso/secrets/     one file for each secret, owned by user 10001, mode 0400
-#   /var/lib/shiso/         files, requests, web/<SHISO_VERSION> and postgres, owned by user 10001;
+#   /etc/shiso/secrets/ (root, 0700)
+#                           one file for each secret, owned by user 10001, mode 0400
+#   /var/lib/shiso/ (root, 0700)
+#                           files, requests, web/<SHISO_VERSION> and postgres, owned by user 10001;
 #                           git, owned by root
+# Nobody else on the server may enter the two folders: a copy of a repository belongs to a user id
+# that may be an account of the server.
 # Run it with `--env-file /etc/shiso/shiso.env`. A first start runs the one-shots of the profile
 # `tools` in this order, with PostgreSQL up before them and Temporal up after its schema:
 # db-roles, temporal-schema, temporal-namespace, migrate. After an upgrade all of them run again.
@@ -12,8 +16,13 @@
 # scheme header and HSTS. SHISO_TRUSTED_PROXY_COUNT is how many proxies append to
 # X-Forwarded-For in front of SHISO: 1 for one nginx, Caddy, Traefik or cloudflared, 2 for
 # one behind the other. With an https SHISO_BASE_URL, SHISO does not start with 0.
-# A public SHISO_BASE_URL must be https, with a random SHISO_SECRET_KEY of 50 characters or more,
+# A public SHISO_BASE_URL must be https, with a random secrets/session_key of 50 characters or more,
 # SHISO_DEBUG off and no * in SHISO_ALLOWED_HOSTS.
+# A secret is changed in its file, never in shiso.env. After a change of a database password, run
+# db-roles, then `up -d --force-recreate`: a running container keeps the old file. The superuser's
+# own, postgres_password, is changed in PostgreSQL first, or db-roles cannot sign in: run
+# `exec postgres psql -U postgres`, type `\password`, write the same into the file, then
+# `up -d --force-recreate`.
 name: shiso-prod
 
 x-hardened: &hardened
@@ -26,15 +35,32 @@ x-hardened: &hardened
   pids_limit: 512
   # shortcut: memory limits are caps picked by hand, not measured (PL1c)
   mem_limit: 1g
+  # Without a limit a stranger's requests fill the disk that PostgreSQL writes to.
+  logging: { driver: local, options: { max-size: 20m, max-file: "5" } }
 
 x-shiso: &shiso
   <<: *hardened
   image: ${SHISO_IMAGE:?set SHISO_IMAGE}
   env_file: /etc/shiso/shiso.env
-  networks: [inside]
   restart: unless-stopped
 
 x-env: &env
+  # A secret written into shiso.env is dropped here: empty counts as not set, so the file is read.
+  SHISO_DB_PASSWORD: ""
+  SHISO_SECRET_KEY: ""
+  SHISO_VAULT_KEYS: ""
+  SHISO_MFA_ENCRYPTION_KEY: ""
+  SHISO_IDEMPOTENCY_KEYS: ""
+  SHISO_PRUNE_DB_PASSWORD: ""
+  SHISO_PRUNE_DB_PASSWORD_FILE: ""
+  SHISO_RECOVERY_KEY: ""
+  SHISO_RECOVERY_KEY_FILE: ""
+  SHISO_MIGRATE_DB_PASSWORD: ""
+  SHISO_MIGRATE_DB_PASSWORD_FILE: ""
+  POSTGRES_PASSWORD: ""
+  POSTGRES_PASSWORD_FILE: ""
+  TEMPORAL_DB_PASSWORD: ""
+  TEMPORAL_DB_PASSWORD_FILE: ""
   SHISO_DB_HOST: postgres
   SHISO_DB_PORT: "5432"
   SHISO_DB_NAME: shiso_app
@@ -72,7 +98,8 @@ x-start: &start
   read_only: true
   bind: { create_host_path: false }
 
-# Docker restarts only what has ended, so the check ends a worker that fails it three times.
+# A worker that fails its own check three times shows as unhealthy. Nothing ends it: a restart does
+# not bring PostgreSQL or Temporal back.
 x-worker-health: &health
   interval: 60s
   timeout: 75s
@@ -85,6 +112,7 @@ x-worker: &worker
   stop_grace_period: 30s # running activities get 15 s to finish
   secrets: *keys
   init: true
+  networks: [jobs, inside] # inside: the way out
   depends_on:
     postgres: { condition: service_healthy }
     temporal: { condition: service_healthy }
@@ -102,7 +130,7 @@ services:
     secrets: *keys
     ports:
       - "127.0.0.1:8000:8000" # the proxy on this host connects here
-    networks: [inside, proxy]
+    networks: [data, proxy] # proxy: the way out, too
     volumes:
       - *files
       - { type: bind, source: /var/lib/shiso/requests, target: /var/lib/shiso/requests, bind: { create_host_path: false } }
@@ -122,12 +150,12 @@ services:
   # Size --limit-concurrency to the number of servers and of open pages (one poll each).
   live:
     <<: *shiso
-    command: ["env", "SHISO_URLCONF=shiso.live_urls", "uvicorn", "shiso.asgi:application", "--host", "0.0.0.0", "--port", "8001", "--limit-concurrency", "1000"]
+    command: ["env", "SHISO_URLCONF=shiso.live_urls", "uvicorn", "shiso.asgi:application", "--host", "0.0.0.0", "--port", "8001", "--limit-concurrency", "1000", "--no-access-log"]
     environment: *env
     secrets: *keys
     ports:
       - "127.0.0.1:8001:8001" # the proxy on this host connects here
-    networks: [inside, proxy]
+    networks: [data, proxy] # proxy: the way out, too
     volumes: [*bundle]
     depends_on:
       postgres: { condition: service_healthy }
@@ -143,7 +171,7 @@ services:
     environment:
       <<: *env
       SHISO_GIT_SERVICE: http://git:8080
-    networks: [inside, git]
+    networks: [jobs, git] # git: the way out, too
     volumes: [*files, *bundle, *start]
     healthcheck:
       <<: *health
@@ -163,6 +191,7 @@ services:
     <<: *worker
     profiles: [fleet]
     command: ["python", "manage.py", "run_dispatcher"]
+    networks: [jobs]
     environment: *env
     volumes: [*bundle, *start]
     healthcheck:
@@ -188,7 +217,7 @@ services:
 
   postgres:
     <<: *hardened
-    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    image: postgres:16.16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
     # shortcut: 200 connections and the pool sizes are not measured (PL1c)
     command: ["postgres", "-c", "max_connections=200"]
     environment:
@@ -200,7 +229,7 @@ services:
     stop_grace_period: 60s
     tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
     shm_size: 256m
-    networks: [inside]
+    networks: [data, jobs]
     volumes:
       - { type: bind, source: /var/lib/shiso/postgres, target: /var/lib/postgresql/data, bind: { create_host_path: false } }
     restart: unless-stopped
@@ -210,7 +239,7 @@ services:
       timeout: 3s
       retries: 40
 
-  # Temporal has no sign-in: whoever is in the network `inside` commands every workflow.
+  # Temporal has no sign-in: whoever is in the network `jobs` commands every workflow.
   temporal:
     <<: *hardened
     image: temporalio/server:1.32.1@sha256:acecbab5b0b8ae9cf4012b508866ca97feda3709577bf157b537239f40029049
@@ -220,8 +249,9 @@ services:
       TEMPORAL_SERVER_CONFIG_FILE_PATH: /etc/temporal/config/config.yaml
       TEMPORAL_ALLOW_NO_AUTH: "true"
       TEMPORAL_DB_USER: temporal
+      USER: temporal # user 10001 has no name in this image, and Temporal asks for one
     secrets: [temporal_password]
-    networks: [inside]
+    networks: [jobs]
     volumes:
       - *start
       - { type: bind, source: ./temporal/config.yaml, target: /etc/temporal/config/config.yaml, read_only: true, bind: { create_host_path: false } }
@@ -273,14 +303,14 @@ services:
   db-roles:
     <<: *hardened
     profiles: [tools]
-    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    image: postgres:16.16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
     entrypoint: ["sh", "/shiso/start.sh", "db-roles"]
     environment:
       PGHOST: postgres
       POSTGRES_USER: postgres
       TEMPORAL_DB_USER: temporal
     secrets: [postgres_password, db_owner_password, db_password, db_prune_password, temporal_password]
-    networks: [inside]
+    networks: [data]
     volumes:
       - *start
       - { type: bind, source: ../dev/postgres-init, target: /init, read_only: true, bind: { create_host_path: false } }
@@ -296,7 +326,7 @@ services:
     environment:
       TEMPORAL_DB_USER: temporal
     secrets: [temporal_password]
-    networks: [inside]
+    networks: [jobs]
     volumes: [*start]
     restart: "no"
     depends_on:
@@ -315,7 +345,7 @@ services:
     environment:
       TEMPORAL_ADDRESS: temporal:7233
       HOME: /tmp
-    networks: [inside]
+    networks: [jobs]
     restart: "no"
     depends_on:
       temporal: { condition: service_healthy }
@@ -324,11 +354,12 @@ services:
   migrate:
     <<: *shiso
     profiles: [tools]
+    networks: [data]
     entrypoint: ["sh", "-ec"]
     command:
       - |
         cd /var/lib/shiso/web
-        new=$$(sha256sum /opt/shiso/static/staticfiles.json)
+        new=$$(cd /opt/shiso && find web/dist static -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
         if [ "$$(cat image 2>/dev/null)" != "$$new" ]; then
           rm -rf image live static
           cp -a /opt/shiso/web/dist live
@@ -350,7 +381,13 @@ services:
       postgres: { condition: service_healthy }
 
 networks:
-  inside:
+  # PostgreSQL and Temporal live on closed networks: no way out, and the host has no address on them
+  # (gateway mode `isolated`, Docker 28 or newer), so no account of the server reaches them.
+  data: &closed # PostgreSQL and who asks it
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+  jobs: *closed # PostgreSQL, Temporal and who commands it
+  inside: # the way out of those workers that have no other
   # Empty but for web and live: a proxy in a container of its own joins it.
   proxy:
     name: shiso-proxy

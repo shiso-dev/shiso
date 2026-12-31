@@ -4,6 +4,7 @@ scripts/acceptance/prod_stack.sh (the CI job `stack`)."""
 
 import asyncio
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -102,7 +103,8 @@ def test_no_secret_is_a_variable():
     for name, service in services().items():
         for key, value in service.get("environment", {}).items():
             assert "$" not in str(value), f"{name}: {key} would beat the operator's file"
-            if not any(word in key for word in ("PASSWORD", "_KEY", "SECRET")):
+            secret = any(word in key for word in ("PASSWORD", "_KEY", "SECRET"))
+            if not secret or value == "":  # empty: what shiso.env says under this name is dropped
                 continue
             assert key.endswith("_FILE"), f"{name}: {key}"
             assert value.removeprefix("/run/secrets/") in SECRETS[name], f"{name}: {key}"
@@ -227,6 +229,128 @@ def test_temporal_has_the_shards_of_the_development_file():
         return [line.strip() for line in lines if "numHistoryShards" in line]
 
     assert shards("deploy/prod/temporal/config.yaml") == shards("deploy/dev/temporal/config.yaml")
+
+
+def test_temporal_names_its_user():
+    """Its image has no name for user 10001, and then Temporal asks for `$USER`."""
+    assert services()["temporal"]["environment"]["USER"] == "temporal"
+
+
+def test_postgresql_and_temporal_are_on_closed_networks():
+    """Temporal has no sign-in, and the host has an address on every ordinary bridge."""
+    closed = {
+        "internal": True,
+        "driver_opts": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
+    }
+    assert compose()["networks"]["data"] == closed
+    assert compose()["networks"]["jobs"] == closed
+    assert {n: s["networks"] for n, s in services().items() if "networks" in s} == {
+        "web": ["data", "proxy"],
+        "live": ["data", "proxy"],
+        "worker": ["jobs", "git"],
+        "background": ["jobs", "inside"],
+        "dispatcher": ["jobs"],
+        "prune": ["jobs", "inside"],
+        "postgres": ["data", "jobs"],
+        "temporal": ["jobs"],
+        "git": ["git"],
+        "db-roles": ["data"],
+        "temporal-schema": ["jobs"],
+        "temporal-namespace": ["jobs"],
+        "migrate": ["data"],
+    }
+
+
+def test_every_log_has_a_limit():
+    limit = {"driver": "local", "options": {"max-size": "20m", "max-file": "5"}}
+    for name, service in services().items():
+        assert service.get("logging") == limit, name
+    assert "--no-access-log" in services()["live"]["command"]  # a stranger writes no line
+
+
+def test_a_workers_health_check_ends_nothing():
+    """PostgreSQL or Temporal away must not restart the workers in a circle."""
+    start = (REPO / "deploy/prod/start.sh").read_text("utf-8")
+    assert 'exec timeout 40 python manage.py "$2" --check' in start
+    assert "kill" not in start
+
+
+def test_a_changed_temporal_password_is_set_again():
+    script = (REPO / "deploy/dev/postgres-init/01-databases.sh").read_text("utf-8")
+    assert """ALTER ROLE :"tuser" PASSWORD :'tpw';""" in script
+
+
+SECRET_NAMES = (
+    "SHISO_DB_PASSWORD",
+    "SHISO_SECRET_KEY",
+    "SHISO_VAULT_KEYS",
+    "SHISO_MFA_ENCRYPTION_KEY",
+    "SHISO_IDEMPOTENCY_KEYS",
+    "SHISO_PRUNE_DB_PASSWORD",
+    "SHISO_RECOVERY_KEY",
+    "SHISO_MIGRATE_DB_PASSWORD",
+    "POSTGRES_PASSWORD",
+    "TEMPORAL_DB_PASSWORD",
+)
+
+
+def test_a_secret_written_into_the_env_file_reaches_no_service():
+    """A variable beats its `_FILE`; `environment:` beats `env_file:`, and empty counts as unset."""
+    read = {n: s for n, s in services().items() if "env_file" in s}
+    assert "web" in read
+    for name, service in read.items():
+        for key in SECRET_NAMES:
+            assert service["environment"].get(key) == "", f"{name}: {key}"
+
+
+def test_the_postgresql_server_and_client_are_one_version():
+    dockerfile = (REPO / "deploy/prod/Dockerfile").read_text("utf-8")
+    [client] = re.findall(r"postgresql-client-16=(16\.\d+)-", dockerfile)
+    servers = {s["image"] for s in services().values() if s["image"].startswith("postgres:")}
+    [server] = servers  # one image for the server and for db-roles
+    assert server.startswith(f"postgres:{client}-bookworm@sha256:"), server
+
+
+def test_dependabot_proposes_no_new_major_postgresql_and_temporal_by_itself():
+    found = yaml.safe_load((REPO / ".github/dependabot.yml").read_text("utf-8"))["updates"]
+    [entry] = [e for e in found if e["package-ecosystem"] == "docker-compose"]
+    assert entry["ignore"] == [
+        {"dependency-name": "postgres", "update-types": ["version-update:semver-major"]}
+    ]
+    assert entry["groups"]["temporal"] == {"patterns": ["temporalio/*"]}
+    assert entry["groups"]["compose"]["exclude-patterns"] == ["temporalio/*"]
+
+
+def test_the_head_of_the_file_says_who_may_enter_and_how_a_password_changes():
+    head = (REPO / "deploy/prod/compose.yaml").read_text("utf-8").split("name: shiso-prod")[0]
+    for words in ("/var/lib/shiso/ (root, 0700)", "/etc/shiso/secrets/ (root, 0700)",
+                  "\\password", "--force-recreate"):  # fmt: skip
+        assert words in head, words
+
+
+@pytest.mark.parametrize("changed", ["web/dist/widgets.json", "web/dist/index.html", "static/a.js"])
+def test_the_bundle_is_put_in_place_again_after_a_change_of_any_of_its_files(changed, tmp_path):
+    image, there = tmp_path / "image", tmp_path / "there"
+    for name in ("web/dist/index.html", "web/dist/widgets.json", "static/staticfiles.json",
+                 "static/a.js", "platform/manage.py"):  # fmt: skip
+        (image / name).parent.mkdir(parents=True, exist_ok=True)
+        (image / name).write_text("", "utf-8")
+    there.mkdir()
+    [script] = services()["migrate"]["command"]
+    script = script.replace("$$", "$").replace("/opt/shiso", str(image))
+    script = script.replace("/var/lib/shiso/web", str(there))
+
+    def migrate() -> None:
+        path = f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"
+        subprocess.run(["sh", "-ec", script], check=True, env={**os.environ, "PATH": path})
+
+    migrate()
+    (there / "live/mine").write_text("", "utf-8")
+    migrate()
+    assert (there / "live/mine").exists()  # the same image: nothing is copied again
+    (image / changed).write_text("new", "utf-8")
+    migrate()
+    assert not (there / "live/mine").exists()
 
 
 def check(command: str, **env: str) -> subprocess.CompletedProcess[str]:
