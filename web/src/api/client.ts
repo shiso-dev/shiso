@@ -4,6 +4,8 @@ import type { paths } from "./schema";
 
 /** The code of a 403 for a person who must first set up two-step sign-in. */
 export const TWO_STEP_REQUIRED = "two_step_required";
+/** The code of a 403 for a request of nobody signed in: the session was ended elsewhere. */
+export const NOT_SIGNED_IN = "not_signed_in";
 const TWO_STEP_SET_UP = "/accounts/2fa/totp/activate/";
 
 /** The `code` of a coded refusal, from its parsed body. */
@@ -68,15 +70,21 @@ export const signIn = {
     if (window.layerLeave) window.layerLeave(load);
     else load();
   },
-  href: () =>
-    `/accounts/login/?${new URLSearchParams({ next: window.location.pathname + window.location.search })}`,
+  href: () => `/accounts/login/?${nextHere()}`,
 };
+
+/** `next`: this page, to come back to. */
+const nextHere = () =>
+  new URLSearchParams({
+    next: window.location.pathname + window.location.search,
+  });
 
 let settingUp = false; // every request is refused: the page is loaded once
 
 /** A 401 with the code `session_expired` means the server signed the person out (decision
- * 0123): go to sign-in and come back to this route. A 403 with `two_step_required` means the
- * person must set up two-step sign-in: load that page. Nothing is saved on the way out. */
+ * 0123): go to sign-in and come back to this route; so does a 403 with `not_signed_in`. A 403
+ * with `two_step_required` means the person must set up two-step sign-in: load that page, which
+ * opens this route afterwards. Nothing is saved on the way out. */
 export async function endSessionOn(response: Response) {
   if (response.status !== 401 && response.status !== 403) return;
   const code = refusalCode(
@@ -85,11 +93,18 @@ export async function endSessionOn(response: Response) {
       .json()
       .catch(() => null),
   );
-  if (response.status === 401 && code === "session_expired")
+  if (
+    (response.status === 401 && code === "session_expired") ||
+    (response.status === 403 && code === NOT_SIGNED_IN)
+  )
     signIn.go(signIn.href());
   if (code === TWO_STEP_REQUIRED && !settingUp) {
     settingUp = true;
-    signIn.go(TWO_STEP_SET_UP);
+    signIn.go(
+      window.location.pathname === "/"
+        ? TWO_STEP_SET_UP
+        : `${TWO_STEP_SET_UP}?${nextHere()}`,
+    );
   }
 }
 
