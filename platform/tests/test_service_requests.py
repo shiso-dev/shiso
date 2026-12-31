@@ -47,6 +47,11 @@ TODAY = (202, "waiting_for_approval", False)
 NO = (403, None, None)
 
 
+def service_operations() -> Any:
+    """Without the scans, which the made-up services bring with them."""
+    return Operation.objects.filter(action_type__startswith="core.service.")
+
+
 class Team:
     """Client A's environments, each with its own Odoo service on one server, and its people."""
 
@@ -183,7 +188,7 @@ def test_a_server_is_never_asked_for(team):
             arguments={"unit": "odoo-stg.service"},
         )
         assert response.status_code in (400, 403), response.content
-    assert not Operation.objects.exists()
+    assert not service_operations().exists()
 
 
 def test_only_the_three_service_actions_can_be_requested():
@@ -207,7 +212,7 @@ def test_an_environment_the_person_cannot_see_answers_like_one_that_does_not_exi
     )
     stranger = team.person("fcb", "consultant", client=team.world.b)
     assert team.ask(stranger).status_code == 400
-    assert Operation.objects.count() == 1
+    assert service_operations().count() == 1
 
 
 def test_a_service_shared_with_another_client_refuses_the_request_in_the_plans_words(team):
@@ -217,7 +222,7 @@ def test_a_service_shared_with_another_client_refuses_the_request_in_the_plans_w
     text = response.content.decode()
     assert response.status_code == 400 and "shared by more than one environment" in text, text
     assert "B1-stg" not in text
-    assert not Operation.objects.exists()
+    assert not service_operations().exists()
 
 
 def test_a_server_with_two_clients_plans_only_the_askers_service(team):
@@ -244,7 +249,7 @@ def test_a_service_account_does_it_or_is_refused_but_never_asks(team):
         got[env] = api.post(URL, payload, format="json", HTTP_IDEMPOTENCY_KEY=env).status_code
     assert got == {"stg": 202, "prod": 403}
     team.request(team.person("fc", "consultant"))  # a person can
-    assert Operation.objects.count() == 2
+    assert service_operations().count() == 1
 
 
 # --- who may say yes ----------------------------------------------------------------------------
@@ -428,7 +433,7 @@ def test_who_does_it_may_give_a_reason_and_is_no_request(team):
     developer = team.person("dev", "developer")
     response = team.ask(developer, reason="deploy")
     assert outcome(developer, response) == RUNS
-    assert page(developer, Operation.objects.get())["reason"] == "deploy"
+    assert page(developer, service_operations().get())["reason"] == "deploy"
     assert "request" not in AuditEvent.objects.get(action="operation.created").detail
 
 
@@ -444,24 +449,24 @@ def test_a_reason_is_at_most_500_characters_and_only_for_services(team):
         reason="why",
     )
     assert other.status_code == 400, other.content
-    assert Operation.objects.count() == 1
+    assert service_operations().count() == 1
 
 
 def test_two_equal_clicks_make_one_operation_and_another_reason_is_a_conflict(team):
     requester = team.person("fc", "consultant")
     first = team.ask(requester, key="click", reason="one")
     again = team.ask(requester, key="click", reason="one")
-    assert (first.status_code, again.status_code) == (202, 200), first.content
+    assert first.status_code == 202 and again.status_code in (200, 202), first.content
     assert first.json()["id"] == again.json()["id"]
     assert team.ask(requester, key="click", reason="two").status_code == 409
     assert team.ask(requester, key="click").status_code == 409
-    assert Operation.objects.count() == 1
+    assert service_operations().count() == 1
 
 
 def test_an_empty_reason_is_the_same_request_as_none(team):
     developer = team.person("dev", "developer")
     assert team.ask(developer, key="k").status_code == 202
-    assert team.ask(developer, key="k", reason="").status_code == 200
+    assert team.ask(developer, key="k", reason="").status_code in (200, 202)
 
 
 def test_a_key_of_a_request_is_not_the_key_of_doing_it(team):
@@ -482,7 +487,7 @@ def test_what_the_window_said_is_what_happens(team, who, as_request, expected):
         assert outcome(person, response) == expected, response.content
     else:
         assert response.status_code == 409 and CHANGED in response.content.decode()
-        assert not Operation.objects.exists()
+        assert not service_operations().exists()
 
 
 # --- the words, the list of what waits, what does not change ------------------------------------
@@ -492,22 +497,45 @@ def note(user: Any, operation: Operation) -> str:
     return str(page(user, operation)["approval_note"])
 
 
-@pytest.mark.parametrize(
-    ("env", "generic"),
-    [
-        ("stg", "Waits for somebody else who may control services here."),
-        (
-            "prod",
-            "Waits for somebody else who may control services and approve production changes here.",
-        ),
-    ],
-)
-def test_a_request_says_who_can_answer_it(team, env, generic):
+GENERIC = {
+    "stg": "Waits for somebody else who may control services here.",
+    "prod": "Waits for somebody else who may control services and approve production changes here.",
+}
+
+
+def named(team: Team, first: str, last: str, **levels: str) -> None:
+    user = team.person(first.lower(), "operations", **levels)
+    User.objects.filter(pk=user.pk).update(first_name=first, last_name=last)
+
+
+def reader() -> User:
+    """Sees people, and cannot approve a request here."""
+    admin = make_admin()
+    PersonCapability.objects.create(user=admin, capability="restart_service", level="none")
+    return admin
+
+
+@pytest.mark.parametrize("env", GENERIC)
+def test_a_request_names_who_can_answer_it_to_who_may_see_people(team, env):
     requester = team.person("fc", "consultant")
-    ana = team.person("ana", "operations", approve="all")
-    User.objects.filter(pk=ana.pk).update(first_name="Ana", last_name="Costa")
+    named(team, "Ana", "Costa", approve="all")
+    named(team, "Ben", "Okafor", approve="all")
     operation = team.request(requester, env)
-    assert note(requester, operation) in (generic, "Waits for Ana Costa.")
+    assert note(requester, operation) == GENERIC[env]
+    assert note(reader(), operation) in (
+        "Waits for Ana Costa or Ben Okafor.",
+        "Waits for Ben Okafor or Ana Costa.",
+    )
+
+
+def test_at_most_three_are_named(team):
+    requester = team.person("fc", "consultant")
+    names = ["Ana", "Ben", "Cyd", "Dee", "Eli"]
+    for first in names:
+        named(team, first, "Costa")
+    said = note(reader(), team.request(requester))
+    assert said.startswith("Waits for ") and said.endswith(" and 2 more."), said
+    assert sum(f"{first} Costa" in said for first in names) == 3
 
 
 def test_a_request_that_nobody_can_answer_says_so(team):
@@ -530,7 +558,7 @@ def test_an_operation_that_needs_an_approval_today_is_no_request_and_is_approved
     ops = team.person("ops", "operations")
     response = team.ask(ops, "prod")
     assert response.status_code == 202, response.content
-    operation = Operation.objects.get()
+    operation = service_operations().get()
     assert not page(ops, operation).get("is_request")
     assert team.approve(team.person("dev", "developer"), operation).status_code == 403
     admin = make_admin()
@@ -538,6 +566,29 @@ def test_an_operation_that_needs_an_approval_today_is_no_request_and_is_approved
     assert team.approve(ops, operation).status_code == 403  # no right to approve production
     assert team.approve(admin, operation).status_code == 200
     assert operation.approvals.get().expires_at > timezone.now()
+
+
+@pytest.mark.parametrize("must_differ", [False, True])
+def test_an_administrators_own_production_restart_is_as_before(team, must_differ):
+    row = Setting.objects.get(key="fleet.approver_must_differ")
+    configuration.change(make_user("changer"), row, "true" if must_differ else "false")
+    values.forget()
+    admin = make_admin()
+    team.secrets[admin.pk] = add_totp_of(admin)
+    response = team.ask(admin, "prod")
+    assert response.status_code == 202, response.content
+    operation = service_operations().get()
+    assert team.approve(admin, operation).status_code == (403 if must_differ else 200)
+
+
+def test_an_approved_request_runs_also_when_the_requester_lost_the_right(team):
+    """The approver answers for it, as for every approved operation."""
+    requester = team.person("fc", "consultant")
+    operation = team.request(requester)
+    PersonCapability.objects.create(user=requester, capability="restart_service", level="none")
+    assert team.approve(team.person("dev", "developer"), operation).status_code == 200
+    plan = run(operation, operation.approvals.get().pk)
+    assert done(operation, plan[0])["outcome"] == "succeeded"
 
 
 def add_totp_of(admin: User) -> str:

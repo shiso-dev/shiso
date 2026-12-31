@@ -11,9 +11,19 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import make_admin
 from base.tests.operations_helpers import env_target
 from fleet.operations.models import Operation
+from fleet.tests.agents_helpers import make_agent
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 
-from .alerts_helpers import HEALTHY, evaluate_at, incidents, minute, monitored, put_env, tick
+from .alerts_helpers import (
+    HEALTHY,
+    evaluate_at,
+    incidents,
+    minute,
+    monitored,
+    put_env,
+    put_host,
+    tick,
+)
 
 pytestmark = pytest.mark.django_db
 S = Operation.State
@@ -50,7 +60,7 @@ class Odoo:
             tick(self.env, i, values)
 
     def alarms(self) -> list[str]:
-        found = incidents(environment=self.env)
+        found = incidents(environment=self.env, rule__event_type__in=ALARMS)
         return sorted(found.values_list("rule__event_type", flat=True))
 
 
@@ -69,6 +79,20 @@ def test_a_stop_on_purpose_raises_no_alarm_and_leaves_the_neighbour_alone(world)
         odoo.samples(i, i, BAD)
     assert odoo.alarms() == []
     assert neighbour.alarms() == sorted(ALARMS)
+
+
+def test_the_servers_own_alarms_are_not_held_back(world):
+    odoo = Odoo(world)
+    agent, _ = make_agent(host=odoo.host)
+    total = 1_000_000_000_000
+    for i in range(-6, 0):
+        put_host(agent, i, disk_total_bytes=total, disk_used_bytes=total * 0.5)
+    odoo.did("stop", 0)
+    for i in range(1, 4):
+        put_host(agent, i, disk_total_bytes=total, disk_used_bytes=total * 0.9)
+        odoo.samples(i, i, BAD)
+    assert incidents("disk_usage_high").get().host_id == odoo.host.pk
+    assert odoo.alarms() == []
 
 
 def test_a_stop_stays_quiet_when_the_agent_says_nothing(world):

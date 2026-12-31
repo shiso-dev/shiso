@@ -136,7 +136,7 @@ def test_the_buttons_are_grey_while_one_operation_is_open(world, verb, state, wo
     url = env_url(server.env)
     open_one = post(developer, server, verb)
     assert open_one.status_code == 202, open_one.content
-    Operation.objects.update(state=state)
+    Operation.objects.filter(action_type__startswith="core.service.").update(state=state)
     assert buttons(developer, url) == {"restart": words, "stop": words}
     colleague = person("fc", "functional_consultant", world)
     assert buttons(colleague, url) == {"request_restart": words, "request_stop": words}
@@ -239,9 +239,9 @@ def test_a_database_has_none_of_these_buttons(world):
 
 
 def test_control_services_is_shown_where_access_is_managed(world):
-    role = make_admin()
-    response = api_as(role).get("/api/v1/role-capability-levels?role=developer")
+    response = api_as(make_admin()).get("/api/v1/views/accounts.Role")
     assert response.status_code == 200, response.content
     text = response.content.decode()
+    assert "Approve or reject changes to production environments." in text  # a shown one
     assert "Control services" in text
     assert "At Can request, somebody else has to approve it." in text
