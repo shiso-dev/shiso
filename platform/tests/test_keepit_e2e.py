@@ -227,14 +227,12 @@ def invite(page: Page, server: Any, ui_world: Any, width: int) -> Locator:
 def token(page: Page, server: Any, ui_world: Any, width: int) -> Locator:
     admin = ui_world["users"]["administrator"]
     visit(page, server, admin, "/service-accounts", width)
-    page.get_by_role("button", name="New service account", exact=True).click()
-    dialog = page.get_by_role("dialog", name="New service account")
-    dialog.get_by_role("textbox", name="Name").fill("ci")
-    dialog.get_by_role("button", name="Owner").click()
-    page.get_by_role("option").first.click()
-    dialog.get_by_role("button", name="Create", exact=True).click()
-    expect(dialog).to_have_count(0, timeout=ANSWER)  # a key pressed under it is lost
-    page.get_by_role("button", name="Tokens", exact=True).press("Enter")
+    page.get_by_role("button", name="New", exact=True).click()
+    page.get_by_role("textbox", name="Name").fill("ci")
+    page.get_by_role("combobox", name="Owner", exact=True).fill("u4a-admin")
+    page.get_by_role("option", name="u4a-administrator").click()
+    page.get_by_role("button", name="Save changes", exact=True).click()
+    page.wait_for_url(re.compile(r"/service-accounts/\d+$"))
     page.get_by_role("button", name="Issue token", exact=True).click()
     return page.get_by_role("dialog", name="Issue token")
 
@@ -243,6 +241,13 @@ ONCE = {
     "invitation": (invite, "Create link", "Link", "Copy link", "link"),
     "token": (token, "Issue", "Token", "Copy token", "token"),
 }
+
+
+def done(page: Page, dialog: Locator, window: str) -> None:
+    dialog.get_by_role("button", name="Done", exact=True).click()
+    if window == "token":  # nothing was copied, so it asks once
+        ask = page.get_by_role("dialog", name="Close without copying the token?")
+        ask.get_by_role("button", name="Close anyway", exact=True).click()
 
 
 def swipe_down(page: Page, dialog: Locator) -> None:
@@ -295,7 +300,7 @@ def test_a_value_shown_once_closes_only_with_done_or_the_cross(
     expect(value).to_be_visible(timeout=ANSWER)
     expect(page.get_by_role("dialog")).to_have_count(1)  # and Back asks nothing
     assert page.url == at
-    dialog.get_by_role("button", name="Done", exact=True).click()
+    done(page, dialog, window)
     expect(dialog).to_have_count(0)
 
 

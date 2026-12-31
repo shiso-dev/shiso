@@ -142,9 +142,10 @@ def check_tracked(app_configs: Any = None, **kwargs: Any) -> list[checks.Error]:
     errors = []
     views = {label.lower(): view for label, view in VIEWSETS.items()}
     for model in apps.get_models():
-        # A proxy's history is filed under, and shown as, its real model's.
+        # A proxy's history is its real model's, unless it keeps its own (`own_history`).
         view = views.get(model._meta.label_lower)
-        if model._meta.proxy or view is None or not hasattr(model, "tracked_fields"):
+        shared = model._meta.proxy and not getattr(model, "own_history", False)
+        if shared or view is None or not hasattr(model, "tracked_fields"):
             continue
         sent = sent_by(view.api.detail_serializer())
         errors += [

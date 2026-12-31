@@ -16,6 +16,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { object, text, type FieldProps } from "./Fields";
+import { rowName } from "./ReferencePicker";
 import PermissionsSection from "./PermissionsSection";
 import styles from "./Views.module.css";
 import layout from "./MobileRows.module.css";
@@ -113,8 +114,9 @@ function RevokeLine({
       />
       <DialogBody>
         <p>
-          This person loses the {text(grant.role_name)} role for{" "}
-          {text(grant.scope_label)} straight away. You can grant it again later.
+          {text(grant.user_display_name)} loses the {text(grant.role_name)} role
+          for {text(grant.scope_label)} straight away. You can grant it again
+          later.
         </p>
       </DialogBody>
       <DialogFooter>
@@ -172,7 +174,7 @@ function GrantDialog({
           : {}),
       });
       await invalidate();
-      notify(`Access granted to ${text(person.display_name)}.`);
+      notify(`Access granted to ${rowName(person)}.`);
       close();
     } catch (failure) {
       if (
@@ -206,7 +208,7 @@ function GrantDialog({
   return (
     <DialogShell dismissable={!pending} close={close}>
       <DialogHeader
-        title={`Grant access to ${text(person.display_name)}`}
+        title={`Grant access to ${rowName(person)}`}
         close={close}
         disabled={pending}
       />

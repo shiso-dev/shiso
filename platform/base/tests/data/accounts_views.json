@@ -412,7 +412,7 @@
       {
        "_type": "Button",
        "action": "deactivate",
-       "confirm": "This person can no longer sign in. You can reactivate them later.",
+       "confirm": "This person can no longer sign in, and the service accounts they own stop working. You can reactivate them later.",
        "destructive": true,
        "dialog": "",
        "key": "deactivate",

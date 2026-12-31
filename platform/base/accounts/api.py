@@ -3,6 +3,7 @@
 Also the people, service-account and API-token endpoints (administrator only).
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -26,6 +27,7 @@ from base.accounts.read_api import (
 )
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.view_engine.looks import look
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
@@ -169,6 +171,12 @@ class PermissionLevelSerializer(serializers.Serializer[Any]):
     level = serializers.CharField()
 
 
+def _grant_lines(holder: User, context: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The access lines on the record of a person or a service account."""
+    rows = grant_queryset().filter(user=holder).order_by("id")
+    return [GrantSerializer(g, context=context).data for g in rows]
+
+
 class PersonSerializer(UserSerializer):
     """One person and their access: the record page of People and access."""
 
@@ -183,8 +191,7 @@ class PersonSerializer(UserSerializer):
         extra_kwargs = {"email": {"required": True, "allow_blank": False}}
 
     def get_grants(self, obj: User) -> list[dict[str, Any]]:
-        rows = grant_queryset().filter(user=obj).order_by("id")
-        return [GrantSerializer(g, context=self.context).data for g in rows]
+        return _grant_lines(obj, self.context)
 
     @extend_schema_field(PermissionRowSerializer(many=True))
     def get_permissions(self, obj: User) -> list[dict[str, Any]]:
@@ -197,7 +204,6 @@ class ServiceAccountSerializer(ActionSerializer[User]):
     owner = serializers.PrimaryKeyRelatedField(
         source="service_account_owner",
         queryset=User.objects.filter(is_service_account=False),
-        help_text="The account can never do more than its owner.",
     )
     owner_name = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
@@ -221,6 +227,18 @@ class ServiceAccountSerializer(ActionSerializer[User]):
         read_only_fields = ["id", "username", "service_account_owner", "is_active", "date_joined"]
 
 
+class ServiceAccountDetailSerializer(ServiceAccountSerializer):
+    """One account and its access: the record page."""
+
+    grants = serializers.SerializerMethodField()
+
+    class Meta(ServiceAccountSerializer.Meta):
+        fields = [*ServiceAccountSerializer.Meta.fields, "grants"]
+
+    def get_grants(self, obj: User) -> list[dict[str, Any]]:
+        return _grant_lines(obj, self.context)
+
+
 class ServiceAccountCreateSerializer(serializers.Serializer[Any]):
     name = serializers.CharField(max_length=140)
     owner = serializers.PrimaryKeyRelatedField(
@@ -233,6 +251,12 @@ class ApiTokenCreateSerializer(serializers.Serializer[Any]):
 
 
 class ApiTokenSerializer(ActionSerializer[ApiToken]):
+    status = serializers.CharField(read_only=True)
+    status_look = serializers.SerializerMethodField()
+
+    def get_status_look(self, obj: ApiToken) -> dict[str, str]:
+        return look("accounts.ApiToken", "status", obj.status)
+
     def get_actions(self, obj: ApiToken) -> dict[str, dict[str, Any]]:
         return actions(revoke=action_checks.check_revoke_token(self.authority, obj))
 
@@ -240,7 +264,7 @@ class ApiTokenSerializer(ActionSerializer[ApiToken]):
         model = ApiToken
         fields = [
             "id", "service_account", "prefix", "created_at", "created_by",
-            "expires_at", "last_used_at", "revoked_at", "actions",
+            "expires_at", "last_used_at", "revoked_at", "actions", "status", "status_look",
         ]  # fmt: skip
         read_only_fields = fields
 

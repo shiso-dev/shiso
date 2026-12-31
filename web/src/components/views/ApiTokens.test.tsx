@@ -15,13 +15,22 @@ const token = {
   expires_at: "2027-02-08T00:00:00Z",
   last_used_at: null,
   revoked_at: null,
+  status: "Active",
+  status_look: { label: "Active", tone: "success", icon: "check" },
   actions: { revoke: { allowed: true } },
 };
 
-function mount(tokens: unknown[] = [token], active = true) {
+function mount(
+  tokens: unknown[] = [token],
+  active = true,
+  { count = tokens.length, grants = [{ id: 1 }] as unknown[] } = {},
+) {
   const services = createServices(startData);
-  const read = vi.fn(async () => ({ results: tokens }));
-  const write = vi.fn(async () => ({ token: SECRET }));
+  const read = vi.fn(async () => ({ results: tokens, count }));
+  const write = vi.fn(async () => ({
+    token: SECRET,
+    expires_at: "2027-03-31T12:00:00Z",
+  }));
   services.data.read = read as never;
   services.data.write = write as never;
   const view = render(
@@ -30,7 +39,7 @@ function mount(tokens: unknown[] = [token], active = true) {
         <main>
           <ApiTokens
             value={9}
-            record={{ id: 9, name: "svc-ci", is_active: active }}
+            record={{ id: 9, name: "svc-ci", is_active: active, grants }}
             node={{} as never}
           />
         </main>
@@ -81,6 +90,10 @@ it("shows a new token once, also while the list is read again", async () => {
   window.dispatchEvent(leaving);
   expect(leaving.defaultPrevented).toBe(true); // the browser asks before the token is lost
   await user.click(screen.getByRole("button", { name: "Done" }));
+  const ask = await screen.findByRole("dialog", {
+    name: "Close without copying the token?",
+  });
+  await user.click(within(ask).getByRole("button", { name: "Close anyway" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(container.ownerDocument.body.innerHTML).not.toContain(SECRET);
   expect(window.location.href + JSON.stringify(history.state)).not.toContain(
@@ -92,4 +105,59 @@ it("offers no token for an inactive account", async () => {
   mount([], false);
   expect(await screen.findByText("No tokens yet.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Issue token" })).toBeNull();
+});
+
+async function issue(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Issue token" }));
+  await user.click(await screen.findByRole("button", { name: "Issue" }));
+  return (await screen.findByRole("textbox", {
+    name: "Token",
+  })) as HTMLTextAreaElement;
+}
+
+it("says how to use the token, until when, and shows it on lines", async () => {
+  const { user } = mount([]);
+  const field = await issue(user);
+  expect(field.tagName).toBe("TEXTAREA"); // a phone shows all of it
+  const said = screen.getByRole("dialog").textContent;
+  expect(said).toContain("Authorization: Bearer <token>");
+  expect(said).toContain("If you lose it, revoke it and issue a new one.");
+  expect(said).toContain("Works until 31 Mar 2027.");
+});
+
+it("asks before an uncopied token is gone, and not after a copy", async () => {
+  const { user } = mount([]);
+  await issue(user);
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  const ask = await screen.findByRole("dialog", {
+    name: "Close without copying the token?",
+  });
+  await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("textbox", { name: "Token" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Copy token" }));
+  await screen.findByRole("button", { name: "Copied" });
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("draws the status the server sends, not one of its own", async () => {
+  const look = { label: "Owner inactive", tone: "neutral", icon: "cross" };
+  mount([{ ...token, status: "Owner inactive", status_look: look }]);
+  expect(await screen.findByText("Owner inactive")).toBeTruthy();
+  expect(screen.queryByText("Active")).toBeNull();
+});
+
+it("reads the newest tokens first and says when there are more", async () => {
+  const { read } = mount([token], true, { count: 130 });
+  expect(await screen.findByText("1 of 130")).toBeTruthy();
+  expect(read).toHaveBeenCalledWith(expect.stringContaining("&ordering=-id"));
+});
+
+it("says that an account without access has none yet", async () => {
+  mount([], true, { grants: [] });
+  expect(
+    await screen.findByText(
+      "This account has no access yet. Give it a role under Access.",
+    ),
+  ).toBeTruthy();
 });

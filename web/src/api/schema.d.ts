@@ -2182,6 +2182,10 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly status: string;
+            readonly status_look: {
+                [key: string]: string;
+            };
         };
         ApiTokenIssued: {
             readonly id: number;
@@ -2207,6 +2211,10 @@ export interface components {
                     /** @enum {boolean} */
                     hidden?: true;
                 };
+            };
+            readonly status: string;
+            readonly status_look: {
+                [key: string]: string;
             };
             token: string;
         };
@@ -4709,9 +4717,9 @@ export interface components {
             /** @description Write only: it can be replaced, never shown again. */
             value?: string;
         };
-        PatchedServiceAccountRequest: {
+        /** @description One account and its access: the record page. */
+        PatchedServiceAccountDetailRequest: {
             name?: string;
-            /** @description The account can never do more than its owner. */
             owner?: number;
         };
         PatchedSessionLimitsRequest: {
@@ -5575,7 +5583,6 @@ export interface components {
                 };
             };
             name: string;
-            /** @description The account can never do more than its owner. */
             owner: number;
             readonly owner_name: string;
             readonly status: string;
@@ -5584,9 +5591,42 @@ export interface components {
             name: string;
             owner: number;
         };
-        ServiceAccountRequest: {
+        /** @description One account and its access: the record page. */
+        ServiceAccountDetail: {
+            readonly id: number;
+            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+            readonly username: string;
+            readonly service_account_owner: number | null;
+            /**
+             * Active
+             * @description Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
+             */
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly date_joined: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
             name: string;
-            /** @description The account can never do more than its owner. */
+            owner: number;
+            readonly owner_name: string;
+            readonly status: string;
+            readonly grants: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description One account and its access: the record page. */
+        ServiceAccountDetailRequest: {
+            name: string;
             owner: number;
         };
         SessionLimitsShown: {
@@ -6819,7 +6859,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -6840,7 +6880,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -6856,7 +6896,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ServiceAccountRequest"];
+                "application/json": components["schemas"]["ServiceAccountDetailRequest"];
             };
         };
         responses: {
@@ -6865,7 +6905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -6901,7 +6941,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedServiceAccountRequest"];
+                "application/json": components["schemas"]["PatchedServiceAccountDetailRequest"];
             };
         };
         responses: {
@@ -6910,7 +6950,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };

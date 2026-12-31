@@ -30,6 +30,7 @@ from base.accounts.api import (
     PermissionLevelSerializer,
     PersonSerializer,
     ServiceAccountCreateSerializer,
+    ServiceAccountDetailSerializer,
     ServiceAccountSerializer,
     grant_queryset,
 )
@@ -300,7 +301,7 @@ SERVICE_ACCOUNT_API = ModelAPI(
     edit=lambda ctx, obj: reasons.READ_ONLY,
     delete=lambda ctx, obj: reasons.READ_ONLY,
     list_serializer=ServiceAccountSerializer,
-    detail_serializer=ServiceAccountSerializer,
+    detail_serializer=ServiceAccountDetailSerializer,
     prepare=lambda rows, ctx, action: rows.select_related("service_account_owner"),
     grouped=False,
     actions=(
@@ -321,7 +322,9 @@ def _deactivate_service_account(request: Request, sa: User) -> Response:
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-@extend_schema(request=ServiceAccountCreateSerializer, responses={201: ServiceAccountSerializer})
+@extend_schema(
+    request=ServiceAccountCreateSerializer, responses={201: ServiceAccountDetailSerializer}
+)
 @idempotent()
 def create_service_account(self: Any, request: Request, **kwargs: Any) -> Response:
     data = ServiceAccountCreateSerializer(data=request.data)
@@ -332,7 +335,7 @@ def create_service_account(self: Any, request: Request, **kwargs: Any) -> Respon
         data.validated_data["name"],
     )
     return Response(
-        ServiceAccountSerializer(sa, context={"request": request}).data,
+        ServiceAccountDetailSerializer(sa, context={"request": request}).data,
         status=status.HTTP_201_CREATED,
     )
 
@@ -346,6 +349,8 @@ API_TOKEN_API = ModelAPI(
     model="accounts.ApiToken",
     list_serializer=ApiTokenSerializer,
     detail_serializer=ApiTokenSerializer,
+    # `status` reads the account and its owner
+    prepare=lambda rows, ctx, action: rows.select_related("service_account__service_account_owner"),
     delete=action_checks.check_revoke_token,
     delete_only=True,
     declared=False,

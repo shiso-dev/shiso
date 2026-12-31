@@ -2972,6 +2972,19 @@ span + .frame:has(> .lineTable) {
   visibility: visible;
 }
 
+/* A token shown once, whole on every width. */
+textarea.secret {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  resize: none;
+}
+
+@media (max-width: 45rem) {
+  textarea.secret {
+    block-size: 5lh;
+  }
+}
+
 /* The module description frame: a page of its own inside the form. */
 .description {
   inline-size: 100%;

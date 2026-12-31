@@ -6,7 +6,7 @@ import { copyText } from "../../lib/copy";
 import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
 import { useBeforeUnload } from "../../lib/unsaved";
-import type { RecordData } from "../../lib/view-types";
+import type { Look, RecordData } from "../../lib/view-types";
 import { notify } from "../Toasts";
 import ConfirmDialog from "./ConfirmDialog";
 import {
@@ -16,7 +16,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { FieldGroup, FieldRow } from "./FieldInput";
-import { object, text, type FieldProps } from "./Fields";
+import { object, Status, text, type FieldProps } from "./Fields";
 import { failedBefore, RequestState } from "./RequestState";
 import styles from "./Views.module.css";
 import layout from "./MobileRows.module.css";
@@ -42,8 +42,10 @@ function IssueToken({
 }) {
   const { data } = useServices();
   const [secret, setSecret] = useState("");
+  const [expires, setExpires] = useState("");
   const [copied, setCopied] = useState(false);
-  const shown = useRef<HTMLInputElement>(null);
+  const [asking, setAsking] = useState(false);
+  const shown = useRef<HTMLTextAreaElement>(null);
   useBeforeUnload(() => Boolean(secret));
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -52,12 +54,13 @@ function IssueToken({
     busy.current = true;
     setPending(true);
     try {
-      const result = await data.write<{ token: string }>(
+      const result = await data.write<{ token: string; expires_at: string }>(
         modelRoute("accounts.apitoken"),
         "POST",
         { service_account: Number(account.id) },
       );
       setSecret(result.token);
+      setExpires(result.expires_at);
       await issued();
     } catch (failure) {
       reportError(failure);
@@ -66,10 +69,11 @@ function IssueToken({
       setPending(false);
     }
   }
+  const leave = () => (secret && !copied ? setAsking(true) : close());
   return (
     // the token is shown once: nothing but Done and the cross closes it
     <DialogShell dismissable={!pending && !secret} close={close}>
-      <DialogHeader title="Issue token" close={close} disabled={pending} />
+      <DialogHeader title="Issue token" close={leave} disabled={pending} />
       <DialogBody>
         {secret ? (
           <>
@@ -77,17 +81,26 @@ function IssueToken({
               Copy this token now. It is shown only once; after you close this
               window it cannot be shown again.
             </p>
+            <p>
+              Send it with every request as{" "}
+              <code>Authorization: Bearer &lt;token&gt;</code>. If you lose it,
+              revoke it and issue a new one.
+            </p>
             <FieldGroup>
               <FieldRow label="Token" htmlFor="api-token">
-                <input
+                <textarea
                   ref={shown}
                   id="api-token"
+                  className={styles.secret}
+                  rows={2}
                   readOnly
                   value={secret}
                   onFocus={(event) => event.currentTarget.select()}
+                  onCopy={() => setCopied(true)}
                 />
               </FieldRow>
             </FieldGroup>
+            <p>Works until {day(expires)}.</p>
           </>
         ) : (
           <p>
@@ -111,10 +124,24 @@ function IssueToken({
             Issue
           </Button>
         )}
-        <Button onPress={close} isDisabled={pending}>
+        <Button onPress={leave} isDisabled={pending}>
           {secret ? "Done" : "Cancel"}
         </Button>
       </DialogFooter>
+      {asking && (
+        <ConfirmDialog
+          words={{
+            title: "Close without copying the token?",
+            subject: "",
+            toast: "",
+          }}
+          label="Close anyway"
+          sentence="It cannot be shown again."
+          destructive
+          close={() => setAsking(false)}
+          confirm={async () => close()}
+        />
+      )}
     </DialogShell>
   );
 }
@@ -130,12 +157,14 @@ export default function ApiTokens({ record }: FieldProps) {
     queryKey,
     queryFn: () =>
       data.read<unknown>(
-        `${modelRoute("accounts.apitoken")}?service_account=${record.id}&page_size=100`,
+        `${modelRoute("accounts.apitoken")}?service_account=${record.id}&page_size=100&ordering=-id`,
       ),
   });
   const changed = () => queryClient.invalidateQueries({ queryKey });
   const results = object(tokens.data).results;
   const list = Array.isArray(results) ? results.map(object) : [];
+  const total = Number(object(tokens.data).count);
+  const noAccess = Array.isArray(record.grants) && record.grants.length === 0;
   return (
     <div>
       {!tokens.data ? (
@@ -188,7 +217,10 @@ export default function ApiTokens({ record }: FieldProps) {
                   </td>
                   <td>
                     <span className="phone-label">Status</span>
-                    {token.revoked_at ? "Revoked" : "Active"}
+                    <Status
+                      value={token.status}
+                      look={token.status_look as Look | undefined}
+                    />
                   </td>
                   <td>
                     {object(object(token.actions).revoke).allowed === true &&
@@ -208,6 +240,14 @@ export default function ApiTokens({ record }: FieldProps) {
             </tbody>
           </table>
         </div>
+      )}
+      {total > list.length && (
+        <p className={styles.muted}>
+          {list.length} of {total}
+        </p>
+      )}
+      {record.is_active === true && noAccess && (
+        <p>This account has no access yet. Give it a role under Access.</p>
       )}
       {record.is_active === true && (
         <p>

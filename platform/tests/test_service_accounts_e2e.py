@@ -57,7 +57,10 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     press(page, page.get_by_role("button", name="Issue token", exact=True), keyboard)
     issue = page.get_by_role("dialog", name="Issue token")
     press(page, issue.get_by_role("button", name="Issue", exact=True), keyboard)
-    secret = issue.get_by_role("textbox", name="Token").input_value()
+    field = issue.get_by_role("textbox", name="Token")
+    whole = "f => f.scrollWidth <= f.clientWidth && f.scrollHeight <= f.clientHeight"
+    assert field.evaluate(whole)  # no part of the token is off the edge
+    secret = field.input_value()
     assert len(secret) >= 20
     press(page, issue.get_by_role("button", name="Copy token", exact=True), keyboard)
     expect(issue.get_by_role("button", name="Copied", exact=True)).to_be_visible()
