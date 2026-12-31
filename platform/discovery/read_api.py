@@ -28,6 +28,7 @@ def candidate_shape(found: QuerySet[Resource], adopt: AuthorityContext) -> Query
 
 CANDIDATE_API = ModelAPI(
     model="discovery.Candidate",
+    no_new="Scanning a server lists here what can be adopted.",
     list_serializer=ResourceSerializer,
     detail_serializer=ResourceSerializer,
     list_only=True,

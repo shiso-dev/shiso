@@ -110,6 +110,7 @@ class SettingSerializer(SettingListSerializer):
 # never created or deleted here.
 SETTING_API = ModelAPI(
     model="configuration.Setting",
+    no_new="Settings come with SHISO and its modules. Open one to change its value.",
     # A setting with a section stands on the tab of its subject, and only there.
     prepare=lambda queryset, ctx, action: queryset.filter(section=""),
     edit=lambda ctx, obj: None,

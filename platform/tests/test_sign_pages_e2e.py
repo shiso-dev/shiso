@@ -81,6 +81,7 @@ def test_fields_are_seen_at_rest(page, live_server):
         at_rest(page, purpose)
     user = make_user("resting")
     password_step(page, live_server, user.username, GOOD_PASSWORD)
+    page.locator("input[name=code]").wait_for()  # the click returns before the next page is in
     at_rest(page, "code")
     page.context.clear_cookies()
     authenticate(page, live_server, user)

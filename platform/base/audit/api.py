@@ -90,6 +90,7 @@ def _actor_holds(request: Request, word: str) -> Q:
 
 AUDIT_EVENT_API = ModelAPI(
     model="audit.AuditEvent",
+    no_new="SHISO writes the audit log itself, as things happen.",
     read_only=True,
     prepare=prepare_events,
     list_serializer=AuditEventListSerializer,

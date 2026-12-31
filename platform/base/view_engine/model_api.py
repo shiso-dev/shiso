@@ -176,6 +176,8 @@ class ModelAPI:
     patch_only: bool = False
     # False: the list route has no POST (a model whose records only exist already, edited in place).
     creates: bool = True
+    # Set where nobody adds one through a page: the sentence said at its New address instead.
+    no_new: str = ""
     # Only DELETE writes a record (a grant is revoked, never edited).
     delete_only: bool = False
     # The engine writes `<model>.created|updated|deleted` for every write (decision 0176 R3); False:

@@ -268,7 +268,7 @@ export function RecordFormHost({
         <div role="alert" className={styles.notice}>
           <p>
             {record?.actions?.edit?.reason ??
-              metadata.create.reason ??
+              (record ? undefined : metadata.create.reason) ??
               "This form is not available for editing."}
           </p>
           <button type="button" className={styles.button} onClick={leave}>

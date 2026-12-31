@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError, WriteError } from "../../api/client";
 import styles from "./Views.module.css";
+import sheet from "../Content.module.css";
 import { isNetworkError } from "../../api/connection";
 import { Button } from "../ui/Button";
 import { Icon } from "./Icon";
@@ -79,10 +80,13 @@ export function RequestState({
   error,
   retry,
   asking,
+  page,
 }: {
   error?: Error | null;
   retry: () => unknown;
   asking?: boolean;
+  /** The whole page did not load: it stands in the card of a page that is not there. */
+  page?: boolean;
 }) {
   const { shown, visible, busy, press } = useFailure(error, retry, asking);
   if (!visible) return null;
@@ -96,7 +100,7 @@ export function RequestState({
     shown instanceof WriteError && shown.status < 500
       ? dialogInfo(shown, "message")
       : null;
-  return (
+  const failure = (
     <div className={styles.failed} role={offline ? "status" : "alert"}>
       <Icon name="triangle-alert" />
       <div>
@@ -127,5 +131,10 @@ export function RequestState({
         )}
       </div>
     </div>
+  );
+  return page ? (
+    <section className={sheet.sheet}>{failure}</section>
+  ) : (
+    failure
   );
 }

@@ -533,15 +533,14 @@ export function RecordPage({
       ? recordCommands(metadata.form, data, (verb) => void run(verb))
       : [],
   );
-  if (!data && refused(record.error)) return <NotFound />;
+  if (!data && refused(record.error)) return <NotFound list={config} />;
   if (!data)
     return (
-      <section>
-        <RequestState
-          error={record.error}
-          retry={() => void record.refetch()}
-        />
-      </section>
+      <RequestState
+        page
+        error={record.error}
+        retry={() => void record.refetch()}
+      />
     );
   const name = recordName(
     data,

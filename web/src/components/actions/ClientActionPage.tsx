@@ -38,6 +38,7 @@ export default function ClientActionPage() {
   if (!Component)
     return (
       <RequestState
+        page
         error={allowed.error}
         retry={() => void allowed.refetch()}
       />
