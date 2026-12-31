@@ -2,9 +2,9 @@
 
 import pytest
 
+from base.tests.invitations_grants_helpers import make_admin
 from base.view_engine.registry import declarations
 from tests.test_server_errors import api_as
-from tests.test_u5b_e2e import make_admin
 
 
 @pytest.mark.django_db(transaction=True, databases="__all__")
