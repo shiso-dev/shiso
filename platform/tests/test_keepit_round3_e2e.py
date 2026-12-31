@@ -182,9 +182,9 @@ def test_a_reset_that_fails_says_whether_it_was_done(
     confirm = reset_sign_in(page, live_server, ui_world, 1440)
     page.route(
         "**/actions/reset_sign_in",
-        lambda route: route.abort()
-        if failure == "no answer"
-        else route.fulfill(status=500, body="{}"),
+        lambda route: (
+            route.abort() if failure == "no answer" else route.fulfill(status=500, body="{}")
+        ),
     )
     confirm.get_by_role("button", name="Reset sign-in", exact=True).click()
     expect(page.get_by_text(said)).to_be_visible(timeout=ANSWER)
