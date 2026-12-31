@@ -532,7 +532,7 @@ def test_a_value_equal_to_the_inherited_one_is_a_choice(declare, admin):
 def test_the_hard_range_refuses_and_the_suggested_one_is_noted(declare, admin, level):
     declare(floor=10, ceiling=1000, minimum=50, maximum=500)
     record = of_each(make_env())[level]
-    for raw, says in (("9", "at least 10"), ("1001", "at most 1000")):
+    for raw, says in (("9", "at least 10"), ("1001", "at most 1,000")):
         answer = save(admin, record, **{FIELD: raw, "name": "Other"})
         assert answer.status_code == 400 and says in answer.json()[FIELD][0]
     record.refresh_from_db()

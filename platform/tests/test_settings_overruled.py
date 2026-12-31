@@ -41,7 +41,7 @@ def test_each_side_says_the_others_value_and_what_counts():
     longer = api.patch(url(key), {"value": above}, format="json").json()["warning"]
     row, other = Setting.objects.get(key=key), Setting.objects.get(key=by)
     assert longer.endswith(  # after the one about the suggested range
-        f'Longer than "{other.label}" ({other.current}), so that one counts. '
+        f'Longer than "{other.label}" ({other.current}), so the other one counts. '
         "Shorten this one or lengthen the other."
     )
     shorter = api.get(url(by)).json()["warning"]
