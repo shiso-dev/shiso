@@ -98,6 +98,7 @@ type serviceCtl struct {
 	allowUnits, allowContainers []string
 	systemctl, dockerSock       string
 	closed                      string // ClosedDir; the tests have another
+	root                        string // empty; the tests read systemd's files under another one
 }
 
 var serviceVerbs = map[string]string{
