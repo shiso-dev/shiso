@@ -1743,6 +1743,16 @@ def submodule_address_vectors() -> dict:
             "files": written,
             "content_number": content_number(entries),
         },
+        # A part of a path takes 255 bytes on a server's disk, however few letters they are.
+        "paths": [
+            {"path": path, "taken": taken}
+            for path, taken in (
+                (f"addons/{'a' * 255}/x", True),
+                (f"addons/{'a' * 256}/x", False),
+                ("\u00e9" * 127, True),
+                ("\u00e9" * 128, False),
+            )
+        ],
         "cases": [{"main": m, "url": url, "place": place} for m, url, place in cases],
         "nested": [
             {"main": main, "submodules": own, "outer": tools, "url": url, "error": error}

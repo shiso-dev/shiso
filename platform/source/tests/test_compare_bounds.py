@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from source import git_client
 from source.git_service import changes, number
 from source.git_service.rules import (
     MOST_CHANGED,
@@ -222,3 +223,15 @@ def test_the_lists_of_submodules_that_are_kept_stay_within_100_mb() -> None:
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
     assert peak < 100 * MB
+
+
+def test_an_answer_too_large_to_take_says_something_about_the_commits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Names that are no UTF-8 grow as they are decoded: `compare` then says "all is new"."""
+    answer = b"x" * (git_client.LARGEST_MESSAGE + 1)
+    monkeypatch.setattr(git_client, "_post", lambda *args: (200, answer))
+    side = Side("1" * 40, (), ("m",))
+    with pytest.raises(git_client.GitServiceError) as error:
+        git_client.compare("http://git:1", 1, "a" * 32, 1, side, side, 5)
+    assert error.value.reason == "contents"
