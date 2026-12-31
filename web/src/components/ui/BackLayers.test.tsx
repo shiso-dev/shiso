@@ -9,6 +9,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import { makeRouter as appRouter } from "../../router";
 import { useBackLayer } from "./Popover";
 
 // router.tsx adds this listener before the router's own; the test router needs the same order
@@ -239,4 +240,83 @@ it("Forward onto a closed layer's entry bounces back every time", async () => {
   }
   await back();
   expect(here()).toBe("/a");
+});
+
+/** Holds every history.go until `arrive`, so what happens before its popstate is certain. */
+function holdPops() {
+  const real = History.prototype.go;
+  const held: number[] = [];
+  const spy = vi
+    .spyOn(History.prototype, "go")
+    .mockImplementation((n) => void held.push(n!));
+  return async () => {
+    spy.mockRestore();
+    held.forEach((n) => real.call(window.history, n));
+    await settle();
+  };
+}
+const marked = () => Boolean(window.history.state?.__layer);
+
+it("a navigation during the pop of one layer waits until no spare entry is left", async () => {
+  await open("dialog");
+  await open("menu");
+  const arrive = holdPops();
+  await close("menu"); // its pop is under way
+  act(() => router.history.push("/a"));
+  await arrive();
+  await close("dialog");
+  expect([here(), window.location.pathname, marked()]).toEqual([
+    "/a",
+    "/a",
+    false,
+  ]);
+  await back();
+  expect(here()).toBe("/b");
+});
+
+it("a navigation in the same task as the opening leaves no spare entry behind", async () => {
+  await act(async () => {
+    layers.menu = { open: true, guard: () => true };
+    const { addLayer } = await import("../../lib/back-layers");
+    const remove = addLayer({ current: () => {} }, router.history);
+    router.history.push("/a");
+    await wait();
+    remove();
+  });
+  await close("menu");
+  await settle();
+  expect([here(), window.location.pathname, marked()]).toEqual([
+    "/a",
+    "/a",
+    false,
+  ]);
+  await back();
+  expect(here()).toBe("/b");
+});
+
+it("Back then Forward with two layers open ends with one entry for the one left", async () => {
+  await open("dialog");
+  await open("menu");
+  await back();
+  window.history.forward();
+  await settle();
+  await close("dialog");
+  expect(marked()).toBe(false);
+  await back();
+  expect(here()).toBe("/a");
+});
+
+it("a reload with layers open leaves their entries at once", async () => {
+  // What a reload keeps: the state of the entry the page stood on, here under two layers.
+  for (const depth of [1, 2])
+    window.history.pushState(
+      { ...window.history.state, __layer: depth },
+      "",
+      window.location.href,
+    );
+  appRouter();
+  await settle();
+  expect(marked()).toBe(false);
+  await back();
+  expect(window.location.pathname).toBe("/a");
 });
