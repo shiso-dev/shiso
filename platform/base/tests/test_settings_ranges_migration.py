@@ -104,11 +104,10 @@ def test_a_stored_two_step_role_list_without_the_administrator_gets_it_back(stor
         executor.migrate(BEFORE)
         as_installed_before()
         Setting.objects.filter(key="base.mfa_required_roles").update(value=stored)
-        MigrationExecutor(connection).migrate(leaves)
-        roles = [
-            r.strip()
-            for r in (Setting.objects.get(key="base.mfa_required_roles").value or "").split(",")
-        ]
+        # 0010 asks everyone, whatever was typed; 0004 is the one this test is about
+        MigrationExecutor(connection).migrate([("configuration", "0004_hard_ranges_and_clamp")])
+        row = Setting.objects.filter(key="base.mfa_required_roles")
+        roles = [r.strip() for r in (row.values_list("value", flat=True).get() or "").split(",")]
         assert "administrator" in roles
         events = [
             e

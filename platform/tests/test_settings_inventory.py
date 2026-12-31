@@ -24,7 +24,7 @@ INVENTORY = [
     ("base.session_max_hours", "int", "12", 1, 24, True),
     ("base.mfa_trust_enabled", "bool", "true", None, None, True),
     ("base.mfa_trust_days", "int", "30", 1, 90, True),
-    ("base.mfa_required_roles", "text", "administrator", None, None, True),
+    ("base.mfa_required_roles", "text", "everyone", None, None, True),
     ("base.password_min_length", "int", "8", 8, 64, True),
     ("base.login_failed_attempts", "int", "5", 3, 20, True),
     ("base.login_failed_window_seconds", "int", "300", 60, 3600, True),

@@ -205,6 +205,7 @@ def test_after_the_password_the_recovery_codes_show():
 
 
 def test_one_person_cannot_forget_anothers_trusted_browser_by_any_address():
+    require_mfa_for("administrator")
     mine = make_user("mine", "developer")
     theirs = make_user("theirs", "developer")
     row = trusted_row(theirs, "Chrome on Windows")
@@ -217,6 +218,7 @@ def test_one_person_cannot_forget_anothers_trusted_browser_by_any_address():
 
 
 def test_forget_all_forgets_only_the_signed_in_persons_browsers():
+    require_mfa_for("administrator")
     mine = make_user("mine", "developer")
     theirs = make_user("theirs", "developer")
     trusted_row(mine, "Chrome on Windows")
@@ -232,6 +234,7 @@ def test_forget_all_forgets_only_the_signed_in_persons_browsers():
 
 
 def test_the_list_holds_only_the_signed_in_persons_browsers_beside_the_new_facts():
+    require_mfa_for("administrator")
     mine = make_user("mine", "developer")
     theirs = make_user("theirs", "developer")
     trusted_row(mine, "Chrome on Windows")
