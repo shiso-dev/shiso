@@ -534,7 +534,7 @@ func (s server) noForeignRelease(l List) error {
 		return err
 	}
 	if len(there) > 0 {
-		return fmt.Errorf("%s holds releases that no deploy of this agent made. Move the folder away, and run this command again.", l.releases())
+		return fmt.Errorf("%s holds releases that no deploy of this agent made. Take its folders out of addons_path in %s if they stand there, restart %s, then move the folder away, and run this command again.", l.releases(), l.Conf, l.systemd())
 	}
 	return nil
 }

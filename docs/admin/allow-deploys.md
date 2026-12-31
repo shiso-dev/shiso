@@ -42,7 +42,9 @@ While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. T
 
 The same holds while the record of the last deploy (`run.json`) says that it is not finished: the server names the service to start, which settles it. When that record cannot be read, nothing is set up, removed or placed until a person has looked at the server.
 
-A folder `releases/` of an environment that holds something, without a state of this agent, is left from an earlier SHISO: the setup refuses it. Move the folder away and run the command again.
+That person checks that Odoo runs and that no job of SHISO's does (`systemctl list-units 'shiso-job-*'`), and then moves `/var/lib/shiso-deploy/<environment>/run.json` away. The same goes for an `inuse.json` there that cannot be read (`bad_state`); it is written anew at the next check.
+
+A folder `releases/` of an environment that holds something, without a state of this agent, is left from an earlier SHISO: the setup refuses it. Take its folders out of `addons_path` in `odoo.conf` if they stand there, restart Odoo, then move the folder away and run the command again.
 
 On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user that PostgreSQL runs as, `postgres` or that of `--postgres-user` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
 
@@ -121,7 +123,7 @@ An `odoo.conf` that Odoo could read in another way than SHISO. Write each option
 
 An Odoo whose start line does not say its settings. `ExecStart` must have `-c /full/path/odoo.conf`, without a variable, and the running Odoo must use that file and the same database options. The database and its role are read from there only: a service with `PGUSER`, `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is refused. Use `db_user`, `db_host`, `db_port` and `db_name` in `odoo.conf`.
 
-An `odoo.conf` that keeps Odoo's log from SHISO, which reads it when it checks a release: a line `syslog` with any value but `False` or an empty one (Odoo 17 and 18 take `0`, `no` and `off` for yes too), a line `log_config` with a file (Odoo 20), or a `log_handler` that leaves out the `INFO` lines of `odoo.modules.loading`, such as `odoo:WARNING`. Take the line out, restart Odoo and run the command again. Options in the start command do not matter here.
+An `odoo.conf` that keeps Odoo's log from SHISO, which reads it when it checks a release: a line `syslog` with any value but `False` or an empty one (Odoo 17 and 18 take `0`, `no` and `off` for yes too), a line `log_config` with a file, or a `log_handler` that leaves out the `INFO` lines of `odoo.modules.loading`, such as `odoo:WARNING`. Take the line out, restart Odoo and run the command again. Options in the start command do not matter here.
 
 ### An Odoo with a `PYTHONPATH` of its own
 

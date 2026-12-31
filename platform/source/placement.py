@@ -142,7 +142,8 @@ PLACE_REASONS: dict[str, str] = {
     "name_taken": "The server has another release under this name.",
     "not_fetched": "The server has not fetched this commit. Fetch it again.",
     "too_many_releases": (
-        "The server holds 20 releases, the most it keeps, and none may be removed."
+        "The server holds 20 releases, the most it keeps, and none may be removed. "
+        "A release that addons_path in odoo.conf names is always kept."
     ),
     "disk_full": "The disk of the server is too full. A tenth of it has to stay free.",
     "cannot_write": f"The server cannot write into the folder for releases. {SET_UP}",

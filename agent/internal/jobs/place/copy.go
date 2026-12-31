@@ -3,6 +3,7 @@ package place
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -404,14 +405,20 @@ func remove(dir *os.Root, name string) error {
 // modes gives a folder and every folder below it a mode, each from the folder that holds it. Root here goes on in a
 // folder without the right to write.
 func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) error {
+	return folders(ctx, dir, name, name, func(dir *os.Root, name string) error { return dir.Chmod(name, mode) })
+}
+
+// folders visits a folder and every folder below it, the upper one first. It goes into no mounted one, and says where
+// that is: at is the name of the folder for the journal.
+func folders(ctx context.Context, dir *os.Root, name, at string, visit func(dir *os.Root, name string) error) error {
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	// Another file system that is mounted here is not this job's to change, and RemoveAll would empty it.
+	// What is mounted here is not this job's to change, and RemoveAll would empty it.
 	if err := sameMount(dir, name); err != nil {
-		return err
+		return fmt.Errorf("%s: %w", at, err)
 	}
-	if err := dir.Chmod(name, mode); err != nil {
+	if err := visit(dir, name); err != nil {
 		return err
 	}
 	sub, err := dir.OpenRoot(name)
@@ -425,7 +432,7 @@ func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) err
 	}
 	for _, e := range entries {
 		if e.IsDir() {
-			if err := modes(ctx, sub, e.Name(), mode); err != nil {
+			if err := folders(ctx, sub, e.Name(), at+"/"+e.Name(), visit); err != nil {
 				return err
 			}
 		}
@@ -445,6 +452,9 @@ func sameMount(dir *os.Root, name string) error {
 	for i, one := range []string{"", name} {
 		if err := unix.Statx(int(held.Fd()), one, unix.AT_EMPTY_PATH|unix.AT_SYMLINK_NOFOLLOW, unix.STATX_MNT_ID, &of[i]); err != nil {
 			return &fs.PathError{Op: "statx", Path: name, Err: err}
+		}
+		if of[i].Mask&unix.STATX_MNT_ID == 0 {
+			return &fs.PathError{Op: "statx", Path: name, Err: errors.New("this kernel does not say what is mounted: Linux 5.8 or newer is needed")}
 		}
 	}
 	if of[0].Mnt_id != of[1].Mnt_id || of[0].Dev_major != of[1].Dev_major || of[0].Dev_minor != of[1].Dev_minor {

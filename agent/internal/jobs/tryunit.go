@@ -72,29 +72,37 @@ func (s server) planTry(l List, who accountOf, facts factsJob) (string, error) {
 const loadedLogger = "odoo.modules.loading"
 
 // aboveInfo are the levels of Odoo's log that keep that line out. One that Odoo does not know counts as INFO.
-var aboveInfo = []string{"WARNING", "WARN", "ERROR", "CRITICAL", "FATAL"}
+var aboveInfo = []string{"RUNBOT", "WARNING", "WARN", "ERROR", "CRITICAL", "FATAL"}
 
 // hidesLog is an error when odoo.conf keeps from the check of a release what it reads in Odoo's log.
 func hidesLog(l List, options map[string]string) error {
 	end := fmt.Sprintf("Take the line out of %s, restart %s, and set the environment up again.", l.Conf, l.systemd())
-	// syslog: Odoo 17 and 18 read every value but these as true. log_config: Odoo 20 takes the log's place from a file.
+	// syslog: Odoo 17 and 18 read every value but these as true. log_config: Odoo takes the log's place from a file.
 	for _, name := range []string{"syslog", "log_config"} {
 		if v := options[name]; v != "" && v != "False" && v != "false" {
-			return fmt.Errorf("odoo.conf has %s = %s, so SHISO cannot read Odoo's log when it checks a release. %s", name, v, end)
+			// Only its first line: what is indented below the option is part of the value, and can be anything of the file.
+			first, _, _ := strings.Cut(v, "\n")
+			return fmt.Errorf("odoo.conf has %s = %s, so SHISO cannot read Odoo's log when it checks a release. %s", name, first, end)
 		}
 	}
-	// The entry of the nearest logger counts, and of two for one logger the later one. The root logger is left out: the
-	// check's own --log-handler=:INFO comes after the file's.
-	nearest, level, entry := "", "", ""
+	// Of two entries for one logger the later one counts. The nearest logger with a level of its own decides: NOTSET
+	// takes the one above. The root logger is left out: the check's own --log-handler=:INFO comes after the file's.
+	entries := map[string]string{}
 	for _, item := range strings.Split(options["log_handler"], ",") {
 		item = strings.TrimSpace(item)
-		name, value, found := strings.Cut(item, ":")
-		if found && name != "" && len(name) >= len(nearest) && strings.HasPrefix(loadedLogger+".", name+".") {
-			nearest, level, entry = name, value, item
+		if name, _, found := strings.Cut(item, ":"); found {
+			entries[name] = item
 		}
 	}
-	if slices.Contains(aboveInfo, level) {
-		return fmt.Errorf("odoo.conf quiets odoo.modules in log_handler (%s), so SHISO cannot read Odoo's log when it checks a release. %s", entry, end)
+	for name := loadedLogger; name != ""; name = name[:max(strings.LastIndex(name, "."), 0)] {
+		_, level, found := strings.Cut(entries[name], ":")
+		if !found || level == "NOTSET" {
+			continue
+		}
+		if slices.Contains(aboveInfo, level) {
+			return fmt.Errorf("odoo.conf quiets odoo.modules in log_handler (%s), so SHISO cannot read Odoo's log when it checks a release. %s", entries[name], end)
+		}
+		break
 	}
 	return nil
 }

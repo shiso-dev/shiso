@@ -266,6 +266,12 @@ func (j Job) clear(ctx context.Context, all *os.Root, protected []string) error 
 		if err := context.Cause(ctx); err != nil { // one that is begun is finished, the next is not begun
 			return err
 		}
+		// Before it loses its name: with a mount in it, it stays as it is.
+		if e.IsDir() {
+			if err := folders(ctx, all, e.Name(), "releases/"+e.Name(), func(*os.Root, string) error { return nil }); err != nil {
+				return err
+			}
+		}
 		// Its name first: a run that is ended here leaves no half release under a name that counts.
 		if err := all.Rename(e.Name(), going); err != nil {
 			return err
