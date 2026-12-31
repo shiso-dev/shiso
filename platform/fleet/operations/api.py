@@ -215,6 +215,7 @@ OPERATION_API = ModelAPI(
     ),
     filter_params={
         "action_version": "action_version",
+        "environment": "target_rows__target_environment_id",  # matched by `filter_records`
         "project": "target_rows__target_project_id",
         "client": "target_rows__target_client_id",
         "host": "target_rows__target_host_id",
