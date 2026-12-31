@@ -59,11 +59,11 @@ class BackupSerializer(ActionSerializer[Backup]):
 
     @extend_schema_field(CopySerializer(many=True))
     def get_copies(self, obj: Backup) -> list[dict[str, Any]]:
-        return list(CopySerializer(obj.copies.all(), many=True).data)  # type: ignore[attr-defined]
+        return list(CopySerializer(obj.copies.all(), many=True).data)
 
     def get_server_copy_removable(self, obj: Backup) -> bool:
         """Only when a copy elsewhere was read back. SHISO removes nothing by this."""
-        return any(copy.state == BackupCopy.State.STORED for copy in obj.copies.all())  # type: ignore[attr-defined]
+        return any(copy.state == BackupCopy.State.STORED for copy in obj.copies.all())
 
     def get_text(self, obj: Backup) -> str:
         """What this backup is worth, or why there is none."""

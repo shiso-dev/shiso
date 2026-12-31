@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 
-from backup import send
 from backup.models import BackupCopy
 from base.configuration.models import Setting, SettingValue
 from base.tests.authority_helpers import api_as
@@ -13,17 +12,20 @@ from fleet.operations import leases
 from fleet.tests.agents_helpers import make_operation
 
 from .test_backup_in_turn import OPERATIONS, WAIT, ask
-from .test_send import (
+from .test_destination_test import destination
+from .test_send import (  # noqa: F401 - fixtures
     Sending,
+    _roles,
     admin,
     backed_up,
-    destination,
+    names,
     no_waiting,
+    one_connection,
     ready,
     recovery_key,
     server,
+    world,
 )  # fmt: skip
-from .test_send import _roles, names, one_connection, world  # noqa: F401 - fixtures
 
 pytestmark = pytest.mark.django_db
 __all__ = ["admin", "no_waiting", "recovery_key", "server"]  # fixtures
@@ -56,7 +58,8 @@ def sent_with(admin: Any, server: Any) -> dict[str, Any]:
     destination(server.env.client)
     backed_up(admin, server)
     ready()
-    return Sending(BackupCopy.objects.get()).task.args
+    args: dict[str, Any] = Sending(BackupCopy.objects.get()).task.args
+    return args
 
 
 def test_without_a_limit_the_job_is_told_none(admin, server, world) -> None:  # noqa: F811
