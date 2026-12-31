@@ -24,6 +24,7 @@ from base.tracking import track
 from base.view_engine.registry import VIEWSETS
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from fleet.agents.models import Host
+from fleet.operations import outbox
 from fleet.operations.models import Operation, OperationTarget
 
 MODELS = (
@@ -366,9 +367,15 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
         Operation.objects.filter(pk=made.pk).update(
             state=state, action_type=kind, targets=[{"type": "environment", "id": env.pk}]
         )
-        make("operations.PlanRevision", operation=made, number=1, content={"effects": []},
-             digest="0" * 64)  # fmt: skip
-        return Operation.objects.get(pk=made.pk)
+        return started(made)
+
+    def started(made: Any) -> Any:
+        """With the plan and the start every real operation has, so that no action crashes."""
+        made = Operation.objects.get(pk=made.pk)
+        make("operations.PlanRevision", operation=made, number=1,
+             content={"arguments": {}, "effects": []}, digest="0" * 64)  # fmt: skip
+        outbox.enqueue_start(made)
+        return made
 
     service = "core.service.restart"
     for env_name in ("A1-stg", "A1-prod", "B1-stg"):
@@ -386,7 +393,9 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
     for state, by_name in mine.items():
         put("operations.Operation", f"own {state}", lambda p, m=by_name: m[by_pk[p.pk]])
     for key in ("client-a", "env-b", "project-a-client-b", "host", "none"):
-        put("operations.Operation", f"targets {key}", built.ops[key])
+        # `build` gives them a made-up kind, which no real operation has
+        Operation.objects.filter(pk=built.ops[key].pk).update(action_type=service)
+        put("operations.Operation", f"targets {key}", started(built.ops[key]))
 
     # backups, source
     for name in ("A1-stg", "A1-prod", "B1-stg"):

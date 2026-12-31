@@ -7,10 +7,16 @@ action checks, route statuses with
 their refusal texts, the menu and the views API's "may open" answer for every model.
 """
 
+import cProfile
+import io
 import json
 import os
+import pstats
 import re
+import time
 import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from inspect import isfunction
 from pathlib import Path
 from typing import Any
@@ -184,6 +190,10 @@ class Taken:
         self.person = ""
         self.errors: list[str] = []
         self.sent = 0
+        # what was asked -> [requests, seconds], and a profile of one person, to see where a slow
+        # run goes
+        self.spent: dict[str, list[float]] = {}
+        self.profile = cProfile.Profile()
 
     def put(self, key: str, value: Any) -> None:
         self.answers.setdefault(key, {})[self.person] = value
@@ -207,6 +217,7 @@ class Taken:
              value: Any = None) -> Any:  # fmt: skip
         """One request, rolled back: no probe changes what the next one sees."""
         self.sent += 1
+        start = time.perf_counter()
         with transaction.atomic():
             if method == "get":
                 response = api.get(url)
@@ -218,7 +229,64 @@ class Taken:
                 key, response, value(response) if value and response.status_code < 300 else None
             )
             transaction.set_rollback(True)
+        if method != "get" and response.status_code < 300:
+            contexts.clear()  # one built during the write saw what is now rolled back
+        model, _, what = key.split(" | ")
+        spent = self.spent.setdefault(f"{model} | {what}", [0, 0.0])
+        spent[0] += 1
+        spent[1] += time.perf_counter() - start
         return response
+
+    def begin(self, person: str) -> None:
+        """What follows is asked of this person."""
+        self.person = person
+        cache.clear()
+        contexts.clear()
+        self.profile.disable()
+        if person == "administrator":  # asks the most
+            self.profile.enable()
+
+    def copy(self, key: str, source: str) -> None:
+        """The answer of `source` for this person, without asking."""
+        self.put(key, self.answers[source][self.person])
+        if self.person in self.texts.get(source, {}):
+            self.texts.setdefault(key, {})[self.person] = self.texts[source][self.person]
+
+    def times(self) -> str:
+        out = io.StringIO()
+        print(f"requests {self.sent}", file=out)
+        for what, (count, seconds) in sorted(self.spent.items(), key=lambda i: -i[1][1])[:40]:
+            print(f"{seconds:8.1f} s {count:6.0f} x {what}", file=out)
+        print("the administrator's requests:", file=out)
+        stats = pstats.Stats(self.profile, stream=out)
+        stats.sort_stats("tottime").print_stats(30)
+        stats.sort_stats("cumulative").print_stats(60)
+        return out.getvalue()
+
+
+# What a person reaches, built once per person: the same question of the same database.
+# Every probe is
+# rolled back, so it stays true; `Taken.call` forgets it after a write that went through.
+contexts: dict[Any, Any] = {}
+
+
+@contextmanager
+def contexts_once() -> Iterator[None]:
+    original = AuthorityContext.__dict__["for_user"]
+
+    def once(cls: Any, user: Any, *args: Any, **kwargs: Any) -> Any:
+        key = (getattr(user, "pk", None), args, tuple(sorted(kwargs.items())))
+        if key not in contexts:
+            contexts[key] = original.__func__(cls, user, *args, **kwargs)
+        return contexts[key]
+
+    contexts.clear()
+    AuthorityContext.for_user = classmethod(once)  # type: ignore[method-assign, assignment]
+    try:
+        yield
+    finally:
+        AuthorityContext.for_user = original  # type: ignore[method-assign]
+        contexts.clear()
 
 
 def json_of(response: Any) -> Any:
@@ -281,8 +349,8 @@ def arguments(model: str, action: str, world: Any) -> dict[str, Any]:
 
 def model_probes(take: Taken, group: str, world: Any, who: dict[str, Any], found: Any) -> None:
     for name, user in who.items():
-        take.person, api = name, api_of(user)
-        cache.clear()
+        take.begin(name)
+        api = api_of(user)
         for model in GROUPS[group]:
             declared = VIEWSETS[model].api
             base = f"/api/v1/models/{declared.slug}"
@@ -296,17 +364,49 @@ def model_probes(take: Taken, group: str, world: Any, who: dict[str, Any], found
                     url = f"{base}/actions/{action.key}"
                     body = arguments(model, action.key, world)
                     take.call(f"{model} | - | action:{action.key}", api, action.method, url, body)
-            for label, obj in samples.items():
-                one, key = f"{base}/{obj.pk}", f"{model} | {label}"
-                take.call(f"{key} | detail", api, "get", one, value=shown)
-                take.call(f"{key} | edit", api, "patch", one)
-                take.call(f"{key} | delete", api, "delete", one)
-                for action in declared.actions:
-                    if action.detail:
-                        take.call(
-                            f"{key} | action:{action.key}", api, action.method,
-                            f"{one}/actions/{action.key}", arguments(model, action.key, world),
-                        )  # fmt: skip
+            record_probes(take, api, declared, model, samples, world)
+
+
+def record_probes(
+    take: Taken, api: Any, declared: Any, model: str, samples: dict[str, Any], world: Any
+) -> None:
+    """Detail, edit, delete and each action on each record. Where the answer cannot depend on the
+    record, it is asked once and copied:
+    - a detail refused with 403 is the access rows' refusal of the model, the same for every record,
+      and whoever may not read may not write (`test_access_rows_agree_with_the_api.py`);
+    - a detail that answers 404 hides the record, and every edit, delete and action looks the record
+      up the same way first;
+    - 405 says the model does not offer the method.
+    A model without a detail page (`list_only`) is asked for every record."""
+    first: dict[tuple[Any, str], str] = {}  # (status of the detail, what) -> the key to copy from
+    refused_detail = ""
+    base = f"/api/v1/models/{declared.slug}"
+    for label, obj in samples.items():
+        one, key = f"{base}/{obj.pk}", f"{model} | {label}"
+        if refused_detail and not declared.list_only:
+            take.copy(f"{key} | detail", refused_detail)
+            status_ = 403
+        else:
+            status_ = take.call(f"{key} | detail", api, "get", one, value=shown).status_code
+            refused_detail = f"{key} | detail" if status_ == 403 else ""
+        writes: list[tuple[str, str, str, dict[str, Any]]] = [
+            ("edit", "patch", one, {}),
+            ("delete", "delete", one, {}),
+        ]
+        writes += [
+            (f"action:{a.key}", a.method, f"{one}/actions/{a.key}", arguments(model, a.key, world))
+            for a in declared.actions
+            if a.detail
+        ]
+        for what, method, url, body in writes:
+            source = first.get((status_, what))
+            if source:
+                take.copy(f"{key} | {what}", source)
+                continue
+            answer = take.call(f"{key} | {what}", api, method, url, body).status_code
+            hidden = status_ in (403, 404) and answer in (403, 404, 405)
+            if not declared.list_only and (hidden or answer == 405):
+                first[status_, what] = f"{key} | {what}"
 
 
 def body_probes(take: Taken, group: str, world: Any, who: dict[str, Any], found: Any) -> None:
@@ -352,8 +452,8 @@ def body_probes(take: Taken, group: str, world: Any, who: dict[str, Any], found:
     send("people", "accounts.User", "- | add named",
          {"username": "new-person", "email": "n@example.com"})  # fmt: skip
     for name, user in who.items():
-        take.person, api = name, api_of(user)
-        cache.clear()
+        take.begin(name)
+        api = api_of(user)
         for in_group, key, method, address, body in sent:
             if in_group == group:
                 take.call(key, api, method, address, body)
@@ -367,14 +467,16 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
         "environment": envs,
         "project": {"A1": ("project", world.a1.pk), "B1": ("project", world.b1.pk)},
         "host": {"server": ("host", host.pk)},
+        "client": {"A": ("client", world.a.pk), "B": ("client", world.b.pk)},
     }
+    valid = {"noop.echo": {"message": "x"}, "agent.noop_marker": {"name": "m"}}
 
     def state(response: Any) -> Any:
         return response.json().get("state")
 
     for name, user in who.items():
-        take.person, api = name, api_of(user)
-        cache.clear()
+        take.begin(name)
+        api = api_of(user)
         for kind, action in sorted(ACTIONS.items()):
             for target_type in sorted(action.target_types):
                 for label, (type_, pk) in targets[target_type].items():
@@ -382,9 +484,9 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
                         "action_type": kind,
                         "action_version": action.version,
                         "targets": [{"type": type_, "id": pk}],
-                        "arguments": {"unit": "odoo"}
+                        "arguments": {"unit": "odoo.service"}
                         if type_ == "host" and "service" in kind
-                        else {},
+                        else valid.get(kind, {}),
                     }
                     take.call(
                         f"request {kind} | {label} | add", api, "post",
@@ -408,8 +510,8 @@ def view_parts(node: Any) -> list[str]:
 def screen_probes(take: Taken, world: Any, who: dict[str, Any], found: Any) -> None:
     """Menu, screens with their tabs and buttons, the Attention page."""
     for name, user in who.items():
-        take.person, api = name, api_of(user)
-        cache.clear()
+        take.begin(name)
+        api = api_of(user)
 
         def entries(response: Any) -> list[str]:
             return sorted(
@@ -478,9 +580,9 @@ def address_probes(take: Taken, world: Any, who: dict[str, Any], found: Any) -> 
         calls += [(f"settings {section}", "detail", "get", url),
                   (f"settings {section}", "edit", "patch", url)]  # fmt: skip
     for name, user in who.items():
-        take.person, api = name, api_of(user)
+        take.begin(name)
+        api = api_of(user)
         api.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
-        cache.clear()
         for place, what, method, url in calls:
             body = {"role": "developer", "levels": {}} if "levels" in place else None
             take.call(f"address {place} | - | {what}", api, method, url, body)
@@ -508,6 +610,14 @@ def take_group(group: str, world: Any) -> Taken:
     empty = [m for m in listed if not found.get(m)]
     assert not empty, f"models without a sample row: {empty}"
     take = Taken()
+    with contexts_once():
+        probe_group(take, group, world, who, found)
+    take.profile.disable()
+    assert not take.errors, "\n".join(take.errors[:60])
+    return take
+
+
+def probe_group(take: Taken, group: str, world: Any, who: dict[str, Any], found: Any) -> None:
     if group == "places":
         screen_probes(take, world, who, found)
         address_probes(take, world, who, found)
@@ -516,8 +626,6 @@ def take_group(group: str, world: Any) -> Taken:
         body_probes(take, group, world, who, found)
         if group == "operations":
             request_probes(take, world, who)
-    assert not take.errors, "\n".join(take.errors[:60])
-    return take
 
 
 # The only differences later packets may make, by name. Everything else must stay as stored.
@@ -657,6 +765,9 @@ def differences(stored: dict[str, Any], taken: dict[str, Any]) -> list[str]:
 
 def compare(group: str, world: Any, tmp_path: Path) -> None:
     taken = take_group(group, world)
+    report = taken.times()
+    (tmp_path / f"time_{group}.txt").write_text(report, encoding="utf-8")
+    print(report)
     answers, texts = DATA / f"rights_{group}.json", DATA / f"rights_{group}_texts.json"
     new_answers, new_texts = folded(taken.answers), folded(taken.texts)
     if WRITE_ANSWERS:
