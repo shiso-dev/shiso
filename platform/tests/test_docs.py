@@ -400,7 +400,8 @@ def screen_names() -> set[str]:
     for path in (ROOT / "web/src").rglob("*.ts*"):
         if ".test." not in path.name:
             source = path.read_text("utf-8")
-            found = re.findall(r"\"([^\"\n]+)\"|'([^'\n]+)'|`([^`$]+)`|>([^<>{}]+)<", source)
+            # a template is taken whole: stopping at its `$` would read on from its closing tick
+            found = re.findall(r"\"([^\"\n]+)\"|'([^'\n]+)'|`([^`]*)`|>([^<>{}]+)<", source)
             names |= {" ".join("".join(f).split()) for f in found}
     names |= settings_declared("label")
     return {n for n in names if n[:1].isupper()}  # a name on a screen starts with a capital
