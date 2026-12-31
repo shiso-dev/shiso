@@ -169,6 +169,7 @@ def test_every_table_that_points_at_an_operation_is_handled():
     related = {f.related_model for f in fields if f.auto_created and not f.concrete}
     # these let go of their operation and stay
     kept = {apps.get_model("backup", name) for name in ("Backup", "BackupCopy")}
+    kept.add(apps.get_model("deploy", "Deployment"))
     assert related == {*CHILDREN[1:], Scan, Approval, *kept}
 
 
