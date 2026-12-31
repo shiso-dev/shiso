@@ -4,21 +4,38 @@ import type { RecordForm } from "../../lib/use-record-form";
 import { inputId } from "./FieldInput";
 import styles from "./Views.module.css";
 
-/** Edit stays where the person is: the first field in view takes the focus, else the form. */
-function focusInView(form: HTMLElement | null) {
-  if (!form) return;
+/** The form's fields and where the page shows them. The first is the title field (Name). */
+function fieldsOf(form: HTMLElement) {
   // a record's top line stays over what is under it; a dialog has none
   const line =
     (form.closest("main") &&
       document.querySelector("[data-page-frame]")?.getBoundingClientRect()
         .bottom) ||
     0;
-  const field = [
+  const all = [
     ...form.querySelectorAll<HTMLElement>("input:not([type=checkbox]), select"),
-  ].find((element) => {
+  ];
+  const box = all[0]?.getBoundingClientRect();
+  return {
+    all,
+    line,
+    // also partly under the line: what is typed next is still the name
+    firstSeen: Boolean(
+      box && box.bottom > line && box.top < window.innerHeight,
+    ),
+  };
+}
+
+/** Edit stays where the person is: the title field if it is in sight, else the first field in
+ * view, else the title field all the same. Never the form, unless it has no field. */
+function focusInView(form: HTMLElement | null) {
+  if (!form) return;
+  const { all, line, firstSeen } = fieldsOf(form);
+  const inView = all.find((element) => {
     const box = element.getBoundingClientRect();
     return box.top >= line && box.bottom <= window.innerHeight;
   });
+  const field = firstSeen ? all[0] : (inView ?? all[0]);
   if (!field) form.tabIndex = -1;
   (field ?? form).focus({ preventScroll: true });
 }
@@ -42,9 +59,8 @@ export function useFocusProblems(
     else if (
       focusFirst === true ||
       (focusFirst && !inField(document.activeElement))
-    )
-      // after `lib/redraw` has put the page back where it was
-      requestAnimationFrame(() => {
+    ) {
+      const give = () => {
         const now = document.activeElement;
         // the person has gone on by then: only the opener and what is around the form give way
         if (
@@ -52,7 +68,17 @@ export function useFocusProblems(
           (now === before && !root.current?.contains(now))
         )
           focusInView(root.current);
-      });
+      };
+      // Edit: at once when the title field is in sight, so the next key is in it. Else after
+      // `lib/redraw` has put the page back where it was.
+      if (
+        focusFirst === "unless typing" &&
+        root.current &&
+        fieldsOf(root.current).firstSeen
+      )
+        give();
+      else requestAnimationFrame(give);
+    }
     // Only a new set of messages (or the first draw) moves focus.
   }, [form.errors, root, focusFirst]);
 }
