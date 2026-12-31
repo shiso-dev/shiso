@@ -768,9 +768,9 @@ func TestPGFolderBelongsToTheTransferGroup(t *testing.T) {
 	dir, _ := w.finished()
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, _ error) error {
 		i, _ := d.Info()
-		want := fs.FileMode(0o660)
+		want := fs.FileMode(0o640) // the transfer job's group reads
 		if d.IsDir() {
-			want = 0o770
+			want = 0o750
 		}
 		if i.Mode().Perm() != want || int(i.Sys().(*syscall.Stat_t).Gid) != group {
 			t.Errorf("%s: %v, group %d", p, i.Mode(), i.Sys().(*syscall.Stat_t).Gid)

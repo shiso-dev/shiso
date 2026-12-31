@@ -134,7 +134,12 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
-	if len(w.changed) == 0 && !w.unread {
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
+	if err != nil {
+		return err
+	}
+	ticks.say(out)
+	if len(w.changed) == 0 && !w.unread && !ticks.changes() {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -155,7 +160,10 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if w, err = s.plan(ctx, l, old, agent); err != nil {
 		return err
 	}
-	return s.make(ctx, w, out)
+	if err := s.make(ctx, w, out); err != nil {
+		return err
+	}
+	return s.writeTicks(ctx, ticks)
 }
 
 // beside compares the list with those that are there: one environment has one service and one name here.
@@ -570,6 +578,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
 		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
 	}
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
+	if err != nil {
+		return err
+	}
+	ticks.say(out)
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -602,7 +615,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := s.unlist(ctx, unit); err != nil {
+	if err := errors.Join(s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again

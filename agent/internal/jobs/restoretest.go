@@ -84,7 +84,7 @@ func allowRestoreTest(ctx context.Context, u restoreUnit, code []string, agent s
 	if err != nil {
 		return err
 	}
-	if _, err := lone(ctx, u.User()); err != nil {
+	if _, err := here.lone(ctx, u.User()); err != nil {
 		return err
 	}
 	if err := u.inspect(ctx, code); err != nil {
@@ -149,7 +149,7 @@ func (u restoreUnit) make(ctx context.Context, text string, old restoreUnit, age
 	if err := replaceFile(filepath.Join(unitDir, unit), text); err != nil {
 		return err
 	}
-	if err := systemUser(ctx, u.User(), "--comment", testComment); err != nil {
+	if err := here.systemUser(ctx, u.User(), "--comment", testComment); err != nil {
 		return err
 	}
 	who, err := user.Lookup(u.User())
@@ -238,7 +238,7 @@ func (u restoreUnit) beside() (old restoreUnit, err error) {
 
 // inspect asks the running Odoo what has to stay closed, and looks at the folders of code.
 func (u *restoreUnit) inspect(ctx context.Context, code []string) error {
-	_, conf, s, err := running(ctx, u.Service)
+	_, _, conf, s, err := here.odooService(ctx, u.Service)
 	if err != nil {
 		return err
 	}
