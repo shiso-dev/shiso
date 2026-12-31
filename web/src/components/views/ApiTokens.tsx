@@ -179,9 +179,8 @@ export default function ApiTokens({ record }: FieldProps) {
   const results = object(tokens.data).results;
   const list = Array.isArray(results) ? results.map(object) : [];
   const total = Number(object(tokens.data).count);
-  const noAccess =
-    Array.isArray(record.grants) &&
-    record.grants.every((line) => object(line).expired === true);
+  const grants = Array.isArray(record.grants) ? record.grants : null;
+  const noAccess = grants?.every((line) => object(line).expired === true);
   const ownerGone = record.status === "Owner inactive";
   return (
     <div>
@@ -245,8 +244,10 @@ export default function ApiTokens({ record }: FieldProps) {
                     />
                     {token.status === "Revoked" && token.revoked_at ? (
                       <>
-                        {", "}
-                        <Time value={token.revoked_at} detail />
+                        {" "}
+                        <span className={styles.oneLine}>
+                          <Time value={token.revoked_at} detail />
+                        </span>
                       </>
                     ) : null}
                   </td>
@@ -275,11 +276,18 @@ export default function ApiTokens({ record }: FieldProps) {
         </p>
       )}
       {ownerGone ? (
-        <p>The owner is inactive, so this account does nothing.</p>
+        <p>
+          The owner is inactive, so this account does nothing. Reactivate the
+          owner, or create a new account with another owner.
+        </p>
       ) : (
         record.is_active === true &&
         noAccess && (
-          <p>This account has no access yet. Give it a role under Access.</p>
+          <p>
+            {grants?.length
+              ? "The access of this account has expired. Grant it again under Access."
+              : "This account has no access yet. Give it a role under Access."}
+          </p>
         )
       )}
       {record.is_active === true && !ownerGone && (

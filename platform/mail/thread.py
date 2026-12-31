@@ -327,7 +327,8 @@ class MailThread(Extends):
         """A tracking message of its own words, without a changed value: nobody can edit it, and
         it is told to nobody, as a change without a subtype."""
         if self.automatic:
-            self._write(_clean(text), None, _system_actor() if actor is None else actor)
+            line = " ".join(_clean(text).split())  # a name in it may hold a line break
+            self._write(line, None, _system_actor() if actor is None else actor)
 
     def _write(self, body: str, subtype: Subtype | None, author: Any = None) -> Message:
         return Message.objects.create(

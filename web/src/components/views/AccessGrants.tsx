@@ -115,9 +115,9 @@ function RevokeLine({
       />
       <DialogBody>
         <p>
-          {text(grant.user_display_name)} loses the {text(grant.role_name)} role
-          for {text(grant.scope_label)} straight away. You can grant it again
-          later.
+          {grant.expired === true
+            ? "This access has already expired. Revoke removes it from the list."
+            : `${text(grant.user_display_name)} loses the ${text(grant.role_name)} role for ${text(grant.scope_label)} straight away. You can grant it again later.`}
         </p>
       </DialogBody>
       <DialogFooter>

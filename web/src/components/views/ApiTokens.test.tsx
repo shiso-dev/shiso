@@ -222,21 +222,32 @@ it("says when a token was revoked, with the time", async () => {
   mount([revoked]);
   const table = await screen.findByRole("region", { name: "Tokens" });
   expect(within(table).getByText(/\(12 Nov 2026, \d\d:\d\d\)/)).toBeTruthy();
+  expect(table.textContent).not.toContain("Revoked,");
 });
 
 const NO_ACCESS =
   "This account has no access yet. Give it a role under Access.";
 
-it("counts only access that has not expired", async () => {
+it("tells access that has expired from no access at all", async () => {
   mount([], true, { grants: [{ id: 1, expired: true }] });
+  expect(
+    await screen.findByText(
+      "The access of this account has expired. Grant it again under Access.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(NO_ACCESS)).toBeNull();
+});
+
+it("says that an account without a role has no access", async () => {
+  mount([], true, { grants: [] });
   expect(await screen.findByText(NO_ACCESS)).toBeTruthy();
 });
 
-it("says that an account of an inactive owner does nothing", async () => {
+it("says that an account of an inactive owner does nothing, and the way out", async () => {
   mount([], true, { grants: [], status: "Owner inactive" });
   expect(
     await screen.findByText(
-      "The owner is inactive, so this account does nothing.",
+      "The owner is inactive, so this account does nothing. Reactivate the owner, or create a new account with another owner.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText(NO_ACCESS)).toBeNull();

@@ -346,7 +346,8 @@ def create_grant(
     grant = Grant.objects.create(
         user=user, role=role, expires_at=expires_at, created_by=actor, **scoped
     )
-    log_history(user, actor, f"{grant.words} granted")
+    until = f", until {_day(expires_at)}" if expires_at else ""
+    log_history(user, actor, f"{grant.words} granted{until}")
     audit.record(
         actor,
         "grant.created",
@@ -379,6 +380,11 @@ def revoke_grant(actor: User, grant: Grant) -> None:
     )
     log_history(grant.user, actor, f"{grant.words} revoked")
     grant.delete()
+
+
+def _day(moment: datetime) -> str:
+    local = timezone.localtime(moment)
+    return f"{local.day} {local:%b %Y}"
 
 
 def log_history(user: User, actor: User | None, line: str) -> None:
@@ -478,8 +484,7 @@ def issue_api_token(
             "expires_at": token.expires_at.isoformat(),
         },
     )
-    until = timezone.localtime(token.expires_at)
-    log_history(sa, actor, f"Token {prefix}… issued, works until {until.day} {until:%b %Y}")
+    log_history(sa, actor, f"Token {prefix}… issued, works until {_day(token.expires_at)}")
     return token, raw
 
 

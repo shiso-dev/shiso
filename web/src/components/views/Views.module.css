@@ -1824,6 +1824,10 @@ section + section > .detailTitle {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A time and its date never break apart. */
+.oneLine {
+  white-space: nowrap;
+}
 /* A step's colour goes over, not at once. */
 .tracker li::before,
 .trackerLine,

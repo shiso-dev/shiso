@@ -102,6 +102,24 @@ def test_a_persons_history_says_the_access_too(admin, owner, client):
     ]
 
 
+def test_the_history_says_until_when_access_was_given(admin, owner, client):
+    until = timezone.now() + timedelta(days=30)
+    services.create_grant(admin, owner, role(), client, expires_at=until)
+    day = timezone.localtime(until)
+    assert [m["body"] for m in history(admin, "accounts.user", owner.pk)] == [
+        f"Developer on Acme (client) granted, until {day.day} {day:%b %Y}"
+    ]
+
+
+def test_a_name_with_a_line_break_stays_on_one_line(admin, owner, client):
+    Client.objects.filter(pk=client.pk).update(name="Acme\nNorth")
+    client.refresh_from_db()
+    services.create_grant(admin, owner, role(), client)
+    assert [m["body"] for m in history(admin, "accounts.user", owner.pk)] == [
+        "Developer on Acme North (client) granted"
+    ]
+
+
 def test_the_first_administrators_access_is_in_their_history():
     call_command("setup_admin", username="first", email="first@example.com", stdout=StringIO())
     first = User.objects.get(username="first")

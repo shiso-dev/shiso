@@ -155,3 +155,21 @@ it("marks access that has expired", () => {
   show({ username: "omar", is_active: true }, [line]);
   expect(screen.getByText("Expired")).toBeTruthy();
 });
+
+it("does not say that expired access is lost now", async () => {
+  const line = {
+    id: 7,
+    role_name: "Developer",
+    scope_label: "Acme (client)",
+    expires_at: "2026-11-12T12:00:00Z",
+    expired: true,
+    actions: { delete: { allowed: true } },
+  };
+  const user = show({ username: "omar", is_active: true }, [line]);
+  await user.click(screen.getByRole("button", { name: "Revoke" }));
+  const ask = await screen.findByRole("dialog");
+  expect(ask.textContent).toContain(
+    "This access has already expired. Revoke removes it from the list.",
+  );
+  expect(ask.textContent).not.toContain("straight away");
+});
