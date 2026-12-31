@@ -438,14 +438,14 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	allowed, err := listed(string(conf), unit, true, l.readable())
 	if err == nil {
+		allowed, err = listed(allowed, w.facts.unit, true, nil)
+	}
+	if err == nil {
 		allowed, err = listed(allowed, fetching.unit, true, nil)
 	}
 	placing := place.Unit(l.Environment)
 	if err == nil {
 		allowed, err = listed(allowed, placing, true, nil)
-	}
-	if err == nil {
-		allowed, err = listed(allowed, w.facts.unit, true, nil)
 	}
 	if err != nil {
 		return w, err
@@ -459,7 +459,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + w.facts.unit, w.facts.text, 0o644},
+		{unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {unitDir + "/" + fetching.unit, fetching.text, 0o644},
 		{unitDir + "/" + placing, placeText(l.Environment, w.group, placeHidden...), 0o644},
 		{unitDir + "/" + tried, trying, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
@@ -474,7 +474,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, fetching.unit, w.facts.unit, placing, tried, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, w.facts.unit, fetching.unit, placing, tried, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -608,7 +608,7 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 			return err
 		}
 	}
-	for _, job := range []string{w.fetch.unit, w.facts.unit} {
+	for _, job := range []string{w.facts.unit, w.fetch.unit} {
 		if err := s.startable(ctx, job); err != nil {
 			return err
 		}

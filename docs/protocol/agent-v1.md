@@ -804,7 +804,7 @@ The `resource` of both is `environment:<id>`, and the unit has to be that enviro
 
 **Between the agent and the job.** The request is one line of JSON with `id`, `environment`, `release`, `commit`, `content_number` and `keep`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal, in the form of E.9: `started` with the `id`, numbered `part`s, `done` with their number.
 
-### E.7 Log reads (decision 0170)
+### E.7 Log reads
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.
 
