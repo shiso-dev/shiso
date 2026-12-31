@@ -342,18 +342,18 @@ set_aside() {
     done
     systemctl daemon-reload || true
     # A user with a running process cannot be renamed. Deploys are not stopped here: a change could be cut in half.
-    systemctl stop 'shiso-job-restoretest-*' 'shiso-job-transfer-*' >/dev/null 2>&1 || true
+    systemctl stop 'shiso-job-fetch-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' >/dev/null 2>&1 || true
     # The users and groups of the jobs keep their files and lose their names: an environment of the same number of the
     # new platform would take them, and their folders, for its own.
     getent passwd | while IFS=: read -r name _ id _; do
         case $name in
-            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+            shiso-fetch-[0-9]* | shiso-transfer-[0-9]* | shiso-test-[0-9]*)
                 usermod -l "shiso-old-$id" "$name" || say "NOT renamed: the user $name. Rename it before an environment is set up here: usermod -l shiso-old-$id $name" ;;
         esac
     done
     getent group | while IFS=: read -r name _ id _; do
         case $name in
-            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+            shiso-fetch-[0-9]* | shiso-transfer-[0-9]* | shiso-test-[0-9]*)
                 groupmod -n "shiso-old-$id" "$name" || say "NOT renamed: the group $name. Rename it before an environment is set up here: groupmod -n shiso-old-$id $name" ;;
         esac
     done

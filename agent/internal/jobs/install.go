@@ -92,6 +92,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return deployCommand(ctx, args[2:], in, out)
 	case "restoretest":
 		return restoreCommand(ctx, args[2:], in, out)
+	case "fetch":
+		return fetchCommand(ctx, args[0], args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -121,6 +123,21 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return errors.New(onTerminal(err))
 	}
 	return nil
+}
+
+var fetchListed = regexp.MustCompile(`^e([1-9][0-9]{0,15})$`)
+
+// fetchCommand is `job remove fetch --name eN`. The fetch job comes with the deploys, and goes with them; a move to
+// another SHISO removes each job by its own command, also one that its deploys did not take with them.
+func fetchCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
+	if verb != "remove" || len(args) != 2 || args[0] != "--name" || !fetchListed.MatchString(args[1]) {
+		return errors.New(usage)
+	}
+	if err := asRoot(); err != nil {
+		return err
+	}
+	environment, _ := strconv.ParseInt(fetchListed.FindStringSubmatch(args[1])[1], 10, 64) // at most 16 digits
+	return here.removeFetchAlone(ctx, environment, in, out)
 }
 
 // ready: root asks, the helper is there, and the job does not run now.

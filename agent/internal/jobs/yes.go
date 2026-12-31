@@ -368,7 +368,8 @@ func (s server) removeServer(ctx context.Context, in io.Reader, out io.Writer) e
 		fmt.Fprintf(out, "  %s\n", plain(unit))
 	}
 	fmt.Fprintf(out, `
-Odoo keeps running. Releases, backups, users and groups stay. SHISO goes on watching this server.
+Odoo keeps running. Releases and backups stay. The fetch jobs, their users and the code that they fetched are removed; other users and groups stay.
+SHISO goes on watching this server.
 Services that you wrote into %s yourself stay there: SHISO can still start, stop or restart them,
 or read their logs, until you take those lines away.
 `, helper.DefaultConfig)
@@ -537,6 +538,11 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeDeploy(ctx, []string{"--name", name}, answer, out)
 	case "setup":
 		err = s.removeSetup(ctx)
+	case "fetch": // the removal of its deploys may have taken it already
+		var environment int64
+		if _, err = fmt.Sscanf(name, "e%d", &environment); err == nil {
+			err = s.removeFetch(ctx, environment)
+		}
 	case "backup":
 		err = s.removeBackup(ctx, backupUnit{Name: name}, answer, out)
 	case "restoretest":
