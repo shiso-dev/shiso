@@ -4,9 +4,10 @@ import type { RecordForm } from "../../lib/use-record-form";
 import { inputId } from "./FieldInput";
 import styles from "./Views.module.css";
 
-/** The form's fields and where the page shows them. The first is the title field (Name). */
+/** The form's fields; the first is the title field. "Seen" is in sight as a whole, with the word
+ * that stands over it: what is half under a record's top line counts as out of sight. */
 function fieldsOf(form: HTMLElement) {
-  // a record's top line stays over what is under it; a dialog has none
+  // the top line stays over what is under it; a dialog has none
   const line =
     (form.closest("main") &&
       document.querySelector("[data-page-frame]")?.getBoundingClientRect()
@@ -15,27 +16,26 @@ function fieldsOf(form: HTMLElement) {
   const all = [
     ...form.querySelectorAll<HTMLElement>("input:not([type=checkbox]), select"),
   ];
-  const box = all[0]?.getBoundingClientRect();
-  return {
-    all,
-    line,
-    // also partly under the line: what is typed next is still the name
-    firstSeen: Boolean(
-      box && box.bottom > line && box.top < window.innerHeight,
-    ),
+  const seen = (element: HTMLElement) => {
+    const word =
+      element.closest("[data-title-stack]") ??
+      (element as HTMLInputElement).labels?.[0] ??
+      element;
+    const box = element.getBoundingClientRect();
+    return (
+      Math.min(box.top, word.getBoundingClientRect().top) >= line &&
+      box.bottom <= window.innerHeight
+    );
   };
+  return { all, seen };
 }
 
-/** Edit stays where the person is: the title field if it is in sight, else the first field in
- * view, else the title field all the same. Never the form, unless it has no field. */
+/** Edit stays where the person is: the first field in sight (the title field comes first), else
+ * the title field, without scrolling to it. Never the form, unless it has no field. */
 function focusInView(form: HTMLElement | null) {
   if (!form) return;
-  const { all, line, firstSeen } = fieldsOf(form);
-  const inView = all.find((element) => {
-    const box = element.getBoundingClientRect();
-    return box.top >= line && box.bottom <= window.innerHeight;
-  });
-  const field = firstSeen ? all[0] : (inView ?? all[0]);
+  const { all, seen } = fieldsOf(form);
+  const field = all.find(seen) ?? all[0];
   if (!field) form.tabIndex = -1;
   (field ?? form).focus({ preventScroll: true });
 }
@@ -71,12 +71,9 @@ export function useFocusProblems(
       };
       // Edit: at once when the title field is in sight, so the next key is in it. Else after
       // `lib/redraw` has put the page back where it was.
-      if (
-        focusFirst === "unless typing" &&
-        root.current &&
-        fieldsOf(root.current).firstSeen
-      )
-        give();
+      const fields = root.current && fieldsOf(root.current);
+      const title = fields?.all[0];
+      if (focusFirst === "unless typing" && title && fields.seen(title)) give();
       else requestAnimationFrame(give);
     }
     // Only a new set of messages (or the first draw) moves focus.
