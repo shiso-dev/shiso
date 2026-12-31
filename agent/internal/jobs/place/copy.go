@@ -265,8 +265,12 @@ func (c *copier) file(source, out *os.Root, name, full string, info fs.FileInfo)
 
 // tooDeep refuses a module that the agent's scan would not see. What lies inside a module is part of it.
 func (c *copier) tooDeep() error {
+	seen := map[string]bool{}
 	for folder := range c.modules {
-		if folder == "" || strings.Count(folder, "/") < moduleDepth || c.inModule(folder) {
+		if err := context.Cause(c.ctx); err != nil {
+			return err
+		}
+		if folder == "" || strings.Count(folder, "/") < moduleDepth || c.covered(parent(folder), seen) {
 			continue
 		}
 		return &refusal{moduleTooDeep, folder}
@@ -274,16 +278,23 @@ func (c *copier) tooDeep() error {
 	return nil
 }
 
-func (c *copier) inModule(folder string) bool {
-	for folder != "" {
-		if folder = path.Dir(folder); folder == "." {
-			folder = ""
-		}
-		if c.modules[folder] {
-			return true
-		}
+// covered says whether a folder is a module or lies in one. Each folder is answered once and remembered in seen: many
+// modules can lie below the same thousands of folders.
+func (c *copier) covered(folder string, seen map[string]bool) bool {
+	in, known := seen[folder]
+	if !known {
+		in = c.modules[folder] || folder != "" && c.covered(parent(folder), seen)
+		seen[folder] = in
 	}
-	return false
+	return in
+}
+
+// parent is the folder above a folder of the version, "" for the version itself.
+func parent(folder string) string {
+	if folder = path.Dir(folder); folder == "." {
+		return ""
+	}
+	return folder
 }
 
 // writeLinks makes the links by their whole paths: how long those may be together bounds what that costs.
