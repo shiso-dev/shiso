@@ -148,6 +148,11 @@ def test_operations_are_found_by_the_words_of_their_columns(world) -> None:
     assert (
         len(_rows(api, "operations.operation", "search=search-admin&search_field=requester")) == 2
     )
+    # the whole heading, as the column reads it
+    [row] = _rows(api, "operations.operation", f"search={name_a}&search_field=targets")
+    heading = f"search={row['summary']}&search_field=summary"
+    assert " on " in row["summary"]
+    assert row["id"] in [r["id"] for r in _rows(api, "operations.operation", heading)]
     # the raw stored words are not what the person reads
     assert _rows(api, "operations.operation", "search=noop&search_field=summary") == []
 
