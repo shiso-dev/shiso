@@ -201,7 +201,7 @@ def test_each_kind_of_result_opens_its_page(
         ("Acme", "Environments"),
         ("alpha-host", "Servers"),
         ("odoo-shared", "Found items"),
-        ("environment", "Operations"),
+        ("echo", "Operations"),
         ("session", "Settings"),
     ):
         open_search(page, "keys", width).fill("")  # a phone keeps what was typed before
