@@ -300,10 +300,13 @@ func (s server) useUp(order statement.Statement) error {
 	return s.useNumber(order.Environment, order.Number)
 }
 
+// typed says that a person runs this command: no setup under an order, and not `job remove server`.
+func (s server) typed() bool { return s.ticks == nil && !s.taking }
+
 // removedByHand ends every order that was signed before a typed removal: it could set up again what goes now. A setup
 // that takes something away, and `job remove server`, which takes the yes, are not typed removals.
 func (s server) removedByHand(environment int64) error {
-	if s.ticks != nil || s.taking {
+	if !s.typed() {
 		return nil
 	}
 	return s.useNumber(environment, s.now().UnixMilli())
@@ -319,7 +322,7 @@ func (s server) removedByHandOf(environment string) error {
 	return s.removedByHand(id)
 }
 
-// useNumber raises the environment's last number, never lowers it. A deploy job that runs has the records.
+// useNumber raises the environment's last number under the lock of its records. A deploy job that runs has it.
 func (s server) useNumber(environment, number int64) error {
 	l := List{Environment: environment}
 	lock, err := s.lockRecords(l)
@@ -327,6 +330,11 @@ func (s server) useNumber(environment, number int64) error {
 		return err
 	}
 	defer lock.Close()
+	return s.writeNumber(l, number)
+}
+
+// writeNumber is useNumber for who holds that lock. It never lowers the number.
+func (s server) writeNumber(l List, number int64) error {
 	state, err := s.readState(l)
 	if errors.Is(err, fs.ErrNotExist) {
 		state = deploy.NoState()

@@ -866,11 +866,14 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.removedByHandOf(u.Environment), s.unlist(ctx, unit)); err != nil {
+	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
 	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
 		return fmt.Errorf("%w, and run this command again. SHISO cannot start it any more", err)
+	}
+	if err := s.removedByHandOf(u.Environment); err != nil {
+		return err
 	}
 	// The ticks go before the unit, which goes last: as long as it is there, the removal can be run again.
 	if err := s.writeTicks(ctx, ticks); err != nil {

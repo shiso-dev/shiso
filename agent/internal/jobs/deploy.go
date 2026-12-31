@@ -610,9 +610,6 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer whole.Close()
-	if err := s.removedByHand(l.Environment); err != nil {
-		return err
-	}
 	lock, err := s.lock(l)
 	if err != nil {
 		return err
@@ -623,6 +620,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	}
 	if s.pythonPathAfter(l) != python {
 		return fmt.Errorf("a deploy to %s ended meanwhile: run this command again", l.systemd())
+	}
+	if s.typed() { // as removedByHand, under the lock that is held already
+		if err := s.writeNumber(l, s.now().UnixMilli()); err != nil {
+			return err
+		}
 	}
 	// Any of this may be gone already, when an earlier try was cut off.
 	if _, err := os.Lstat(s.at(unitDir + "/" + unit)); err == nil {

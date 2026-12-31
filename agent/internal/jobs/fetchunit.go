@@ -218,7 +218,10 @@ func (s server) removeFetchAlone(ctx context.Context, environment int64, in io.R
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.idle(ctx, name), s.removedByHand(environment)); err != nil {
+	if err := s.idle(ctx, name); err != nil {
+		return err
+	}
+	if err := s.removedByHand(environment); err != nil {
 		return err
 	}
 	return s.removeFetch(ctx, environment)
