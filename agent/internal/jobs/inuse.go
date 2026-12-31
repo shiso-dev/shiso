@@ -22,8 +22,6 @@ func (s server) inUseNow(l List) (text string, known bool) {
 	return text, err == nil
 }
 
-var errNotCertain = errors.New("odoo.conf does not say for certain which releases are in use")
-
 // errCannotFollow: an add-ons folder is written so that only Odoo can say which it is.
 var errCannotFollow = errors.New("write its full path there, without $, ~ or a pattern, and set up this environment again in SHISO")
 
