@@ -420,7 +420,7 @@ jobs:
       - run: bash scripts/acceptance/git_service.sh
 
   # The production image (deploy/prod/Dockerfile), built from this commit and tried: what may be in
-  # it, what it runs as and what it answers. No image is built on the maintainer's computer.
+  # it, what it runs as and what it answers.
   stack:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -446,6 +446,10 @@ jobs:
           uv run python scripts/sign_release.py keygen --private-out "$key" --public-out "$key.pub" > /dev/null
           uv run python platform/manage.py build_agent_dist --release-key-file "$key.pub" \
             --sign-key-file "$key" --output "$RUNNER_TEMP/agent-dist"
+      - name: Pull the base image, which Docker Hub sometimes refuses at first
+        run: |
+          image=$(grep -om1 'python:[^ ]*' deploy/prod/Dockerfile)
+          for try in 1 2 3; do docker pull -q "$image" && break; sleep 30; done
       - run: bash scripts/acceptance/prod_image.sh "$RUNNER_TEMP/agent-dist" "$RUNNER_TEMP/agent.key"
 
   # Backup destinations with the real rclone and a storage server that knows versions and locks. No
