@@ -1638,6 +1638,7 @@ def submodule_address_vectors() -> dict:
     main = "git@git.example.com:org/main.git"
     port = "ssh://git@Git.example.com:2222/org/main"
     https = "https://git.example.com/group/org/main.git"
+    github = "git@github.com:org/main"
     cases = [
         (main, "../web.git", "git.example.com/org/web"),
         (main, "../web", "git.example.com/org/web"),
@@ -1673,6 +1674,18 @@ def submodule_address_vectors() -> dict:
         (main, "../web.git\n", None),
         (main, "../web .git", None),
         (main, "..", None),
+        # What one of the two programs once read otherwise.
+        (main, "../../-x", None),
+        (main, "../../+x", None),
+        (main, "./../+x", None),
+        (main, "git@git.example.com:acme/w%65b%zz", None),
+        (main, "https://git.example.com/acme/%", None),
+        (main, "https://git.example.com/acme/%FF", None),
+        (main, "git@git.example.com:/", None),
+        (main, "https://git.example.com/.git", None),
+        # "://" in the short SSH form is part of the path.
+        (github, "git@github.com://evil/acme/web", "github.com/evil/acme/web"),
+        (github, "git@github.com://odoo/enterprise", "github.com/odoo/enterprise"),
     ]
     # A submodule inside a submodule is taken when the main repository has that repository as a
     # submodule of its own; no folder is made for it then. `url` stands in the .gitmodules of the
