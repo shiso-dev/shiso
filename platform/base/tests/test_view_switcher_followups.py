@@ -60,6 +60,6 @@ def test_migration_0032_keeps_a_saved_global_list_choice_both_ways():
             == "list"
         )
     finally:
-        migrate_to(("accounts", "0032_action_views_replace_catalogue_view"))
+        MigrationExecutor(connection).migrate(leaves)
     # other modules build on this one: a later test needs their tables as they are now
     assert not MigrationExecutor(connection).migration_plan(leaves)
