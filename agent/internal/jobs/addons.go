@@ -67,6 +67,9 @@ func (s server) besideConf(folder string) string {
 			continue // of a run of ours that was cut off
 		}
 		if text, _, err := s.readSmall(at, unix.O_NOFOLLOW); err != nil || !isOdooConf(text) {
+			if checkPath("a file", at) != nil { // Odoo's user can own the folder and chooses the names
+				return "a file with an odd name in " + folder
+			}
 			return at
 		}
 	}

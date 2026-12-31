@@ -8,8 +8,9 @@ key first and the old one after it until `rotate_secret_keys` has re-encrypted e
 
 import hashlib
 import json
+from typing import Any
 
-from cryptography.fernet import Fernet, MultiFernet
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from django.conf import settings
 
 # In front of the name in everything `seal` encrypts, so that a text which carries any name at all
@@ -38,3 +39,26 @@ def unseal(name: str, ciphertext: str) -> str | None:
     text = cipher("vault").decrypt(ciphertext.encode()).decode()
     head = SEALED + json.dumps(name)
     return text.removeprefix(head) if text.startswith(head) else None
+
+
+def rename(rows: Any, names: dict[str, str]) -> None:
+    """For a migration: give stored secrets new names, `names` from old to new. A secret is sealed
+    with its name, so it is sealed again; one that no key opens keeps its text and is named."""
+    for row in rows.select_for_update().filter(name__in=names):
+        new = names[row.name]
+        if rows.filter(name=new).exists():
+            print(
+                f"\n  Secret {row.pk}: the name {new} is taken; left as it is. "
+                "Enter the password or secret again on its mail server or channel."
+            )
+            continue
+        change = {"name": new}
+        try:
+            # None: sealed for another name, as after going back with a secret no key opened
+            if (value := unseal(row.name, row.ciphertext)) is not None:
+                change["ciphertext"] = seal(new, value)
+            elif unseal(new, row.ciphertext) is None:
+                print(f"\n  Secret {row.pk} ({new}): it was not encrypted for this name")
+        except InvalidToken:
+            print(f"\n  Secret {row.pk} ({new}): no key of SHISO_VAULT_KEYS opens it")
+        rows.filter(pk=row.pk).update(**change)  # `updated_at` stays

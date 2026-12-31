@@ -12,7 +12,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { pollInterval, useServices } from "../../lib/services";
+import { useServices } from "../../lib/services";
+import { recordInterval } from "../../lib/live";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { usePageCommands } from "../../lib/commands";
@@ -31,7 +32,7 @@ import { RecordNew } from "./CreateButton";
 import { FieldGroup, FieldRow, loadLines, loadPicker } from "./FieldInput";
 import { FieldValue, text, views } from "./Fields";
 import { ErrorNotice } from "./ErrorNotice";
-import { refused, RequestState } from "./RequestState";
+import { refused, RequestState, useToldFailure } from "./RequestState";
 import { NotFound } from "../NotFound";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
@@ -49,9 +50,9 @@ import {
   releasePage,
 } from "../../lib/redraw";
 
-/** The record says that an operation on it (Verify, Fetch now) is not over yet. */
+/** The record says that an operation on it (Verify, Fetch now) or its reading is not over yet. */
 const atWork = (record?: RecordData) =>
-  Boolean(record?.verifying || record?.fetching);
+  Boolean(record?.verifying || record?.fetching || record?.reading);
 const RecordFormHost = lazy(
   later(() =>
     Promise.all([import("./RecordForm"), loadPicker(), loadLines()]).then(
@@ -197,10 +198,9 @@ export function RecordPage({
     enabled: !creating && !gone,
     retryOnMount: false,
     refetchInterval: (query) =>
-      config.model === "operations.Operation"
-        ? pollInterval("operation", text(query.state.data?.state))
-        : pollInterval("operation", atWork(query.state.data) ? "running" : ""),
+      recordInterval(config.model, query.state.data, atWork(query.state.data)),
   });
+  const stale = useToldFailure(record);
   // What an operation on the record brought may stand in its related lists too.
   const working = atWork(record.data);
   const wasWorking = useRef(false);
@@ -416,7 +416,7 @@ export function RecordPage({
   }
   function leave(href: string, state: Record<string, unknown>) {
     const [path, query = ""] = href.split("?");
-    void navigate({
+    return navigate({
       to: path,
       search: () => Object.fromEntries(new URLSearchParams(query)),
       replace: true,
@@ -434,16 +434,20 @@ export function RecordPage({
       notify("Changes saved.");
       return;
     }
+    // not from a person who has gone to a menu of the shell meanwhile
+    const at = document.activeElement;
+    if (at === document.body || at?.closest("main")) focusNextEdit();
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
     const owner = parent && result[parent.parent_filter];
+    let arrived;
     if (parent && owner != null)
-      leave(
+      arrived = leave(
         `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`,
         { breadcrumbs: crumbs },
       );
     else {
       const href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
-      leave(href, {
+      arrived = leave(href, {
         breadcrumbs: [
           ...(crumbs.length
             ? crumbs
@@ -452,7 +456,8 @@ export function RecordPage({
         ],
       });
     }
-    notify("Record created.");
+    // said when the new page is drawn, not over the form that made it
+    void arrived.then(() => notify("Record created."));
   }
   function discard() {
     if (!creating) {
@@ -460,7 +465,7 @@ export function RecordPage({
       return;
     }
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
-    leave(crumbs.at(-1)?.href ?? config.route, {
+    void leave(crumbs.at(-1)?.href ?? config.route, {
       breadcrumbs: crumbs,
       recordTrail: crumbs.at(-1)?.recordTrail,
     });
@@ -587,8 +592,8 @@ export function RecordPage({
           />
         </Suspense>
       )}
-      {record.isError && (
-        <ErrorNotice error={record.error} retry={() => record.refetch()}>
+      {stale && (
+        <ErrorNotice error={stale.error} retry={() => stale.refetch()}>
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
       )}

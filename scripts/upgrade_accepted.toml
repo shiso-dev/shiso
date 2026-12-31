@@ -22,7 +22,7 @@ reason = "Audit event types of the new features, from the audit_auditeventtype_d
 
 [[accepted]]
 difference = '''configuration_setting: rows added'''
-reason = "New settings, from the configuration_setting_data.xml of base, backup and source."
+reason = "New settings, from the configuration_setting_data.xml of base, fleet, backup and source."
 
 [[accepted]]
 difference = '''mail_subtype: rows added'''
@@ -42,7 +42,7 @@ reason = "fleet/agents/data/audit_auditeventtype_data.xml gives three event type
 
 [[accepted]]
 difference = '''configuration_setting.help: values changed'''
-reason = "base/data/configuration_setting_data.xml rewrites the help of the password length."
+reason = "The configuration_setting_data.xml of base and fleet rewrite the help of the password length, of kept tokens and of enrolment links."
 
 [[accepted]]
 difference = '''modules_module.description: values changed'''
@@ -87,6 +87,26 @@ reason = "accounts 0037 changed the displayed name of the model; Django never re
 [[accepted]]
 difference = '''+ permission accounts.rolecapability.view_rolecapability: Can view role capability'''
 reason = "accounts 0037 changed the displayed name of the model; Django never renames a permission that exists. SHISO gives roles, not these."
+
+[[accepted]]
+difference = '''accounts_externalid: rows lost'''
+reason = "The two retry settings of alerts moved to base, for every email and webhook; their data file gives them their new names."
+
+[[accepted]]
+difference = '''configuration_setting.key: values changed'''
+reason = "The same two settings: monitoring.delivery_* became base.mail_*, with the value somebody chose."
+
+[[accepted]]
+difference = '''configuration_setting.label: values changed'''
+reason = "Their labels speak of emails and webhooks now, not of alerts alone."
+
+[[accepted]]
+difference = '''vault_secret.name: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''vault_secret.ciphertext: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
 
 [[accepted]]
 difference = '''accounts_rolecapability: rows added'''

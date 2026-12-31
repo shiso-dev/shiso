@@ -37,14 +37,19 @@ def adopted_host(pk: int) -> None:
     track(found, None)
 
 
-def scans(host_id: int, runs: list[int]) -> list[int]:
-    """The runs that scan this server, by the rule of `start_rescans`: once per interval, as soon
+def rule() -> tuple[int, dict[int, int]]:
+    """The interval and each server's offset, read once for a whole case."""
+    return rescan.slot_seconds(), {h: rescan.offset(h) for h in IDS}
+
+
+def scans(slot_seconds: int, offset: int, runs: list[int]) -> list[int]:
+    """The runs that scan a server, by the rule of `start_rescans`: once per interval, as soon
     as its offset has passed."""
     done: set[int] = set()
     found = []
     for at in runs:
-        slot, into = divmod(at, rescan.slot_seconds())
-        if rescan.offset(host_id) <= into and slot not in done:
+        slot, into = divmod(at, slot_seconds)
+        if offset <= into and slot not in done:
             done.add(slot)
             found.append(at)
     return found
@@ -55,7 +60,8 @@ def scans(host_id: int, runs: list[int]) -> list[int]:
 def test_every_server_is_scanned_once_in_every_interval(minutes, late):
     every(minutes)
     runs = [START + m * 60 + late for m in range(3 * minutes)]
-    never = {h: n for h in IDS if (n := len(scans(h, runs))) != 3}
+    slot, offsets = rule()
+    never = {h: n for h in IDS if (n := len(scans(slot, offsets[h], runs))) != 3}
     assert never == {}, f"{len(never)} of {len(IDS)} servers"
 
 
@@ -63,12 +69,13 @@ def test_every_server_is_scanned_once_in_every_interval(minutes, late):
 @pytest.mark.parametrize("minutes", INTERVALS)
 def test_a_run_left_out_delays_a_server_and_never_drops_it(minutes, late):
     every(minutes)
+    slot, offsets = rule()
     for left_out in range(minutes, 2 * minutes):  # each run of the middle interval in turn
         runs = [START + m * 60 + late for m in range(3 * minutes) if m != left_out]
         if minutes == 1:  # the only run of its interval: the next one scans, a minute later
-            assert all(scans(h, runs) == runs for h in IDS)
+            assert all(scans(slot, offsets[h], runs) == runs for h in IDS)
             continue
-        assert [h for h in IDS if len(scans(h, runs)) != 3] == [], left_out
+        assert [h for h in IDS if len(scans(slot, offsets[h], runs)) != 3] == [], left_out
 
 
 @pytest.mark.parametrize("minutes", [5, 15, 60])

@@ -161,6 +161,7 @@ type process struct {
 	pid  string
 	uids []string // the user it was started as, the one it acts as, and two it can become again
 	argv []string
+	gids []string // its groups, which it keeps also when the user database takes one away
 }
 
 // running are the processes of a unit, also those in groups below its own. One that ends meanwhile is left out;
@@ -184,27 +185,41 @@ func (s server) running(p properties) (all []process, err error) {
 			err = fmt.Errorf("the processes of %s cannot be seen in /sys/fs/cgroup", p.one("Id"))
 		}
 	}
-	kept := 0
+	kept, tooMuch := 0, false
 	for _, pid := range slices.Sorted(maps.Keys(pids)) {
 		status, _, err1 := s.readSmall("/proc/"+pid+"/status", 0)
 		argv, _, err2 := s.readSmall("/proc/"+pid+"/cmdline", 0)
 		if failed := errors.Join(ended(err1), ended(err2)); failed != nil || err1 != nil || err2 != nil {
 			err = errors.Join(err, failed)
-			continue
+			// A command line that is not read, which its user chooses, takes nothing from its user and groups.
+			if err1 != nil || ended(err2) == nil {
+				continue
+			}
 		}
 		if kept += len(argv); kept > keptMax {
-			return nil, fmt.Errorf("the command lines of its processes are more than %d MB together", keptMax>>20)
+			if !tooMuch {
+				tooMuch = true
+				err = errors.Join(err, fmt.Errorf("the command lines of its processes are more than %d MB together", keptMax>>20))
+			}
+			argv = nil
 		}
 		m := uidLine.FindSubmatch(status)
 		if m == nil {
 			return nil, fmt.Errorf("the user of a process of %s cannot be read", p.one("Id"))
 		}
-		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00")})
+		var gids []string
+		for _, g := range gidLines.FindAllSubmatch(status, -1) {
+			gids = append(gids, strings.Fields(string(g[1]))...)
+		}
+		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00"), gids})
 	}
 	return all, err
 }
 
-var uidLine = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+var (
+	uidLine  = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+	gidLines = regexp.MustCompile(`(?m)^(?:Gid|Groups):([\t 0-9]*)$`)
+)
 
 // ended drops the errors that mean that a process or a group is gone.
 func ended(err error) error {
@@ -399,7 +414,10 @@ func (s server) unitLines(p properties, but string) (lines []unitLine, err error
 		}
 		text, _, err := s.readSmall(f, 0)
 		if err != nil {
-			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", f, p.one("Id"), err)
+			if shownFile(f) != f { // the error names it too
+				err = errors.New("it cannot be opened, or is too large")
+			}
+			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", shownFile(f), p.one("Id"), err)
 		}
 		for _, line := range strings.Split(string(text), "\n") {
 			if line = strings.TrimSpace(line); line != "" && line[0] != '#' && line[0] != ';' {
@@ -443,6 +461,26 @@ func (s server) variables(l List, p properties, who accountOf) (own string, err 
 	return s.pythonPathOf(l, p, lines, string(environ), who)
 }
 
+// accountOfUnit is the user that systemd runs a unit as; without one it can take its name from the unit. Two names can
+// have one number, so users are compared by number. known keeps the answers.
+func (s server) accountOfUnit(ctx context.Context, p properties, known map[string]accountOf) accountOf {
+	user := p.one("User")
+	if user == "" && p.one("DynamicUser") == "yes" {
+		user = strings.TrimSuffix(p.one("Id"), ".service")
+	} else if user == "" {
+		user = "root"
+	}
+	if a, seen := known[user]; seen {
+		return a
+	}
+	a, err := s.account(ctx, user)
+	if err != nil {
+		a = accountOf{name: user} // a user that is not there runs nothing
+	}
+	known[user] = a
+	return a
+}
+
 // reached is one thing of another environment that the code of this one can reach.
 type reached struct {
 	what string // service:<unit>, database:<name>, or unknown
@@ -465,12 +503,13 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	if err != nil {
 		return nil, err
 	}
-	accounts := map[string]accountOf{}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		unit := p.one("Id")
+		other := s.accountOfUnit(ctx, p, accounts)
 		// The unit counts here, and not what runs in it: one job of cron's that runs as Odoo's user gives nobody root's rights.
-		if user := p.one("User"); unit != l.systemd() && p.one("LoadState") == "loaded" && (user == who.name || user == who.uid) {
-			if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+		if unit != l.systemd() && p.one("LoadState") == "loaded" && other.uid == who.uid {
+			if err := s.equalToRoot(ctx, unit, p, other); err != nil {
 				return nil, fmt.Errorf("%w. It runs as the user of %s, so code that is deployed here could get there", err, l.systemd())
 			}
 		}
@@ -485,22 +524,9 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 		if unit == l.systemd() || p.one("LoadState") != "loaded" && len(running) == 0 {
 			continue
 		}
-		user := p.one("User")
-		if user == "" && p.one("DynamicUser") == "yes" {
-			user = strings.TrimSuffix(unit, ".service")
-		} else if user == "" {
-			user = "root"
-		}
-		other, seen := accounts[user]
-		if !seen {
-			if other, err = s.account(ctx, user); err != nil {
-				other = accountOf{name: user} // a user that is not there runs nothing
-			}
-			accounts[user] = other
-		}
 		// Below a manager, an init script or sudo the unit says root, and the processes say who it is.
 		if other.uid == who.uid || slices.ContainsFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) }) {
-			if !s.ownBackup(unit, l.systemd(), p) {
+			if !s.ownBackup(unit, l.systemd(), p) && !s.ownFacts(unit, l.Environment, p) {
 				shared = append(shared, reached{what: "service:" + unit, text: fmt.Sprintf("%s runs as the same user %s", unit, who.name)})
 			}
 			continue
@@ -536,11 +562,54 @@ func (s server) reachedAsOdoo(l List, odoos []anOdoo) string {
 			return "still loads the packages of this environment: restart it"
 		case o.unknown != "":
 			return "is an Odoo, and nobody can say with which database role: " + o.unknown
-		case o.Role == l.Role && s.oneServer(l, o.odooSettings):
-			return "logs in to PostgreSQL as the same role " + l.Role
+		case s.logsInAs(l, o):
+			return sameRole + l.Role
 		}
 	}
 	return ""
+}
+
+const sameRole = "logs in to PostgreSQL as the same role "
+
+// logsInAs: this Odoo is let in to the PostgreSQL of l as its role.
+func (s server) logsInAs(l List, o anOdoo) bool {
+	return o.unknown == "" && o.Role == l.Role && s.oneServer(l, o.odooSettings)
+}
+
+// sameRoleElsewhere names the Odoos of other users that log in as the role of set, and the services of other users that
+// cannot be seen in full or hold an Odoo that cannot be read: each may use the role. "" when there is none.
+func (s server) sameRoleElsewhere(ctx context.Context, service string, who accountOf, set odooSettings) (string, error) {
+	names, err := s.everyService(ctx)
+	if err != nil {
+		return "", err
+	}
+	all, err := s.units(ctx, names...)
+	if err != nil {
+		return "", err
+	}
+	var found strings.Builder
+	l := List{Role: set.Role, Socket: set.Socket, Port: set.Port}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
+	for _, p := range all {
+		unit, other := p.one("Id"), s.accountOfUnit(ctx, p, accounts)
+		if unit == service || other.uid == who.uid {
+			continue
+		}
+		running, err := s.running(p)
+		if err != nil {
+			fmt.Fprintf(&found, "  %s: nobody can say as whom it runs: %v\n", unit, err)
+			continue
+		}
+		if p.one("LoadState") != "loaded" && len(running) == 0 {
+			continue
+		}
+		// A unit of root's can run this user's processes beside another's: only his own are left out.
+		running = slices.DeleteFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) })
+		if why := s.reachedAsOdoo(l, s.odoosOf(ctx, p, running, other.name)); why != "" {
+			fmt.Fprintf(&found, "  %s %s\n", unit, why)
+		}
+	}
+	return found.String(), nil
 }
 
 // oneServer: two database servers can be the same one. Another name of this server, or another way to its socket, is
@@ -552,6 +621,17 @@ func (s server) oneServer(l List, other odooSettings) bool {
 	a, err1 := os.Stat(s.at(l.Socket))
 	b, err2 := os.Stat(s.at(other.Socket))
 	return other.Port == l.Port && (err1 != nil || err2 != nil || os.SameFile(a, b))
+}
+
+// ownFacts: the unit is the facts job of this environment, which a setup runs as Odoo's user. Its text is not
+// compared: a unit of an older setup would then refuse the setup that writes it anew.
+func (s server) ownFacts(unit string, environment int64, p properties) bool {
+	path := unitDir + "/" + unit
+	if unit != factsName(environment)+".service" || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+		return false
+	}
+	_, err := s.readOwn(path)
+	return err == nil
 }
 
 // ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.
@@ -630,9 +710,12 @@ type databaseOf struct {
 // databasesOf are the databases of the PostgreSQL server and what the role can do with them. It asks as the user
 // the server runs as, who sees all of them anyway; never as Odoo's user, and never with a password of Odoo's.
 func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountOf) (pg cluster, err error) {
-	place := short(set.Socket)
+	place := set.Socket
+	if !namedServer(place) {
+		place = "of db_host"
+	}
 	if !filepath.IsAbs(set.Socket) {
-		return pg, fmt.Errorf("the database server %q is not this server, so it cannot be asked", place)
+		return pg, fmt.Errorf("the database server %s is not this server, so it cannot be asked", place)
 	}
 	// The place comes from Odoo's settings. Whoever can replace the folder or the socket can answer in the
 	// server's name.
@@ -736,8 +819,8 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 		return nil, err
 	}
 	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	if l.Conf = configPath(argv); l.Conf == "" {
-		return nil, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	if l.Conf, err = namedConf(unit, argv); err != nil {
+		return nil, err
 	}
 	conf, err := s.readConf(l.Conf)
 	if err != nil {
@@ -759,7 +842,7 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	moved := l.Socket != "" && (l.Socket != set.Socket || l.Port != set.Port)
 	l.User, l.Role, l.Socket, l.Port = who.name, set.Role, set.Socket, set.Port
 	if !account.MatchString(l.Role) { // it goes into a question to PostgreSQL
-		return nil, fmt.Errorf("the database role %q is not a name that can be used here", l.Role)
+		return nil, fmt.Errorf("db_user of %s is not a name that can be used here", unit)
 	}
 	asking, stop := context.WithTimeout(ctx, s.limit/2) // for all questions to PostgreSQL together
 	defer stop()
@@ -820,7 +903,8 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 	l.Databases = slices.Compact(l.Databases)
 	for _, name := range l.Databases {
 		if !slices.ContainsFunc(all, func(d databaseOf) bool { return d.name == name }) {
-			return nil, fmt.Errorf("the database %q, which %s names, is not there", name, l.Conf)
+			called, line := calledLike(name) // db_name is a client's
+			return nil, withLines{fmt.Errorf("the database %s, which %s names, is not there", called, l.Conf), line}
 		}
 	}
 	own, err := s.ownDatabases(ctx, pg, set, *l)

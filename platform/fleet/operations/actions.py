@@ -280,9 +280,12 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
 # The words for the tasks an operation runs. A task that is an action itself has its title.
 STEP_TITLES = {
     "core.backup.start": "Start backup",
+    "core.fetch.start": "Fetch code",
+    "core.fetch.status": "Follow code fetch",
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.deploy.facts": "Read Odoo version and modules",
     "core.transfer.status": "Check the server's test",
     "core.transfer.test": "Test from the server",
     "discover.systemd": "Scan systemd services",

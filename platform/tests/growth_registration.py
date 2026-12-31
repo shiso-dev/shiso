@@ -43,9 +43,29 @@ def seeder(age: timedelta, state: str = "recovered") -> Any:
     return model("Incident").objects.filter(pk=found.pk)
 
 
+def outgoing_mail(age: timedelta) -> Any:
+    """A queue row that stopped `age` ago."""
+    from django.apps import apps
+
+    rows = apps.get_model("mail_server", "OutgoingMail").objects
+    row = rows.create(
+        address="a@example.com",
+        priority=1,
+        state="sent",
+        message_id="<x@x>",
+        stopped_at=timezone.now() - age,
+    )
+    return rows.filter(pk=row.pk)
+
+
 def register() -> None:
     from . import test_tables_that_grow as growth
 
     growth.GROWS["monitoring_incident"] = (PRUNE, RETENTION)
     growth.BOUNDED |= set(REASONS)
+    growth.GROWS["mail_server_outgoingmail"] = (
+        "prune_mail_queue",
+        "base.mail_queue_retention_days",
+    )
+    growth.SEEDERS["mail_server_outgoingmail"] = outgoing_mail
     growth.SEEDERS["monitoring_incident"] = seeder

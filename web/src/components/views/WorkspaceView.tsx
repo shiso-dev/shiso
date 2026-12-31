@@ -71,15 +71,29 @@ export default function WorkspaceView({
     spec.rank
       ? Number(row[spec.rank] ?? 9)
       : (markOf(row, spec.problem)?.rank ?? Number.MAX_SAFE_INTEGER);
+  const requested = params.get("child");
+  // the opened record, which a Save fills with its answer before the list is read again
+  const opened = useQuery({
+    ...recordQuery(spec.resource.endpoint, requested ?? ""),
+    enabled: false,
+  });
+  // Its row says what it says, group too, while it is newer than the list; the order is the list's.
+  const newest = (row: RecordData) =>
+    String(row.id) === requested &&
+    opened.data &&
+    opened.dataUpdatedAt >= children.dataUpdatedAt
+      ? { ...row, ...opened.data }
+      : row;
   const rows = [...(children.data?.results ?? [])]
-    .filter(
-      (row) =>
-        !spec.groups.length || spec.groups.includes(text(row[spec.group_by])),
-    )
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
         text(a[spec.title]).localeCompare(text(b[spec.title])),
+    )
+    .map(newest)
+    .filter(
+      (row) =>
+        !spec.groups.length || spec.groups.includes(text(row[spec.group_by])),
     );
   useEffect(() => {
     setFilter("");
@@ -87,11 +101,20 @@ export default function WorkspaceView({
   useEffect(() => {
     if (rows.length <= 8) setFilter("");
   }, [rows.length]);
-  const requested = params.get("child");
   // No child chosen: the right column is the parent's own form (decision 0120).
   const selected = requested
     ? rows.find((row) => String(row.id) === requested)
     : undefined;
+  // Its words, not the row: a row newer than the list is a new object in every draw, and the
+  // trail would be written again each time while the old address is still the one shown.
+  const selectedName =
+    selected &&
+    recordName(
+      selected,
+      spec.title,
+      childMetadata.data?.form.title_context,
+      true,
+    );
   useEffect(() => {
     if (!parent.data) return;
     const trail = location.state.breadcrumbs ?? [
@@ -115,21 +138,17 @@ export default function WorkspaceView({
           true,
         ),
         href: `${location.pathname}?view=workspace`,
-        recordTrail: selected
-          ? own
-            ? trail[index].recordTrail
-            : undefined
-          : location.state.recordTrail,
+        recordTrail:
+          selectedName !== undefined
+            ? own
+              ? trail[index].recordTrail
+              : undefined
+            : location.state.recordTrail,
       },
-      ...(selected
+      ...(selectedName !== undefined
         ? [
             {
-              label: recordName(
-                selected,
-                spec.title,
-                childMetadata.data?.form.title_context,
-                true,
-              ),
+              label: selectedName,
               href: location.href,
               recordTrail: location.state.recordTrail,
             },
@@ -140,11 +159,9 @@ export default function WorkspaceView({
       rewriteAddress(router, location.href, { ...location.state, breadcrumbs });
   }, [
     parent.data,
-    selected,
-    childMetadata.data,
+    selectedName,
     metadata.form.title,
     metadata.form.title_context,
-    spec.title,
     config.label,
     config.route,
     location.href,
@@ -262,7 +279,8 @@ export default function WorkspaceView({
             <RecordPage
               compactTitle
               showNew={false}
-              key="parent"
+              // not the bare id, which the child with that number has
+              key={`parent-${id}`}
               watchScan={false}
               config={config}
               id={id}

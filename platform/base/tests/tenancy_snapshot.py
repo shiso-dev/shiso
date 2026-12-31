@@ -68,6 +68,7 @@ ADDED_PARTS = (
     "alert",
     "health_status",
     "open_incidents",
+    "environment_health",
     "not_checked",
     "environment_problems",
     "odoo_version",
@@ -96,7 +97,12 @@ def without_added_parts(node: Any) -> Any:
         return out
     if isinstance(node, dict):
         added = ("clear_history", "address_filters")
-        return {k: without_added_parts(v) for k, v in node.items() if k not in added}
+        empty = ("help_field", "input_field")  # later keys: left out only where nothing is set
+        return {
+            k: without_added_parts(v)
+            for k, v in node.items()
+            if k not in added and (v or k not in empty)
+        }
     return node
 
 

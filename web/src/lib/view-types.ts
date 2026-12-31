@@ -40,7 +40,8 @@ export interface ViewNode {
     endpoint: string;
     title: string;
   }[];
-  search_options?: { key: string; label: string }[];
+  /** `in_box`: a kind of search, not a field (a regular expression): it stays in the box. */
+  search_options?: { key: string; label: string; in_box?: boolean }[];
   field?: string;
   widget?: string;
   ordering?: string;
@@ -84,7 +85,12 @@ export interface ViewNode {
   /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
   dialog?: "operation" | "module" | "history";
   input?: InputSchema;
-  columns?: { name: string; label: string; input: InputSchema }[];
+  columns?: {
+    name: string;
+    label: string;
+    input: InputSchema;
+    weight?: number;
+  }[];
   weight?: number;
   phone_priority?: number;
   context?: string;
@@ -92,6 +98,10 @@ export interface ViewNode {
   title_placeholder?: string;
   /** One plain sentence behind the label's help icon (decision 0130). */
   help?: string;
+  /** The field of the record that holds this field's help. */
+  help_field?: string;
+  /** The field of the record that says how this one is typed in. */
+  input_field?: string;
   /** A number that links to this tab of its record. */
   tab?: string;
   /** What a read-only field shows on a New form before the record exists. */
@@ -111,6 +121,7 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
+  inputmode?: "numeric";
   type:
     | "text"
     | "password"
@@ -131,6 +142,9 @@ export interface InputSchema {
   columns?: { name: string; label: string; input: InputSchema }[];
   /** The model's own starting value for a new record (Odoo's `default_get`). */
   default?: string | number | boolean;
+  /** The fields this one is judged with: an edit that sends it sends them too, as the form shows
+   * them. */
+  judged_with?: string[];
   /** A lines input whose rows have no saved order: no Move up and Move down. */
   reorderable?: boolean;
 }
@@ -211,6 +225,8 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
 }
 export interface ListContext {
   page: ListPage;

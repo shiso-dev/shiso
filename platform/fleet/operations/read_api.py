@@ -27,7 +27,6 @@ from base.audit.redaction import (
     FILE_MARK,
     scrub_document,
     scrub_error_text,
-    scrub_secrets,
 )
 from base.view_engine.looks import look
 from fleet import permission_keys
@@ -91,7 +90,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         }
 
     def get_summary(self, obj: Operation) -> str:
-        return f"{self.get_title(obj)}."
+        return self.get_title(obj)
 
     @extend_schema_field(
         inline_serializer(
@@ -242,6 +241,7 @@ class ApprovalSerializer(serializers.ModelSerializer[Approval]):
         return approvals.approval_is_valid(obj)
 
 
+# a line that warns also says `what_look` (the engine's badge), which is no column either
 class PlanRowSerializer(serializers.Serializer[Any]):
     """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. A line that
     names a production environment also says `production`, which is no column."""
@@ -312,6 +312,10 @@ class OperationDetailSerializer(OperationSerializer):
             return ""
         if obj.state != Operation.State.WAITING_FOR_APPROVAL:
             return "This operation needs no approval." if self._needs_none(obj) else ""
+        viewer = self.context["request"].user
+        if approvals.is_own_request(viewer.pk, obj):
+            if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
+                return approvals.own_request_reason(obj)
         unassigned = reach(services.latest_effects(obj))[1]
         if unassigned or any(t["type"] == "host" for t in obj.targets):
             return "Waits for an administrator."
@@ -511,7 +515,7 @@ class OperationDetailSerializer(OperationSerializer):
                 **(
                     {
                         "needs_attention": task.needs_attention,
-                        "attention_reason": scrub_secrets(task.attention_reason),
+                        "attention_reason": scrub_error_text(task.attention_reason),
                         # why it failed, in the agent's words; it may send anything
                         **(
                             {"message": scrub_error_text(task.message)[:MAX_MESSAGE]}

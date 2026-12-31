@@ -2,7 +2,8 @@
 
 Creating an operation never approves it; `approve_operation` is a separate, explicit call, open to
 a human whose live grants give `approve_prod_change` over EVERY target and every other environment
-the latest plan reaches (self-approval included); what nobody can place takes an administrator.
+the latest plan reaches; what nobody can place takes an administrator. Whoever asked may approve it
+too, unless the setting "The approver must be someone else" is on (`is_own_request`).
 An approval is *stored* once and *judged* live by `approval_is_valid`, so losing the grant, MFA
 or the 24 h window ends it without any hook. Only a new plan revision invalidates explicitly.
 """
@@ -16,11 +17,13 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
-from base.accounts import permission_keys
+from base.accounts import permission_files, permission_keys
 from base.accounts.authority import AuthorityContext, covers_targets, has_capability
 from base.accounts.models import User
-from base.accounts.services import has_totp
+from base.accounts.services import has_totp, system_actors
 from base.audit import services as audit
+from base.configuration import values
+from base.tenancy.models import Environment
 from fleet.operations import outbox, services
 from fleet.operations.actions import (
     ACTIONS,
@@ -33,6 +36,15 @@ from fleet.operations.models import Approval, Operation, PlanRevision, approval_
 
 S = Operation.State
 APPROVE = permission_keys.APPROVE_PROD_CHANGE
+# Work that has not begun: only there does "The approver must be someone else" judge an approval.
+# What was allowed to begin goes on to its end; one that stops halfway is worse.
+NOT_STARTED = (S.WAITING_FOR_APPROVAL, S.QUEUED)
+MUST_DIFFER = "fleet.approver_must_differ"
+FEW_APPROVERS = (
+    "Fewer than two people can approve everywhere. "
+    "Then an operation that the only approver asks for cannot be approved. "
+    "Give somebody else the permission to approve everywhere, or switch this off."
+)
 
 
 def approval_context(actor: User) -> AuthorityContext:
@@ -49,7 +61,53 @@ def _covers_reach(ctx: AuthorityContext, targets: Targets, effects: list[dict[st
     return (not unassigned or ctx.is_administrator) and covers_targets(ctx, [*targets, *named])
 
 
+def is_own_request(user_id: int | None, operation: Operation) -> bool:
+    """The setting is on and this person asked for the operation, or owns the service account that
+    did. The setting is read first, so "off" costs nothing."""
+    return bool(values.settings_value(MUST_DIFFER)) and user_id in _requester_ids(operation)
+
+
+def _requester_ids(operation: Operation) -> tuple[int | None, ...]:
+    return (operation.principal_id, operation.principal.service_account_owner_id)
+
+
+def _approvers(excluded: tuple[int | None, ...] = ()) -> list[AuthorityContext]:
+    """Every person who holds the permission to approve somewhere, by role or own exception."""
+    people = User.objects.filter(is_active=True, is_service_account=False)
+    people = people.exclude(pk__in=system_actors()).exclude(pk__in=[pk for pk in excluded if pk])
+    held = AuthorityContext.for_people(people, APPROVE).values()
+    return [ctx for ctx in held if ctx.holds(APPROVE, permission_files.ASSIGNED)]
+
+
+def few_approvers_warning() -> str:
+    """Said on the setting's form; nothing is refused (decision 0173)."""
+    if not values.settings_value(MUST_DIFFER):
+        return ""
+    pks = Environment.objects.values_list("pk", flat=True)
+    everywhere = [{"type": "environment", "id": pk} for pk in pks]
+    # with no environment yet, only a right over everything is a right everywhere
+    count = sum(c.is_administrator or covers_targets(c, everywhere) for c in _approvers())
+    return FEW_APPROVERS if count < 2 else ""
+
+
 def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
+    if reason := check_decide(ctx, operation):
+        return reason
+    return own_request_reason(operation) if is_own_request(ctx.user_id, operation) else None
+
+
+def own_request_reason(operation: Operation) -> str:
+    """Why the requester cannot approve, and whether somebody else can."""
+    # shortcut: asks every approver in turn, only for the requester's own rows while the setting is
+    # on; keep the answer per page if lists of own operations get slow.
+    others = _approvers(_requester_ids(operation))
+    if any(check_decide(ctx, operation) is None for ctx in others):
+        return reasons.SELF_APPROVAL
+    return reasons.SELF_APPROVAL_NOBODY
+
+
+def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
+    """The role and the state: all that rejecting asks, and what approving asks first."""
     # the targets first: who has no right there needs no look at the plan
     if not covers_targets(ctx, operation.targets):
         return reasons.APPROVAL
@@ -109,6 +167,14 @@ def _latest_number(operation: Operation) -> int:
 
 
 def approval_is_valid(approval: Approval, now: datetime | None = None) -> bool:
+    operation = approval.operation
+    if operation.state in NOT_STARTED and is_own_request(approval.approver_id, operation):
+        return False
+    return approval_counts(approval, now)
+
+
+def approval_counts(approval: Approval, now: datetime | None = None) -> bool:
+    """`approval_is_valid` without the question who asked, for whoever has judged that already."""
     return (
         approval.invalidated_at is None
         and approval.expires_at > (now or timezone.now())
@@ -135,6 +201,29 @@ def current_valid_approval(operation: Operation) -> Approval | None:
     return next((a for a in live.order_by("-approved_at") if approval_is_valid(a)), None)
 
 
+OWN_REQUEST = "approver_is_requester"
+
+
+def drop_own_approvals(actor: User, operation: Operation) -> None:  # call with the operation locked
+    """Invalidate the requester's approvals once the setting has refused them: a kept one would be
+    handed out again by `approve_operation` after switching off, and nothing would start. It does
+    not read the setting: the caller's one reading decides, or an operation could be left queued."""
+    own = operation.approvals.filter(invalidated_at=None, approver_id__in=_requester_ids(operation))
+    for approval in own.select_related("plan_revision"):
+        _invalidate(actor, approval, OWN_REQUEST)
+
+
+def drop_own_approvals_at_start(actor: User, operation: Operation, approval_id: int) -> None:
+    """Call with the operation locked, after the approval was judged. Work that starts on another
+    person's approval must not have its tasks name the requester's, so that one goes while the
+    setting is on. The one the work starts on always stays, also if the setting was switched on
+    since it was judged."""
+    if not approval_id or not values.settings_value(MUST_DIFFER):
+        return
+    if operation.approvals.get(pk=approval_id).approver_id not in _requester_ids(operation):
+        drop_own_approvals(actor, operation)
+
+
 def _invalidate(actor: User, approval: Approval, reason: str) -> None:
     approval.invalidated_at = timezone.now()
     approval.invalidation_reason = reason
@@ -154,6 +243,8 @@ def approve_operation(
     actor: User, operation: Operation, plan_revision: Any, code: Any = None
 ) -> Approval:
     """Approve the operation's LATEST plan revision; returns the (possibly existing) approval.
+    An existing one is signalled again unless its signal is still to be delivered: the worker may
+    have refused the earlier one.
 
     `needs_code` says when a fresh two-step `code` is needed (decision 0147), also on a trusted
     browser.
@@ -164,8 +255,10 @@ def approve_operation(
     if type(plan_revision) is not int:
         raise ValidationError({"plan_revision": ["Expected the plan revision number."]})
     operation = Operation.objects.select_for_update().get(pk=operation.pk)  # serialises approvers
+    values.forget()  # switched on by another process a moment ago
     if reason := check_approve(approval_context(actor), operation):
-        if reason == reasons.APPROVAL:
+        own = (reasons.SELF_APPROVAL, reasons.SELF_APPROVAL_NOBODY)
+        if reason in (reasons.APPROVAL, *own):
             raise PermissionDenied(reason)
         raise OperationConflict(reason)
     revision = services.latest_revision(operation)
@@ -179,10 +272,18 @@ def approve_operation(
     existing = operation.approvals.filter(
         plan_revision=revision, approver=actor, invalidated_at=None
     ).first()
-    if existing is not None:
-        if approval_is_valid(existing, now):
-            return existing  # idempotent: the same approver asking again
+    if existing is not None and not approval_is_valid(existing, now):
         _invalidate(actor, existing, "expired")  # frees the one-live-approval slot
+        existing = None
+    approval = existing or _grant(actor, operation, revision, now)
+    if not outbox.signal_pending(approval):
+        outbox.enqueue_approval_signal(operation, approval)  # same transaction as the approval row
+    if operation.state == S.WAITING_FOR_APPROVAL:
+        services.transition(operation, S.QUEUED, actor)
+    return approval
+
+
+def _grant(actor: User, operation: Operation, revision: PlanRevision, now: datetime) -> Approval:
     approval = Approval.objects.create(
         operation=operation,
         plan_revision=revision,
@@ -198,9 +299,6 @@ def approve_operation(
         client=services.audit_client(operation),
         detail={"plan_revision": revision.number},
     )
-    outbox.enqueue_approval_signal(operation, approval)  # same transaction as the approval row
-    if operation.state == S.WAITING_FOR_APPROVAL:
-        services.transition(operation, S.QUEUED, actor)
     return approval
 
 
@@ -209,7 +307,7 @@ REVISABLE = frozenset({S.REQUESTED, S.PLANNING, S.WAITING_FOR_APPROVAL, S.QUEUED
 
 def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
     """Rejecting asks what approving asks (scope, role, MFA), but only while it waits."""
-    if reason := check_approve(ctx, operation):
+    if reason := check_decide(ctx, operation):
         return reason
     return None if operation.state == S.WAITING_FOR_APPROVAL else reasons.REJECT_STATE
 
@@ -225,6 +323,7 @@ def check_revise(actor: User, operation: Operation, in_scope: bool) -> str | Non
     return None if operation.state in REVISABLE else reasons.REVISE_STATE
 
 
+@audit.audit_denial("operation.revise_denied", "operations.operation")
 @transaction.atomic
 def revise_plan(actor: User, operation: Operation, arguments: Any = None) -> PlanRevision:
     """Re-validate and re-plan; store revision n+1, invalidate earlier approvals, and send a

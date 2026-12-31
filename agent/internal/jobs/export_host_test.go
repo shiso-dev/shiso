@@ -66,7 +66,7 @@ func AllowRestoreTest(in io.Reader, args ...string) (string, error) {
 // "folder:port role", and what cannot be said for sure.
 func Logins(system string) (roles, doubts []string, err error) {
 	ctx := context.Background()
-	all, err := here.sockets()
+	all, _, err := here.sockets()
 	if err != nil {
 		return nil, nil, err
 	}

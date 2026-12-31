@@ -58,7 +58,8 @@ func TestTheUnitsOfEveryTemplate(t *testing.T) {
 	deploy := List{Name: "acme-prod", Environment: 41, Service: "systemd:odoo-17.service"}
 	restore := restoreUnit{Name: "acme", Environment: "41", Service: "odoo-17.service"}
 	send := transferJob{environment: "41", agentName: "shiso-agent", backups: []string{"/var/backups/shiso/e41-d7"}}
-	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render(), send.name(): send.render()}
+	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render(), send.name(): send.render(),
+		fetchName(41): fetchText(deploy, "shiso-agent")}
 	if len(texts) != len(kinds) {
 		t.Fatalf("%d kinds, %d templates tested", len(kinds), len(texts))
 	}

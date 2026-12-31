@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"regexp"
@@ -92,6 +93,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return deployCommand(ctx, args[2:], in, out)
 	case "restoretest":
 		return restoreCommand(ctx, args[2:], in, out)
+	case "fetch":
+		return fetchCommand(ctx, args[0], args[2:], in, out)
 	case "transfer":
 		return transferCommand(ctx, args[2:], in, out)
 	}
@@ -123,6 +126,21 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return errors.New(onTerminal(err))
 	}
 	return nil
+}
+
+var fetchListed = regexp.MustCompile(`^e([1-9][0-9]{0,15})$`)
+
+// fetchCommand is `job remove fetch --name eN`. The fetch job comes with the deploys, and goes with them; a move to
+// another SHISO removes each job by its own command, also one that its deploys did not take with them.
+func fetchCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
+	if verb != "remove" || len(args) != 2 || args[0] != "--name" || !fetchListed.MatchString(args[1]) {
+		return errors.New(usage)
+	}
+	if err := asRoot(); err != nil {
+		return err
+	}
+	environment, _ := strconv.ParseInt(fetchListed.FindStringSubmatch(args[1])[1], 10, 64) // at most 16 digits
+	return here.removeFetchAlone(ctx, environment, in, out)
 }
 
 // transferCommand is `job remove transfer --name eN`.
@@ -277,8 +295,8 @@ func (s server) odooService(ctx context.Context, unit string) (p properties, who
 		return nil, who, "", set, err
 	}
 	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	if path = configPath(argv); path == "" {
-		return nil, who, "", set, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	if path, err = namedConf(unit, argv); err != nil {
+		return nil, who, "", set, err
 	}
 	conf, _, err := s.readSmall(path, 0)
 	if err != nil {
@@ -290,6 +308,15 @@ func (s server) odooService(ctx context.Context, unit string) (p properties, who
 	}
 	set, err = settings(argv, conf, who.name, s.dataDefault(who))
 	return p, who, path, set, err
+}
+
+// namedConf is the odoo.conf that the command line names. The process chose it: it goes on only as a plain path.
+func namedConf(unit string, argv []string) (string, error) {
+	path := configPath(argv)
+	if path == "" {
+		return "", fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	}
+	return path, checkPath("the odoo.conf in the command of "+unit, path)
 }
 
 // dataDefault is where an Odoo of this user keeps its files when nothing names a folder.
@@ -324,6 +351,10 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 	}
 	u.Conf = conf
 	u.User, u.Role, u.Socket, u.Port = who.name, set.Role, set.Socket, set.Port
+	// Both are a client's, and go into the reasons below.
+	if err := errors.Join(checkPath("db_host of "+u.Service, set.Socket), checkPath("data_dir of "+u.Service, filepath.Clean(set.DataDir))); err != nil {
+		return who, err
+	}
 	if info, err := os.Lstat(s.at(set.Socket)); err != nil || !info.IsDir() || s.filesRoot(set.Socket) != set.Socket {
 		return who, fmt.Errorf("the socket folder %s is not there, is a link, or somebody other than root can replace it: Odoo's db_host must name the server's own folder, such as /run/postgresql", set.Socket)
 	}
@@ -339,6 +370,9 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 		return who, fmt.Errorf("the filestore of %s: %w", u.Service, err)
 	}
 	store = s.realFolder(store)
+	if err := checkPath("the filestore of "+u.Service, store); err != nil {
+		return who, err
+	}
 	if info, err := os.Lstat(s.at(filepath.Join(store, u.Database))); err != nil || !info.IsDir() {
 		return who, fmt.Errorf("%s has no folder for the database %q (a link is not one)", store, u.Database)
 	}
@@ -352,6 +386,9 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 	if u.noLogin, err = s.databaseOfOdoo(ctx, *u, set, who); err != nil {
 		return who, err
 	}
+	if u.shared, err = s.sameRoleElsewhere(ctx, u.Service, who, set); err != nil {
+		return who, err
+	}
 	u.FilesRoot = s.filesRoot(store)
 	u.Filestore, err = filepath.Rel(u.FilesRoot, store)
 	return who, err
@@ -361,7 +398,7 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 // not only odoo.conf, which deployed code can write. noLogin: nothing shows that the job can log in as that role.
 func (s server) databaseOfOdoo(ctx context.Context, u backupUnit, set odooSettings, who accountOf) (noLogin bool, err error) {
 	if !account.MatchString(set.Role) { // it goes into a question to PostgreSQL
-		return false, fmt.Errorf("the database role %q is not a name that can be used here", set.Role)
+		return false, fmt.Errorf("db_user of %s is not a name that can be used here", u.Service)
 	}
 	asking, stop := context.WithTimeout(ctx, s.limit/2)
 	defer stop()
@@ -638,13 +675,30 @@ func (s server) ownFolder(path string, uid, gid string, mode uint32) error {
 	return unix.Fchmod(fd, mode)
 }
 
+// The program catches Ctrl-C and would read on (cmd/shiso-agent), so the question listens for it too: it is a no.
 func confirmed(in io.Reader, out io.Writer) error {
-	fmt.Fprint(out, "\nType yes to go on: ")
-	line, _ := bufio.NewReader(in).ReadString('\n')
-	if strings.TrimSpace(line) != "yes" {
-		return errors.New("nothing was changed")
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
+	// What waits at a terminal was typed before this question and answers nothing. A pipe has no such queue, and keeps it.
+	if f, ok := in.(*os.File); ok {
+		_ = unix.IoctlSetInt(int(f.Fd()), unix.TCFLSH, unix.TCIFLUSH)
 	}
-	return nil
+	fmt.Fprint(out, "\nType yes to go on: ")
+	answer := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(in).ReadString('\n')
+		answer <- line
+	}()
+	select {
+	case line := <-answer:
+		if strings.TrimSpace(line) == "yes" {
+			return nil
+		}
+	case <-stop:
+		fmt.Fprintln(out)
+	}
+	return errors.New("nothing was changed")
 }
 
 // loginHint names one role. Without its quotes a role called all would mean every role, the superuser too.
@@ -656,6 +710,12 @@ The user %[1]s has to log in to PostgreSQL as %[2]s without a password. Unless i
 with the quotes, and reload PostgreSQL. Do not do this when %[2]s is a superuser or the role of another client: whatever
 runs as %[1]s then gets everything that role can reach.
 `, u.User, u.Role, u.Database, u.Name)
+}
+
+func (u backupUnit) sayShared(out io.Writer) {
+	if u.shared != "" {
+		fmt.Fprintf(out, "\nSHARED: the database role of this backup may not be this Odoo's alone, so no lines for pg_ident.conf and pg_hba.conf are given:\n%s", u.shared)
+	}
 }
 
 // allowBackup is `job allow backup`, and the part "backup" of a setup.
@@ -716,6 +776,7 @@ func (s server) allowBackup(ctx context.Context, u backupUnit, environment, agen
 	text := u.render()
 	if !ticks.changes() && s.backupIsThere(ctx, u, gid, who, agentUser) && s.transferIsThere(ctx, job) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
+		u.sayShared(out)
 		return nil
 	}
 	fmt.Fprintf(out, `SHISO may start this backup, and nothing else about it:
@@ -731,7 +792,9 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Service, u.User, u.Database, u.Socket, u.Port, u.Role, filepath.Join(u.FilesRoot, u.Filestore, u.Database), u.Folder, transfer, u.User,
 		transfer, u.Folder, RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	if u.noLogin {
+	u.sayShared(out)
+	// Never for a role that another user's Odoo uses: the lines would let this user in as it.
+	if u.noLogin && u.shared == "" {
 		paste(out, linesFor([]reached{{lines: u.loginHint()}}))
 	}
 	job.say(out)
@@ -1053,13 +1116,21 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
+	// The unit goes last: as long as it is there, the removal can be run again.
+	if err := s.writeTicks(ctx, ticks); err != nil {
 		return err
 	}
 	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
-	return s.writeTicks(ctx, ticks)
+	if err := os.RemoveAll(s.at(RequestFolder(unit))); err != nil {
+		return err
+	}
+	if err := os.Remove(s.at(filepath.Join(unitDir, unit))); err != nil || s.taking {
+		return err
+	}
+	_, err = s.systemctl(ctx, "daemon-reload")
+	return err
 }
 
 // unlist takes the unit off the helper's lists, unless removeServer did it for all of them.

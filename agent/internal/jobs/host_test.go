@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/canonicaljson"
 	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/taskrun"
 )
@@ -58,8 +59,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	if name := os.Getenv("TASK"); name != "" {
-		var args map[string]any
-		json.Unmarshal([]byte(os.Getenv("TASK_ARGS")), &args)
+		parsed, _ := canonicaljson.Parse([]byte(os.Getenv("TASK_ARGS"))) // as the agent reads them: whole numbers
+		args, _ := parsed.(map[string]any)
 		ty := taskrun.Registry()[name]
 		err := ty.ValidateArgs(args)
 		var out map[string]any
@@ -418,7 +419,19 @@ func TestHost1ThePrintedLinesLetInOneRole(t *testing.T) {
 	}
 	owns(`"all"`)
 	defer owns("odoo") // before the role is dropped
+	const rootUnit = "/etc/systemd/system/odoo-root.service"
+	unit, _ := os.ReadFile(rootUnit)
+	defer func() {
+		os.WriteFile(rootUnit, unit, 0o644)
+		sh(t, "rm -f /etc/odoo/root.conf; systemctl daemon-reload; systemctl restart odoo-root")
+	}()
 	os.WriteFile("/etc/odoo/odoo.conf", []byte(strings.TrimSpace(string(was))+"\ndb_user = all\n"), 0o644)
+	// Another user's Odoo reads the same file, so the role is its role too: no lines, and its name.
+	if out, _ := command("no", allowArgs(nil)...); strings.Contains(out, "  to pg_") || !strings.Contains(out, "odoo-root.service logs in to PostgreSQL as the same role all") {
+		t.Errorf("a role that two Odoos use: %s", out)
+	}
+	os.WriteFile("/etc/odoo/root.conf", was, 0o644)
+	sh(t, "sed -i 's|/etc/odoo/odoo.conf|/etc/odoo/root.conf|' "+rootUnit+"; systemctl daemon-reload; systemctl restart odoo-root")
 	out, _ := command("no", allowArgs(nil)...)
 	os.WriteFile("/etc/odoo/odoo.conf", was, 0o644)
 	added := map[string]string{}

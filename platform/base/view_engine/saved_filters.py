@@ -26,6 +26,7 @@ from base.accounts.models import SavedFilter, User
 from base.audit import services as audit
 from base.view_engine.conditions import trim_conditions, validate_conditions
 from base.view_engine.declarations import ModelViews
+from base.view_engine.filters import search_terms
 from base.view_engine.group_keys import group_keys
 from base.view_engine.model_api import DeclaredModelViewSet, ModelAPI, model_viewset
 from base.view_engine.registry import declarations
@@ -37,6 +38,18 @@ def model_for(request: Request, key: str) -> ModelViews:
     if declaration is None or not may_read(request, declaration.view):
         raise Http404
     return declaration
+
+
+def _searches(state: dict[str, Any], options: list[dict[str, Any]]) -> tuple[str, str]:
+    """A field this reader may not search by: a single search then looks in all fields, one of
+    several is left out."""
+    search, fields = state["search"], state.get("search_field", "")
+    allowed = {"", *(item["key"] for item in options)}
+    terms = search_terms(state)  # refuses what an address refuses
+    if "," not in fields:
+        return search, fields if fields in allowed else ""
+    kept = [term for term in terms if term[0] in allowed]
+    return "\n".join(text for _, text in kept), ",".join(field for field, _ in kept)
 
 
 def effective_state(
@@ -54,11 +67,7 @@ def effective_state(
     ordering = state["ordering"]
     original_domain = state.get("domain", [])
     domain = trim_conditions(original_domain, metadata["list"]["filter_options"])
-    search_field = state.get("search_field", "")
-    if search_field and search_field not in {
-        item["key"] for item in metadata["list"]["search_options"]
-    }:
-        search_field = ""
+    search, search_field = _searches(state, metadata["list"]["search_options"])
     if ordering and any(
         not part or part.removeprefix("-") not in declaration.view.ordering_fields
         for part in ordering.split(",")
@@ -70,10 +79,11 @@ def effective_state(
         or ordering != state["ordering"]
         or domain != original_domain
         or search_field != state.get("search_field", "")
+        or search != state["search"]
     )
     return {
         "presets": presets,
-        "search": state["search"],
+        "search": search,
         "ordering": ordering,
         "group_by": group,
         "domain": domain,

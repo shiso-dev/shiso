@@ -15,6 +15,7 @@ from temporalio.client import Client
 from temporalio.worker import Worker
 
 from base.runner import prune_activities, roles
+from base.runner.errors import DATA_CONVERTER
 from base.runner.prune import TASK_QUEUE as TASK_QUEUE
 from base.runner.prune import PruneWorkflow
 from base.runner.queues import CONNECT_TIMEOUT, GRACEFUL_SHUTDOWN
@@ -29,7 +30,11 @@ async def serve() -> None:
     """Poll until SIGTERM/SIGINT, then let a running prune finish (up to GRACEFUL_SHUTDOWN)."""
     roles.check()
     client = await asyncio.wait_for(
-        Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
+        Client.connect(
+            settings.TEMPORAL_ADDRESS,
+            namespace=settings.TEMPORAL_NAMESPACE,
+            data_converter=DATA_CONVERTER,
+        ),
         CONNECT_TIMEOUT,
     )
     stop = asyncio.Event()

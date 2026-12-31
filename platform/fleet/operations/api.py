@@ -115,7 +115,8 @@ OPERATION_API = ModelAPI(
     actions=(
         ModelAction(
             key="approve",
-            check=lambda ctx, op: approvals.check_approve(
+            # not `check_approve`: the service refuses an own request with 403, audited
+            check=lambda ctx, op: approvals.check_decide(
                 approvals.approval_context(actor(ctx)), op
             ),
             run=run_approve,
@@ -141,6 +142,7 @@ OPERATION_API = ModelAPI(
             ),
             arguments=body("arguments"),
             atomic=False,
+            denial="operation.revise_denied",
         ),
         ModelAction(
             key="cancel",

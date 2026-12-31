@@ -14,9 +14,13 @@ export const CLIENT_ACTION_GC_MS = 10_000;
  * uses the same delay for its own route preload, so a fast sweep over a list starts nothing. */
 export const PREFETCH_INTENT_MS = 50;
 
-/** Polling: the overview, and a running operation. */
+/** Polling: the overview, an operation that can still change, and the health on show (readings
+ * come once a minute). */
+/** The longest an arriving page waits for its charts; their cards have their size without them. */
+export const ARRIVAL_WAIT_MS = 1000;
 export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
 export const POLL_OPERATION_MS = 10_000;
+export const POLL_HEALTH_MS = MS_PER_MINUTE;
 
 /** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */
 export const TOAST_MS = 4000;
@@ -42,3 +46,6 @@ export const MAX_DOMAIN_TOKENS = 100;
 export const MAX_DOMAIN_DEPTH = 30;
 /** Width weight of a number, status or type column against an ordinary one (1). */
 export const NARROW_COLUMN_WEIGHT = 0.65;
+/** A count in a badge of the header is two digits at most; its name says it exactly. */
+export const shortCount = (count: number) =>
+  count > 99 ? "99+" : String(count);

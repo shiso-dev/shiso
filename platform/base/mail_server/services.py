@@ -6,7 +6,7 @@ seconds; the whole attempt (`base.deadline.run_within`) three times that, at mos
 a slow but healthy server is not given up. After the give-up nothing is sent: every write checks
 the attempt's tether first, and the socket is cut so the abandoned thread ends at once. The one
 thing that cannot be taken back is a message the server has already accepted: if its answer comes
-after the limit the result says so ("it may have been delivered"), and the delivery's retry can
+after the limit the result says so ("it may have been delivered"), and the queue's retry can
 then send it twice, never lose it."""
 
 import functools
@@ -15,6 +15,7 @@ import logging
 import smtplib
 import socket
 import ssl
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,6 +33,7 @@ MAX_TOTAL = 50  # seconds: under the shortest retry step (a minute) and gunicorn
 MAX_ERROR = 300
 MAX_REPLY = 64 * 1024  # bytes of one SMTP reply; a greeting that goes on is cut off, not stored
 NO_SERVER = "No outgoing mail server is set up."
+ADDRESS_CHANGED = "The address was changed just now. Nothing was sent."
 MAY_HAVE_ARRIVED = "The server took the message but did not confirm it: it may have been delivered."
 END_OF_DATA = b"\r\n.\r\n"
 
@@ -204,10 +206,26 @@ def _failure(
     return TIMED_OUT if timed_out else _sentence(exc, password, private)
 
 
-def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
+def deliver(
+    server: MailServer,
+    address: str,
+    subject: str,
+    body: str,
+    headers: Mapping[str, str] | None = None,
+) -> Sent:
+    """Sends now. Only the queue (`queue.py`) and `send_test` call it."""
     password = server.read_password()
     if sends_password_in_clear(server.host, server.security, bool(password)):
         return Sent(ok=False, error="A password needs STARTTLS or SSL.")
+    # read again after the password: one stored for a new address must not go to the old one
+    if not MailServer.objects.filter(
+        pk=server.pk,
+        host=server.host,
+        port=server.port,
+        security=server.security,
+        user=server.user,
+    ).exists():
+        return Sent(ok=False, error=ADDRESS_CHANGED)
     timeout = min(server.timeout or 10, MAX_TIMEOUT)
     tether = Tether()
     backend = _Backend(
@@ -222,19 +240,20 @@ def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
         fail_silently=False,
     )
     try:
-        message = EmailMessage(subject, body, server.from_address, [address], connection=backend)
+        message = EmailMessage(
+            subject,
+            body,
+            server.from_address,
+            [address],
+            headers=dict(headers or {}),
+            connection=backend,
+        )
         run_within(total_seconds(timeout), tether, message.send)
     except Exception as exc:  # a mail server's refusal can be any smtplib or socket error
         if not backend.accepted:
             private = (address, server.user, server.from_address)
             return Sent(ok=False, error=_failure(exc, tether.handed_over, password, private))
     return Sent(ok=True)
-
-
-def send(address: str, subject: str, body: str) -> Sent:
-    """Through the first active server by sequence."""
-    server = first_active()
-    return deliver(server, address, subject, body) if server else Sent(ok=False, error=NO_SERVER)
 
 
 def send_test(server: MailServer, address: str) -> Sent:

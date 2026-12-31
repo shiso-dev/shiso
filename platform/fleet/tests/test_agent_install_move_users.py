@@ -9,11 +9,13 @@ PASSWD = """root:x:0:0::/root:/bin/sh
 shiso-transfer-41:x:990:991:SHISO transfer:/x:/n
 shiso-test-41:x:992:993:SHISO restore test:/x:/n
 shiso-transfer-9:x:994:995::/x:/n
+shiso-fetch-41:x:997:998:SHISO fetch:/x:/n
 shiso-old-7:x:7:7::/x:/n
 shiso-agent:x:996:996::/x:/n
 """
 GROUP = """shiso-transfer-41:x:991:
 shiso-test-41:x:993:
+shiso-fetch-41:x:998:
 shiso-agent:x:996:
 """
 
@@ -37,11 +39,13 @@ def test_a_move_renames_the_users_and_groups_of_the_jobs(server):
     assert sorted((server / "asked").read_text().splitlines()) == [
         "groupmod -n shiso-old-991 shiso-transfer-41",
         "groupmod -n shiso-old-993 shiso-test-41",
+        "groupmod -n shiso-old-998 shiso-fetch-41",
         "usermod -l shiso-old-990 shiso-transfer-41",
         "usermod -l shiso-old-992 shiso-test-41",
+        "usermod -l shiso-old-997 shiso-fetch-41",
     ]
     # A user with a running process cannot be renamed: what runs of those jobs ends first.
     calls = (server / "count.calls").read_text()
-    assert "systemctl stop shiso-job-restoretest-* shiso-job-transfer-*" in calls
+    assert "systemctl stop shiso-job-fetch-* shiso-job-restoretest-* shiso-job-transfer-*" in calls
     # It does not stop the installer, and it is said.
     assert "NOT renamed: the user shiso-transfer-9" in done.stdout

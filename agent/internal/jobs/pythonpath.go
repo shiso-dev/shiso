@@ -164,7 +164,7 @@ func (s server) loadsCodeOf(who accountOf, p properties, running []process) stri
 	at, err := within(readLimit, func() (string, error) {
 		for _, value := range values {
 			if !fullPaths(value) {
-				return "", fmt.Errorf("PYTHONPATH=%s is not a list of full paths", short(value))
+				return "", errors.New("its PYTHONPATH is not a list of full paths")
 			}
 			for _, f := range strings.Split(value, ":") {
 				if at, err := s.belongsTo(who, f); at != "" || err != nil {
@@ -175,9 +175,12 @@ func (s server) loadsCodeOf(who accountOf, p properties, running []process) stri
 		return "", nil
 	})
 	switch {
-	case err != nil:
-		return unknown(err)
+	case err != nil: // the error can name a folder that the process chose
+		return unknown("its PYTHONPATH is not a list of full paths, or a folder of it cannot be looked at")
 	case at != "":
+		if checkPath("PYTHONPATH", at) != nil {
+			at = "a folder with an odd name"
+		}
 		return fmt.Sprintf("loads Python code from %s (PYTHONPATH), which belongs to %s", at, who.name)
 	}
 	return ""

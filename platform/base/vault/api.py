@@ -32,6 +32,8 @@ class SecretSerializer(ActionSerializer[Secret]):
         model = Secret
         fields = ["id", "name", "description", "value", "updated_at", "actions"]
         read_only_fields = ["id", "updated_at"]
+        # the column is wider, for SHISO's own names; going back narrows it under a person's
+        extra_kwargs = {"name": {"max_length": 100}}
 
     def get_actions(self, obj: Secret) -> dict[str, dict[str, Any]]:
         return actions(

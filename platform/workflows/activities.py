@@ -19,7 +19,8 @@ from temporalio.exceptions import ApplicationError
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
-from base.audit.redaction import scrub_secrets
+from base.audit.redaction import scrub_error_text
+from base.configuration import values
 from base.runner import runs
 from base.runner.errors import _db as _db
 from base.runner.errors import _non_retryable as _non_retryable
@@ -51,6 +52,7 @@ def _lock(operation_id: str) -> Operation:  # call inside transaction.atomic
 def _judge(operation: Operation, approval_id: int) -> str:
     """'' when this approval lets the operation run now, else the reason it does not. An operation
     that needs no approval (non-production service control, 0170) is sent id 0 at creation."""
+    values.forget()  # the platform writes settings in another process: judge by them as they are
     effects = services.latest_effects(operation)
     if approval_id == 0 and not needs_approval(operation.action_type, operation.targets, effects):
         return "" if operation.state == S.QUEUED else f"state_{operation.state}"
@@ -67,7 +69,9 @@ def _judge(operation: Operation, approval_id: int) -> str:
         return "invalidated"
     if approval.expires_at <= timezone.now():
         return "expired"
-    if not approvals.approval_is_valid(approval):
+    if approvals.is_own_request(approval.approver_id, operation):
+        return approvals.OWN_REQUEST
+    if not approvals.approval_counts(approval):
         return "approver_not_authorised"  # also a stale plan revision, which always invalidates
     if operation.state != S.QUEUED:
         return f"state_{operation.state}"
@@ -75,10 +79,15 @@ def _judge(operation: Operation, approval_id: int) -> str:
 
 
 def _rejected(operation: Operation, reason: str, approval_id: int, event_id: int) -> str:
-    """Call with the operation locked. One that was to run without an approval and needs one by now
-    waits for it like any other, so the approvers find it in their list."""
+    """Call with the operation locked. One that was to run without an approval and needs one by now,
+    or had only its requester's while somebody else must approve, waits for it like any other, so
+    the approvers find it in their list."""
+    own = reason == approvals.OWN_REQUEST
+    # what runs or ended keeps its history; only its next step is refused
+    if own and operation.state in (S.QUEUED, S.WAITING_FOR_APPROVAL):
+        approvals.drop_own_approvals(system_actor(), operation)
     if (
-        approval_id == 0
+        (approval_id == 0 or own)
         and operation.state == S.QUEUED
         and approvals.current_valid_approval(operation) is None  # a forged id 0 takes nothing away
     ):
@@ -122,6 +131,7 @@ def begin_execution(operation_id: str, approval_id: int, event_id: int) -> str:
         reason = _judge(operation, approval_id)
         if reason:
             return _rejected(operation, reason, approval_id, event_id)
+        approvals.drop_own_approvals_at_start(system_actor(), operation, approval_id)
         services.transition(operation, S.RUNNING)
     return ""
 
@@ -251,7 +261,10 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         operation,
         client=services.audit_client(operation),
         outcome=AuditEvent.Outcome.FAILED,
-        detail={"reason": scrub_secrets(reason)[:MAX_REASON], **steps.service_results(operation)},
+        detail={
+            "reason": scrub_error_text(reason)[:MAX_REASON],
+            **steps.service_results(operation),
+        },
     )
 
 
@@ -324,7 +337,7 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             client=services.audit_client(operation),
             outcome=AuditEvent.Outcome.FAILED,
             detail={
-                "reason": scrub_secrets(reason)[:MAX_REASON],
+                "reason": scrub_error_text(reason)[:MAX_REASON],
                 **steps.service_results(operation),
             },
         )
@@ -439,7 +452,7 @@ def run_agent_task(
             record_service_state(task.agent.host_id, task.args, verdict.output or {})
     if not watched and not steps.has_jobs(operation):  # with one, `finish` gives all back together
         steps.release_if_clean(task, verdict)
-    return {"outcome": verdict.outcome, "reason": verdict.reason}
+    return {"outcome": verdict.outcome, "reason": scrub_error_text(verdict.reason)}
 
 
 @activity.defn(name="watch_job")
@@ -462,7 +475,7 @@ def watch_job(operation_id: str, step_id: str, last: bool) -> dict[str, str]:
         end = job_watch.end_of(operation, step_id)
         if end is not None:
             _record_result(operation, step_id, end.task, end.verdict.output)
-            return {"outcome": end.verdict.outcome, "reason": end.verdict.reason}
+            return {"outcome": end.verdict.outcome, "reason": scrub_error_text(end.verdict.reason)}
         if last:
             _needs_attention(operation, "the end of the job was not heard in its longest time")
             return {"outcome": "needs_attention", "reason": "no_end"}

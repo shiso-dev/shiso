@@ -30,6 +30,14 @@
       "mutation": false
     },
     {
+      "name": "core.deploy.facts",
+      "mutation": false
+    },
+    {
+      "name": "core.fetch.status",
+      "mutation": false
+    },
+    {
       "name": "core.transfer.status",
       "mutation": false
     },
@@ -55,6 +63,10 @@
     },
     {
       "name": "core.backup.cancel",
+      "mutation": true
+    },
+    {
+      "name": "core.fetch.start",
       "mutation": true
     },
     {

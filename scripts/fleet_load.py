@@ -121,6 +121,7 @@ VALUES = {
     "probe.check_ok": "1",
     "platform.database_bytes": f"{4 * GIB} + {GIB} * w",
 }
+MODULES = 200  # in the commit of each project, as a repository with OCA modules has them
 # Tables that stay empty, and why. Every other table of SHISO has a row after a seed.
 EMPTY = {
     "accounts_user_groups": "Django's groups: SHISO gives roles",
@@ -701,6 +702,17 @@ def make_incidents(people: list[Any], days: int, sent_days: int, told_days: int)
         " unnest(%s::bigint[]) p WHERE k.at >= %s",
         channel.pk, admins, now - timedelta(days=sent_days),
     )  # fmt: skip
+    # The email queue keeps what it sent for 30 days (`base.mail_queue_retention_days`).
+    sql(
+        "INSERT INTO mail_server_outgoingmail (address, source, priority, state, attempts,"
+        " last_error, message_id, created_at, stopped_at)"
+        " SELECT u.email, '', 1, 'sent', 1, '',"
+        " '<' || i.id || '.' || k.kind || '.' || u.id || '@load.example>', k.at, k.at"
+        " FROM monitoring_incident i,"
+        " LATERAL (VALUES ('opened', i.opened_at), ('recovered', i.recovered_at)) k(kind, at),"
+        " accounts_user u WHERE u.id = ANY(%s::bigint[]) AND k.at >= %s",
+        admins, now - timedelta(days=30),
+    )  # fmt: skip
     sql(
         "INSERT INTO mail_message (model, record_id, author_id, kind, body, created_at)"
         " SELECT 'monitoring.incident', i.id, %s, 'tracking', k.body, k.at"
@@ -748,7 +760,14 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from mail.models import PersonSettings
     from monitoring import models as monitoring
     from server_config.models import LastNumber
-    from source.models import Branch, Commit, EnvironmentBranch, Repository
+    from source.models import (
+        Branch,
+        Commit,
+        CommitModule,
+        CommitProblem,
+        EnvironmentBranch,
+        Repository,
+    )
 
     now, admin = timezone.now(), people[0]
     soon, client = now + timedelta(days=1), projects[0].client
@@ -801,9 +820,22 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         track(repository, admin)
         number = secrets.token_hex(20)
         branch = Branch.objects.create(repository=repository, name="main", commit=number)
-        branch.commits.add(
-            Commit.objects.create(repository=repository, number=number, committed_at=now)
-        )
+        commit = Commit.objects.create(repository=repository, number=number, committed_at=now)
+        branch.commits.add(commit)
+        CommitModule.objects.bulk_create(
+            CommitModule(
+                commit=commit, name=f"load_{n}", folder=f"addons/load_{n}", position=n,
+                manifest="__manifest__.py", version="19.0.1.0.0", depends=["base", "mail"],
+            )
+            for n in range(MODULES)
+        )  # fmt: skip
+        CommitProblem.objects.bulk_create(
+            CommitProblem(
+                commit=commit, kind="lfs", file=f"addons/load_{n}/static", stops=True,
+                text="Load test", what_to_do="Load test",
+            )
+            for n in range(MODULES // 10)
+        )  # fmt: skip
         for environment in project.environments.all():
             EnvironmentBranch.objects.create(environment=environment, branch=branch)
     for client_id in sorted({project.client_id for project in projects}):
