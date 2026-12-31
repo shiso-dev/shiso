@@ -18,6 +18,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -198,8 +199,9 @@ class RecordView(APIView):
         if not self.api:
             return None
         ctx = None
-        if person == self.request.user:
-            ctx = authority_of(self.request, self.api.capability, fresh_in_writes=True)
+        # a write asks before its sign-in (`initial`): `self.request.user` would read the form
+        if self.request.method in SAFE_METHODS:
+            ctx = authority_of(self.request, self.api.capability)
         return access.readable(self.api, person, record_id, ctx)
 
     def open(self, model: str, record_id: str) -> Any:
