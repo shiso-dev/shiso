@@ -12,6 +12,9 @@
 **/tests
 platform/conftest.py
 **/__pycache__
+**/.*_cache
+**/.coverage*
+**/htmlcov
 **/node_modules
 web/dist
 web/.shiso

@@ -431,7 +431,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Pull the image, which Docker Hub sometimes refuses at first
-        run: for try in 1 2 3; do docker pull -q python:3.12.15-slim-bookworm && break; sleep 30; done
+        run: for try in 1 2 3; do docker pull -q python:3.12.16-slim-bookworm && break; sleep 30; done
       - run: bash scripts/acceptance/git_service.sh
 
   # The production image (deploy/prod/Dockerfile), built from this commit and tried: what may be in

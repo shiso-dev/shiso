@@ -21,13 +21,23 @@ MARKER=marker-$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 mkdir "$WORK/tree"
 git archive HEAD | tar -x -C "$WORK/tree"
 mkdir -p "$WORK/tree/.git"
-for f in .env platform/.env web/.env.local .git/marker; do echo "SECRET=$MARKER" >"$WORK/tree/$f"; done
+for f in .env platform/.env web/.env.local .git/marker platform/.mypy_cache/x platform/.ruff_cache/x \
+  platform/.pytest_cache/x platform/.coverage platform/htmlcov/index.html; do
+  mkdir -p "$(dirname "$WORK/tree/$f")"
+  echo "SECRET=$MARKER" >"$WORK/tree/$f"
+done
+# The agent's folder with files that nobody named: a note and the signing key itself.
+cp -r "$DIST" "$WORK/dist"
+echo "SECRET=$MARKER" >"$WORK/dist/marker.txt"
+cp "$2" "$WORK/dist/release.key"
+# As from a checkout on a Windows drive: everything writable for all.
+chmod -R go+w "$WORK/tree" "$WORK/dist"
 
 build() { # build FOLDER-OF-AGENT-FILES TAG
   docker build --build-context "agent-dist=$1" -f "$WORK/tree/deploy/prod/Dockerfile" -t "$2" "$WORK/tree"
 }
 start=$(date +%s)
-build "$DIST" "$IMAGE" || exit 1
+build "$WORK/dist" "$IMAGE" || exit 1
 seconds=$(($(date +%s) - start))
 
 cp -r "$DIST" "$WORK/unsigned"
@@ -40,6 +50,10 @@ else
     *) bad "without manifest.json.sig the build stops (it failed for another reason)" ;;
   esac
 fi
+# A release has no release-key.pub in the folder.
+cp -r "$DIST" "$WORK/nopin"
+rm -f "$WORK/nopin/release-key.pub"
+check "without release-key.pub the image builds" build "$WORK/nopin" "$IMAGE-nopin"
 
 # Every layer opened (zcat -f passes a plain tar through). grep -c reads to the end, so no pipe breaks.
 mkdir "$WORK/image"
@@ -68,6 +82,13 @@ for program in git ssh node npm pg_dump pg_restore psql; do check "$program is t
 inside 'git --version; ssh -V 2>&1' # for THIRD_PARTY.md
 expect "pg_dump is version 16" "$(inside 'pg_dump --version' | grep -c ' 16\.')" 1
 expect "the Git service's users have names" "$(inside 'getent passwd 20001' | cut -d: -f1)" git20001
+
+expect "the agent's folder holds what was built and nothing else" \
+  "$(inside 'LC_ALL=C ls -A /opt/shiso/agent-dist')" "$(LC_ALL=C ls -A "$DIST")"
+expect "no set-user or set-group program" "$(inside 'find / -xdev -type f -perm /6000')" ""
+# Without --read-only, so that the modes answer. The one allowed place is /tmp, a tmpfs when it runs.
+expect "user 10001 owns nothing and can write only in /tmp" "$(docker run --rm -u 10001:10001 \
+  --entrypoint sh "$IMAGE" -c 'find / -xdev ! -type l \( -writable -o -user 10001 \) -prune 2>/dev/null')" /tmp
 
 expect "the image runs as user 10001" "$(docker image inspect -f '{{.Config.User}}' "$IMAGE")" 10001:10001
 docker run -d --name "$NAME" -p 127.0.0.1:8000:8000 --read-only --tmpfs /tmp --cap-drop ALL \
