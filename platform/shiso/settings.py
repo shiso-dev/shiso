@@ -219,6 +219,7 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
+                "base.accounts.middleware.two_step_context",
                 "django.contrib.messages.context_processors.messages",
             ]
         },
