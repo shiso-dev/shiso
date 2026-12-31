@@ -3,7 +3,7 @@ place of an access line, `holds` from the stored levels, for administrators too.
 
 from datetime import timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from allauth.mfa.models import Authenticator
@@ -252,9 +252,9 @@ def test_who_is_everywhere_sees_every_part_of_a_found_item():
     assert visibility.attributes_for(ctx, runtime) == {"db_name": "x"}
     assert visibility.members_for(ctx, runtime) == members
     assert visibility.derived_for(ctx, runtime) == runtime.derived
-    assert resource_fields._seen_environment(ctx, SimpleNamespace(environment_id=7)) == 7
+    assert resource_fields._seen_environment(ctx, cast(Any, SimpleNamespace(environment_id=7))) == 7
     assert adoption.may_adopt(ctx) is True
-    assert runtime.chatter_open_to(ctx) is True
+    assert cast(Any, runtime).chatter_open_to(ctx) is True
 
 
 @pytest.mark.django_db

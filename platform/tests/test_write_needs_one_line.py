@@ -100,7 +100,7 @@ def test_a_form_saves_only_where_one_line_gives_and_covers(world, named_row, mod
     assert patch(user, model, other[pick]) == 403
     other[pick].refresh_from_db()
     assert not other[pick].name.startswith("Renamed")
-    elsewhere = Client.objects.create(name="C", slug="c")
+    elsewhere: Any = Client.objects.create(name="C", slug="c")
     if pick:
         elsewhere = Project.objects.create(client=elsewhere, name="C1")
     assert patch(user, model, elsewhere) == 404

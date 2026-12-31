@@ -42,7 +42,9 @@ def people(world: Any) -> dict[str, Any]:
 
 def requests(world: Any) -> dict[str, tuple[str, str, dict[str, Any]]]:
     repository = Repository.objects.get(project=world.a1).pk
-    found = {f"list {m}": ("get", f"{MODELS}{m}/", {}) for m in LISTS}
+    found: dict[str, tuple[str, str, dict[str, Any]]] = {
+        f"list {m}": ("get", f"{MODELS}{m}/", {}) for m in LISTS
+    }
     found |= {
         "menu": ("get", "/api/v1/navigation?version=2", {}),
         "attention": ("get", "/api/v1/attention", {}),

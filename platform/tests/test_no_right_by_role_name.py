@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 PLATFORM = Path(__file__).parents[1]
 WEB = PLATFORM.parent / "web" / "src"
@@ -90,7 +91,7 @@ def level_set(node: ast.AST) -> bool:
 def about_a_role(node: ast.AST) -> bool:
     """A comparison or filter of a role's code."""
     if isinstance(node, ast.keyword):
-        return bool(node.arg) and node.arg.startswith(("role__key", "role_key"))
+        return node.arg is not None and node.arg.startswith(("role__key", "role_key"))
     if not isinstance(node, ast.Compare):
         return False
     sides = [node.left, *node.comparators]
@@ -204,7 +205,7 @@ def signed_in_only() -> set[str]:
 
     found = set()
 
-    def walk(patterns: list) -> None:
+    def walk(patterns: list[Any]) -> None:
         for pattern in patterns:
             if hasattr(pattern, "url_patterns"):
                 walk(pattern.url_patterns)
