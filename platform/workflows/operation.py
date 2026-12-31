@@ -19,7 +19,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, ApplicationError
 
-from base.runner.names import NON_RETRYABLE
+from base.runner.names import LONGEST_TURN_GAP, NON_RETRYABLE
 
 with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
     from base.runner.retries import FINISH_RETRY
@@ -58,7 +58,10 @@ FIRST_GAP = timedelta(seconds=10)
 # While another job has its turn on the server, the question for ours comes less and less often too.
 # shortcut: who asks first when the turn is free gets it.
 TURN_GAP = timedelta(minutes=2)
-# A question is about eleven entries in the history, which ends at 51,200: good for six days.
+# A question is about eleven entries in the history, which ends at 51,200. So after a day it comes
+# less often: five days of waiting are then some 1,300 questions and leave room for the jobs.
+SLOW_AFTER = timedelta(days=1)
+SLOW_GAP = timedelta(seconds=LONGEST_TURN_GAP)
 TURN_LIMIT = timedelta(days=5)
 NO_TURN = "The server was busy with other jobs for five days."
 # Past the job's longest time SHISO goes on asking this long: it may have been off, and an agent
@@ -170,18 +173,19 @@ class OperationWorkflow:
         """What `run_action` answers, once it is this operation's turn on its server. Nothing is
         held meanwhile. A cancel wakes this up: the activity then answers with the steps, and the
         first of them is not started. No history from before has a "wait"."""
-        gap, give_up = FIRST_GAP, workflow.now() + TURN_LIMIT
+        gap, began = FIRST_GAP, workflow.now()
         while True:
             step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
             if not step or "wait" not in step:
                 return step
-            if workflow.now() >= give_up:
+            if workflow.now() >= began + TURN_LIMIT:
                 raise _AgentStepFailed(NO_TURN)
             try:
                 await workflow.wait_condition(lambda: self._cancel_hint, timeout=gap)
                 self._cancel_hint = False
             except TimeoutError:
-                gap = min(2 * gap, TURN_GAP)
+                slow = workflow.now() >= began + SLOW_AFTER
+                gap = min(2 * gap, SLOW_GAP if slow else TURN_GAP)
 
     @workflow.run
     async def run(self, operation_id: str) -> str:

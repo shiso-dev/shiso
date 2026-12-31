@@ -33,7 +33,7 @@ class Activities:
 
     def __init__(self, away: float = 0, broken: bool = False, at: str = "run_action") -> None:
         self.away, self.broken, self.at, self.clock = away, broken, at, 0.0
-        self.gone, self.asked = False, 0
+        self.gone, self.longest = False, timedelta(0)
         self.finished: list[tuple[str, str]] = []
 
     def _reach_database(self) -> None:
@@ -56,7 +56,6 @@ class Activities:
     @activity.defn(name="run_action")
     async def run_action(self, operation_id: str) -> dict[str, Any]:
         self._reach_database()
-        self.asked += 1
         return {"wait": True}
 
     @activity.defn(name="begin_scan")
@@ -106,10 +105,15 @@ def run(fakes: Activities, kind: Any = operation.OperationWorkflow) -> str:
             if kind is operation.OperationWorkflow:  # the others need no approval
                 await handle.signal(kind.approve, {"approval_id": 1, "event_id": 1})
             try:
-                return str(await asyncio.wait_for(handle.result(), BOUND))
+                result = str(await asyncio.wait_for(handle.result(), BOUND))
             except TimeoutError:
                 await handle.terminate()
                 raise
+            for event in (await handle.fetch_history()).events:
+                if event.HasField("timer_started_event_attributes"):
+                    gap = event.timer_started_event_attributes.start_to_fire_timeout.ToTimedelta()
+                    fakes.longest = max(fakes.longest, gap)
+            return result
 
     return asyncio.run(go())
 
@@ -152,7 +156,7 @@ def test_after_the_first_day_of_a_wait_the_question_comes_less_often(
         monkeypatch.setattr(operation, name, timedelta(seconds=seconds), raising=False)
     fakes = Activities()
     assert run(fakes) == "failed"
-    assert fakes.asked < 30  # about 75 at the gap of the first day
+    assert fakes.longest == operation.SLOW_GAP
 
 
 def test_the_gaps_of_a_long_wait() -> None:
