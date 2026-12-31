@@ -159,7 +159,32 @@ class SavedFilterSerializer(serializers.ModelSerializer[SavedFilter]):
             raise serializers.ValidationError(
                 "Choose filters, grouping and sorting available in this list."
             )
+        self._refuse_taken_name(attrs, key)
         return attrs
+
+    def _refuse_taken_name(self, attrs: dict[str, Any], model: str) -> None:
+        """As Odoo: one name per list among a person's own favourites, and among the shared ones,
+        in any case. A stored double keeps its name, so only a new name is asked.
+
+        shortcut: two saves at the same moment can both pass; a database constraint needs the
+        stored doubles renamed first."""
+        name = attrs.get("name")
+        if name is None or name.casefold() == getattr(self.instance, "name", "").casefold():
+            return
+        shared = attrs.get("shared", getattr(self.instance, "shared", False))
+        taken = SavedFilter.objects.filter(model=model, shared=shared, name__iexact=name)
+        if not shared:
+            taken = taken.filter(owner=self.context["request"].user)
+        if taken.exists():
+            raise serializers.ValidationError(
+                {
+                    "name": [
+                        "A shared favourite already has this name."
+                        if shared
+                        else "You already have a favourite with this name."
+                    ]
+                }
+            )
 
     def to_representation(self, instance: SavedFilter) -> dict[str, Any]:
         data = super().to_representation(instance)
