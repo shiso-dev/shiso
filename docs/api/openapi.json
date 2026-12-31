@@ -22265,6 +22265,9 @@
                     },
                     "effective_level": {
                         "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
                     }
                 },
                 "required": [

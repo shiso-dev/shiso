@@ -5019,6 +5019,7 @@ export interface components {
             role: string;
             role_level: string;
             effective_level: string;
+            reason?: string;
         };
         PermissionRow: {
             capability: string;

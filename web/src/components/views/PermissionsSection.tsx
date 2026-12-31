@@ -125,12 +125,11 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                               const capability = text(row.capability);
                               const label = text(row.label);
                               const choices = choicesOf(row);
-                              const role = single
-                                ? text(
-                                    object((row.lines as unknown[])[0])
-                                      .role_level,
-                                  )
-                                : "";
+                              const only = single
+                                ? object((row.lines as unknown[])[0])
+                                : {};
+                              const role = text(only.role_level);
+                              const lost = text(only.reason);
                               // stored on the person, not counting now
                               const waiting = row.differs
                                 ? ""
@@ -162,6 +161,13 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                     {single && (
                                       <span className={styles.muted}>
                                         Role: {levelName(row, role)}
+                                      </span>
+                                    )}
+                                    {lost && (
+                                      <span
+                                        className={`${styles.muted} ${layout.waiting}`}
+                                      >
+                                        {lost}
                                       </span>
                                     )}
                                     {waiting && (
@@ -225,6 +231,12 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                             <span className={styles.muted}>
                               {" "}
                               (role: {levelName(row, text(line.role_level))})
+                            </span>
+                          )}
+                          {text(line.reason) && (
+                            <span className={styles.muted}>
+                              {" "}
+                              {text(line.reason)}
                             </span>
                           )}
                         </td>

@@ -155,6 +155,7 @@ class PermissionLineSerializer(serializers.Serializer[Any]):
     role = serializers.CharField()
     role_level = serializers.CharField()
     effective_level = serializers.CharField()
+    reason = serializers.CharField(required=False)  # why the role's level does not count here
 
 
 class PermissionChoiceSerializer(serializers.Serializer[Any]):
