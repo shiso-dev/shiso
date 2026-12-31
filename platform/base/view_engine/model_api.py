@@ -48,6 +48,7 @@ from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.inheritance import add_fields, extension_actions
 from base.tracking import Trackable, track
+from base.unique_words import article, word_unique_rules
 from base.view_engine import access
 from base.view_engine.domains import leaves
 from base.view_engine.filters import DECLARED_FILTER_BACKENDS
@@ -324,8 +325,7 @@ def word_record_fields[S: serializers.BaseSerializer[Any]](serializer: S) -> S:
     for field in cast(Any, serializer).fields.values():
         if isinstance(field, serializers.RelatedField) and not field.read_only:
             label = str(field.label).lower()
-            article = "an" if label.startswith(tuple("aeio")) else "a"
-            words = f"Choose {article} {label}."
+            words = f"Choose {article(label)} {label}."
             field.error_messages.update(required=words, null=words)
     return serializer
 
@@ -471,6 +471,7 @@ class DeclaredModelViewSet(ScopedModelViewSet):
         if "data" in kwargs:
             reject_undeclared(serializer, kwargs["data"])
             word_record_fields(serializer)
+            word_unique_rules(serializer)
         return serializer
 
     @idempotent()

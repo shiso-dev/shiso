@@ -119,6 +119,7 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
         "vault.0003_longer_names",
         "mail_server.0003_password_reserved_name",
         "monitoring.0013_secrets_reserved_names",
+        "monitoring.0014_alter_alertmute_alertmute_user_environment_uniq_and_more",
         "server_config.0003_signing_key_name",
         "server_config.0004_last_number_of_a_server",
     ]

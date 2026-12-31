@@ -1,8 +1,9 @@
 """The widget and icon names the browser implements: one list, from the web build (decision 0168).
 
-`web/dist/widgets.json` is written by every build and includes the names add-ons register. Where
-no build exists (development, tests) the server reads `web/widgets.generated.json`, the same scan
-of the core source, kept equal to it by a web test. `SHISO_WIDGETS_FILE` names another file first.
+Every build writes `widgets.json` into the bundle (`SHISO_WEB_DIST`), with the names add-ons
+register. Where no build exists (development, tests) the server reads `web/widgets.generated.json`,
+the same scan of the core source, kept equal to it by a web test. `SHISO_WIDGETS_FILE` names another
+file first.
 """
 
 import json
@@ -14,7 +15,8 @@ from django.conf import settings
 
 def _file() -> Path:
     web = Path(settings.BASE_DIR).parent / "web"
-    candidates = (getattr(settings, "SHISO_WIDGETS_FILE", None), web / "dist/widgets.json")
+    named = getattr(settings, "SHISO_WIDGETS_FILE", None)
+    candidates = (named, settings.SHISO_WEB_DIST / "widgets.json")
     return next(
         (Path(f) for f in candidates if f and Path(f).is_file()), web / "widgets.generated.json"
     )
