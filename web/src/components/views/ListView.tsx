@@ -658,8 +658,11 @@ export function ListView({
             )}
           </TableHeader>
           <TableBody
-            renderEmptyState={() =>
-              searched ? null : <EmptyState match={filtered} list={node} />
+            // no empty row above the sentence that stands under the table
+            renderEmptyState={
+              searched
+                ? undefined
+                : () => <EmptyState match={filtered} list={node} />
             }
           >
             {rowElements}
