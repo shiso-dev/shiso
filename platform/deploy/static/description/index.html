@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>deploy</title>
+</head>
+<body>
+<p>Checks what a deploy of a commit would do on an environment's Odoo: which modules it would update and install, what changes on the server, and what stands in the way. The check changes nothing on the server. The module does not deploy yet.</p>
+<h2>Django apps</h2>
+<p>This module is one app, <code>deploy</code>. It has no page yet; a check is asked for and read through the API.</p>
+<h2>Depends on</h2>
+<ul>
+<li><code>base</code></li>
+<li><code>fleet</code></li>
+<li><code>discovery</code></li>
+<li><code>workflows</code></li>
+<li><code>source</code></li>
+<li><code>server_config</code></li>
+</ul>
+<h2>Settings</h2>
+<p>Modules to update: every changed module, or only those with a higher version number, with an own value for a project.</p>
+</body>
+</html>
