@@ -79,12 +79,7 @@ def in_turn(sides: tuple[Side, Side]) -> Iterator[Side]:
 def sides(request: Any, world: Any, monkeypatch: Any) -> tuple[Side, Side]:
     monkeypatch.setattr("workflows.activities.ANSWER_SECONDS", 0)
     action = ACTIONS[KEY]
-    # No turn on the server (`job_memory`): these two backups run at the same moment.
-    monkeypatch.setitem(
-        ACTIONS,
-        KEY,
-        replace(action, secrets=action.secrets or of_the_environment, job_memory=None),
-    )
+    monkeypatch.setitem(ACTIONS, KEY, replace(action, secrets=action.secrets or of_the_environment))
 
     def server() -> tuple[Any, AgentClient]:
         where = host()
