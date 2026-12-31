@@ -133,7 +133,10 @@ def test_ready_only_for_what_was_seen_since_the_server_said_yes_again(allowed: W
     said(allowed, [])  # `job remove server` removes every job
     assert state(allowed) == "Outdated: the server allows no operations from SHISO"
     said(allowed, [server_config.public_key()])
-    assert state(allowed) == "Outdated: the server was allowed again since the last check"
+    assert state(allowed) == (
+        "Outdated: the server was allowed again since the last check. "
+        "Set it up again in the gear menu."
+    )
     change = url(allowed, "change_server_setup")
     assert api_as(allowed.admin).post(change).json()["outdated"] is True
     looked(allowed, {"result": "nothing", "text": []})

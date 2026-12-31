@@ -390,7 +390,7 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
 def _remember(task: AgentTask, answer: dict[str, Any]) -> None:
     from server_config import state  # it reads the parts and the right of this module
 
-    state.remember(services.latest_effects(task.operation)[0], answer)
+    state.remember(services.latest_effects(task.operation)[0], answer, task.issued_at)
 
 
 def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
@@ -486,7 +486,7 @@ def _heading(step: dict[str, Any]) -> tuple[str, str]:
 def _apply_row(step: dict[str, Any]) -> dict[str, Any]:
     order, about = step["order"], step["about"]
     if about["part"] == "service":
-        what = "Change the ticks on the server"
+        what = "Change what SHISO may do"
     elif order["action"] == "remove":
         what = "Take away from the server"
     else:

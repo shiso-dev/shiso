@@ -30,6 +30,11 @@ NO_KEY = (
 )
 ALLOW_COMMAND = "sudo shiso-agent job allow server --approval-key {}"
 BY_AGENT = "Reported by the agent."
+SAID = {
+    "server_allowed": "Operations allowed on this server.",
+    "server_not_allowed": "Operations no longer allowed on this server.",
+    "server_key_changed": "The server's approval key changed.",
+}
 TOLD_AT_MOST_EVERY = timedelta(hours=1)
 
 
@@ -67,30 +72,44 @@ class AgentServerYes(Extends):
         """One audit line for each change the agent reports, and at most one message an hour."""
         super().on_server_keys(before)  # type: ignore[misc]
         keys = self.server_keys  # type: ignore[attr-defined]
+        event = None
         if keys and not before:
-            event, said = "server_allowed", "Operations allowed on this server."
+            event = "server_allowed"
         elif before and not keys:
-            event, said = "server_not_allowed", "Operations no longer allowed on this server."
-        elif before and keys:
-            event, said = "server_key_changed", "The server's approval key changed."
-        else:
-            return
-        host = self.host  # type: ignore[attr-defined]
-        audit.record(
-            None,
-            f"server_config.{event}",
-            host,
-            detail={"agent_id": str(self.pk), "public_keys": ", ".join(keys)},
-        )
-        told = Message.objects.filter(
-            model=host._meta.label_lower,
-            record_id=str(host.pk),
+            event = "server_not_allowed"
+        elif before and keys and before != keys:
+            event = "server_key_changed"
+        if event:
+            audit.record(
+                None,
+                f"server_config.{event}",
+                self.host,  # type: ignore[attr-defined]
+                detail={"agent_id": str(self.pk), "public_keys": ", ".join(keys)},
+            )
+        _tell(self, event)
+
+
+def _tell(agent: Any, event: str | None) -> None:
+    """A held agent cannot fill the chatter; the audit has every change. What was held back is
+    told with the first heartbeat after the hour, as the yes stands then."""
+    told = (
+        Message.objects.filter(
+            model=Host._meta.label_lower,
+            record_id=str(agent.host_id),
             body__endswith=BY_AGENT,
-            created_at__gt=timezone.now() - TOLD_AT_MOST_EVERY,
         )
-        if told.exists():  # a held agent cannot fill the chatter; the audit has every change
+        .order_by("-created_at", "-pk")
+        .values_list("body", "created_at")
+        .first()
+    )
+    if told and told[1] > timezone.now() - TOLD_AT_MOST_EVERY:
+        return
+    if not event:  # nothing changed now: only what the newest message has wrong
+        allowed = bool(agent.server_keys)
+        if not told or told[0].startswith(SAID["server_not_allowed"]) != allowed:
             return
-        host.message_log(f"{said} {BY_AGENT}")
+        event = "server_allowed" if allowed else "server_not_allowed"
+    agent.host.message_log(f"{SAID[event]} {BY_AGENT}")
 
 
 def _offered(ready: bool) -> ModelAction:

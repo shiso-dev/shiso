@@ -32,6 +32,8 @@ class Agent(models.Model):
     server_keys = models.JSONField(null=True, blank=True)
     # since when it has said a yes; another key is not a new yes
     server_keys_since = models.DateTimeField(null=True, blank=True)
+    # the date of the yes as the server said it: another one is a new yes. Never held against ours.
+    server_yes_date = models.CharField(max_length=20, blank=True, db_default="")
 
     class Meta:
         constraints = [
@@ -76,7 +78,8 @@ class Agent(models.Model):
         return None
 
     def on_server_keys(self, before: list[str] | None) -> None:
-        """`server_keys` changed from `before`. `server_config` records it (decision 0163)."""
+        """A heartbeat said `server_keys`, which were `before` until then; often the same.
+        `server_config` records the changes (decision 0163)."""
 
     def probe_list(self) -> list[dict[str, str]]:
         """The probes this agent is asked to run, as the heartbeat reply carries them

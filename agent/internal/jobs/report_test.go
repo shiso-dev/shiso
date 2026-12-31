@@ -15,8 +15,12 @@ func TestWhatTheAgentSaysAboutTheYes(t *testing.T) {
 	w := newWorld(t)
 	says := func(name string, want []string) {
 		t.Helper()
-		if got := w.s.approvalKeys(); !reflect.DeepEqual(got, want) {
+		got, since := w.s.approvalKeys()
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %#v, want %#v", name, got, want)
+		}
+		if (len(got) > 0) != (since == stands.Since) {
+			t.Errorf("%s: since %q", name, since)
 		}
 	}
 	if err := os.Remove(w.s.at(yesPath)); err != nil {

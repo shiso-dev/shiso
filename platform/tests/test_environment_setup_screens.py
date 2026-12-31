@@ -173,7 +173,12 @@ def test_what_the_dialog_is_given(allowed: World) -> None:
     (service,) = given["services"]
     assert (service["control"], service["logs"]) == (False, True)
     assert service["ready"] == [
-        {"part": "backup", "database": database(allowed), "label": "Backups of acme_prod"}
+        {
+            "part": "backup",
+            "database": database(allowed),
+            "name": "acme_prod",
+            "label": "Backups of acme_prod",
+        }
     ]
 
 

@@ -45,15 +45,16 @@ func TestTheYesTravelsOnlyToAPlatformThatTakesIt(t *testing.T) {
 	for name, c := range map[string]struct {
 		takes bool
 		keys  []string
+		since string
 		want  string // of the second beat
 	}{
-		"an older platform": {false, []string{"k"}, "null"},
-		"no yes":            {true, []string{}, `{"approval_keys":[]}`},
-		"a yes":             {true, []string{"k"}, `{"approval_keys":["k"]}`},
-		"nobody can tell":   {true, nil, "null"},
+		"an older platform": {false, []string{"k"}, "s", "null"},
+		"no yes":            {true, []string{}, "", `{"approval_keys":[]}`},
+		"a yes":             {true, []string{"k"}, "s", `{"approval_keys":["k"],"since":"s"}`},
+		"nobody can tell":   {true, nil, "", "null"},
 	} {
 		h := newHarness(t, Range{1, 1})
-		h.client.ApprovalKeys = func() []string { return c.keys }
+		h.client.ApprovalKeys = func() ([]string, string) { return c.keys, c.since }
 		says(h, c.takes, 0)
 		if err := h.run(40); err != nil {
 			t.Fatal(err)
@@ -67,7 +68,7 @@ func TestTheYesTravelsOnlyToAPlatformThatTakesIt(t *testing.T) {
 // A platform that was rolled back refuses the field: the agent leaves it out again, so that heartbeats go on.
 func TestAPlatformThatWasRolledBackStillHears(t *testing.T) {
 	h := newHarness(t, Range{1, 1})
-	h.client.ApprovalKeys = func() []string { return []string{} }
+	h.client.ApprovalKeys = func() ([]string, string) { return []string{}, "" }
 	says(h, true, 1)
 	if err := h.run(80); err != nil {
 		t.Fatal(err)

@@ -407,18 +407,26 @@ def record_replaced_key(agent: Agent) -> None:
 
 
 @transaction.atomic
-def _keep_server_keys(agent: Agent, keys: list[str]) -> None:
-    before = (
-        Agent.objects.select_for_update().values_list("server_keys", flat=True).get(pk=agent.pk)
+def _keep_server_keys(agent: Agent, keys: list[str], date: str) -> None:
+    """`date` is of the yes, "" from an agent that does not say it."""
+    before, told = (
+        Agent.objects.select_for_update()
+        .values_list("server_keys", "server_yes_date")
+        .get(pk=agent.pk)
     )
+    changes: dict[str, Any] = {}
     if before != keys:
-        changes: dict[str, Any] = {"server_keys": keys}
+        changes["server_keys"] = keys
         if not (keys and before):
             changes["server_keys_since"] = timezone.now() if keys else None
+    if date and date != told:
+        changes["server_yes_date"] = date
+        if told and keys:  # taken back and given again between two heartbeats
+            changes["server_keys_since"] = timezone.now()
+    if changes:
         Agent.objects.filter(pk=agent.pk).update(**changes)
-        for name, value in changes.items():
-            setattr(agent, name, value)
-        agent.on_server_keys(before)
+    agent.server_keys = keys
+    agent.on_server_keys(before)
 
 
 def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
@@ -436,7 +444,8 @@ def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
         wrong_host=not matches,
     )
     if matches and "server" in body:  # absent: an older agent, or its first beat after a start
-        _keep_server_keys(agent, sorted(body["server"]["approval_keys"]))
+        said = body["server"]
+        _keep_server_keys(agent, sorted(said["approval_keys"]), said.get("since", ""))
     if body.get("samples"):
         agent.on_samples(body["samples"], timezone.now())
     return matches

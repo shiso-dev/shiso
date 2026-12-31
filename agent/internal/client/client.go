@@ -79,7 +79,7 @@ type Options struct {
 	// Unfinished lists the journal entries the heartbeat reports (section 6.2); nil means none.
 	Unfinished func() []Unfinished
 	// ApprovalKeys is what the heartbeat says about the yes for this server: empty means none, nil says nothing.
-	ApprovalKeys func() []string
+	ApprovalKeys func() (keys []string, since string)
 	// Hold, when it returns true, pauses polling for tasks (heartbeats go on): an agent in probation
 	// after an update takes no work until the updater confirms it (decision 0033).
 	Hold func() bool
@@ -263,7 +263,8 @@ type heartbeatBody struct {
 
 // serverState is the yes for the server as the agent reads it now.
 type serverState struct {
-	ApprovalKeys []string `json:"approval_keys"` // empty: no order counts here
+	ApprovalKeys []string `json:"approval_keys"`   // empty: no order counts here
+	Since        string   `json:"since,omitempty"` // of the yes, by the server's own clock
 }
 
 // Heartbeat posts one heartbeat and measures the clock skew from its response:
@@ -283,8 +284,8 @@ func (c *Client) Heartbeat(ctx context.Context) error {
 		hb.Samples, hb.Dropped = c.Samples.Pending()
 	}
 	if c.ApprovalKeys != nil && c.takesServer { // as with samples
-		if keys := c.ApprovalKeys(); keys != nil {
-			hb.Server = &serverState{keys}
+		if keys, since := c.ApprovalKeys(); keys != nil {
+			hb.Server = &serverState{keys, since}
 		}
 	}
 	body, _ := json.Marshal(hb)

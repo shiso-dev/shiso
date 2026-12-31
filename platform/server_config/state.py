@@ -2,6 +2,7 @@
 the environment's page, and what its dialog can ask for. Words only, no name of anything else on
 the server: everybody who sees the environment reads them."""
 
+from datetime import datetime
 from typing import Any
 
 from django.utils import timezone
@@ -31,6 +32,7 @@ NOT_SEEN = (
 OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "another server"
 NO_KEY_THERE = "the server allows no operations from SHISO"
 ALLOWED_AGAIN = "the server was allowed again since the last check"
+SET_UP_AGAIN = "Set it up again in the gear menu."
 OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
 
 
@@ -40,8 +42,9 @@ def kept_under(order: dict[str, Any]) -> tuple[str, int]:
     return part, (order.get(part) or {}).get("database_number", 0)
 
 
-def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
-    """`step` is the look's or the set-up's planned step, `answer` what `read_answer` gave."""
+def remember(step: dict[str, Any], answer: dict[str, Any], asked: datetime | None = None) -> None:
+    """`step` is the look's or the set-up's planned step, `answer` what `read_answer` gave, `asked`
+    when the server was asked: an answer that arrives late is no newer than its question."""
     order = step.get("order") or step["args"]["setup"]
     result, removes = answer["result"], order["action"] == "remove"
     # "nothing": the server is as asked already, to a look and to an order alike
@@ -88,7 +91,7 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
             host_id=step["host_id"],
             unit=order["unit"],
             environment_kind=Environment.objects.get(pk=environment_id).kind,
-            seen_at=timezone.now(),
+            seen_at=asked or timezone.now(),
         )
         of_service.update(**ticks)
 
@@ -164,13 +167,16 @@ def words(environment: Environment, rows: list[EnvironmentSetup], *, waiting: bo
         said = WAITING
     else:
         said = REFUSED if any(row.refused for row in rows) else NOT_SET_UP
+    if said == NOT_SET_UP and not setup.services_of(environment.pk):
+        said = str(NOTHING_TO_SET_UP)
     if waiting and said != WAITING:
         said = f"{said} · {WAITING}"
-    others = max((row.others or 0 for row in rows), default=0)
-    if not others:
-        return said
-    things = "thing" if others == 1 else "things"
-    return f"{said} · its code can also reach {others} {things} of others"
+    if others := max((row.others or 0 for row in rows), default=0):
+        things = "thing" if others == 1 else "things"
+        said = f"{said} · its code can also reach {others} {things} of others"
+    if ALLOWED_AGAIN in outdated and not waiting:
+        said = f"{said}. {SET_UP_AGAIN}"
+    return said
 
 
 def _blocked(odoo: checks.Odoo, *, set_up: bool) -> str | None:
@@ -217,7 +223,8 @@ def _service(
     """What the dialog can ask of one service."""
     reason = _blocked(checks.of_runtime(runtime), set_up=bool(rows))
     two = not reason and checks.serves_two_clients(runtime.judged()[0])
-    first = rows[0] if rows else None
+    # `job remove server` took the ticks: only a set-up seen since then says what they are
+    first = next((row for row in rows if _yes_since(row) != ALLOWED_AGAIN), None)
     parts = []
     for key, part in setup.PARTS.items():
         if not part.label:
@@ -243,6 +250,7 @@ def _service(
             {
                 "part": row.part,
                 "database": row.database_number,
+                "name": row.database,
                 "label": " ".join(filter(None, [setup.PARTS[row.part].ready_label, row.database])),
             }
             for row in rows

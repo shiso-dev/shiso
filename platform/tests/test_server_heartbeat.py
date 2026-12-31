@@ -62,7 +62,7 @@ def test_each_change_is_recorded_once() -> None:
     assert recorded() == ["server_allowed", "server_key_changed", "server_not_allowed"]
     lines = Message.objects.filter(model="agents.host", record_id=str(agent.host_id))
     ours = [m.body for m in lines if "Reported by the agent" in m.body]
-    assert len(ours) == 3, [m.body for m in lines]
+    assert len(ours) == 1, [m.body for m in lines]  # one an hour; the audit has all three
 
 
 def test_another_machine_says_nothing_about_the_yes() -> None:
