@@ -69,7 +69,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "base.accounts_menu_security": "session-limits",
                 "backup.backup_menu_backups": "settings/backups",
                 "source.source_menu_code": "settings/code",
-                "deploy.deploy_menu_deployments": "settings/deployments",
+                "deploy.deploy_menu_deployments": "settings/deploy",
                 "base.accounts_role_menu": "role-settings",
                 "base.accounts_serviceaccount_menu": "service-accounts",
                 "base.tenancy_project_menu": "projects",
