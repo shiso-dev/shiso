@@ -1,5 +1,6 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { Fragment, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
+import { later } from "../../lib/error-routing";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { KeptHeight } from "./KeptHeight";
@@ -39,6 +40,8 @@ import "./TokenLines";
 import "./CopyValue";
 import "./CodeBranch";
 import styles from "./Views.module.css";
+
+const ServiceLine = lazy(later(() => import("./ServiceLine")));
 
 /** One rule for reading, editing and New (decisions 0122, 0223): a field a person may fill in
  * stands in its place, empty or not; what nobody can fill in there has no label without a value. A
@@ -504,6 +507,14 @@ export function FormView({
             )}
           </section>
         )}
+        {!(form || creating) &&
+          header?.children?.some(
+            (child) => child.dialog === "service" && offered(record, child),
+          ) && (
+            <Suspense fallback={<p className={styles.serviceLine} />}>
+              <ServiceLine model={model} record={record} />
+            </Suspense>
+          )}
         {tabs.length === 1 && !lone && (
           <section>
             <GroupFields

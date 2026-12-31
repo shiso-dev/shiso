@@ -32,6 +32,9 @@
     <field name="arch" type="xml">
       <form name="resources.form" string="Resource" title="name">
         <header>
+          <button name="restart" string="Restart" dialog="service" phone_menu="1"/>
+          <button name="start" string="Start" dialog="service" phone_menu="1"/>
+          <button name="stop" string="Stop..." class="btn-menu" destructive="1" dialog="service" phone_menu="1"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>

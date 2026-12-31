@@ -40,6 +40,7 @@ import { NotFound } from "../NotFound";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
 import { useScanRunning } from "../../lib/use-scan-running";
+import { usePhone } from "../../lib/use-phone";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
 // with this page, not later: a reset sign-in must never stand without a window over it
@@ -68,6 +69,7 @@ const ServerSetupDialog = lazy(later(() => import("./ServerSetupDialog")));
 const AllowOperationsDialog = lazy(
   later(() => import("./AllowOperationsDialog")),
 );
+const ServiceDialog = lazy(later(() => import("./ServiceDialog")));
 
 /** The confirmed verbs that offer Undo, each with the verb that takes it back. */
 const REVERSE: Record<string, string> = {
@@ -140,6 +142,7 @@ export function RecordPage({
   watchScan?: boolean;
 }) {
   const services = useServices();
+  const phone = usePhone();
   const location = usePageLocation();
   const leaving = useLeaving();
   const router = useRouter();
@@ -557,7 +560,11 @@ export function RecordPage({
         ?.find((node) => node.type === "header")
         ?.children?.filter(
           (node) =>
-            node.type === "button" && node.kind === "menu" && shows(node, data),
+            node.type === "button" &&
+            (node.kind === "menu" || (phone && node.phone_menu)) &&
+            // while the record is edited, Save and Discard stand in place of these
+            !(editing && node.phone_menu) &&
+            shows(node, data),
         ) ?? []);
   const formView = (state?: Parameters<typeof FormView>[0]["form"]) => (
     <FormView
@@ -673,6 +680,17 @@ export function RecordPage({
                 queryKey: ["chatter"],
               });
             }}
+          />
+        </Suspense>
+      )}
+      {dialog === "service" && (
+        <Suspense fallback={null}>
+          <ServiceDialog
+            model={config.model}
+            endpoint={config.endpoint}
+            verb={operationVerb}
+            record={data}
+            close={() => setDialog(null)}
           />
         </Suspense>
       )}

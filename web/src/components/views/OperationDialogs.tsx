@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
@@ -81,7 +82,7 @@ const VERBS: Record<
 const LABELS = { reason: "Reason", note: "Note" };
 
 /** Runs one write behind a dialog; a refusal stays in the dialog, in the server's words. */
-function useSend(
+export function useSend(
   done: () => void,
   success: string | ((answer: unknown) => string),
 ) {
@@ -95,14 +96,17 @@ function useSend(
   const [problem, setProblem] = useState("");
   const [codeProblem, setCodeProblem] = useState("");
   /** `stays`: a refusal stays in the window too, not only an error on a field. */
-  async function send(path: string, body: unknown, stays = false) {
+  const send = (path: string, body: unknown, stays = false) =>
+    run(() => data.write(path, "POST", body), stays);
+  /** One write of several calls, sent once however often it is pressed. */
+  async function run(write: () => Promise<unknown>, stays = false) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     setProblem("");
     setCodeProblem("");
     try {
-      const answer: unknown = await data.write(path, "POST", body);
+      const answer = await write();
       notify(typeof success === "string" ? success : success(answer));
       await reread();
       done();
@@ -132,11 +136,11 @@ function useSend(
     }
   }
   const clearCode = () => setCodeProblem("");
-  return { pending, problem, codeProblem, clearCode, send };
+  return { pending, problem, codeProblem, clearCode, send, run, reread };
 }
 
 /** The body and footer of a window: Enter in a one-line field sends it, as its button does. */
-function WindowForm({
+export function WindowForm({
   submit,
   children,
 }: {
@@ -213,6 +217,41 @@ function Targets({ record, verb }: { record: RecordData; verb: string }) {
         </FieldRow>
       )}
     </>
+  );
+}
+
+/** The fresh two-step code an approval asks for, with why it was refused. */
+export function CodeRow({
+  id,
+  input,
+  value,
+  problem,
+  change,
+}: {
+  id: string;
+  input: Ref<HTMLInputElement>;
+  value: string;
+  problem: string;
+  change: (typed: string) => void;
+}) {
+  return (
+    <FieldRow label="Two-step code" htmlFor={id} required>
+      <input
+        id={id}
+        ref={input}
+        className={styles.codeInput}
+        autoFocus
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        value={value}
+        aria-invalid={Boolean(problem) || undefined}
+        aria-describedby={`${id}-help`}
+        onChange={(event) => change(event.target.value)}
+      />
+      <FieldHelp id={`${id}-help`} tone={problem ? "error" : "hint"}>
+        {problem || "Approving this always asks for a fresh code."}
+      </FieldHelp>
+    </FieldRow>
   );
 }
 
@@ -307,31 +346,24 @@ export default function OperationDialog({
                 )}
               </FieldRow>
             )}
-            {needsCode && (
-              <FieldRow label="Two-step code" htmlFor={`${id}-code`} required>
-                <input
-                  id={`${id}-code`}
-                  ref={codeField}
-                  className={styles.codeInput}
-                  autoFocus
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  aria-invalid={Boolean(write.codeProblem) || undefined}
-                  aria-describedby={`${id}-code-help`}
-                  onChange={(event) => {
-                    setCode(event.target.value);
-                    write.clearCode();
-                  }}
-                />
-                <FieldHelp
-                  id={`${id}-code-help`}
-                  tone={write.codeProblem ? "error" : "hint"}
-                >
-                  {write.codeProblem ||
-                    "Approving this always asks for a fresh code."}
-                </FieldHelp>
+            {verb === "approve" && text(record.reason) && (
+              <FieldRow label="Reason" field={false}>
+                <span className={styles.reasonGiven}>
+                  {text(record.reason)}
+                </span>
               </FieldRow>
+            )}
+            {needsCode && (
+              <CodeRow
+                id={`${id}-code`}
+                input={codeField}
+                value={code}
+                problem={write.codeProblem}
+                change={(typed) => {
+                  setCode(typed);
+                  write.clearCode();
+                }}
+              />
             )}
           </FieldGroup>
           {toRead && (

@@ -6,6 +6,7 @@ import styles from "./Views.module.css";
 import { ApiError, writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { takeFocus } from "../../lib/redraw";
+import { usePhone } from "../../lib/use-phone";
 import type { ToastLink } from "../../lib/notifications";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
@@ -144,6 +145,8 @@ export function ActionButton({
   run: (verb: string) => void;
 }) {
   const reasonId = useId();
+  const phone = usePhone();
+  if (phone && node.phone_menu) return null; // the gear offers it
   const state = node.open_action
     ? { allowed: true }
     : record.actions?.[node.action ?? ""];

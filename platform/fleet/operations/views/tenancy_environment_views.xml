@@ -6,12 +6,23 @@
     <field name="model">tenancy.Environment</field>
     <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
     <field name="arch" type="xml">
+      <data>
+      <!-- which of these a person sees, and when one is grey, the server says -->
+      <xpath expr="//button[@name='edit']" position="after">
+          <button name="restart" string="Restart" dialog="service" phone_menu="1"/>
+          <button name="start" string="Start" dialog="service" phone_menu="1"/>
+          <button name="stop" string="Stop..." class="btn-menu" destructive="1" dialog="service" phone_menu="1"/>
+          <button name="request_restart" string="Request restart" dialog="service" phone_menu="1"/>
+          <button name="request_start" string="Request start" dialog="service" phone_menu="1"/>
+          <button name="request_stop" string="Request stop..." class="btn-menu" destructive="1" dialog="service" phone_menu="1"/>
+      </xpath>
       <xpath expr="//notebook" position="inside">
         <page name="operations" string="Operations">
           <field name="id" readonly="1" string="Operations" widget="related_records"
                  route="/operations" target_filter="environment"/>
         </page>
       </xpath>
+      </data>
     </field>
   </record>
 </odoo>

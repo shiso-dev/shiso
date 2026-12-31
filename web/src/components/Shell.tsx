@@ -1,9 +1,10 @@
 import { signIn } from "../api/client";
+import { usePhone } from "../lib/use-phone";
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
 import { shortCount } from "../lib/limits";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useServices, pollInterval } from "../lib/services";
 import {
   ACCOUNT_GROUP,
@@ -63,15 +64,7 @@ function ShellFrame() {
   const location = usePageLocation();
   const logout = useRef<HTMLFormElement>(null);
   const themeItems = useThemeItems("theme");
-  const [phone, setPhone] = useState(
-    () => window.matchMedia("(max-width: 45rem)").matches,
-  );
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 45rem)");
-    const update = () => setPhone(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const phone = usePhone();
   const attention = useQuery({
     queryKey: ["attention-count"],
     queryFn: () =>

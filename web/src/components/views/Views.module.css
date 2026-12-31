@@ -3266,3 +3266,21 @@ textarea.secret {
   overflow-wrap: anywhere;
   font: var(--text-13) / var(--line-height) var(--font-mono);
 }
+
+/* Where a restart, start or stop stands; the place is kept while there is none. */
+.serviceLine {
+  min-block-size: 1lh;
+  margin-block: var(--space-2) 0;
+}
+.serviceName {
+  display: block;
+}
+.serviceReserved {
+  min-block-size: 4lh;
+}
+.reasonGiven {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 8lh;
+  overflow-y: auto;
+}

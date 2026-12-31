@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from "react";
+import { writeJSON } from "../../api/client";
+import { modelRoute, recordPath } from "../../api/model-path";
+import { createIntent } from "../../lib/intent";
+import { useServices } from "../../lib/services";
+import { useAskedOnce } from "../../lib/use-asked-once";
+import type { RecordData } from "../../lib/view-types";
+import { notify } from "../Toasts";
+import { Button } from "../ui/Button";
+import { FieldHelp } from "../ui/FieldHelp";
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogShell,
+} from "./DialogFrame";
+import { FieldGroup, FieldRow } from "./FieldInput";
+import { object, ProductionSign, text } from "./Fields";
+import { CodeRow, useSend, WindowForm } from "./OperationDialogs";
+import { RequestState } from "./RequestState";
+import { verbWord } from "./service-words";
+import styles from "./Views.module.css";
+
+const OPERATIONS = modelRoute("operations.operation");
+const REASON_LENGTH = 500; // the server's limit
+const BLANK = "\u00a0"; // keeps the height of a line until the facts are there
+
+/** What the server says before the operation is made. */
+interface Facts {
+  request: boolean;
+  services: { name: string; server?: string }[];
+  production: boolean;
+  code: boolean;
+  /** Who can answer, where somebody else has to. */
+  answered_by: string;
+  consequence: string;
+}
+
+interface Made {
+  id: string;
+  plan_revision: number;
+}
+
+/** What the operation acts on: the environment, or one service on its server. */
+function aim(service: boolean, record: RecordData) {
+  if (!service)
+    return { targets: [{ type: "environment", id: record.id }], arguments: {} };
+  return {
+    targets: [{ type: "host", id: record.host }],
+    arguments:
+      record.flavor === "systemd"
+        ? { unit: object(record.attributes).unit }
+        : { container: object(record.status).container },
+  };
+}
+
+/** Restart, start or stop: what will happen, asked once. */
+export default function ServiceDialog({
+  model,
+  endpoint,
+  verb,
+  record,
+  close,
+}: {
+  model: string;
+  endpoint: string;
+  /** `restart`, or `request_restart` for who has to ask. */
+  verb: string;
+  record: RecordData;
+  close: () => void;
+}) {
+  const { data, startData } = useServices();
+  const word = verbWord(verb);
+  const request = verb.startsWith("request_");
+  const stop = word === "Stop";
+  const title = request ? `Request ${word.toLowerCase()}` : `${word} Odoo`;
+  const service = model === "discovery.Resource";
+  const asking = useAskedOnce(() =>
+    writeJSON<Facts>(
+      recordPath(endpoint, record.id, verb),
+      "POST",
+      startData.csrf_token,
+    ),
+  );
+  const facts = asking.data;
+  const waits = Boolean(facts && (facts.request || facts.answered_by));
+  const waiting = `${word} requested. Waiting for approval.`;
+  const [reason, setReason] = useState("");
+  const [code, setCode] = useState("");
+  // kept after a wrong code: the next try approves this same operation
+  const made = useRef<Made | null>(null);
+  const intent = useRef(createIntent());
+  const write = useSend(close, () => (waits ? waiting : `${word} started.`));
+  const body = useRef<HTMLDivElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  // In the only field, else on the button; a stop without a field starts on Cancel.
+  useEffect(() => {
+    const form = body.current?.closest("form");
+    if (!facts || !form) return;
+    const button = stop ? '[data-kind="secondary"]' : '[type="submit"]';
+    (
+      form.querySelector<HTMLElement>("textarea, input") ??
+      form.querySelector<HTMLElement>(button)
+    )?.focus();
+  }, [facts, stop]);
+  useEffect(() => {
+    if (write.codeProblem) codeField.current?.focus();
+  }, [write.codeProblem]);
+
+  async function send() {
+    if (!facts) return;
+    if (!made.current) {
+      const operation = {
+        action_type: `core.service.${word.toLowerCase()}`,
+        action_version: 1,
+        ...aim(service, record),
+        as_request: facts.request,
+        ...(facts.request && reason.trim() ? { reason: reason.trim() } : {}),
+      };
+      made.current = await writeJSON<Made>(
+        OPERATIONS,
+        "POST",
+        startData.csrf_token,
+        operation,
+        intent.current.keyFor(operation),
+      );
+    }
+    if (facts.code)
+      await data.write(
+        recordPath(OPERATIONS, made.current.id, "approve"),
+        "POST",
+        { plan_revision: made.current.plan_revision, code: code.trim() },
+      );
+  }
+  /** Closing after the operation was made leaves it waiting, and says so. */
+  function leave() {
+    if (made.current) {
+      notify(waiting);
+      void write.reread();
+    }
+    close();
+  }
+  return (
+    <DialogShell
+      swipeable={false}
+      dismissable={!write.pending}
+      close={leave}
+      description={facts?.code ? "Fields marked * are required." : undefined}
+    >
+      <DialogHeader title={title} close={leave} disabled={write.pending} />
+      <WindowForm submit={() => void write.run(send, true)}>
+        <DialogBody>
+          <div ref={body}>
+            <FieldGroup>
+              {!service && (
+                <FieldRow label="Environment" field={false}>
+                  <span>
+                    {facts?.production && <ProductionSign />}
+                    {text(record.name)}
+                  </span>
+                </FieldRow>
+              )}
+              <FieldRow label="Service" field={false}>
+                <span>
+                  {service && facts?.production && <ProductionSign />}
+                  {facts
+                    ? facts.services.map((one) => (
+                        <span
+                          key={`${one.name} ${one.server}`}
+                          className={styles.serviceName}
+                        >
+                          {one.name}
+                          {one.server && <small> on {one.server}</small>}
+                        </span>
+                      ))
+                    : BLANK}
+                </span>
+              </FieldRow>
+              {request && (
+                <FieldRow label="Reason" htmlFor="service-reason">
+                  <textarea
+                    id="service-reason"
+                    rows={3}
+                    maxLength={REASON_LENGTH}
+                    value={reason}
+                    aria-describedby="service-answered-by"
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                  <FieldHelp id="service-answered-by">
+                    {facts?.answered_by || BLANK}
+                  </FieldHelp>
+                </FieldRow>
+              )}
+              {facts?.code && (
+                <CodeRow
+                  id="service-code"
+                  input={codeField}
+                  value={code}
+                  problem={write.codeProblem}
+                  change={(typed) => {
+                    setCode(typed);
+                    write.clearCode();
+                  }}
+                />
+              )}
+            </FieldGroup>
+            {/* production may ask for a code or name who answers: its place is kept */}
+            {!facts && !request && record.kind === "production" && (
+              <div className={styles.serviceReserved} />
+            )}
+            <p>{facts?.consequence ?? BLANK}</p>
+            {stop && <p>It may start again when the server restarts.</p>}
+            {!request && !facts?.code && facts?.answered_by && (
+              <p>{facts.answered_by}</p>
+            )}
+            <RequestState error={asking.error} retry={() => asking.mutate()} />
+            {write.problem && (
+              <p role="alert" className={styles.notice}>
+                {write.problem}
+              </p>
+            )}
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            kind={stop && !request ? "danger" : "primary"}
+            loading={write.pending}
+            isDisabled={!facts}
+            type="submit"
+          >
+            {request ? title : word}
+          </Button>
+          <Button onPress={leave} isDisabled={write.pending}>
+            Cancel
+          </Button>
+        </DialogFooter>
+      </WindowForm>
+    </DialogShell>
+  );
+}
