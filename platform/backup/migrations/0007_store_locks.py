@@ -25,6 +25,16 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="repository",
+            name="lock_seen_sum",
+            field=models.CharField(blank=True, max_length=64),
+        ),
+        migrations.AddField(
+            model_name="repository",
+            name="locks_failed_at",
+            field=models.DateTimeField(null=True),
+        ),
+        migrations.AddField(
+            model_name="repository",
             name="locked_at_least_until",
             field=models.DateTimeField(null=True),
         ),

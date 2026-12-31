@@ -120,7 +120,8 @@ def look_at_copies() -> int:
     looked, away = 0, set[int]()
     # The stores that waited since the last run first: the copies below may use up the whole time.
     first = time.monotonic() + min(RUN_SECONDS, locks.FIRST_SECONDS)
-    broken = locks.look_at_locks(away, first)
+    no_locks = set[int]()  # a store that cannot be read says nothing about the copies beside it
+    broken = locks.look_at_locks(no_locks, first)
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
     rows = list(waiting.select_related("backup", "destination", "repository"))
     for at, copy in enumerate(rows, 1):
@@ -142,7 +143,7 @@ def look_at_copies() -> int:
         except Exception:  # one copy never stops the others
             logger.exception("copy %s could not be looked at", copy.pk)
             broken.append(f"copy {copy.pk}")
-    broken += locks.look_at_locks(away, end)
+    broken += locks.look_at_locks(away | no_locks, end)
     if broken:
         raise CommandError(f"not looked at, because of an error: {', '.join(broken)}")
     return looked

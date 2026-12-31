@@ -9,7 +9,7 @@ import pytest
 from django.utils import timezone
 
 from backup import locks, looking
-from backup.models import BackupCopy
+from backup.models import BackupCopy, Repository
 from base.backup_storage.models import Destination
 from base.tests.backup_storage_helpers import (
     SECRET,
@@ -129,6 +129,7 @@ def test_a_store_that_waited_is_looked_at_before_the_copies(
     bucket.refuses_lists = True
     look()
     bucket.refuses_lists, bucket.lists = False, []
+    Repository.objects.update(locks_failed_at=None)
     order: list[int] = []
 
     def noted(copy: BackupCopy) -> bool:

@@ -33,6 +33,9 @@ class Repository(models.Model):
     number = models.PositiveIntegerField(default=1)
     # the newest file whose lock was asked; that second is asked again
     lock_seen_through = models.DateTimeField(null=True)
+    # over the versions older than that: a change there means every file is asked again
+    lock_seen_sum = models.CharField(max_length=64, blank=True)
+    locks_failed_at = models.DateTimeField(null=True)
     locked_at_least_until = models.DateTimeField(null=True)  # the earliest end among its files
     locks_looked_at = models.DateTimeField(null=True)  # the start of the last whole look
     locks_tried_at = models.DateTimeField(null=True)

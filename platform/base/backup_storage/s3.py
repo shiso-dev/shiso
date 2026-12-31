@@ -9,7 +9,7 @@ import html
 import re
 import ssl
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.client import HTTPException, HTTPSConnection, RemoteDisconnected
 from typing import Any
 from urllib.parse import quote
@@ -34,6 +34,8 @@ NOT_ALLOWED = "The login may not read the lock of the bucket."
 NOT_LOCKED = "The storage did not lock the test file as the bucket says."
 DELETED = "The storage let SHISO delete a locked file."
 NO_LIST = "The storage gave no readable list of its files."
+NOT_LISTED = "SHISO could not list the versions of the files in the bucket."
+NO_FILE_LOCK = "The login may not read the lock of a file."
 
 
 def remote(destination: Destination, secret: str) -> Remote:
@@ -226,15 +228,22 @@ class Listed:
     id: str
     modified: dt.datetime
     marker: bool
+    etag: str = ""  # of what the version holds; empty when the storage says none
+    size: str = ""
+
+
+def _optional(text: str, tag: str) -> str:
+    """What stands in the first `<tag>`; empty without one."""
+    _, _, rest = text.partition(f"<{tag}>")
+    value, closed, _ = rest.partition(f"</{tag}>")
+    return html.unescape(value) if closed else ""
 
 
 def _part(text: str, tag: str) -> str:
-    """What stands in the first `<tag>`."""
-    _, opened, rest = text.partition(f"<{tag}>")
-    value, closed, _ = rest.partition(f"</{tag}>")
-    if not opened or not closed:
+    """The same, of a tag that must be there."""
+    if f"<{tag}>" not in text or f"</{tag}>" not in text:
         raise StorageError(NO_LIST)
-    return html.unescape(value)
+    return _optional(text, tag)
 
 
 def _page(text: str, prefix: str, name: str) -> list[Listed]:
@@ -249,7 +258,12 @@ def _page(text: str, prefix: str, name: str) -> list[Listed]:
                 raise StorageError(NO_LIST)
             relative = name + key.removeprefix(prefix)
             version = _part(body, "VersionId")
-            found.append(Listed(relative, version, modified, tag == "DeleteMarker"))
+            found.append(
+                Listed(
+                    relative, version, modified, tag == "DeleteMarker",
+                    _optional(body, "ETag"), _optional(body, "Size"),
+                )
+            )  # fmt: skip
     return found
 
 
@@ -292,6 +306,34 @@ def version_of(
     found = answer.headers.get("x-amz-version-id", "")
     mode = answer.headers.get("x-amz-object-lock-mode", "")
     return Version("" if found == "null" else found, mode, until)
+
+
+def _retention(
+    storage: Storage, name: str, version: str, link: HTTPSConnection | None
+) -> tuple[str, dt.datetime | None]:
+    """The mode and end of a version's lock, asked by itself. A storage leaves the headers out also
+    for a login that may not read them: only this question tells the two apart."""
+    query = {"retention": "", "versionId": version}
+    answer = _ask(storage, "GET", storage.remote_key(name), query, link)
+    if answer.status == 200:
+        until = _date(_optional(answer.text, "RetainUntilDate"))
+        return _optional(answer.text, "Mode"), until
+    if answer.status == 404 or answer.value("Code") == "NoSuchObjectLockConfiguration":
+        return "", None
+    if answer.status == 403:
+        raise StorageError(NO_FILE_LOCK)
+    raise _failed(storage, answer)
+
+
+def lock_of_version(
+    storage: Storage, name: str, version: str, link: HTTPSConnection | None = None
+) -> Version | None:
+    """`version_of`, and sure about the lock."""
+    found = version_of(storage, name, version, link)
+    if found is None or found.mode:
+        return found
+    mode, until = _retention(storage, name, version, link)
+    return replace(found, mode=mode, until=until)
 
 
 def delete_version(storage: Storage, name: str, version: str, *, bypass: bool = False) -> int:
@@ -344,7 +386,26 @@ def prove(storage: Storage, name: str) -> tuple[str, str]:
         return missing, until
     if still is None or answers != [403, 403]:
         return DELETED, until
-    return "" if _locked_long_enough(file) else NOT_LOCKED, until
+    return _unproven(storage, name, file), until
+
+
+def _unproven(storage: Storage, name: str, file: Version) -> str:
+    """What SHISO needs for its looks at a store and the test file does not give; empty: nothing."""
+    link = connection_to(storage)
+    try:
+        if not file.mode:
+            file = lock_of_version(storage, name, file.id, link) or file
+        if not _locked_long_enough(file):
+            return NOT_LOCKED
+        try:
+            versions(storage, name, link)
+        except StorageError:
+            return NOT_LISTED
+    except StorageError as error:
+        return str(error)
+    finally:
+        link.close()
+    return ""
 
 
 def _locked_long_enough(file: Version) -> bool:
