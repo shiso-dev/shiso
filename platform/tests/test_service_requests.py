@@ -136,13 +136,15 @@ def page(user: Any, operation: Operation) -> dict[str, Any]:
 
 
 def may_approve(user: Any, operation: Operation) -> bool:
-    return page(user, operation).get("actions", {}).get("approve", {}).get("allowed", False)
+    return bool(page(user, operation).get("actions", {}).get("approve", {}).get("allowed", False))
 
 
 def run(operation: Operation, approval_id: int) -> list[dict[str, Any]]:
     """Start the approved operation as the worker does; its steps."""
     assert activities.begin_execution(str(operation.pk), approval_id, 1) == ""
-    return (activities.run_action(str(operation.pk)) or {})["steps"]
+    found = activities.run_action(str(operation.pk)) or {}
+    steps: list[dict[str, Any]] = found.get("steps", [found])  # one step comes on its own
+    return steps
 
 
 @pytest.fixture
@@ -517,7 +519,7 @@ GENERIC = {
 
 
 def named(team: Team, first: str, last: str, **levels: str) -> None:
-    user = team.person(first.lower(), "operations", **levels)
+    user = team.person(first.lower(), "operations", None, True, **levels)
     User.objects.filter(pk=user.pk).update(first_name=first, last_name=last)
 
 

@@ -236,8 +236,8 @@ def test_a_non_production_service_operation_can_be_canceled_wherever_it_waits(wo
 @pytest.mark.parametrize("verb", ["restart", "start", "stop"])
 @pytest.mark.parametrize(
     "role, production, staging",
-    [("administrator", 202, 202), ("operations", 202, 202), ("developer", 403, 202),
-     ("functional_consultant", 403, 403)],
+    [("administrator", 202, 202), ("operations", 202, 202), ("developer", 202, 202),
+     ("functional_consultant", 202, 202)],
 )  # fmt: skip
 def test_who_may_ask_for_which_service_through_the_api(world, verb, role, production, staging):
     for env in ("A1-prod", "A1-stg", "B1-stg"):
@@ -257,7 +257,7 @@ def test_who_may_ask_for_which_service_through_the_api(world, verb, role, produc
         assert response.status_code == status, (env, response.content)
         assert Operation.objects.count() == before + (status == 202), env
         if status == 202:
-            waits = env == "A1-prod"
+            waits = env == "A1-prod" or role == "functional_consultant"
             assert (response.json()["state"] == "waiting_for_approval") == waits
         else:
             assert "B1" not in response.content.decode()
