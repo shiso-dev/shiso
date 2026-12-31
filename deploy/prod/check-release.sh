@@ -6,6 +6,7 @@
 # installation, never with the release, and a key file inside the folder is refused. With an
 # installed version, an older release is refused. Exit 0 if all is right; else one sentence and
 # exit 1. An image of SHISO is not among the files: compare its digest with "built_images".
+# The files are used after the check, so the folder must be writable by root only.
 # Needs openssl and coreutils. PL2's installer uses the same check.
 set -u
 export LC_ALL=C
@@ -86,18 +87,21 @@ while read -r key; do
     valid_key "$key" || die "the key file $KEYS holds something that is not a key"
 done <"$TMP/keys"
 
+# The signature is checked on the same copy that is read afterwards.
 for name in release.json release.json.sig; do
+    [ ! -L "$FOLDER/$name" ] || die "$name is a link"
     [ -f "$FOLDER/$name" ] || die "the file $name is missing"
+    cp -- "$FOLDER/$name" "$TMP/$name" || die "cannot read the file $name"
 done
 signed=
 while read -r key; do
-    if signed_by "$key" "$FOLDER/release.json" "$FOLDER/release.json.sig"; then signed=1; fi
+    if signed_by "$key" "$TMP/release.json" "$TMP/release.json.sig"; then signed=1; fi
 done <"$TMP/keys"
 [ -n "$signed" ] || die "the signature does not fit release.json: it was changed, or another key signed it"
 
 # The agent's manifest is signed with the same keys.
-grep -qx '  "kind": "shiso-release",' "$FOLDER/release.json" || die "release.json is not a SHISO release"
-version=$(sed -n 's/^  "version": "\('"$A_VERSION"'\)",$/\1/p' "$FOLDER/release.json")
+grep -qx '  "kind": "shiso-release",' "$TMP/release.json" || die "release.json is not a SHISO release"
+version=$(sed -n 's/^  "version": "\('"$A_VERSION"'\)",$/\1/p' "$TMP/release.json")
 is_version "$version" || die "release.json names no version"
 if [ $# -eq 3 ]; then
     is_version "$3" || die "the installed version is not a version"
@@ -112,10 +116,11 @@ fi
 
 # Every "name" of the document must be read as a file, or a line of another form would pass unchecked.
 sed -n 's/^    {"name": "\([0-9A-Za-z][0-9A-Za-z._-]*\)", "sha256": "\([0-9a-f]\{64\}\)", "size": \([0-9]\{1,12\}\)},\{0,1\}$/\1 \2 \3/p' \
-    "$FOLDER/release.json" >"$TMP/files"
-[ -s "$TMP/files" ] && [ "$(wc -l <"$TMP/files")" -eq "$(grep -c '"name"' "$FOLDER/release.json")" ] ||
+    "$TMP/release.json" >"$TMP/files"
+[ -s "$TMP/files" ] && [ "$(wc -l <"$TMP/files")" -eq "$(grep -c '"name"' "$TMP/release.json")" ] ||
     die "release.json does not name its files as a release does"
 while read -r name sum size; do
+    [ ! -L "$FOLDER/$name" ] || die "$name is a link"
     [ -f "$FOLDER/$name" ] || die "the file $name is missing"
     [ "$(wc -c <"$FOLDER/$name")" -eq "$size" ] &&
         [ "$(sha256sum <"$FOLDER/$name" | cut -d' ' -f1)" = "$sum" ] ||
