@@ -49,7 +49,9 @@ def _copies(store: Repository) -> list[BackupCopy]:
     """What the list is compared with: read before it is asked for, so a copy that arrives while it
     runs is not missed in it."""
     rows = _listable().filter(repository=store)
-    return list(rows.select_related("backup", "destination", "repository"))
+    # those looked at again take turns, when a night has no time for all
+    order = (F("look_tried_at").asc(nulls_first=True), "pk")
+    return list(rows.select_related("backup", "destination", "repository").order_by(*order))
 
 
 def _snapshots(listed: bytes | bytearray) -> set[str]:
@@ -58,26 +60,53 @@ def _snapshots(listed: bytes | bytearray) -> set[str]:
     try:
         found = json.loads(listed)
         found = [] if found is None else found  # an empty store, as some versions say it
-        assert isinstance(found, list)
         numbers = [one["id"] for one in found]
-        assert all(SNAPSHOT_ID.fullmatch(number) for number in numbers)
-    except (AssertionError, ValueError, KeyError, TypeError, RecursionError):
+        if not isinstance(found, list) or not all(map(SNAPSHOT_ID.fullmatch, numbers)):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, RecursionError):
         raise restic.CouldNotLook("unreachable", reached=True) from None
     return set(numbers)
 
 
-def _listed(store: Repository, password: str) -> set[str]:
-    """Runs in a thread of its own and writes nothing."""
+Looks = list[tuple[BackupCopy, bool | restic.CouldNotLook]]
+
+
+def _list(store: Repository, password: str) -> set[str]:
     listed = bytearray()
+    with restic.opened(store.destination, password, store.path) as opened:
+        try:
+            opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
+        except restic.NoStoreThere:
+            return set()  # it had backups, and is gone
+    return _snapshots(listed)
+
+
+def _look_again(copies: list[BackupCopy], end: float) -> Looks:
+    """A missing copy that is listed again counts only after a whole look, as a new one."""
+    looks: Looks = []
+    for copy in copies:
+        if time.monotonic() >= end:
+            break
+        try:
+            looks.append((copy, looking._held(copy)))
+        except restic.CouldNotLook as error:
+            looks.append((copy, error))
+            if looking.ends_destination(error):
+                break
+    return looks
+
+
+def _asked(
+    store: Repository, password: str, copies: list[BackupCopy], end: float
+) -> tuple[set[str], Looks]:
+    """All that the storage is asked about one store. Runs in a thread of its own and writes
+    nothing."""
     try:
-        with restic.opened(store.destination, password, store.path) as opened:
-            try:
-                opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
-            except restic.NoStoreThere:
-                return set()  # it had backups, and is gone
-        return _snapshots(listed)
+        found = _list(store, password)
+        back = [one for one in copies if one.state == S.MISSING and one.snapshot in found]
+        return found, _look_again(back, end)
     finally:
-        connections.close_all()  # this thread's own, for the destination's secret
+        connections.close_all()  # this thread's own, for the secrets
 
 
 @transaction.atomic
@@ -109,41 +138,30 @@ def _not_seen(copies: list[BackupCopy], why: str) -> None:
     rows.update(unseen_why=why)
 
 
-def _look_again(copy: BackupCopy) -> None:
-    """A missing copy that is listed again counts only after a whole look, as a new one."""
-    try:
-        there = looking._held(copy)
-    except restic.CouldNotLook as error:
-        _not_seen([copy], error.why)
-        return
-    if there:
-        _back(copy)
-
-
-def _compare(store: Repository, copies: list[BackupCopy], found: set[str], end: float) -> None:
+def _compare(store: Repository, copies: list[BackupCopy], found: set[str], looks: Looks) -> None:
     seen = BackupCopy.objects.filter(pk__in=[one.pk for one in copies])
     seen.exclude(unseen_since=None).update(unseen_since=None, unseen_why="")
-    complete = True
     for copy in copies:
         if copy.state == S.STORED and copy.snapshot not in found:
             _gone(copy)
-        elif copy.state == S.MISSING and copy.snapshot in found:
-            if time.monotonic() < end:
-                _look_again(copy)
-            else:
-                complete = False  # the store stays due
+    tried = BackupCopy.objects.filter(pk__in=[copy.pk for copy, _ in looks])
+    tried.update(look_tried_at=timezone.now())
+    for copy, there in looks:
+        if isinstance(there, restic.CouldNotLook):
+            _not_seen([copy], there.why)
+        elif there:
+            _back(copy)
     known = BackupCopy.objects.filter(repository=store).values_list("snapshot", flat=True)
-    values: dict[str, object] = {"unknown_snapshots": len(found - set(known))}
-    if complete:
-        values["looked_at"] = timezone.now()
-    Repository.objects.filter(pk=store.pk).update(**values)
+    Repository.objects.filter(pk=store.pk).update(
+        unknown_snapshots=len(found - set(known)), looked_at=timezone.now()
+    )
 
 
 @dataclass
 class _Run:
     end: float
     waiting: deque[Repository]
-    running: dict[Future[set[str]], tuple[Repository, list[BackupCopy]]] = field(
+    running: dict[Future[tuple[set[str], Looks]], tuple[Repository, list[BackupCopy]]] = field(
         default_factory=dict
     )
     # by destination: those not asked any more, then those that did not answer
@@ -158,26 +176,34 @@ class _Run:
                 self.skipped.setdefault(store.destination_id, []).append(store)
                 continue
             try:
+                # first, so that one that breaks here does not come first in every run
+                Repository.objects.filter(pk=store.pk).update(look_tried_at=timezone.now())
                 copies = _copies(store)
                 password = vault.get(store.secret_name)
-                Repository.objects.filter(pk=store.pk).update(look_tried_at=timezone.now())
-                self.running[pool.submit(_listed, store, password)] = (store, copies)
+                job = pool.submit(_asked, store, password, copies, self.end)
+                self.running[job] = (store, copies)
             except Exception:  # one store never stops the others
                 self.log(store)
 
-    def take(self, done: Future[set[str]]) -> None:
+    def take(self, done: Future[tuple[set[str], Looks]]) -> None:
         store, copies = self.running.pop(done)
         try:
             try:
-                found = done.result()
+                found, looks = done.result()
             except restic.CouldNotLook as error:
                 _not_seen(copies, error.why)
-                if looking.ends_destination(error):
-                    self.failed.setdefault(store.destination_id, []).append(store)
+                self.leave_out(store, error)
             else:
-                _compare(store, copies, found, self.end)
+                _compare(store, copies, found, looks)
+                for _, there in looks:
+                    if isinstance(there, restic.CouldNotLook):
+                        self.leave_out(store, there)
         except Exception:
             self.log(store)
+
+    def leave_out(self, store: Repository, error: restic.CouldNotLook) -> None:
+        if looking.ends_destination(error):
+            self.failed.setdefault(store.destination_id, []).append(store)
 
     def log(self, store: Repository) -> None:
         logger.exception("store %s could not be listed", store.pk)

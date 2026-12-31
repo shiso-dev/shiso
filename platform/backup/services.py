@@ -303,13 +303,14 @@ def left_without(copy: BackupCopy) -> None:
     row = Backup.objects.select_for_update().get(pk=row.pk)
     if row.copies.filter(state=BackupCopy.State.STORED).exists():
         return
-    # without its database nothing tells what later runs did
-    if row.state != S.USABLE and row.database_id is not None:
+    # without its environment or its database nothing tells what later runs did
+    unknown = row.environment_id is None or row.database_id is None
+    if row.state != S.USABLE and not unknown:
         _judge(row)
         return
     if row.state not in (S.USABLE, S.CAPTURED):
         return
-    there = S.UNSURE if row.database_id is None else _on_server(row, _of_database(row))
+    there = S.UNSURE if unknown else _on_server(row, _of_database(row))
     if there == S.EXPIRED and not row.copies.filter(state__in=HOLDS_IT).exists():
         _lose(row, copy.destination)
         return

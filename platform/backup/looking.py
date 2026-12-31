@@ -52,19 +52,16 @@ def _still(looked: BackupCopy) -> QuerySet[BackupCopy]:
     )  # fmt: skip
 
 
-def _number(hostname: str) -> int | None:
-    """The environment that a snapshot's host name `e<number>` stands for."""
-    number = hostname.removeprefix("e")
-    return int(number) if hostname == f"e{number}" and number.isdecimal() else None
-
-
 def _folder(listed: Any, copy: BackupCopy) -> str | None:
     """Where in the copy's snapshot the backup lies; None when the store does not hold it."""
     for one in listed or []:
         if (
             one["id"] == copy.snapshot
             # of a deleted environment its number is gone; the store is its own
-            and copy.backup.environment_id in (None, _number(one["hostname"]))
+            and (
+                copy.backup.environment_id is None
+                or one["hostname"] == f"e{copy.backup.environment_id}"
+            )
             and copy.backup.name in (one.get("tags") or [])
         ):
             path = one["paths"][0]
