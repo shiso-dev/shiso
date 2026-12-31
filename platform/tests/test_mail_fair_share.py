@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from base.mail_server import services
 from monitoring.tests.channel_helpers import fake_smtp
+from tests.test_mail_outgoing import part
 from tests.test_mail_queue import (
     PASSWORD,
     Source,
@@ -65,8 +65,8 @@ def test_html_files_and_an_envelope_sender_reach_the_server(source: Source):
     (row,) = smtp.messages
     got = email.message_from_string(row["data"], policy=email_policy)
     assert row["from"] == "bounce+1.x@mail.example.com" and got["From"] == "shiso@example.com"
-    assert got.get_body(("plain",)).get_content().strip() == "plain words"
-    assert "rich words" in got.get_body(("html",)).get_content()
+    assert part(got, "plain").strip() == "plain words"
+    assert "rich words" in part(got, "html")
     (file,) = got.iter_attachments()
     assert file.get_filename() == "a b.txt" and file.get_payload(decode=True) == b"abc"
 
@@ -103,11 +103,10 @@ def test_signed_addresses_and_secrets_stay_out_of_the_stored_error(source: Sourc
         smtp_code = 550
         smtp_error = said.encode()
 
-    monkeypatch.setattr(
-        services.EmailMultiAlternatives,
-        "send",
-        lambda self, *a, **k: (_ for _ in ()).throw(Refused()),
-    )
+    def refuse(self: Any, *args: Any, **kwargs: Any) -> None:
+        raise Refused
+
+    monkeypatch.setattr("django.core.mail.EmailMultiAlternatives.send", refuse)
     mail_server(25, "")
     add()
     queue().send_due()

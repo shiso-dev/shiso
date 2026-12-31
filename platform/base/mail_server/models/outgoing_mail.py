@@ -24,6 +24,7 @@ class OutgoingMail(models.Model):
     last_error = models.CharField(max_length=300, blank=True)
     message_id = models.CharField(max_length=255)  # the same on every attempt
     created_at = models.DateTimeField(auto_now_add=True)
+    attempted_at = models.DateTimeField(null=True, blank=True, db_index=True)  # the last try
     stopped_at = models.DateTimeField(null=True, blank=True)  # sent, skipped or given up
 
     class Meta:
@@ -32,5 +33,6 @@ class OutgoingMail(models.Model):
                 fields=["priority", "next_attempt_at", "id"],
                 condition=models.Q(state__in=("queued", "failed")),
                 name="outgoing_mail_due",
-            )
+            ),
+            models.Index(fields=["source", "address", "attempted_at"], name="outgoing_mail_turn"),
         ]
