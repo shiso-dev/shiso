@@ -5,6 +5,7 @@ package deploy
 import (
 	"bytes"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,6 +59,7 @@ def initialize_sys_path():
 	w.driver("")
 	for _, m := range []string{"odoo/addons/sale", "odoo/addons/base", "data/addons/20.0/gone", "custom/acme", "custom/sale"} {
 		w.write(m+"/__manifest__.py", "{}")
+		w.write(m+"/__init__.py", fmt.Sprintf("open(%q, 'w')\n", w.root+"/loaded")) // says when it is loaded
 	}
 	w.write("odoo.conf", "[options]\nadmin_passwd = planted-master-secret\ndb_password = "+dbSecret+"\nsome_api_key = planted-api-key\ndata_dir = "+w.root+"/data\naddons_path = "+w.root+"/custom\n")
 	w.write("bin/odoo-bin", "")
@@ -123,10 +125,26 @@ func (w *odooFake) run(request string) (code int, out string) {
 	if w.more != nil {
 		w.more(&f)
 	}
+	// The job's error output is the server's journal too.
+	errs, err := os.CreateTemp(w.t.TempDir(), "errors")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer errs.Close()
+	was := os.Stderr
+	os.Stderr = errs
+	defer func() { os.Stderr = was }()
 	code = f.Run()
+	if _, err := os.Lstat(filepath.Join(w.root, "loaded")); err == nil {
+		w.t.Error("an add-on was loaded")
+	}
+	said, err := os.ReadFile(errs.Name())
+	if err != nil {
+		w.t.Fatal(err)
+	}
 	for _, s := range secrets {
-		if strings.Contains(b.String(), s) {
-			w.t.Errorf("a secret in the output: %s", b.String())
+		if strings.Contains(b.String()+string(said), s) {
+			w.t.Errorf("a secret in the output or the error output: %s%s", b.String(), said)
 		}
 	}
 	return code, b.String()
@@ -208,7 +226,7 @@ func TestNoSecretComesOutOfAFailure(t *testing.T) {
 	for what, before := range map[string]string{
 		"a traceback":      "    raise ValueError(kw['password'])",
 		"printed":          "    print(kw['password'])",
-		"written to error": "    sys.stderr.write(kw['password']); os._exit(1)",
+		"written to error": "    sys.stderr.write(kw['password']); sys.stderr.flush(); os._exit(1)",
 	} {
 		w := newOdooFake(t)
 		t.Setenv("PYTHONPATH", w.root)
@@ -338,5 +356,45 @@ func TestALineThatIsNoFolderIsNotShown(t *testing.T) {
 	w.write("odoo.conf", "[options]\ndata_dir = "+w.root+"/data\naddons_path = "+w.root+"/custom,\n  "+dbSecret+"\n")
 	if r := w.facts("modules", ""); len(r["folders"]) != 3 || !slices.Contains(r["modules"], "prod/acme,to upgrade,19.0.1.0,2") {
 		t.Errorf("%v", r)
+	}
+}
+
+// A database server elsewhere is asked at one of the addresses of the yes, under its own name, and at no other.
+func TestADatabaseServerElsewhereIsAskedAtItsAddress(t *testing.T) {
+	listens, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listens.Close()
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	port := listens.Addr().(*net.TCPAddr).Port
+	w.more = func(f *Facts) {
+		f.Socket, f.Port, f.Addresses = "db.example.com", port, []string{"127.0.0.2", "127.0.0.1"}
+	}
+	w.write("odoo.conf", w.read("odoo.conf")+"db_host = db.example.com\n")
+	w.facts("modules", "")
+	if given := w.read("given"); !strings.Contains(given, "('host', 'db.example.com'), ('hostaddr', '127.0.0.1')") {
+		t.Errorf("given to the driver: %s", given)
+	}
+	listens.Close()
+	r := w.facts("modules", "")
+	if r["result"][0] != "refused" || !strings.Contains(r["reason"][0], "db.example.com does not answer") || !strings.Contains(r["reason"][0], "sudo shiso-agent job allow databases --environment 41") {
+		t.Errorf("%v", r)
+	}
+	// Odoo's own modules are on this server.
+	if own := w.facts("own_modules", ""); own["result"][0] != "facts" {
+		t.Errorf("%v", own)
+	}
+}
+
+// A db_host that names this server by a loopback address goes to the driver as Odoo has it, with no other address.
+func TestALoopbackDbHostGoesToTheDriver(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.write("odoo.conf", w.read("odoo.conf")+"db_host = 127.0.0.1\n")
+	w.facts("modules", "")
+	if given := w.read("given"); !strings.Contains(given, "('host', '127.0.0.1'), ('hostaddr', None)") {
+		t.Errorf("given to the driver: %s", given)
 	}
 }

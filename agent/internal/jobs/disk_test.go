@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"net"
 	"os"
 	"path/filepath"
@@ -65,6 +66,51 @@ func TestTheFreeDiskIsLeftOutWhenNobodyCanSay(t *testing.T) {
 		w := allowed(t)
 		change(w)
 		if r := w.checked(); r["free_mb"] != nil {
+			t.Errorf("%s: %v", what, r)
+		}
+	}
+}
+
+// freeDisk says nothing where another than PostgreSQL's user answers, or the database server is elsewhere. It is
+// asked here by itself: a whole look refuses such a server before it gets there.
+func TestWhoAnswersForTheFreeDisk(t *testing.T) {
+	w := allowed(t)
+	w.listening()
+	l, err := w.s.readList("acme-prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	says := func() bool { _, ok := w.s.freeDisk(context.Background(), l); return ok }
+	if !says() {
+		t.Fatal("PostgreSQL's user answers, and nothing is said")
+	}
+	w.users["postgres"] = "4099 postgres"
+	if says() {
+		t.Error("another user answers")
+	}
+	w.users["postgres"] = strconv.Itoa(os.Getuid()) + " postgres"
+	// A server elsewhere: whatever listens in a folder of that name here is not it.
+	w.folder("/db.example.com", 0o755)
+	if err := os.Rename(w.s.at(pgSocket), w.s.at("/db.example.com/.s.PGSQL.5432")); err != nil {
+		t.Fatal(err)
+	}
+	if l.Socket = "/db.example.com"; !says() {
+		t.Fatal("the folder of the socket is not looked at")
+	}
+	if l.Socket = "db.example.com"; says() {
+		t.Error("a database server elsewhere")
+	}
+}
+
+// The free disk is of the database server that was allowed: where Odoo uses another now, nothing is said.
+func TestNoFreeDiskForAServerThatIsNotTheAllowedOne(t *testing.T) {
+	for what, conf := range map[string]string{"another port": "db_port = 5433\n", "another folder": "db_host = /srv/friend\n"} {
+		w := allowed(t)
+		w.listening() // the one that was allowed still answers
+		w.socket("/srv/friend", 5432)
+		w.socket("/run/postgresql", 5433)
+		w.write("/etc/odoo/odoo.conf", "[options]\ndb_name = prod\n"+conf)
+		if r := w.checked(); r["result"][0] != "checked" || r["changed"] == nil || r["free_mb"] != nil {
 			t.Errorf("%s: %v", what, r)
 		}
 	}

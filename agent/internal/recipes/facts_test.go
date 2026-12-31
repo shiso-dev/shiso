@@ -121,6 +121,22 @@ func TestAnAnswerThatIsNotOfThisJobIsNone(t *testing.T) {
 	}
 }
 
+// A person reads which job ended: the facts job, not the deploy job.
+func TestAFactsJobThatFailsSaysItsOwnName(t *testing.T) {
+	for what, lines := range map[string][]string{
+		"the facts job ended: python_failed":       {`{"v":1,"event":"failed","error":"python_failed"}`},
+		"the answer of the facts job is not whole": {`{"v":1,"event":"part","n":7,"key":"version","value":"x"}`},
+	} {
+		h := newFactsHost(t)
+		h.lines = func(id string) []string {
+			return append([]string{`{"v":1,"event":"started","id":"` + id + `"}`}, lines...)
+		}
+		if _, err := facts(h, "modules", ""); err == nil || !strings.Contains(err.Error(), what) || strings.Contains(err.Error(), "deploy job") {
+			t.Errorf("%v, want %q", err, what)
+		}
+	}
+}
+
 // The request stays where it is while the job runs: a run that answers it is not started twice.
 func TestAFactsJobThatStoppedHalfwayIsNotStartedAgain(t *testing.T) {
 	h := newFactsHost(t)

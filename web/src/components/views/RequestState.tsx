@@ -34,6 +34,22 @@ export const failedBefore = (read?: {
   errorUpdateCount: number;
 }) => read?.data === undefined && (read?.errorUpdateCount ?? 0) > 0;
 
+/** The read, when its failure is to be said. A refresh nobody asked for may fail once without a
+ * word: what is on show stays, and the next one may well succeed. */
+export function useToldFailure<
+  T extends { data?: unknown; error: unknown; errorUpdateCount: number },
+>(read?: T): T | undefined {
+  // how many failures there had been when it last succeeded; a success does not reset the count
+  const good = useRef(read ? read.errorUpdateCount - (read.error ? 1 : 0) : 0);
+  if (read && !read.error) good.current = read.errorUpdateCount;
+  if (!read) return undefined;
+  if (read.data === undefined)
+    return read.error || failedBefore(read) ? read : undefined;
+  return read.error && read.errorUpdateCount - good.current >= 2
+    ? read
+    : undefined;
+}
+
 /** The one rule of both error messages (0175): the message stays until the answer is in, and its
  * button shows that it asks. `asking` says so for a screen drawn anew, which saw no error. */
 export function useFailure(

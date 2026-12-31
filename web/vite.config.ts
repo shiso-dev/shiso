@@ -12,6 +12,11 @@ const { dependencies, devDependencies } = JSON.parse(
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const srcRoot = fileURLToPath(new URL("./src/", import.meta.url));
 
+// react-aria carries its own texts in 34 languages and SHISO speaks one. An import of any other
+// language file gets the empty module, as react-aria's optimize-locales-plugin does (not installed).
+export const otherLanguages =
+  /^\.{1,2}\/(?:\.\.\/)*intl\/(?:[^/]+\/)?(?!en-US\.)[a-z]{2}-[A-Z]{2}\.mjs$/;
+
 // Lists each emitted chunk's web/src modules in dist/.vite/chunk-modules.json, so the test map
 // (platform/tests/testmap.py) can turn the chunks a browser loaded into source files.
 // It adds one asset and changes no emitted JavaScript.
@@ -126,7 +131,13 @@ export default defineConfig({
   base: "/static/web/",
   plugins: [react(), chunkModules, moduleAssets],
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: [
+      { find: "@", replacement: srcRoot.slice(0, -1) },
+      {
+        find: otherLanguages,
+        replacement: `${srcRoot}lib/no-language.ts`,
+      },
+    ],
     // Module browser files live outside web/, where Node finds no node_modules above them.
     dedupe: Object.keys({ ...dependencies, ...devDependencies }),
   },

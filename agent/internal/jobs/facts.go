@@ -5,6 +5,7 @@ import (
 	"io"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -28,7 +29,7 @@ func RunFacts(args []string, out io.Writer) int { return here.runFacts(args, out
 
 // runFacts has no list of its own: it reads that of the deploys, which only root can write.
 func (s server) runFacts(args []string, out io.Writer) int {
-	var name, python, odoo, addonsPath, dataDir string
+	var name, python, odoo, addonsPath, dataDir, addresses string
 	var environment int64
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
@@ -38,6 +39,7 @@ func (s server) runFacts(args []string, out io.Writer) int {
 	f.StringVar(&odoo, "odoo", "", "")
 	f.StringVar(&addonsPath, "addons-path", "", "")
 	f.StringVar(&dataDir, "data-dir", "", "")
+	f.StringVar(&addresses, "database-addresses", "", "")
 	if f.Parse(args) != nil || f.NArg() > 0 || environment < 1 || !jobName.MatchString(name) || python == "" || odoo == "" {
 		return 2
 	}
@@ -53,5 +55,6 @@ func (s server) runFacts(args []string, out io.Writer) int {
 		broken = "bad_list"
 	}
 	return deploy.Facts{Environment: environment, Databases: l.Databases, Conf: l.Conf, Socket: l.Socket, Port: l.Port, Role: l.Role,
-		Python: python, Odoo: odoo, AddonsPath: addonsPath, DataDir: dataDir, Broken: broken, Request: folder, Limit: factsLimit, Out: out}.Run()
+		Python: python, Odoo: odoo, AddonsPath: addonsPath, DataDir: dataDir,
+		Addresses: strings.FieldsFunc(addresses, func(r rune) bool { return r == ',' }), Broken: broken, Request: folder, Limit: factsLimit, Out: out}.Run()
 }

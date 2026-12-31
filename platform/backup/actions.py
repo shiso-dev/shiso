@@ -190,6 +190,12 @@ def _rows(effects: list[dict[str, Any]], viewer: User) -> list[dict[str, Any]]:
     ]
 
 
+def _memory(operation: Any) -> int:
+    from backup import services  # it needs this module
+
+    return services.JOB_MEMORY_MB
+
+
 ACTION = Action(
     title="Backup",
     version=1,
@@ -201,6 +207,7 @@ ACTION = Action(
     runs_plan=True,
     cancel_task="core.backup.cancel",
     check_answer=answers.checked,
+    job_memory=_memory,
     refusal=texts.REFUSAL,
     rows=_rows,
 )

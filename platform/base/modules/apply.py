@@ -22,6 +22,7 @@ from django.db.migrations.executor import MigrationExecutor
 from base.accounts.models import ExternalId
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.audit.redaction import scrub_error_text
 from base.modules import backup, files
 from base.modules.backup import ApplyRefused
 from base.modules.bundle import Bundle
@@ -229,7 +230,7 @@ def build_bundle(wanted: Wanted, bundle: Bundle) -> None:
 
 def fail(wanted: Wanted, reason: str, dump: Path) -> None:
     """After the restore: the reason on every module of the run, and one audit event each."""
-    reason = reason[:1000]
+    reason = scrub_error_text(reason)[:1000]
     Module.objects.filter(name__in=wanted.install).update(
         state=S.FAILED, failure=reason, delete_data=False
     )
@@ -284,7 +285,9 @@ def apply_modules(write: Any = print) -> bool:
             backup.restore_backup(dump)
             fail(wanted, str(exc), dump)
             backup.finish_run()
-            raise ApplyFailed(f"{exc}. The database is restored from {dump}") from exc
+            # masked alone: a detail without a known end is cut to the end of its text
+            why = scrub_error_text(str(exc))
+            raise ApplyFailed(f"{why}. The database is restored from {dump}") from exc
         backup.finish_run()
         succeed(wanted, dump)
         return True

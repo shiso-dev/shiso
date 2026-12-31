@@ -19,6 +19,8 @@ import psycopg
 from django.conf import settings
 from django.db import connection, connections
 
+from base.audit.redaction import scrub_error_text
+
 LOCK_KEY = "SELECT pg_try_advisory_lock(hashtext('shiso.apply_modules'))"
 UNFINISHED = "apply-unfinished"  # in the backup folder while a run has not ended
 MIB = 1024 * 1024
@@ -111,7 +113,8 @@ def take_backup() -> Path:
     )
     if done.returncode != 0:
         dump.unlink(missing_ok=True)
-        raise ApplyRefused(f"pg_dump failed, nothing was changed: {done.stderr.strip()}")
+        why = scrub_error_text(done.stderr.strip())
+        raise ApplyRefused(f"pg_dump failed, nothing was changed: {why}")
     (folder / UNFINISHED).write_text(str(dump), encoding="utf-8")
     return dump
 
@@ -158,7 +161,8 @@ def restore_backup(dump: Path) -> None:
     except (psycopg.Error, subprocess.CalledProcessError, OSError) as exc:
         detail = getattr(exc, "stderr", "") or str(exc)
         raise RestoreFailed(
-            f"The database could not be restored ({detail.strip()}). Keep SHISO down. "
+            f"The database could not be restored ({scrub_error_text(detail.strip())}). "
+            "Keep SHISO down. "
             f"The backup is {dump}; by hand: {restore_command(dump)}"
         ) from exc
     connection.close()

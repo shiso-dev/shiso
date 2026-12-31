@@ -11,7 +11,8 @@ to ASCII), which Python's `sorted` and PostgreSQL's "C" collation agree on.
 
 Expiry never says the old holder stopped: it releases the lease and flags the resource
 `needs_reconciliation`, which blocks new leases until an administrator reconciles it or the old
-holder's end is heard after all (`settle`).
+holder's end is heard after all (`settle`). A turn (`TURN`) only keeps an order, so it is never
+flagged: one job that nobody heard of again would stop those of every environment on its server.
 """
 
 import re
@@ -31,6 +32,7 @@ from fleet.operations.models import Operation, OperationTarget, ResourceFence, R
 
 _RESOURCE_RE = re.compile(r"[a-z][a-z0-9_]{0,31}:[A-Za-z0-9][A-Za-z0-9_.-]{0,126}", re.ASCII)
 MAX_NOTE_LENGTH = 500
+TURN = "jobs:"  # and the host's id: whose job may run on that server now
 
 
 class LeaseConflict(Exception):
@@ -183,11 +185,12 @@ def _expire(leases: models.QuerySet[ResourceLease], now: datetime) -> int:
                 continue
             lease.released_at = now
             lease.save(update_fields=["released_at"])
-            fence.needs_reconciliation = True
-            fence.reconciliation_reason = f"lease expired for operation {lease.operation_id}"
-            fence.save(
-                update_fields=["needs_reconciliation", "reconciliation_reason", "updated_at"]
-            )
+            if not resource.startswith(TURN):
+                fence.needs_reconciliation = True
+                fence.reconciliation_reason = f"lease expired for operation {lease.operation_id}"
+                fence.save(
+                    update_fields=["needs_reconciliation", "reconciliation_reason", "updated_at"]
+                )
             audit.record(
                 system_actor(),
                 "lease.expired",

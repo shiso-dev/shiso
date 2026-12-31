@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable, Iterator
 
 import pytest
-from django.conf import settings
+from django.conf import LazySettings, settings
 
 from base.tests.environment import FAKE_ENV, PLATFORM_DIR
 
@@ -25,6 +25,23 @@ os.environ["SHISO_TASK_QUEUE"] = "-".join(
 # pytest-django has loaded the settings before this file runs, so the test process needs the
 # queue in the setting too (the dispatcher reads the setting, not the environment).
 settings.SHISO_TASK_QUEUE = os.environ["SHISO_TASK_QUEUE"]
+
+
+def _set_without_gap(self: LazySettings, name: str, value: object) -> None:
+    """`override_settings` replaces `_wrapped`. Django empties the object first and then sets it,
+    and a request that a live server still answers meets None in between. Here the new one is first.
+    """
+    if name == "_wrapped":
+        self.__dict__[name] = value
+        for cached in list(self.__dict__):
+            if cached != name:
+                self.__dict__.pop(cached, None)
+    else:
+        _set(self, name, value)
+
+
+_set = LazySettings.__setattr__
+LazySettings.__setattr__ = _set_without_gap  # type: ignore[method-assign, assignment]
 
 
 @pytest.fixture

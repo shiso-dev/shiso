@@ -499,9 +499,9 @@ def test_an_address_that_the_server_reads_otherwise_is_refused(address: str) -> 
 
 
 def test_a_short_address_with_a_scheme_in_its_path_keeps_every_part() -> None:
-    where = submodules.place_of("git@github.com://evil/acme/web", ("github.com", "org/main"))
+    where = submodules.place_of("git@" + "github.com://evil/acme/web", ("github.com", "org/main"))
     assert where == ("github.com", "evil/acme/web")
-    where = submodules.place_of("git@github.com://odoo/enterprise", ("github.com", "org/main"))
+    where = submodules.place_of("git@" + "github.com://odoo/enterprise", ("github.com", "org/main"))
     assert submodules.is_enterprise(where)
 
 

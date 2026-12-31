@@ -256,6 +256,7 @@ def whose(tmp_path: Path, key: str, yes: str = "", moved: str = "", url: str = U
         "CONF_DIR": etc, "CONF": etc / "agent.toml", "HELPER_CONF": etc / "helper.toml",
         "ENROLLED": etc / "enrolled.json", "STATE_DIR": tmp_path / "state", "NEW_DIR": new,
         "OLD_DIR": tmp_path / "old", "DEPLOY_DIR": tmp_path / "deploy",
+        "FETCH_DIR": tmp_path / "fetch",
         "SETUP_DIR": tmp_path / "setup", "URL": url, "APPROVAL_KEY": key, "REPLACE": "1",
     }  # fmt: skip
     names = ("die", "enrolled", "lower", "allowed_before", "yes_has_key", "rekeyed", "whose_server")

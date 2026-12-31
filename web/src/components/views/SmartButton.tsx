@@ -19,7 +19,10 @@ export function SmartButton({
   const location = usePageLocation();
   const { parameters, search } = smartButtonSearch(action, record);
   const target = action.route + search;
-  const query = useQuery(listQuery(action.endpoint, search));
+  const query = useQuery({
+    ...listQuery(action.endpoint, search),
+    refetchInterval: false,
+  });
   return (
     <Link
       className={styles.button}

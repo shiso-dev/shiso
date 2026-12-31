@@ -91,11 +91,23 @@ if [ -z "$facts" ]; then
   facts=$work/facts.test
   (cd agent && CGO_ENABLED=0 go test -c -tags realodoo -o "$facts" ./internal/jobs/deploy)
 fi
-printf '[options]\ndb_host = %s\ndb_password = odoo\n' "$name-db" >"$work/facts.conf"
-docker run --rm --name "$name-job" --network "$name" "${cpus[@]}" --init --user odoo --read-only --tmpfs /tmp:mode=1777 \
-  --cap-drop ALL --security-opt no-new-privileges -v "$facts:/facts.test:ro" -v "$work/facts.conf:/etc/odoo/odoo.conf:ro" \
-  -v "$name-files:/var/lib/odoo:ro" -e FACTS_CONF=/etc/odoo/odoo.conf -e "FACTS_VERSION=$what" --entrypoint /facts.test "$image" \
-  -test.run '^TestOdooFacts$' -test.v -test.timeout 5m
+# facts_job <db_host> [docker options]: the variables say what the test expects beside the version.
+facts_job() {
+  printf '[options]\ndb_host = %s\ndb_password = odoo\n' "$1" >"$work/facts.conf"
+  shift
+  docker run --rm --name "$name-job" --network "$name" "${cpus[@]}" --init --user odoo --read-only --tmpfs /tmp:mode=1777 \
+    --cap-drop ALL --security-opt no-new-privileges -v "$facts:/facts.test:ro" -v "$work/facts.conf:/etc/odoo/odoo.conf:ro" \
+    -v "$name-files:/var/lib/odoo:ro" -e FACTS_CONF=/etc/odoo/odoo.conf -e "FACTS_VERSION=$what" "$@" --entrypoint /facts.test "$image" \
+    -test.run '^TestOdooFacts$' -test.v -test.timeout 5m
+}
+facts_job "$name-db"
+# A role that may create no database cannot copy this one.
+docker exec "$name-db" psql -q -U postgres -c "ALTER ROLE odoo NOCREATEDB"
+facts_job "$name-db" -e FACTS_MAY_COPY=no
+docker exec "$name-db" psql -q -U postgres -c "ALTER ROLE odoo CREATEDB"
+# A database server elsewhere: the job has its address and asks no name server, so a name that nobody knows will do.
+address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-db")
+facts_job db.invalid -e "FACTS_ADDRESS=$address"
 docker run -d --name "$name-odoo" --network "$name" "${cpus[@]}" "${conf[@]}" -v "$name-files:/var/lib/odoo" --entrypoint odoo "$image" \
   "${odoo[@]}" --max-cron-threads=1 --log-handler=odoo.addons.base.models.ir_attachment:INFO >/dev/null
 docker exec -u 0 "$name-odoo" sh -c 'mkdir -m 777 /var/lib/odoo/capture'

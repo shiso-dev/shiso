@@ -30,7 +30,7 @@ func TestAllowDeployMakesTheFactsJob(t *testing.T) {
 		"\nExecStart=/usr/local/bin/shiso-agent job run facts --environment 41 --name acme-prod --python /usr/bin/python3 --odoo /opt/odoo/odoo-bin\n",
 		"\nEnvironment=PYTHONPATH="+ourPath+"\n", "RuntimeMaxSec=1min", "KillMode=control-group", "LimitCORE=0", "NoNewPrivileges=yes", "CapabilityBoundingSet=\n",
 		// Nothing can be written: also not data_dir/addons, which Odoo may try to make. No network: the database has a socket.
-		"ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "InaccessiblePaths=-/dev/shm", "TemporaryFileSystem=/run:ro", "BindReadOnlyPaths=/run/postgresql\n",
+		"ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "InaccessiblePaths=-/dev/shm", "TemporaryFileSystem=/run:ro", "BindReadOnlyPaths=-/run/postgresql\n",
 		"PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX\n")
 	lines(t, unit, false, "ReadWritePaths", "BindPaths", "[Install]", "planted-secret", "EnvironmentFile", "IPAddressAllow")
 	if mode := w.mode(factsAsked41); mode != 0o750 {
@@ -52,6 +52,8 @@ func TestAllowDeployMakesTheFactsJob(t *testing.T) {
 func TestTheFactsUnitTakesTheFoldersOfTheStartCommand(t *testing.T) {
 	w := readyWorld(t)
 	w.write("/etc/default/odoo", "LANG=C\n")
+	// The job reads odoo.conf, so the password stands there too.
+	w.write("/etc/odoo/odoo.conf", strings.Replace(w.read("/etc/odoo/odoo.conf"), "db_password = planted-secret", "db_password = planted-start-secret", 1))
 	w.service(odoo, "odoo", "/opt/odoo/venv/bin/python3 -u /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf --db_password=planted-start-secret --addons-path=/opt/a,/opt/b -D /var/lib/odoo/data")
 	w.units[odoo]["EnvironmentFiles"] = "/etc/default/odoo (ignore_errors=yes)"
 	w.mustAllow(argsOf())
@@ -87,6 +89,9 @@ func TestAStartCommandThatDoesNotSayHowOdooStartsIsRefused(t *testing.T) {
 	for name, c := range map[string]struct{ command, want string }{
 		"a module":            {"/usr/bin/python3 -m odoo" + conf, "python -m"},
 		"a module, joined":    {"/usr/bin/python3 -u -modoo" + conf, "python -m"},
+		"a shell before it":   {"/bin/sh /opt/odoo/start.sh" + conf, "ExecStart=/full/path/python3"},
+		"nice before Python":  {"/usr/bin/nice /usr/bin/python3 /opt/odoo/odoo-bin" + conf, "ExecStart=/full/path/python3"},
+		"env before Python":   {"/usr/bin/env python3 /opt/odoo/odoo-bin" + conf, "ExecStart=/full/path/python3"},
 		"a relative script":   {"/usr/bin/python3 odoo-bin" + conf, "ExecStart=/full/path/python3"},
 		"a shell script":      {"/opt/odoo/odoo.sh" + conf, "ExecStart=/full/path/python3"},
 		"a script not there":  {"/opt/odoo/odoo-gone" + conf, "ExecStart=/full/path/python3"},
@@ -96,6 +101,9 @@ func TestAStartCommandThatDoesNotSayHowOdooStartsIsRefused(t *testing.T) {
 	} {
 		w := readyWorld(t)
 		w.write("/opt/odoo/odoo.sh", "#!/bin/sh\nexec python3 -m odoo\n")
+		w.write("/bin/sh", "a program")
+		w.write("/usr/bin/nice", "a program")
+		w.write("/usr/bin/env", "a program")
 		w.service(odoo, "odoo", c.command)
 		w.refuses(name, c.want, argsOf())
 	}
@@ -121,4 +129,27 @@ func TestAPathOfTheUnitsOwnNeedsThePythonInTheStartLine(t *testing.T) {
 			w.mustAllow(argsOf())
 		}
 	}
+}
+
+// The job never gets the start command, which can hold a password: what Odoo needs of it has to stand in odoo.conf.
+func TestWhatOnlyTheStartCommandSaysOfTheDatabaseIsRefused(t *testing.T) {
+	const start = "/usr/bin/python3 /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf "
+	for option, want := range map[string]string{
+		"--db_password=planted-start-secret": "write the database password as db_password in odoo.conf",
+		"-w planted-start-secret":            "write the database password as db_password in odoo.conf",
+		"-wplanted-start-secret":             "write the database password as db_password in odoo.conf",
+		"--db_pass=planted-start-secret":     "write the database password as db_password in odoo.conf",
+		"--db_host=/run/postgresql":          "write db_host in odoo.conf",
+		"--db_sslmode verify-full":           "write db_sslmode in odoo.conf",
+	} {
+		w := readyWorld(t)
+		w.service(odoo, "odoo", start+option)
+		w.refuses(option, want, argsOf())
+		if out, err := w.allow("yes", argsOf()); err == nil || strings.Contains(out+err.Error(), "planted-start-secret") {
+			t.Errorf("%s: the password is said: %v %s", option, err, out)
+		}
+	}
+	w := readyWorld(t)
+	w.service(odoo, "odoo", start+"-w planted-secret") // as odoo.conf has it
+	w.mustAllow(argsOf())
 }

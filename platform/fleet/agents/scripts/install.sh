@@ -61,6 +61,7 @@ STATE_DIR=/var/lib/shiso-agent
 NEW_DIR=/var/lib/shiso-agent-new # root's: the new identity until it is swapped in
 OLD_DIR=/var/lib/shiso-agent-old # root's: what the latest --replace took away
 DEPLOY_DIR=/var/lib/shiso-deploy # root's: the state of the deploy jobs
+FETCH_DIR=/var/lib/shiso-jobs/fetch # root's: the code that the fetch jobs fetched
 SETUP_DIR=/var/lib/shiso-setup   # root's: what the setup job said last, for `job last`
 ENROLLED=$CONF_DIR/enrolled.json # which agent this server has, where the agent cannot change it
 LOCK=/run/shiso-agent-install.lock # held by the one installer that may change something
@@ -268,7 +269,7 @@ whose_server() {
     if { [ -e "$CONF" ] || enrolled || allowed_before; } && [ "$(lower "$OLD_URL")" != "$(lower "$URL")" ]; then MOVE=1; fi
     if rekeyed; then MOVE=1 REKEY=1; fi
     # These folders are renamed or removed when there is no way back, and a mount cannot be.
-    mounted=$(cut -d ' ' -f 5 /proc/self/mountinfo | grep -E "^($STATE_DIR|$NEW_DIR|$OLD_DIR${MOVE:+|$DEPLOY_DIR})(/|\$)" | head -n 1)
+    mounted=$(cut -d ' ' -f 5 /proc/self/mountinfo | grep -E "^($STATE_DIR|$NEW_DIR|$OLD_DIR${MOVE:+|$DEPLOY_DIR|$FETCH_DIR})(/|\$)" | head -n 1)
     [ -z "$mounted" ] ||
         die "$mounted is a mount, and the installer has to move that folder. Nothing was changed and the token is not spent. Stop shiso-agent.service, unmount it, take it out of /etc/fstab and run the installer again"
 }
@@ -350,9 +351,10 @@ set_aside() {
         job=${unit##*/shiso-job-} job=${job%.service}
         # There is no way back here, so what the command cannot settle (its list is missing, the helper does not
         # start) must not stop the installer: without its unit the job cannot run either.
-        # The facts job comes and goes with its deploys and has no command: one that is left loses its unit below.
-        if [ "${job%%-*}" != facts ]; then
-            failed=
+        failed=
+        # `job remove` knows neither the setup job, which belongs to the yes that is gone, nor the facts job, which
+        # comes and goes with its deploys: one that is left loses its unit below.
+        if [ "$job" != setup-server ] && [ "${job%%-*}" != facts ]; then
             printf 'yes\n' | "$BIN.new" job remove "${job%%-*}" --name "${job#*-}" >"$TMP/job.out" 2>&1 || failed=1
             { sed 's/^Type yes to go on: //' "$TMP/job.out"; echo; } | sed '/^$/d' >"$TMP/job.said"
             marked job "$TMP/job.said"
@@ -390,6 +392,11 @@ set_aside() {
     if [ -e "$DEPLOY_DIR" ]; then
         mv --backup=numbered "$DEPLOY_DIR" "$OLD_DIR/shiso-deploy"
         say "set aside: $DEPLOY_DIR"
+    fi
+    # Its folders belong to the users renamed above: a new environment with the same number could not write there.
+    if [ -e "$FETCH_DIR" ]; then
+        mv --backup=numbered "$FETCH_DIR" "$OLD_DIR/shiso-fetch"
+        say "set aside: $FETCH_DIR"
     fi
     # It names the environments and databases of the old platform.
     if [ -e "$SETUP_DIR/last.txt" ]; then

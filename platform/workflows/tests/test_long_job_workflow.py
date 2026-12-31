@@ -78,7 +78,9 @@ def workers(monkeypatch: Any) -> Iterator[list[ThreadWorker]]:
         worker.stop()
 
 
-def begin(who: Any, ids: list[str], monkeypatch: Any, longest: int = 600) -> Operation:
+def begin(
+    who: Any, ids: list[str], monkeypatch: Any, longest: int = 600, **fields: Any
+) -> Operation:
     """The job, handed to Temporal."""
     admin, client = who
     RoleCapability.objects.get_or_create(
@@ -88,7 +90,7 @@ def begin(who: Any, ids: list[str], monkeypatch: Any, longest: int = 600) -> Ope
     server = host()
     make_agent(host=server)
     declarations()  # loaded once in a process: before the made-up action, or it stays in the views
-    monkeypatch.setitem(ACTIONS, KEY, job_action(server, longest=longest, gap=1))
+    monkeypatch.setitem(ACTIONS, KEY, job_action(server, longest=longest, gap=1, **fields))
     project = Project.objects.create(client=client, name="P")
     env = Environment.objects.create(project=project, client=client, name="prod", kind="production")
     operation = ask_for(admin, env)
