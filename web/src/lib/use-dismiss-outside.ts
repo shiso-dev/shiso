@@ -1,8 +1,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 /** What a panel counts as its own although it is drawn outside it, in a portal: the list of a
- * Select or a record field, and a window that opens over the panel. */
-export const OVER_PANEL = ".select-popover, [data-over-panel]";
+ * Select or a record field, a window that opens over the panel, and the messages (react-aria's
+ * mark for what lies over everything). */
+export const OVER_PANEL =
+  ".select-popover, [data-over-panel], [data-react-aria-top-layer]";
 
 /**
  * Non-modal popovers get no outside dismissal from react-aria, so a panel closes here: a

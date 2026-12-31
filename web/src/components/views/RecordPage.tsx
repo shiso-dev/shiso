@@ -39,6 +39,8 @@ import { notifyUndo } from "../../lib/notifications";
 import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
+// with this page, not later: a reset sign-in must never stand without a window over it
+import InviteDialog, { type Link } from "./InviteDialog";
 import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
@@ -62,7 +64,6 @@ const RecordFormHost = lazy(
 );
 const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
 const AdoptDialog = lazy(later(() => import("./AdoptDialog")));
-const InviteDialog = lazy(later(() => import("./InviteDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
 const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
 const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
@@ -149,6 +150,8 @@ export function RecordPage({
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
   const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
+  // a link shown once: never in the query cache
+  const [signInLink, setSignInLink] = useState<Link | null>(null);
   // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
   const opened = useRef(false);
   useEffect(() => {
@@ -345,16 +348,23 @@ export function RecordPage({
       pending.current = false;
     }
   }
-  /** The verb's own handler, or else the plain call of its action. */
+  /** The verb's own handler, or else the plain call of its action. A link the server answers with
+   * is shown to the person who asked: it cannot be fetched again. */
   async function send(verb: string, record: RecordData) {
     const handler = actions.get(verb);
     if (handler) await handler(record, services, config.endpoint);
-    else
-      await writeJSON(
+    else {
+      const answer = await writeJSON<Partial<Link> | undefined>(
         recordPath(config.endpoint, record.id, verb),
         "POST",
         services.startData.csrf_token,
       );
+      if (answer?.activation_url) {
+        setSignInLink(answer as Link);
+        return true;
+      }
+    }
+    return false;
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
    * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
@@ -373,13 +383,14 @@ export function RecordPage({
    * verb with a reverse action (REVERSE) offers Undo. */
   async function confirmed(verb: string, name: string, label: string) {
     if (!data) return;
+    let linked = false;
     if (verb === "delete")
       await writeJSON(
         recordPath(config.endpoint, data.id),
         "DELETE",
         services.startData.csrf_token,
       );
-    else await send(verb, asked ?? data);
+    else linked = await send(verb, asked ?? data);
     const here = ["record", config.endpoint, String(data.id)];
     // The refetch below changes the status: the toast names the action, not that change.
     lastStatus.current = "";
@@ -412,7 +423,9 @@ export function RecordPage({
           })(),
       });
     else notify(message);
-    await refresh(verb === "delete" ? here : undefined);
+    const read = refresh(verb === "delete" ? here : undefined);
+    // A link takes the question's place at once: a reload before it is drawn would lose it.
+    if (!linked) await read;
   }
   function leave(href: string, state: Record<string, unknown>) {
     const [path, query = ""] = href.split("?");
@@ -551,14 +564,21 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "invite" && (
-        <Suspense fallback={null}>
-          <InviteDialog
-            config={config}
-            record={data}
-            again={Boolean(data.actions?.send_invitation_again)}
-            close={() => setDialog(null)}
-          />
-        </Suspense>
+        <InviteDialog
+          config={config}
+          record={data}
+          again={Boolean(data.actions?.send_invitation_again)}
+          close={() => setDialog(null)}
+        />
+      )}
+      {signInLink && dialog !== "confirm" && (
+        <InviteDialog
+          config={config}
+          record={data}
+          again={false}
+          newSignIn={signInLink}
+          close={() => setSignInLink(null)}
+        />
       )}
       {dialog === "module" && (
         <Suspense fallback={null}>

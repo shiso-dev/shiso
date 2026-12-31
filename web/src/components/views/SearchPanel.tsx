@@ -56,12 +56,9 @@ export default function SearchPanel({
       ref={popover}
       triggerRef={triggerRef}
       isNonModal
-      // react-aria closes a non-modal popover when the page scrolls. So the popover is told it is
-      // open (the panel is only drawn then), and every close it asks for passes except that one.
+      // told it is open (the panel is only drawn then), so a close it asks for comes to `dismiss`
       isOpen
-      onOpenChange={() => {
-        if (window.event?.type !== "scroll") dismiss();
-      }}
+      onOpenChange={dismiss}
       // Drawn inside the list's bar, so it moves or stays stuck with its box, in the same frame.
       UNSTABLE_portalContainer={container ?? undefined}
       className={`${styles.popover} ${styles.toolsPopover} ${styles.searchPopover}`}

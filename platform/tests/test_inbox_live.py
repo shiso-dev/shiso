@@ -187,6 +187,24 @@ def test_signing_out_ends_an_open_poll_without_an_answer_about_the_inbox(world, 
     assert answer.status_code == 401 and "at" not in answer.json()
 
 
+def test_a_refused_poll_leaves_the_cookie_of_the_browser_alone(world, short):
+    """A changed password gives the browser a new cookie while the poll holds the old one: an
+    answer that deleted "the" cookie would sign the person out."""
+    ann = cookies(world.ann)
+    before = at(ann)
+
+    def another_key() -> None:
+        client = Client()
+        client.cookies.load(ann)
+        client.session.cycle_key()
+
+    (held,) = polls((ann, before), during=another_key)
+    (late,) = polls((ann, before))
+    for answer in (held, late):
+        assert answer.status_code == 401
+        assert settings.SESSION_COOKIE_NAME not in answer.cookies
+
+
 def test_a_poll_is_never_the_persons_activity(world, short):
     client = Client()
     client.force_login(world.ann)
