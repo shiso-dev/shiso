@@ -21,7 +21,7 @@ function ResourceLink({
     />
   );
 }
-function EnvironmentSummary({ value }: FieldProps) {
+function EnvironmentSummary({ value, record }: FieldProps) {
   const summary = object(value);
   const runtime = object(summary.runtime);
   const operation = object(summary.latest_operation);
@@ -65,21 +65,23 @@ function EnvironmentSummary({ value }: FieldProps) {
         </>
       )}
       {/* none, or none that this person may open: the two cannot be told apart, so neither is said */}
-      {Boolean(operation.id) && (
-        <>
-          <dt>Latest operation</dt>
-          <dd>
-            <RecordLink
-              to={`/operations/${text(operation.id)}`}
-              label={text(operation.summary)}
-            />{" "}
-            <Status
-              value={operation.status}
-              look={operation.status_look as Look | undefined}
-            />
-          </dd>
-        </>
-      )}
+      {/* the one that "Server setup" links to already is not linked twice */}
+      {Boolean(operation.id) &&
+        operation.id !== record.server_setup_operation && (
+          <>
+            <dt>Latest operation</dt>
+            <dd>
+              <RecordLink
+                to={`/operations/${text(operation.id)}`}
+                label={text(operation.summary)}
+              />{" "}
+              <Status
+                value={operation.status}
+                look={operation.status_look as Look | undefined}
+              />
+            </dd>
+          </>
+        )}
     </dl>
   );
 }

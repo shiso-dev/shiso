@@ -2246,6 +2246,12 @@ span + .frame:has(> .lineTable) {
   /* the content keeps its width when few rows need no scrollbar */
   scrollbar-gutter: stable both-edges;
 }
+/* A choice list in a wide window is never as wide as the window: a field covers half. */
+@media (min-width: 48rem) {
+  .modal[data-wide] .fieldInput select {
+    max-inline-size: 50%;
+  }
+}
 /* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
 .modal [role="dialog"] {
   outline: none;
@@ -3060,20 +3066,14 @@ span + .frame:has(> .lineTable) {
   padding-inline: 0;
 }
 
-/* what a phone needs said again: a closed list cuts it off */
-.narrowOnly {
-  display: none;
-}
-
-@media (max-width: 45rem) {
-  .narrowOnly {
-    display: block;
-  }
-}
-
 /* root's words, as they came: plain, fixed width, scrolled inside the window */
 .said {
   margin: 0;
+}
+
+/* apart from the row or the hint above it, as the window's rows are from each other */
+.modal .said {
+  margin-block-start: var(--space-4);
 }
 
 .said pre {

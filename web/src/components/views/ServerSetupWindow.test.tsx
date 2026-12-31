@@ -37,7 +37,12 @@ const service = {
   ],
   ready: [] as object[],
 };
-const done = { part: "backup", database: 3, label: "Backups of acme" };
+const done = {
+  part: "backup",
+  database: 3,
+  name: "acme",
+  label: "Backups of acme",
+};
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -183,8 +188,9 @@ it("says in full what is taken away, under the closed list", async () => {
   open({ services: [{ ...service, ready: [done] }] });
   const list = await screen.findByRole("combobox");
   fireEvent.change(list, { target: { value: "1" } });
-  const said = screen.getAllByText("Take away: Backups of acme");
-  expect(said.filter((one) => one.tagName !== "OPTION")).toHaveLength(1);
+  expect(
+    screen.getByText(/can then no longer back up acme\. The backups stay/),
+  ).toBeTruthy();
 });
 
 it("shows what was asked as the same rows, not editable", async () => {

@@ -43,7 +43,7 @@ interface Service {
     reason: string;
     databases: { id: number; name: string }[];
   }[];
-  ready: { part: string; database: number; label: string }[];
+  ready: { part: string; database: number; name: string; label: string }[];
 }
 
 /** What was set up for a service that is no more. */
@@ -71,7 +71,7 @@ interface Choice {
   part: string;
   action: "allow" | "remove";
   database?: number;
-  /** The database's name, where one is set up. */
+  /** The database's name, where the choice is about one. */
   name?: string;
 }
 
@@ -124,9 +124,16 @@ const choicesOf = (given: Service, outdated: boolean): Choice[] => [
     label: `Take away: ${one.label}`,
     part: one.part,
     action: "remove" as const,
-    ...(one.database ? { database: one.database } : {}),
+    ...(one.database ? { database: one.database, name: one.name } : {}),
   })),
 ];
+
+/** What taking a backup away ends, and what stays: `can` is "can then no longer" before the check
+ * and "can no longer" after it. */
+const backupsGo = (choice: Choice | undefined, can: string) =>
+  choice?.part === "backup" && choice.action === "remove"
+    ? `SHISO ${can} back up ${choice.name}. The backups stay on the server.`
+    : "";
 
 /** The ticks a choice starts from. What is taken away last takes them along: afterwards this page
  * offers no way to change them. */
@@ -420,9 +427,9 @@ export default function ServerSetupDialog({
                           </option>
                         ))}
                       </select>
-                      {options[chosen]?.action === "remove" && (
-                        <p className={styles.narrowOnly}>
-                          {options[chosen].label}
+                      {backupsGo(options[chosen], "can then no longer") && (
+                        <p>
+                          {backupsGo(options[chosen], "can then no longer")}
                         </p>
                       )}
                     </>
@@ -469,7 +476,7 @@ export default function ServerSetupDialog({
                 }
               />
             ) : (
-              <Look server={asked!.server} answer={answer} />
+              <Look asked={asked!} answer={answer} />
             )}
           </>
         )}
@@ -573,10 +580,10 @@ function AskedRows({ asked }: { asked: Asked }) {
 
 /** What the server said to the check, under what was asked in SHISO's words. */
 function Look({
-  server,
+  asked,
   answer,
 }: {
-  server: string;
+  asked: Asked;
   answer: ServerWords | undefined;
 }) {
   if (!answer)
@@ -586,12 +593,15 @@ function Look({
   const said = result === "ready" ? lines.join("\n") : reason;
   if (said)
     return (
-      <SaidBox server={server} service={service}>
+      <SaidBox server={asked.server} service={service}>
         {said}
       </SaidBox>
     );
   return result === "nothing" ? (
-    <p role="status">Nothing to change: the server is set up this way.</p>
+    <p role="status">
+      Nothing to change: the server is set up this way.{" "}
+      {backupsGo(asked, "can no longer")}
+    </p>
   ) : (
     <p role="alert" className={styles.notice}>
       {message}
@@ -641,6 +651,9 @@ function Ending({
     return (
       <>
         <p role="status">Done.</p>
+        {backupsGo(asked, "can no longer") && (
+          <p>{backupsGo(asked, "can no longer")}</p>
+        )}
         {asked.part === "backup" && asked.action === "allow" && (
           <p>
             SHISO can now back up{" "}

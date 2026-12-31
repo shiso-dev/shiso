@@ -6,8 +6,12 @@ import styles from "./Views.module.css";
 
 /** The command that a server's words name when it has lines to type. */
 const SEE_LAST = "sudo shiso-agent job last";
-// the server's sentence that names it, which SHISO says in its own words under the box
-const ITS_SENTENCE = new RegExp(`\\s*[^.\\n]*: ${SEE_LAST}\\.?`, "g");
+// the server's sentence that names it, which SHISO says in its own words under the box: this one
+// and no other, so that nothing else is ever left out
+const ITS_SENTENCE = new RegExp(
+  `\\s*The lines for this stand on the server: ${SEE_LAST}\\.?`,
+  "g",
+);
 
 export interface ServerWords {
   result: string;

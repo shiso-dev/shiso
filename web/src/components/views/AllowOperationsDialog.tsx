@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogShell,
 } from "./DialogFrame";
+import { FieldGroup, FieldRow } from "./FieldInput";
 import { text } from "./Fields";
 import { RequestState } from "./RequestState";
 
@@ -22,13 +23,23 @@ interface Line {
   command: string;
 }
 
-/** The yes is typed on the server, so the page behind is read again while the window is open. */
-function useReadAgain(endpoint: string, id: RecordData["id"]) {
+/** The yes is typed on the server, so the page behind is read again while the window is open.
+ * Gives the server's "Agent permissions" as it is now, and has its messages read when it changes. */
+function usePermissions(endpoint: string, record: RecordData) {
+  const { queryClient } = useServices();
   const [since] = useState(() => Date.now());
-  useQuery({
-    ...recordQuery(endpoint, id),
+  const { data } = useQuery({
+    ...recordQuery(endpoint, record.id),
     refetchInterval: () => waitPoll(since),
   });
+  const said = text(data?.agent_permissions ?? record.agent_permissions);
+  const before = useRef(said);
+  useEffect(() => {
+    if (said === before.current) return;
+    before.current = said;
+    void queryClient.invalidateQueries({ queryKey: ["chatter"] });
+  }, [said, queryClient]);
+  return said;
 }
 
 /** The yes for a server is typed on the server: this shows the line with SHISO's key. */
@@ -49,7 +60,7 @@ export default function AllowOperationsDialog({
       startData.csrf_token,
     ),
   );
-  useReadAgain(endpoint, record.id);
+  const permissions = usePermissions(endpoint, record);
   return (
     <DialogShell close={close}>
       <DialogHeader
@@ -73,6 +84,13 @@ export default function AllowOperationsDialog({
               <code>sudo shiso-agent job remove server</code> there. This also
               removes every setup on this server.
             </p>
+            {permissions && (
+              <FieldGroup>
+                <FieldRow label="Agent permissions" field={false}>
+                  <span role="status">{permissions}</span>
+                </FieldRow>
+              </FieldGroup>
+            )}
           </>
         ) : (
           <RequestState error={line.error} retry={() => line.mutate()} />
