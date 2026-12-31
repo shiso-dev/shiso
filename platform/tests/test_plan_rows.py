@@ -29,6 +29,10 @@ def _service(verb: str) -> dict[str, Any]:
 SAMPLES: dict[str, dict[str, Any]] = {
     **{f"core.service.{v}": _service(v) for v in ("restart", "start", "stop")},
     "host.discover": {"effect": "discover", "host": 7},
+    "deploy.deployment.check": {
+        "effect": "agent_task", "step_id": "step-1", "task_type": "core.deploy.check",
+        "args": {"unit": "shiso-job-deploy-e7.service"}, "resource": "environment:7", "host_id": 7,
+    },
     "noop.echo": {"effect": "echo", "message": "hello"},
     "agent.noop_marker": {
         "effect": "agent_task", "step_id": "step-1", "task_type": "noop.marker",
