@@ -2,6 +2,7 @@
 ones, also over a page border."""
 
 from itertools import groupby
+from typing import Any
 
 import pytest
 from django.utils import timezone
@@ -24,7 +25,7 @@ def made(state: str, *, waits: bool = False) -> str:
     return str(operation.pk)
 
 
-def walk(api, url: str, link: str) -> list[list[dict]]:
+def walk(api: Any, url: str, link: str) -> list[dict[str, Any]]:
     pages = []
     while url:
         found = api.get(url)
