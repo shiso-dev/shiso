@@ -434,6 +434,35 @@ jobs:
         run: for try in 1 2 3; do docker pull -q python:3.12.15-slim-bookworm && break; sleep 30; done
       - run: bash scripts/acceptance/git_service.sh
 
+  # The production image (deploy/prod/Dockerfile), built from this commit and tried: what may be in
+  # it, what it runs as and what it answers. No image is built on the maintainer's computer.
+  stack:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: false
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - run: uv sync --locked
+      - name: Build the agent's files, signed with a throwaway key of this run
+        run: |
+          key="$RUNNER_TEMP/agent.key"
+          uv run python scripts/sign_release.py keygen --private-out "$key" --public-out "$key.pub" > /dev/null
+          uv run python platform/manage.py build_agent_dist --release-key-file "$key.pub" \
+            --sign-key-file "$key" --output "$RUNNER_TEMP/agent-dist"
+      - run: bash scripts/acceptance/prod_image.sh "$RUNNER_TEMP/agent-dist" "$RUNNER_TEMP/agent.key"
+
   # Backup destinations with the real rclone and a storage server that knows versions and locks. No
   # database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
   storage:
@@ -825,7 +854,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, stack, storage, upgrade, service-control, install-again, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

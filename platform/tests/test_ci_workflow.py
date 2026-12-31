@@ -145,7 +145,7 @@ def test_every_scan_for_known_flaws_can_fail_the_job(job: str, scanner: str):
 
 def test_updates_wait_seven_days_after_a_release():
     dependabot = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text())
-    assert [u["cooldown"] for u in dependabot["updates"]] == [{"default-days": 7}] * 4
+    assert [u["cooldown"] for u in dependabot["updates"]] == [{"default-days": 7}] * 5
 
 
 def _runs(job: str) -> list[str]:
