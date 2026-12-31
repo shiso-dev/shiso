@@ -756,6 +756,10 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
 		return fmt.Errorf("%w, and run this command again. SHISO cannot start it any more", err)
 	}
+	// The ticks go before the unit, which goes last: as long as it is there, the removal can be run again.
+	if err := s.writeTicks(ctx, ticks); err != nil {
+		return err
+	}
 	if who, err := s.account(ctx, u.User()); err == nil {
 		for _, folder := range u.folders() {
 			if err := s.unshareFrom(folder, who, stored); err != nil {
@@ -770,10 +774,8 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	if err := os.Remove(s.at(filepath.Join(unitDir, unit))); err != nil { // the last: until here the command can be run again
 		return err
 	}
-	if _, err = s.systemctl(ctx, "daemon-reload"); err != nil {
-		return err
-	}
-	return s.writeTicks(ctx, ticks)
+	_, err = s.systemctl(ctx, "daemon-reload")
+	return err
 }
 
 func (u restoreUnit) render() string {

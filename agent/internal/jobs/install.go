@@ -1029,13 +1029,21 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
+	// The unit goes last: as long as it is there, the removal can be run again.
+	if err := s.writeTicks(ctx, ticks); err != nil {
 		return err
 	}
 	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
-	return s.writeTicks(ctx, ticks)
+	if err := os.RemoveAll(s.at(RequestFolder(unit))); err != nil {
+		return err
+	}
+	if err := os.Remove(s.at(filepath.Join(unitDir, unit))); err != nil || s.taking {
+		return err
+	}
+	_, err = s.systemctl(ctx, "daemon-reload")
+	return err
 }
 
 // unlist takes the unit off the helper's lists, unless removeServer did it for all of them.
