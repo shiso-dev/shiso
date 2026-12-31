@@ -18,9 +18,11 @@ An open page waits on `/api/v1/bus`, which the async process answers (`mail/live
 
 ## Emails
 
-A person set to be told by email (`PersonSettings`; there is no page for that choice yet) gets no notification in the bell: `routing.notify` queues one email for it in the posting transaction (`base.mail_server.queue`, source `mail.notification`), and counts the notification as read. The queue keeps no text. `outgoing/compose.py` writes the email at each attempt from the message as it is then, after asking again whether the person can still read the record. Deleting the message or the record, or Clear history, removes the emails that have not left.
+A person who chose **By email** in Preferences (`PersonSettings`, `preferences_api.py`) gets no notification in the bell: `routing.notify` queues one email for it in the posting transaction (`base.mail_server.queue`, source `mail.notification`), and counts the notification as read. The queue keeps no text. `outgoing/compose.py` writes the email at each attempt from the message as it is then, after asking again whether the person can still read the record. Deleting the message or the record, or Clear history, removes the emails that have not left. Without an active mail server a notification goes to the bell, and so does one whose email is given up or has no address left. Replies are not read.
 
-`outgoing/addresses.py` makes and reads the signed reply and failure addresses at `mail.catchall_domain`. Files are attached while the whole email stays under `mail.email_max_mb`, else linked; the process that sends needs `SHISO_FILESTORE_DIR` for attaching.
+A person whose email address somebody else changes is told in the bell. This is the one row of their own account they see without the right to read it (`inbox_api.new_address_of`).
+
+Files are attached while the whole email stays under `mail.email_max_mb`, else linked; the process that sends needs `SHISO_FILESTORE_DIR` for attaching.
 
 ## Files
 
@@ -34,5 +36,4 @@ Files are kept by checksum in the folder `SHISO_FILESTORE_DIR` names (default: `
 
 - `mail.attachment_max_mb`: all files of one message together (25 MB).
 - `mail.notification_retention_days`: read notifications are deleted after this many days (180). Unread ones stay.
-- `mail.catchall_domain`: the domain of the reply and failure addresses of emails; empty (default): none.
 - `mail.email_max_mb`: above this size the files of an email are links (10 MB).

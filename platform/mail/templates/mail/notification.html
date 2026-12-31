@@ -6,20 +6,21 @@
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <style>
-  body { margin: 0; padding: 16px; background: #ffffff; color: #1f2933;
+  body { margin: 0; padding: 16px; background: #ffffff; color: #18181b;
          font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .email { max-width: 600px; overflow-wrap: anywhere; }
-  .text { white-space: pre-wrap; margin: 16px 0; padding-left: 12px; border-left: 3px solid #cbd2d9; }
-  .open { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #0f766e;
+  .text { white-space: pre-wrap; margin: 16px 0; padding-left: 12px; border-left: 3px solid #e7e6e3; }
+  .open { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #005f73;
           color: #ffffff; text-decoration: none; }
-  a { color: #0f766e; }
-  .quiet { color: #616e7c; font-size: 13px; }
+  a { color: #005f73; }
+  .quiet { color: #5e5e66; font-size: 13px; }
+  .quiet a { color: inherit; }
   @media (prefers-color-scheme: dark) {
-    body { background: #14181d; color: #e4e7eb; }
-    .text { border-left-color: #3e4c59; }
-    a { color: #5eead4; }
-    .open { background: #5eead4; color: #14181d; }
-    .quiet { color: #9aa5b1; }
+    body { background: #141417; color: #ececee; }
+    .text { border-left-color: #26262b; }
+    a { color: #2fa6bd; }
+    .open { background: #2fa6bd; color: #04171c; }
+    .quiet { color: #a6a6ae; }
   }
 </style>
 </head>
@@ -27,10 +28,12 @@
 <div class="email">
   <p><strong>{{ headline }}</strong></p>
   {% if text %}<div class="text">{{ text }}</div>{% endif %}
-  {% if links %}<p>Files:</p>
-  <ul>{% for file in links %}<li><a href="{{ file.url }}">{{ file.name }}</a></li>{% endfor %}</ul>{% endif %}
-  <p><a class="open" href="{{ url }}">Open {{ record }}</a></p>
-  {% if not answerable %}<p class="quiet">Replies to this email are not read.</p>{% endif %}
+  {% if see_change %}<p>{{ see_change }}</p>{% endif %}
+  {% if links %}<p>{{ why_links }}</p>
+  <ul>{% for file in links %}<li><a href="{{ file.url }}">{{ file.name }}</a> ({{ file.size|filesizeformat }})</li>{% endfor %}</ul>{% endif %}
+  <p><a class="open" href="{{ url }}">{{ open_label }}</a></p>
+  <p class="quiet">{{ answer }}</p>
+  <p class="quiet">{{ why }} <a href="{{ preferences }}">{{ change }}</a></p>
 </div>
 </body>
 </html>

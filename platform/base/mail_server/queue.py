@@ -57,7 +57,7 @@ class Content:
     to: str = ""
     headers: Mapping[str, str] = field(default_factory=dict)
     html: str = ""
-    envelope: str = ""  # where a delivery failure report goes; blank: the server's From
+    sender: str = ""  # the name shown beside the server's From address
     files: Sequence[File] = ()
 
 
@@ -205,6 +205,11 @@ def _one_line(value: str) -> str:
     return " ".join(value.split())
 
 
+def _printable(value: str) -> str:
+    """One line without control characters, for a name a person typed."""
+    return _one_line("".join(c if c.isprintable() else " " for c in value))
+
+
 def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
     try:
         validate_email(row.address)
@@ -215,7 +220,7 @@ def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
     headers = {name: _one_line(value) for name, value in content.headers.items()}
     headers["Message-ID"] = row.message_id
     subject = _one_line(content.subject)
-    extras: dict[str, Any] = {"html": content.html, "envelope": content.envelope}
+    extras: dict[str, Any] = {"html": content.html, "sender": _printable(content.sender)}
     extras["files"] = [f._replace(name=_one_line(f.name) or "file") for f in content.files]
     extras = {name: value for name, value in extras.items() if value}
     return services.deliver(server, row.address, subject, content.text, headers, **extras)

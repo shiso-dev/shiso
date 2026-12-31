@@ -1,11 +1,15 @@
 {% autoescape off %}{{ headline }}
 {% if text %}
 {{ text }}
+{% endif %}{% if see_change %}
+{{ see_change }}
 {% endif %}{% if links %}
-Files:
-{% for file in links %}- {{ file.name }}: {{ file.url }}
+{{ why_links }}
+{% for file in links %}- {{ file.name }} ({{ file.size|filesizeformat }}): {{ file.url }}
 {% endfor %}{% endif %}
-Open {{ record }}: {{ url }}
-{% if not answerable %}
-Replies to this email are not read.
-{% endif %}{% endautoescape %}
+{{ open_label }}: {{ url }}
+
+{{ answer }}
+
+{{ why }} {{ change }} {{ preferences }}
+{% endautoescape %}

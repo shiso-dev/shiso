@@ -53,6 +53,7 @@ class Open:
             followers.follow(_label(apps.get_model(self.label)), str(self.pk), actor)
         for message in Message.objects.filter(pk__in=self.ids, subtype__isnull=False):
             routing.notify(message)
+        routing.tell_new_address(self.ids, actor)
 
     def settle(self) -> None:
         if not self.claimed:

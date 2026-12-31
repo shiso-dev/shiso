@@ -17,6 +17,7 @@ import socket
 import ssl
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from email.utils import formataddr
 from typing import Any, NamedTuple
 
 from django.core.mail import EmailMultiAlternatives
@@ -227,11 +228,11 @@ def deliver(
     headers: Mapping[str, str] | None = None,
     *,
     html: str = "",
-    envelope: str = "",
+    sender: str = "",
     files: Sequence[File] = (),
 ) -> Sent:
-    """Sends now. Only the queue (`queue.py`) and `send_test` call it. `envelope`: where the
-    server sends a report that the email could not be delivered; From stays the server's own."""
+    """Sends now. Only the queue (`queue.py`) and `send_test` call it. `sender`: the name shown
+    in From; its address is always the server's own."""
     password = server.read_password()
     if sends_password_in_clear(server.host, server.security, bool(password)):
         return Sent(ok=False, error="A password needs STARTTLS or SSL.")
@@ -258,13 +259,13 @@ def deliver(
         fail_silently=False,
     )
     headers = dict(headers or {})
-    if envelope:
-        headers["From"] = server.from_address
+    if sender:
+        headers["From"] = formataddr((sender, server.from_address))
     try:
         message = EmailMultiAlternatives(
             subject,
             body,
-            envelope or server.from_address,
+            server.from_address,
             [address],
             headers=headers,
             connection=backend,
@@ -276,8 +277,7 @@ def deliver(
         run_within(total_seconds(timeout), tether, message.send)
     except Exception as exc:  # a mail server's refusal can be any smtplib or socket error
         if not backend.accepted:
-            signed = (envelope, headers.get("Reply-To", ""))  # they name a person and a record
-            private = (address, server.user, server.from_address, *signed)
+            private = (address, server.user, server.from_address)
             return Sent(ok=False, error=_failure(exc, tether.handed_over, password, private))
     return Sent(ok=True)
 

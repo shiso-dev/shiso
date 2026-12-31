@@ -1,11 +1,13 @@
 """The email of one notification, written at each attempt from the message as it is now, for the
 person it goes to: the queue's source `mail.notification` (`base.mail_server.queue`).
 
-It holds the author, the record's own name, the message's text and a link; never a tracked value
-or the name of a linked record. Files are attached while the whole email stays under
-`mail.email_max_mb`, else linked."""
+It holds the author, the record's name as the person's inbox shows it (`audit.targets.describe`),
+the message's text and a link; never a tracked value or anything else of a linked record. Files are
+attached while the whole email stays under `mail.email_max_mb`, else linked. One that cannot reach
+the person goes to their bell (`settled`)."""
 
 from math import ceil
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -17,13 +19,14 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from base.accounts.models import User
+from base.accounts.services import is_system_actor
+from base.audit.targets import describe_to
 from base.configuration.values import settings_value
 from base.mail_server import queue
 from base.mail_server.models import OutgoingMail
 from base.view_engine.registry import declarations
-from mail import access, attachments, mention
-from mail.models import Attachment, Message, Notification
-from mail.outgoing import addresses
+from mail import access, attachments, live, mention
+from mail.models import Attachment, Channel, Message, Notification
 
 SOURCE = "mail.notification"
 REMOVED = "The message was removed."
@@ -31,11 +34,22 @@ NO_CHATTER = "The record has no chatter any more."
 SWITCHED_OFF = "This person is switched off."
 NO_ADDRESS = "This person has no email address."
 NO_ACCESS = "This person can no longer open the record."
+UNDELIVERABLE = (NO_ADDRESS, queue.BAD_ADDRESS)  # skipped, yet the person should still be told
 HEADLINES = {
     Message.Kind.MESSAGE: "{author} wrote on {record}",
     Message.Kind.NOTE: "{author} added a note on {record}",
     Message.Kind.TRACKING: "{author} changed {record}",
 }
+# What an email says besides the message; the two parts (text, HTML) take it from here.
+SENTENCES = {
+    "open_label": "Open in SHISO",
+    "answer": "To answer, open the record in SHISO. Replies to this email are not read.",
+    "why": "You chose to be told by email.",
+    "change": "Change this in Preferences.",
+}
+SEE_CHANGE = "Open the record to see what changed."
+TOO_LARGE = "Files (too large to attach, sign in to SHISO to download):"
+NOT_ATTACHED = "Files (not attached, sign in to SHISO to download):"
 PART = 1024  # bytes of the headers of one part, generously
 
 
@@ -57,7 +71,14 @@ def compose(mail: OutgoingMail) -> queue.Content | queue.Skip:
 
 
 def settled(mail: OutgoingMail) -> None:
-    """The queue's row says what became of the email; nothing else shows it yet."""
+    """An email that is given up, or has no address to go to, comes back to the bell as unread.
+    Once, and with no second email: the row is no longer one of an email."""
+    if mail.state != OutgoingMail.State.GAVE_UP and mail.last_error not in UNDELIVERABLE:
+        return
+    rows = Notification.objects.filter(mail=mail, channel=Channel.EMAIL)
+    people = list(rows.values_list("person_id", flat=True))
+    rows.update(channel=Channel.BELL, read_at=None)
+    live.wake(people)
 
 
 def _refusal(api: Any, message: Message, person: User) -> str:
@@ -68,11 +89,16 @@ def _refusal(api: Any, message: Message, person: User) -> str:
     return "" if access.readers(api, message.record_id, [person.pk]) else NO_ACCESS
 
 
-def _record_name(record: Any, title: str) -> str:
-    """The record's own name; its key where the name is only worked out for a page."""
-    if isinstance(record, User):
-        return access.person_name(record)
-    return str(getattr(record, title, "") or record.pk)
+def _record_name(api: Any, message: Message, person: User) -> str:
+    """ "Environment Project / Production": the record's kind and its name as the inbox shows it,
+    joined as the browser's `recordName` does; the kind alone if it shows no name."""
+    label = declarations()[api.model].form.label
+    target: Any = SimpleNamespace(target_type=message.model, target_id=message.record_id)
+    found = describe_to([target], person).get((message.model, message.record_id), {})
+    name, parent = found.get("name", ""), found.get("context", "")
+    if parent and not name.startswith(f"{parent} / "):
+        name = f"{parent} / {name}"
+    return f"{label} {name}".strip()
 
 
 def _text(message: Message) -> str:
@@ -100,66 +126,68 @@ def _read(files: list[Attachment]) -> list[queue.File]:
     return found
 
 
-def _files(message: Message, text: str) -> tuple[list[queue.File], list[dict[str, str]]]:
-    """The files as they are attached, or else a link to each."""
+def _files(message: Message, text: str) -> tuple[list[queue.File], list[dict[str, Any]], str]:
+    """The files as they are attached, or else a link to each and why they are links."""
     files = list(message.attachments.order_by("pk"))
+    why = TOO_LARGE
     if _fits(files, text):
         try:
-            return _read(files), []
+            return _read(files), [], ""
         except OSError:  # this process does not see the filestore: a link still works
-            pass
+            why = NOT_ATTACHED
     links = [
         {
             "name": file.name,
+            "size": file.size,
             "url": settings.SHISO_BASE_URL
             + reverse("api-mail-attachment-download", args=[file.pk]),
         }
         for file in files
     ]
-    return [], links
+    return [], links, why
 
 
-def _thread_id(record: Any) -> str:
+def _thread_id(message: Message) -> str:
     """One fixed id for a record, so that mail programs keep its emails together."""
-    content_type = ContentType.objects.get_for_model(record).pk
-    return f"<record.{content_type}.{record.pk}@{urlsplit(settings.SHISO_BASE_URL).hostname}>"
+    content_type = ContentType.objects.get_for_model(apps.get_model(message.model)).pk
+    host = urlsplit(settings.SHISO_BASE_URL).hostname
+    return f"<record.{content_type}.{message.record_id}@{host}>"
+
+
+def _sender(author: User | None) -> str:
+    if author is None or is_system_actor(author):
+        return "SHISO"
+    return f"{access.person_name(author)} (SHISO)"
 
 
 def _content(mail: OutgoingMail, api: Any, message: Message, person: User) -> queue.Content:
-    declaration = declarations()[api.model]
-    model = apps.get_model(api.model)
-    record = model._base_manager.get(pk=message.record_id)  # `_refusal` found it
-    name = f"{declaration.form.label} {_record_name(record, declaration.form.title)}"
-    author = access.person_name(message.author) if message.author else "SHISO"
-    domain = str(settings_value("mail.catchall_domain")).strip().lower()
+    name = _record_name(api, message, person)
     text = _text(message)
-    files, links = _files(message, text)
+    files, links, why_links = _files(message, text)
+    headline = HEADLINES[Message.Kind(message.kind)]
     values = {
-        "headline": HEADLINES[Message.Kind(message.kind)].format(author=author, record=name),
+        **SENTENCES,
+        "headline": headline.format(author=access.author_name(message.author), record=name),
         "text": text,
-        "url": f"{settings.SHISO_BASE_URL}{declaration.route}/{record.pk}",
-        "record": name,
+        "see_change": SEE_CHANGE if message.kind == Message.Kind.TRACKING else "",
+        "url": f"{settings.SHISO_BASE_URL}{declarations()[api.model].route}/{message.record_id}",
+        "preferences": f"{settings.SHISO_BASE_URL}/preferences",
         "links": links,
-        "answerable": bool(domain),
+        "why_links": why_links,
     }
-    thread = _thread_id(record)
+    thread = _thread_id(message)
     headers = {
         "In-Reply-To": thread,
         "References": thread,
         "Auto-Submitted": "auto-generated",
         "X-Auto-Response-Suppress": "All",
     }
-    envelope = ""
-    if domain:
-        kind = "note" if message.kind == Message.Kind.NOTE else "message"
-        headers["Reply-To"] = addresses.reply_address(kind, record, person.pk, domain)
-        envelope = addresses.bounce_address(mail.pk, domain)
     return queue.Content(
         subject=name,
         text=render_to_string("mail/notification.txt", values),
         to=person.email,
         headers=headers,
         html=render_to_string("mail/notification.html", values),
-        envelope=envelope,
+        sender=_sender(message.author),
         files=files,
     )
