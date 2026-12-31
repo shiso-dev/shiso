@@ -18,7 +18,7 @@ from source.compare import Module as Change
 # The client's own word (docs/protocol/agent-v1.md E.11): nothing but these shapes is taken.
 DATABASE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}", re.ASCII)
 MODULE = re.compile(r"[A-Za-z0-9_]{1,128}", re.ASCII)
-VERSION = re.compile(r"([0-9A-Za-z][0-9A-Za-z.+~-]{0,63})?", re.ASCII)
+VERSION = re.compile(r"([0-9A-Za-z][0-9A-Za-z.+~_-]{0,63})?", re.ASCII)
 FOLDER = re.compile(r"\d{0,4}", re.ASCII)  # the agent names up to 1,024
 PAGE_FROM = re.compile(r"[A-Za-z0-9_./-]{0,200}", re.ASCII)  # where a next page begins
 # A large Odoo has 1,500 modules, a plan of 0.55 MB; ten times that (4.6 MB) still passes.
@@ -206,17 +206,17 @@ def _stops(found: Found) -> list[str]:
     stops = []
     for name in sorted({one.name for one in found.installed if one.state in PENDING}):
         stops.append(f"The module {name} has an installation or update that has not run.")
+    release = _release(found.environment_id)
     copies = {
         one.name
         for one in found.installed
-        if one.name in found.repo and DATA_FOLDER.search(one.folder)
+        if one.name in found.repo and DATA_FOLDER.search(_linked(one.folder, release))
     }
     for name in sorted(copies):
         stops.append(
             f"The module {name} has a copy in the data folder, which Odoo reads before the new "
             "code. Remove that copy."
         )
-    release = _release(found.environment_id)
     old = {one.name for one in found.installed if _replaced(_linked(one.folder, release), release)}
     stops += [LOST.format(name) for name in sorted(old - found.repo.keys() - found.own)]
     return stops

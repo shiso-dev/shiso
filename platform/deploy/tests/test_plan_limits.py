@@ -96,3 +96,16 @@ def test_a_plan_beyond_that_is_refused_with_a_sentence() -> None:
     with pytest.raises(planning.Refused) as error:
         planning.build(large(MANY, 128))
     assert "plan" in str(error.value) and str(error.value).endswith(".")
+
+
+def test_a_version_with_an_underscore_as_the_agent_takes_it_is_read() -> None:
+    assert shown([BASE, entry("shop", "20.0.1.0_x")])["modules"]
+
+
+def test_a_copy_in_the_data_folder_is_seen_however_the_folder_is_written() -> None:
+    from deploy import planning
+
+    folders = [ODOO, "/var/lib/odoo/addons/20.0/"]
+    installed = planning.read_installed([entry("shop", folder=1)], folders)
+    stops = shown([], installed=installed, folders=folders)["stops"]
+    assert len(stops) == 1 and "data folder" in stops[0]

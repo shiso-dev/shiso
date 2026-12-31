@@ -147,4 +147,4 @@ def test_a_scan_that_says_a_sentence_for_a_version_is_not_repeated(world: Deploy
     runtime = Resource.objects.get(kind="runtime", name="odoo18.service")
     world.change(attributes={**runtime.attributes, "version": {"value": SENTENCE + " 19"}})
     found = world.checked()
-    assert SENTENCE not in found["failure"]
+    assert found["state"] == "ready" and SENTENCE not in found["failure"]

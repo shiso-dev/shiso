@@ -33,4 +33,4 @@ This module is one app, `source`.
 
 In the section `code`: maximum repository size and fetch timeout (also for one project), how often SHISO looks for new commits, the maximum manifest size, the commits shown for each branch, the most branches of a repository that SHISO fetches, and the days a deleted branch stays. A look asks once a day whether the key of a repository that works can write now; a person gets one name lookup at a time from the web.
 
-`source.fetches_per_client` is how many fetches of one client run at once: the background's looks, and apart from them the started "Verify" and "Fetch now".
+`source.fetches_per_client` is how many fetches of one client run at once: the background's looks, and apart from them the started "Verify" and "Fetch now", together with whatever else waits for a server on the main worker (`Action.holds_place`).
