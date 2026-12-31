@@ -4,7 +4,10 @@
 # Only the web process and the async `live` process run here: run_worker, run_background_worker, run_prune_worker and the dispatcher arrive with M17.
 # Set SHISO_BASE_URL to the public https address: it turns on the CSRF origin, the proxy
 # scheme header and HSTS. SHISO_TRUSTED_PROXY_COUNT is how many proxies append to
-# X-Forwarded-For in front of this container (1 for a single nginx or cloudflared); set it in .env.
+# X-Forwarded-For in front of this container: 1 for one nginx, Caddy, Traefik or cloudflared, 2 for
+# one behind the other; set it in .env. With an https SHISO_BASE_URL, SHISO does not start with 0.
+# A public SHISO_BASE_URL must be https, with a random SHISO_SECRET_KEY of 50 characters or more,
+# SHISO_DEBUG off and no * in SHISO_ALLOWED_HOSTS.
 name: shiso-prod
 
 services:

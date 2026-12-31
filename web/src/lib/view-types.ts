@@ -40,7 +40,8 @@ export interface ViewNode {
     endpoint: string;
     title: string;
   }[];
-  search_options?: { key: string; label: string }[];
+  /** `in_box`: a kind of search, not a field (a regular expression): it stays in the box. */
+  search_options?: { key: string; label: string; in_box?: boolean }[];
   field?: string;
   widget?: string;
   ordering?: string;
@@ -219,6 +220,8 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
 }
 export interface ListContext {
   page: ListPage;

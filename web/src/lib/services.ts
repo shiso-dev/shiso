@@ -5,7 +5,12 @@ import { notify } from "./notifications";
 import { reportError } from "./error-routing";
 import type { StartData } from "../api/start-data";
 import type { ViewMetadata } from "./view-types";
-import { POLL_OVERVIEW_MS, POLL_OPERATION_MS, STALE_FRESH_MS } from "./limits";
+import {
+  POLL_HEALTH_MS,
+  POLL_OPERATION_MS,
+  POLL_OVERVIEW_MS,
+  STALE_FRESH_MS,
+} from "./limits";
 
 export function createServices(startData: StartData) {
   return {
@@ -58,17 +63,29 @@ export function useServices() {
   return services;
 }
 
+/** The states an operation can still leave by itself. */
+export const UNDER_WAY = [
+  "requested",
+  "planning",
+  "waiting_for_approval",
+  "queued",
+  "running",
+  "canceling",
+  "verifying",
+];
+
+/** How often to ask again; `false` is not at all. A tab at the back asks nothing: react-query holds
+ * the timer there (`refetchIntervalInBackground`). Asking the document here would stop it for good
+ * when the data arrives in a tab that is not looked at. */
 export function pollInterval(
-  page: "overview" | "operation" | "other",
+  page: "overview" | "operation" | "health" | "other",
   state?: string,
-  visible = document.visibilityState === "visible",
+  visible = true,
 ): number | false {
   if (!visible) return false;
   if (page === "overview") return POLL_OVERVIEW_MS;
-  return page === "operation" &&
-    ["running", "verifying", "canceling", "waiting_for_approval"].includes(
-      state ?? "",
-    )
+  if (page === "health") return POLL_HEALTH_MS;
+  return page === "operation" && UNDER_WAY.includes(state ?? "")
     ? POLL_OPERATION_MS
     : false;
 }

@@ -27,7 +27,8 @@ export type Category =
   | "views"
   | "creators"
   | "bulk_actions"
-  | "button_actions";
+  | "button_actions"
+  | "arrival_reads";
 const categories = new Map<Category, ReturnType<typeof createRegistry>>();
 
 export const registry = Object.assign(createRegistry, {

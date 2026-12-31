@@ -591,17 +591,27 @@
     flex-wrap: wrap;
   }
 }
+/* The search picture and the arrow stand beside the first line; only the tags and the field
+   between them wrap. A line is as high as a tag: the box less the space above and below. */
 .searchBox {
+  --tag-space: var(--space-1);
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--tag-space) var(--space-1);
   flex: 1 1 37.5rem;
   min-inline-size: 0;
-  padding: 0 var(--space-2);
+  padding: var(--tag-space) var(--space-2);
+  padding-inline-start: calc(
+    var(--space-2) + var(--icon-size) + var(--space-1)
+  );
   border-radius: var(--button-radius);
   background: var(--control-ground, var(--surface));
   box-shadow: 0 0 0 var(--line-width) var(--border);
+}
+.searchBox:has(> .iconButton) {
+  padding-inline-end: calc(var(--control-compact) + var(--space-1));
 }
 .searchBox:has(input:focus) {
   background: var(--surface-selected);
@@ -611,14 +621,18 @@
   opacity: 1;
 }
 .searchBox > svg {
-  flex: none;
+  position: absolute;
+  inset-block-start: calc((var(--control-compact) - var(--icon-size)) / 2);
+  inset-inline-start: var(--space-2);
   color: var(--text-muted);
 }
+/* As high as the one-line box, taking a tag's height in its line. */
 .searchBox input {
-  flex: 1 1 8rem;
-  inline-size: 8rem;
-  min-inline-size: 3rem;
+  flex: 1 1 4rem;
+  inline-size: 4rem;
+  min-inline-size: 4rem;
   min-block-size: var(--control-compact);
+  margin-block: calc(-1 * var(--tag-space));
   border: 0;
   outline: 0;
   background: transparent;
@@ -626,24 +640,19 @@
   font: inherit;
   font-size: var(--text-input);
 }
-.searchBox > .iconButton {
-  margin-inline-start: auto;
-  padding-block: 0;
-  min-block-size: var(--control-compact);
-  min-inline-size: var(--control-compact);
-}
-/* The first one shares its line with the search picture; a long name ends in dots. */
-.searchBox .filterChip {
-  max-inline-size: calc(100% - var(--space-6));
-}
-.searchBox .filterChip button {
-  min-block-size: var(--control-compact);
-  min-inline-size: var(--control-compact);
+/* the hidden clear cross of an empty field would cut "Search…" at the field's smallest width */
+.searchBox input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
 }
 /* A button inside a field stays in the field: its tint and ring are a tile with the same room
    above, below and at its end. The button itself reaches the field's edge, so it is hit as far. */
 .searchBox > .iconButton {
-  margin-inline-end: calc(-1 * var(--space-2));
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
   isolation: isolate;
 }
 .searchBox > .iconButton::before {
@@ -667,13 +676,24 @@
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
 }
-/* The cross of a filter stands in the chip's round end, and so do its tint and ring. */
+.searchBox .filterChip {
+  min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
+}
+/* The cross keeps its size (44px on a phone) and reaches into the space around its tag. That
+   space is a see-through border: tint and inset ring are drawn inside it, as high as the tag and
+   with its round end. */
 .searchBox .filterChip button {
-  border-radius: var(--radius-pill);
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
+  margin-block: calc(-1 * var(--tag-space));
+  border-block: var(--tag-space) solid transparent;
+  background-clip: padding-box;
+  border-radius: calc(var(--control-compact) / 2 - var(--tag-space)) /
+    calc(var(--control-compact) / 2);
   cursor: pointer;
 }
 .searchBox .filterChip button:hover {
-  background: var(--accent-shade);
+  background-color: var(--accent-shade);
 }
 .searchBox .filterChip button:focus-visible {
   outline: none;
@@ -684,6 +704,7 @@
   max-block-size: inherit;
   overflow: auto;
   padding: var(--space-3);
+  container: search-panel / inline-size;
 }
 .searchColumns {
   display: grid;
@@ -706,6 +727,19 @@
 }
 .panelColumn + .panelColumn {
   border-inline-start: 1px solid var(--border);
+}
+/* The panel is as wide as its box, so the panel is asked, not the window. */
+@container search-panel (max-inline-size: 24rem) {
+  .searchColumns {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panelColumn + .panelColumn {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
 }
 .panelColumn h2 {
   margin: 0 0 var(--space-2);
@@ -2246,16 +2280,6 @@ section + section > .detailTitle {
   }
   .searchBox {
     flex-basis: 100%;
-  }
-  .searchColumns {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .panelColumn + .panelColumn {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border);
-    padding-block-start: var(--space-3);
-    margin-block-start: var(--space-3);
   }
   .pager {
     gap: 0;

@@ -1,6 +1,17 @@
 .stacked :global(.phone-label) {
   display: none;
 }
+
+/* a finger finds the help icon of a row (24 px) while its drawing keeps its size */
+.stacked td :global(.phone-label) button {
+  position: relative;
+}
+.stacked td :global(.phone-label) button::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--text-14) - var(--space-6)) / 2);
+}
+
 @media (max-width: 40rem) {
   .stacked table {
     display: block;
@@ -54,6 +65,8 @@
     order: 3;
   }
   .stacked td > div {
+    /* a cell cuts long text off; here it wraps, and the help icon's hit area reaches out */
+    overflow: visible;
     /* numbers start where the other values start */
     text-align: start;
     white-space: normal;

@@ -101,7 +101,8 @@ it("says in words, not only in colour, that a value is over the limit of its ale
 it("lists under More values only what no tile says", () => {
   show(server);
   expect(screen.getByText("1.52")).toBeTruthy();
-  expect(screen.getAllByText("CPU load")).toHaveLength(1);
+  const more = screen.getByText("More values").closest("details")!;
+  expect(more.textContent).not.toContain("CPU load");
 });
 
 it("shows what to do, and nothing old, for a server that is silent", () => {

@@ -390,13 +390,16 @@ it.each([
   async (_, kind, path, shown) => {
     mount(path);
     await until(shown);
+    await tick(40_000); // old enough to be read again, before the next timed read
     answer = (k) => (k === kind ? 500 : "ok");
+    const said = () =>
+      text().includes("Could not refresh. Your last data is still shown.");
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await settle();
+    expect(said()).toBe(false); // one failure nobody asked for is not said
     await comeBack();
-    await until(
-      () =>
-        text().includes("Could not refresh. Your last data is still shown."),
-      "the sentence",
-    );
+    await until(said, "the sentence");
     expect(shown()).toBe(true);
     expect(failed()).toBe(false);
   },
