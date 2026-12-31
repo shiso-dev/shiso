@@ -29,8 +29,11 @@ pytestmark = pytest.mark.django_db
 S = Operation.State
 ALARMS = ["service_down", "endpoint_failing", "business_check_failing"]
 UP = {**HEALTHY, "check_ok": 1}
-# one failing value for each rule
-BAD = {"state": 0, "http_status": 503, "check_ok": 0}
+# a stopped process is the service rule's alert, so the endpoint fails on samples without the state
+BAD = {"state": 0, "check_ok": 0}
+NO_ANSWER = {"http_status": 503}
+DOWN_ALARMS = ["business_check_failing", "service_down"]
+SAMPLES = {"down": (BAD, DOWN_ALARMS), "no answer": (NO_ANSWER, ["endpoint_failing"])}
 
 
 class Odoo:
@@ -64,21 +67,25 @@ class Odoo:
         return sorted(found.values_list("rule__event_type", flat=True))
 
 
-def test_without_a_stop_an_odoo_that_is_down_raises_all_three_alarms(world):
+@pytest.mark.parametrize("how", SAMPLES)
+def test_without_a_stop_an_odoo_that_is_down_raises_its_alarms(world, how):
     odoo = Odoo(world)
-    odoo.samples(0, 4, BAD)
-    assert odoo.alarms() == sorted(ALARMS)
+    values, expected = SAMPLES[how]
+    odoo.samples(0, 4, values)
+    assert odoo.alarms() == expected
 
 
-def test_a_stop_on_purpose_raises_no_alarm_and_leaves_the_neighbour_alone(world):
+@pytest.mark.parametrize("how", SAMPLES)
+def test_a_stop_on_purpose_raises_no_alarm_and_leaves_the_neighbour_alone(world, how):
+    values, expected = SAMPLES[how]
     odoo = Odoo(world)
     neighbour = Odoo(world, key="A2-stg", server=odoo.host)
     odoo.did("stop", 0)
     for i in range(1, 6):
-        put_env(neighbour.env, i, **BAD)
-        odoo.samples(i, i, BAD)
+        put_env(neighbour.env, i, **values)
+        odoo.samples(i, i, values)
     assert odoo.alarms() == []
-    assert neighbour.alarms() == sorted(ALARMS)
+    assert neighbour.alarms() == expected
 
 
 def test_the_servers_own_alarms_are_not_held_back(world):
@@ -119,7 +126,7 @@ def test_seen_running_again_and_then_down_it_alarms_as_always(world):
     assert odoo.alarms() == []
     odoo.samples(5, 7, UP)  # somebody started it on the server
     odoo.samples(8, 11, BAD)
-    assert odoo.alarms() == sorted(ALARMS)
+    assert odoo.alarms() == DOWN_ALARMS
 
 
 def test_after_a_start_the_quiet_time_is_over(world):
@@ -129,7 +136,7 @@ def test_after_a_start_the_quiet_time_is_over(world):
     assert odoo.alarms() == []
     odoo.did("start", 4)
     odoo.samples(5, 8, BAD)  # it did not come up
-    assert odoo.alarms() == sorted(ALARMS)
+    assert odoo.alarms() == DOWN_ALARMS
 
 
 @pytest.mark.parametrize("end", [S.FAILED, S.NEEDS_ATTENTION, S.CANCELED, S.RUNNING])
@@ -137,7 +144,7 @@ def test_a_stop_that_did_not_succeed_is_no_planned_stop(world, end):
     odoo = Odoo(world)
     odoo.did("stop", 0, end=end)
     odoo.samples(1, 5, BAD)
-    assert odoo.alarms() == sorted(ALARMS)
+    assert odoo.alarms() == DOWN_ALARMS
 
 
 @pytest.mark.parametrize("verb", ["restart", "start"])
@@ -145,14 +152,14 @@ def test_only_a_stop_is_a_stop(world, verb):
     odoo = Odoo(world)
     odoo.did(verb, 0)
     odoo.samples(1, 5, BAD)
-    assert odoo.alarms() == sorted(ALARMS)
+    assert odoo.alarms() == DOWN_ALARMS
 
 
 def test_one_of_two_services_stopped_from_its_page_still_alarms(world):
     odoo = Odoo(world, "a.service", "b.service")
     odoo.did("stop", 0, "a.service")
     odoo.samples(1, 5, BAD)
-    assert odoo.alarms() == sorted(ALARMS)
+    assert odoo.alarms() == DOWN_ALARMS
 
 
 @pytest.mark.parametrize("how", ["one after the other", "together"])

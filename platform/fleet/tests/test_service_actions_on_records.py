@@ -38,7 +38,7 @@ class Server:
         self.service = self.add("odoo-a.service", status=status)
 
     def heard(self, when: Any) -> None:
-        Agent.objects.filter(pk=self.agent.pk).update(last_seen_at=when)
+        Agent.objects.filter(pk=self.agent.pk).update(last_seen=when)
 
     def add(self, unit: str, env: Any = None, status: dict[str, Any] = RUNNING) -> Resource:
         runtime = make_runtime(self.host, unit, [env or self.env])
