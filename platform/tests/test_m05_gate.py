@@ -57,20 +57,21 @@ SCOPED = ROLES[1:]
 @pytest.fixture(autouse=True)
 def browser_errors(page):
     """A script error or console error fails the test. Not-found pages are expected here, so the
-    browser's own line for a 4xx answer is not an error; the API's answers are asserted instead."""
+    browser's own line for a 4xx answer is not an error; the API's answers are asserted instead.
+    Nor is Chromium's word that it dropped the fade between two sign-in pages."""
+    faded = re.compile(r"ViewTransition opt-in disabled|Transition was aborted because of invalid")
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on(
         "console",
         lambda message: (
             errors.append(message.text)
-            if message.type == "error"
-            and not re.search(r"status of 40[34]|ViewTransition opt-in disabled", message.text)
+            if message.type == "error" and not re.search(r"status of 40[34]", message.text)
             else None
         ),
     )
     yield
-    assert [e for e in errors if "ViewTransition opt-in disabled" not in e] == []
+    assert [e for e in errors if not faded.search(e)] == []
 
 
 def look(page: Page, live_server: Any, path: str, *, refused: bool = False) -> None:
