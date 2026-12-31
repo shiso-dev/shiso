@@ -239,7 +239,8 @@ def test_not_having_looked_changes_no_state(
     first, tried = copy.unseen_since, copy.look_tried_at
     look()
     assert sent.copy.unseen_since == first  # since when, not the last time
-    assert sent.copy.look_tried_at > tried
+    later = sent.copy.look_tried_at
+    assert tried and later and later > tried
 
 
 def test_a_later_look_that_works_takes_the_doubt_away(sent: Sent, restic: Restic) -> None:
