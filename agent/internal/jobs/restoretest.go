@@ -568,7 +568,7 @@ func (s server) codeAt(u restoreUnit, who accountOf, folder string, confs []stri
 		return "", unreachable
 	}
 	real, err := s.real(folder)
-	if err != nil {
+	if err != nil || s.mayEnter(who, real) != nil { // a link can be changed between the two looks
 		return "", unreachable
 	}
 	return real, judged(s.checkCode, real)
