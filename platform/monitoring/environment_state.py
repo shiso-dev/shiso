@@ -9,8 +9,8 @@ from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.request import Request
 
-from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
+from base.accounts.scoping import authority_of
 from base.inheritance import compute, once
 from base.view_engine import access
 from base.view_engine.looks import look
@@ -23,10 +23,10 @@ NOT_MONITORED = "Not monitored"
 MODEL = "monitoring.Incident"
 
 
-def readable_active(user: Any) -> QuerySet[Incident]:
+def readable_active(request: Request) -> QuerySet[Incident]:
     """The open and acknowledged incidents that this person may read, by the record rule of
     `/incidents`."""
-    ctx = AuthorityContext.for_user(user, VIEW_INVENTORY)
+    ctx = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
     rules = access.load()
     if rules.refusal(MODEL, "read", ctx) is not None:
         return Incident.objects.none()
@@ -39,7 +39,7 @@ def active_incidents(request: Request, records: Sequence[Any]) -> dict[int, list
 
     def read() -> dict[int, list[Incident]]:
         found: dict[int, list[Incident]] = {record.pk: [] for record in records}
-        rows = readable_active(request.user).filter(environment_id__in=found)
+        rows = readable_active(request).filter(environment_id__in=found)
         rows = rows.order_by("worst", "-id")
         for incident in rows.select_related("rule"):
             found[incident.environment_id].append(incident)  # type: ignore[index]
