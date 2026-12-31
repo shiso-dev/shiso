@@ -516,7 +516,7 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 		}
 		// Below a manager, an init script or sudo the unit says root, and the processes say who it is.
 		if other.uid == who.uid || slices.ContainsFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) }) {
-			if !s.ownBackup(unit, l.systemd(), p) {
+			if !s.ownBackup(unit, l.systemd(), p) && !s.ownFacts(unit, l.Environment, p) {
 				shared = append(shared, reached{what: "service:" + unit, text: fmt.Sprintf("%s runs as the same user %s", unit, who.name)})
 			}
 			continue
@@ -568,6 +568,17 @@ func (s server) oneServer(l List, other odooSettings) bool {
 	a, err1 := os.Stat(s.at(l.Socket))
 	b, err2 := os.Stat(s.at(other.Socket))
 	return other.Port == l.Port && (err1 != nil || err2 != nil || os.SameFile(a, b))
+}
+
+// ownFacts: the unit is the facts job of this environment, which a setup runs as Odoo's user. Its text is not
+// compared: a unit of an older setup would then refuse the setup that writes it anew.
+func (s server) ownFacts(unit string, environment int64, p properties) bool {
+	path := unitDir + "/" + unit
+	if unit != factsName(environment)+".service" || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+		return false
+	}
+	_, err := s.readOwn(path)
+	return err == nil
 }
 
 // ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.

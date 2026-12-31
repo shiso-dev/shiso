@@ -95,6 +95,9 @@ func newWorld(t *testing.T) *world {
 	w.rest = `{"create":false,"tables":0,"lines":""}`
 	w.maps = "[]"
 	w.write("/proc/net/unix", "Num RefCount Protocol Flags Type St Inode Path\n"+unixSocket("/run/postgresql/.s.PGSQL.5432"))
+	// the start scripts of the services that run one by itself
+	w.write("/usr/bin/odoo", "#!/usr/bin/python3\n")
+	w.write("/opt/odoo/odoo-bin", "#!/usr/bin/env python3\n")
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
 	w.write(yesPath, yesFor(signerA).text())
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
@@ -1038,7 +1041,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	here = w.s
-	if jobs := here.installed(); len(jobs) != 2 || jobs[0].folder != "" || jobs[1].folder != "" { // the deploy and the fetch
+	if jobs := here.installed(); len(jobs) != 3 || jobs[0].folder != "" || jobs[1].folder != "" || jobs[2].folder != "" { // the deploy, the facts and the fetch
 		t.Fatalf("%+v", jobs)
 	}
 	u := good()
@@ -1051,7 +1054,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
-	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\n") {
+	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-facts-e41  SHISO facts for environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\n") {
 		t.Error(out.String())
 	}
 }

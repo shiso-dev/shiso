@@ -1,0 +1,62 @@
+# What `shiso-agent job run facts` asks the service's own Python. It runs as Odoo's user, loads no add-on and writes
+# nothing but one line of JSON. Its caller believes none of it unchecked and shows none of its errors: the database
+# password of odoo.conf is in here, and goes to PostgreSQL only.
+import json
+import os
+import sys
+
+
+def main():
+    job = json.load(sys.stdin)
+    sys.path[0] = os.path.dirname(os.path.realpath(job["odoo"]))  # as when Python starts the service's script
+    import odoo.addons
+    import odoo.release
+
+    own = list(odoo.addons.__path__)  # Odoo's own folders, before odoo.conf adds any
+    from odoo.modules.module import initialize_sys_path
+    from odoo.tools.config import config
+
+    # Reads odoo.conf and the environment as Odoo does, and leaves its logging alone.
+    (getattr(config, "_parse_config", None) or config.parse_config)(["-c", job["conf"], *job["options"]])
+    initialize_sys_path()
+    answer = {"version": odoo.release.version, "own": own}
+    # Only folders that are there: Odoo 18 makes one of any line below addons_path, and that line can be a password.
+    answer["folders"] = [folder for folder in odoo.addons.__path__ if os.path.isdir(folder)]
+    if job["question"] == "modules":
+        answer["databases"], answer["may_copy"] = modules(job, config)
+    print(json.dumps(answer))
+
+
+def modules(job, config):
+    import psycopg2
+
+    rows, may_copy = [], True
+    for database in job["databases"]:
+        connection = psycopg2.connect(
+            dbname=database,
+            user=job["role"],  # the list has it as the command line and odoo.conf give it together
+            password=config.get("db_password") or None,
+            host=config.get("db_host") or job["socket"],
+            port=job["port"],
+            sslmode=config.get("db_sslmode") or None,
+            connect_timeout=10,
+        )
+        try:
+            connection.set_session(readonly=True)
+            connection.set_client_encoding("UTF8")
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT name, state, latest_version FROM public.ir_module_module WHERE state <> 'uninstalled' ORDER BY id")
+                rows.append([[name, state, version or ""] for name, state, version in cursor.fetchmany(job["most"] + 1)])
+                # To copy a database a role has to be allowed to create one, and to own the one it copies.
+                cursor.execute(
+                    "SELECT r.rolsuper OR r.rolcreatedb AND EXISTS (SELECT FROM pg_catalog.pg_database d WHERE d.datname"
+                    " = pg_catalog.current_database() AND (d.datistemplate OR pg_catalog.pg_has_role(d.datdba, 'USAGE')))"
+                    " FROM pg_catalog.pg_roles r WHERE r.rolname = current_user"
+                )
+                may_copy = may_copy and cursor.fetchone()[0]
+        finally:
+            connection.close()
+    return rows, may_copy
+
+
+main()
