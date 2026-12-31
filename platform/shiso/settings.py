@@ -226,7 +226,7 @@ TEMPLATES = [
 ]
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR.parent / "dist/static"
+STATIC_ROOT = Path(_env("SHISO_STATIC_ROOT", str(BASE_DIR.parent / "dist/static")))
 STATICFILES_DIRS = [
     ("tokens", BASE_DIR.parent / "web/src/tokens"),
     ("web/assets", SHISO_WEB_DIST / "assets"),

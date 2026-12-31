@@ -135,6 +135,20 @@ Those settings set `SHISO_LOAD_ADDONS=none`, which loads only `base` and does no
 
 `lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
 
+## The production image
+
+`deploy/prod/Dockerfile` builds the one image of an installation; `.dockerignore` lists what may go
+into it. It takes the agent's signed files as a named context and stops without
+`manifest.json.sig`:
+
+```sh
+docker build -f deploy/prod/Dockerfile --build-context agent-dist=<folder> -t shiso .
+```
+
+Its static files are collected while it is built (`SHISO_STATIC_COLLECTED=1`,
+`SHISO_STATIC_ROOT`). The browser bundle is in `SHISO_WEB_DIST`. The CI job `stack` builds and
+tries it (`scripts/acceptance/prod_image.sh`).
+
 ## Load tests
 
 `scripts/fleet_load.py` fills a database with the data of a large installation and plays its agents. It is for a machine where nobody works. A seed for 500 servers takes a long time and much disk: start with 25.

@@ -12,6 +12,7 @@ class AccountsConfig(AppConfig):
         from django.utils.crypto import salted_hmac
 
         from base.accounts import (  # noqa: F401  (connect receivers; register the model APIs)
+            address_notice,
             live_settings,
             people_api,
             permission_files,
@@ -22,7 +23,9 @@ class AccountsConfig(AppConfig):
             trusted_browsers,
         )
         from base.configuration import services as configuration
+        from base.mail_server import queue
 
+        queue.register(address_notice.SOURCE, address_notice.compose, address_notice.settled)
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))
         live_settings.install()
         configuration.register_check("base.mfa_required_roles", services.check_mfa_required_roles)

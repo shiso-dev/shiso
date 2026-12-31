@@ -22,7 +22,7 @@ from base.tests.mfa_helpers import add_totp
 from base.tracking import track
 from discovery.models import Scan
 from discovery.tests.discovery_access_helpers import seed_resource
-from fleet.operations import approvals
+from fleet.operations import approvals, services
 from fleet.operations.models import OperationTarget
 from fleet.tests.agents_helpers import make_host, make_operation
 from fleet.tests.operations_helpers import set_state
@@ -373,6 +373,20 @@ def may_clear(user: User, world: Any) -> bool:
     return done.status_code != 403
 
 
+def may_test_a_destination(user: User, world: Any) -> bool:
+    try:
+        services.create_operation(
+            user, action_type="backup.destination.test", action_version=1, idempotency_key="k",
+            arguments={"destination": 999_999},
+            targets=[{"type": "environment", "id": world.a.env.pk}],
+        )  # fmt: skip
+    except PermissionDenied:
+        return False
+    except ValidationError:  # allowed, and there is no such destination
+        pass
+    return True
+
+
 def reads(user: User, model: str) -> bool:
     return api_as(user).get(f"{MODELS}/{model}/").status_code == 200
 
@@ -388,6 +402,7 @@ CASES: dict[str, Callable[[User, Any], bool]] = {
     "add_servers": lambda u, w: (
         api_as(u).post(f"{MODELS}/agents.host/", {}, format="json").status_code != 403
     ),
+    "manage_connections": may_test_a_destination,
     "manage_source": changes_a_repository,
     "view_logs": allowed_logs,
     "mail_clear_history": may_clear,

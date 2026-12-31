@@ -4,6 +4,7 @@ import type { ListView } from "./ListView";
 import type { ViewMetadata, ViewNode } from "../../lib/view-types";
 import { registry } from "../../lib/registry";
 import { kept, later } from "../../lib/error-routing";
+import { loadRecordForm } from "./record-form-code";
 
 const imports = {
   list: () =>
@@ -47,12 +48,21 @@ export function loadViews(pathname: string, search: string) {
   const [, , id] = pathname.split("/");
   const params = new URLSearchParams(search);
   const view = params.get("view");
-  if (id)
+  if (id) {
+    // The form's code starts with the page. Only a new record's page, which is the form, waits
+    // for it: a record shows without it, and then only Edit may wait (`later` handles a loss).
+    const form = loadRecordForm();
+    if (id !== "new")
+      void form.then(
+        () => {},
+        () => {},
+      );
     return [
-      loaders.record(),
+      id === "new" ? Promise.all([loaders.record(), form]) : loaders.record(),
       loaders.form(),
       ...(view === "workspace" ? [loaders.workspace()] : []),
     ];
+  }
   const rows = [
     ...(view !== "card" ? [loaders.list()] : []),
     ...(view !== "list" ? [loaders.card()] : []),

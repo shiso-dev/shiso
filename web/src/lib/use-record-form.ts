@@ -61,6 +61,13 @@ function compared(value: unknown): string {
     : String(value ?? "");
 }
 
+function without<T>(map: Record<string, T>, name: string) {
+  if (!(name in map)) return map;
+  const rest = { ...map };
+  delete rest[name];
+  return rest;
+}
+
 /** The state of one editable record form: values, validation, saving. The declared form draws
  * itself; this holds what it edits (decisions 0084, 0122). */
 export function useRecordForm({
@@ -257,6 +264,12 @@ export function useRecordForm({
       // at once, for a save that was waiting for this value
       latest.current.values = { ...latest.current.values, [name]: value };
       setValues((current) => ({ ...current, [name]: value }));
+      // as in Odoo, a changed field is no longer marked; the others stay
+      setErrors((current) => {
+        const fields = without(current.fields, name);
+        return fields === current.fields ? current : { ...current, fields };
+      });
+      setRawErrors((current) => without(current, name));
     },
     errors,
     rawErrors,

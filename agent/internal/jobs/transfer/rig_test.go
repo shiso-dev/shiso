@@ -22,7 +22,7 @@ import (
 
 const (
 	keyID     = "PLANTEDKEYID0001"
-	secretKey = "planted+secret/0123456789abcdef"
+	secretKey = "planted+/" + requestID
 	requestID = "0123456789abcdef0123456789abcdef"
 	public    = "93.184.215.14"
 )
