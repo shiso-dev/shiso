@@ -274,6 +274,7 @@ BREAKS = [
         "label",
         "others of the column",
     ),
+    (FORM, "dl > :nth-child(-n+2) { visibility: hidden }", "row", "without a label"),
     (FORM, "article { margin-inline-start: 12px !important }", "edge", "the sheet at"),
     (
         FORM,

@@ -131,6 +131,17 @@ RULES_JS = r"""({ apps }) => {
     const most = inner * half / columns;
     if (r.width > most + 1) add('width', name, `the field is ${px(r.width)}px, more than ${half} of ${columns} columns (${px(most)}px)`);
   }
+  // --- no hole: a row that shows neither label nor value, with a row that does after it -----------
+  const reading = !document.querySelector('[aria-label="Discard changes"]');
+  for (const list of reading ? all('article dl', scope) : []) {
+    const rows = [...list.children].filter(e => e.tagName === 'DT').map(dt => [dt, dt.nextElementSibling]);
+    const filled = rows.map(([dt, dd]) => Boolean(ink(dt) || (dd && ink(dd))));
+    rows.forEach(([dt], at) => {
+      if (!filled[at] && box(dt).height > 1 && filled.slice(at + 1).includes(true))
+        add('row', `row of ${words(list.querySelector('dt'))}`, `a row without a label and a value stands before ${words(rows[filled.indexOf(true, at)][0])}`);
+    });
+  }
+
   for (const list of all('dl', scope)) {
     const starts = new Map();
     for (const dt of list.querySelectorAll(':scope > dt')) {

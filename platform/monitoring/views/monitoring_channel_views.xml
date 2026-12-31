@@ -45,9 +45,9 @@
           <field name="url" string="URL" help="An https address. Private addresses are refused unless you allow them below."/>
           <field name="allow_private" string="Allow private addresses"/>
           <field name="timeout" string="Timeout (seconds)" help="How long to wait for each answer, at most 30 seconds. A whole send may take three times as long, at most 50 seconds."/>
+          <field name="secrets_set" readonly="1" string="Secrets stored" invisible="[('id', '=', 'new')]"/>
           <field name="signing_secret" string="Signing secret" help="Write only: a whsec_ secret. Once saved it is never shown again; enter a new one to replace it. A new URL needs it again."/>
           <field name="signing_secret_next" string="Next signing secret" help="Write only: while set, messages are signed with both secrets; leave it empty to keep it, and a new URL needs it again or Remove next secret first."/>
-          <field name="secrets_set" readonly="1" string="Secrets stored" invisible="[('id', '=', 'new')]"/>
         </group>
         <group name="extra_headers" invisible="[('kind', '!=', 'webhook')]">
           <field name="headers" string="Extra headers" widget="line_table" singular="header" block="1"/>
