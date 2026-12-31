@@ -20,6 +20,7 @@ from base.accounts.models import (
     User,
 )
 from base.tests.invitations_grants_helpers import make_admin, make_user
+from base.tests.mfa_helpers import add_totp
 from base.tracking import track
 from base.view_engine.registry import VIEWSETS
 from discovery.models import DriftProposal, Relation, Resource, Scan
@@ -203,6 +204,8 @@ def everyone(world: Any) -> dict[str, User]:
 
     who = {f"{role}@{place}": person(f"{role}-{place}", (role, place))
            for role in ROLES for place in PLACES}  # fmt: skip
+    for place in PLACES:  # with the second step, or their line counts for nothing
+        add_totp(who[f"administrator@{place}"])
     admin = who["administrator"] = make_admin("all-admin")
     who["two-lines"] = person("two", ("developer", "client"))
     Grant.objects.create(
@@ -344,6 +347,15 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
             first_seen=now, last_seen=now, first_scan=scan, last_scan=scan,
         )  # fmt: skip
         put("discovery.Resource", f"odoo {name}", resources[f"odoo {name}"])
+        database = Resource.objects.create(  # served, so that the environment has a server
+            kind="database", identity=f"db-{name}", name=f"db {name}", host=host,
+            environment=env, state="adopted", first_seen=now, last_seen=now, first_scan=scan,
+            last_scan=scan,
+        )  # fmt: skip
+        Relation.objects.create(
+            kind="serves", source=resources[f"odoo {name}"], target=database, basis="x",
+            last_scan=scan,
+        )  # fmt: skip
     rows("discovery.Scan", h1=scan)
     rows("discovery.Resource", **{n: resources[n] for n in ("db-a", "db-b", "candidate-free")})
     rows("discovery.Candidate", free=built.free, **{"toward B": resources["candidate-toward-b"]})
@@ -442,7 +454,7 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
             "monitoring.MaintenanceWindow", starts_at=now, ends_at=later, reason="r", **scope
         ))  # fmt: skip
     own_mutes = {
-        name: make("monitoring.AlertMute", user=user, environment=spots["A1-stg"])
+        name: make("monitoring.AlertMute", user=user, environment=envs["B1-prod"])  # no incident
         for name, user in who.items()
     }
     rows("monitoring.AlertMute", own=lambda p: own_mutes[by_pk[p.pk]],

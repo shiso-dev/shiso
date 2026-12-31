@@ -172,6 +172,8 @@ GROUPS = {
         "monitoring.AlertRecipient", "monitoring.Delivery",
     ),
 }  # fmt: skip
+# What a list wants to be told before it answers.
+LIST_ARGUMENTS = {"accounts.SavedFilter": "&model=tenancy.client"}
 WRITE_ANSWERS = bool(os.environ.get("SHISO_WRITE_SNAPSHOT"))
 DATA = Path(__file__).parent / "data"
 
@@ -201,7 +203,8 @@ class Taken:
     def response(self, key: str, response: Any, value: Any = None) -> Any:
         status = response.status_code
         self.put(key, status if value is None or status >= 300 else [status, value])
-        if status >= 500 or status == 429:
+        # a list refused for what was sent says nothing about which rows the person sees
+        if status >= 500 or status == 429 or (status == 400 and key.endswith(" | list")):
             self.errors.append(f"{self.person} | {key}: {status}")
         elif status >= 400:
             body = json_of(response)
@@ -356,7 +359,9 @@ def model_probes(take: Taken, group: str, world: Any, who: dict[str, Any], found
             base = f"/api/v1/models/{declared.slug}"
             samples = {label: of(row, user) for label, row in found[model].items()}
             names = {str(obj.pk): label for label, obj in samples.items()}
-            _, url, seen = rows_seen(api, f"{base}/?page_size=200", names)
+            _, url, seen = rows_seen(
+                api, f"{base}/?page_size=100{LIST_ARGUMENTS.get(model, '')}", names
+            )
             take.call(f"{model} | - | list", api, "get", url, value=seen)
             take.call(f"{model} | - | add", api, "post", f"{base}/")
             for action in declared.actions:
