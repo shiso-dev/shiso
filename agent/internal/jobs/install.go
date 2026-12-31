@@ -985,6 +985,11 @@ func (s server) installed() (jobs []installedJob) {
 	return jobs
 }
 
+// hasUnit: a job of that name is installed, whatever it is for.
+func (s server) hasUnit(unit string) bool {
+	return slices.ContainsFunc(s.installed(), func(j installedJob) bool { return j.unit == unit })
+}
+
 func list(out io.Writer) error {
 	switch y, err := here.readYes(); {
 	case err == nil:

@@ -93,6 +93,9 @@ func (s server) restorePart(ctx context.Context, environment int64, o statement.
 	}
 	s.ticks = &o
 	if o.Action == "remove" {
+		if !s.hasUnit(u.unit()) {
+			return s.allowService(ctx, environment, o, out)
+		}
 		description := "SHISO restore test of " + o.Unit + ": environment " + u.Environment
 		if !slices.ContainsFunc(s.installed(), func(j installedJob) bool { return j.unit == u.unit() && j.description == description }) {
 			return fmt.Errorf("a restore test of %s is not set up for environment %d", o.Unit, environment)

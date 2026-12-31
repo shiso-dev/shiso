@@ -222,6 +222,9 @@ func (s server) backupPart(ctx context.Context, environment int64, o statement.S
 	}
 	s.ticks = &o
 	if o.Action == "remove" {
+		if !s.hasUnit(u.unit()) {
+			return s.allowService(ctx, environment, o, out)
+		}
 		there := slices.ContainsFunc(s.installed(), func(j installedJob) bool {
 			return j.unit == u.unit() && j.description == Owner(o.Unit)+" database "+u.Database
 		})
