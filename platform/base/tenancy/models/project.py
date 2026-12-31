@@ -14,7 +14,11 @@ class Project(Trackable, Configurable, models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["client", "name"], name="project_client_name_uniq"),
+            models.UniqueConstraint(
+                fields=["client", "name"],
+                name="project_client_name_uniq",
+                violation_error_message="This client already has a project with this name.",
+            ),
             # Target of the composite foreign key from Environment (see migration 0001).
             models.UniqueConstraint(fields=["id", "client"], name="project_id_client_uniq"),
         ]
