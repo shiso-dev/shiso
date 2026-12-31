@@ -255,6 +255,9 @@ func (s server) finished(l List) error {
 	if _, err := os.Lstat(s.at(listPath(l.Name))); errors.Is(err, fs.ErrNotExist) {
 		return nil // without a list the job repairs nothing: the command writes one, and keeps the state as it is
 	}
+	if err := s.runFinished(l); err != nil {
+		return err
+	}
 	state, err := s.readState(l)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -263,6 +266,26 @@ func (s server) finished(l List) error {
 		err = fmt.Errorf("a change of the release of environment %d is not finished. Start %s.service, which puts back what ran before, and then run this command again", l.Environment, l.unitName())
 	}
 	return err
+}
+
+// runFinished is an error while the record of the last deploy is not done, or cannot be read.
+func (s server) runFinished(l List) error {
+	path := l.stateFolder() + "/" + deploy.RunFile
+	raw, err := s.readOwn(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	var run deploy.Run
+	if err == nil {
+		run, err = deploy.ParseRun(raw)
+	}
+	switch {
+	case err != nil:
+		return fmt.Errorf("The record of the last deploy to environment %d cannot be read (%s). Do not deploy or set up here before a person has looked at the server.", l.Environment, path)
+	case run.Phase != deploy.RunDone:
+		return fmt.Errorf("A deploy to environment %d is not finished. Start %s.service, which settles it, and then run this command again.", l.Environment, l.unitName())
+	}
+	return nil
 }
 
 // free: no run of a job is changing these services now, and none has to repair them first.
@@ -466,6 +489,10 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		{unitDir + "/" + placing, placeText(l.Environment, w.group, placeHidden...), 0o644},
 		{unitDir + "/" + tried, trying, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
+	// Before the units, which are what can place a release.
+	if used, known := s.inUseNow(l); known {
+		w.files = slices.Insert(w.files, 1, file{l.stateFolder() + "/" + deploy.InUseFile, used, 0o600})
+	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
 			w.changed = append(w.changed, f.path)
@@ -481,20 +508,30 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	return w, err
 }
 
-// noForeignRelease: a link "current" has to be of a deploy that this agent made, not of an earlier SHISO.
+// noForeignRelease: a link "current", and releases without a state, have to be of a deploy that this agent made, not of
+// an earlier SHISO.
 func (s server) noForeignRelease(l List) error {
+	state, unknown := s.readState(l)
+	none := errors.Is(unknown, os.ErrNotExist)
 	link := l.folder() + "/current"
-	if _, err := os.Lstat(s.at(link)); errors.Is(err, os.ErrNotExist) {
+	switch _, err := os.Lstat(s.at(link)); {
+	case errors.Is(err, os.ErrNotExist):
+	case unknown != nil && !none:
+		return unknown
+	case none || state.Current == nil && state.Change == nil:
+		return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
+	}
+	if !none {
 		return nil
 	}
-	state, err := s.readState(l)
+	there, err := os.ReadDir(s.at(l.releases()))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err == nil && (state.Current != nil || state.Change != nil) {
-		return nil
+	if len(there) > 0 {
+		return fmt.Errorf("%s holds releases that no deploy of this agent made. Move the folder away, and run this command again.", l.releases())
 	}
-	return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
+	return nil
 }
 
 // unread: systemd still works with older text of one of these units, because a run of the command was cut off.

@@ -368,7 +368,7 @@ set_aside() {
     done
     systemctl daemon-reload || true
     # A user with a running process cannot be renamed, and a check before a deploy tries the old release. Deploys are not stopped here: a change could be cut in half.
-    systemctl stop 'shiso-job-fetch-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' 'shiso-job-try-*' >/dev/null 2>&1 || true
+    systemctl stop 'shiso-job-fetch-*' 'shiso-job-place-*' 'shiso-job-restoretest-*' 'shiso-job-transfer-*' 'shiso-job-try-*' >/dev/null 2>&1 || true
     # The users and groups of the jobs keep their files and lose their names: an environment of the same number of the
     # new platform would take them, and their folders, for its own.
     getent passwd | while IFS=: read -r name _ id _; do

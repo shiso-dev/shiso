@@ -142,7 +142,7 @@ func (j Job) run(ctx context.Context, r Request) (done string, held bool, err er
 	if err != nil {
 		return "", false, err
 	}
-	if state.Change != nil {
+	if state.Change != nil || !j.runDone() {
 		return "", false, refuse(unfinished)
 	}
 	all, err := releases.Below(j.Folder, "releases", j.UID)
@@ -166,15 +166,25 @@ func (j Job) state() (deploy.State, error) {
 	return state, nil
 }
 
+// runDone says whether no run of a deploy is open. A record that cannot be read is one of a run that is not done.
+func (j Job) runDone() bool {
+	raw, err := deploy.ReadRecord(j.Records, deploy.RunFile, j.UID)
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	run, err := deploy.ParseRun(raw)
+	return err == nil && run.Phase == deploy.RunDone
+}
+
 func (j Job) place(ctx context.Context, r Request, state deploy.State, all *os.Root) (string, error) {
+	protected, err := j.protected(r, state) // before anything is removed: it can refuse
+	if err != nil {
+		return "", err
+	}
 	for _, left := range []string{placing, going} { // of a run that was ended
 		if err := remove(all, left); err != nil {
 			return "", err
 		}
-	}
-	protected, err := j.protected(r, state)
-	if err != nil {
-		return "", err
 	}
 	if _, err := all.Lstat(r.Release); err == nil {
 		return j.there(r)
@@ -186,7 +196,7 @@ func (j Job) place(ctx context.Context, r Request, state deploy.State, all *os.R
 		return "", err
 	}
 	defer source.Close()
-	if err := j.clear(all, protected); err != nil {
+	if err := j.clear(ctx, all, protected); err != nil {
 		return "", err
 	}
 	if err := j.room(all, 0); err != nil {
@@ -199,9 +209,22 @@ func (j Job) place(ctx context.Context, r Request, state deploy.State, all *os.R
 }
 
 // protected are the releases that stay, whatever the request says: what "current" leads to, what the state names as
-// running, and the one that is asked for. What the request holds comes on top.
+// running, what the record of the releases in use names, and the one that is asked for. What the request holds comes on
+// top.
 func (j Job) protected(r Request, state deploy.State) ([]string, error) {
+	raw, err := deploy.ReadRecord(j.Records, deploy.InUseFile, j.UID)
+	if err != nil {
+		return nil, refuse(badState)
+	}
+	used, err := deploy.ParseInUse(raw)
+	if err != nil {
+		return nil, refuse(badState)
+	}
 	protected := append([]string{r.Release}, r.Keep...)
+	protected = append(protected, used.Saved...)
+	if used.Back != nil {
+		protected = append(protected, *used.Back)
+	}
 	switch target, err := j.Folder.Readlink("current"); {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
@@ -229,7 +252,7 @@ func (j Job) there(r Request) (string, error) {
 }
 
 // clear removes every release that nothing protects, and says when there is no place for one more.
-func (j Job) clear(all *os.Root, protected []string) error {
+func (j Job) clear(ctx context.Context, all *os.Root, protected []string) error {
 	entries, err := list(all)
 	if err != nil {
 		return err
@@ -239,6 +262,9 @@ func (j Job) clear(all *os.Root, protected []string) error {
 		if slices.Contains(protected, e.Name()) {
 			kept++
 			continue
+		}
+		if err := context.Cause(ctx); err != nil { // one that is begun is finished, the next is not begun
+			return err
 		}
 		// Its name first: a run that is ended here leaves no half release under a name that counts.
 		if err := all.Rename(e.Name(), going); err != nil {

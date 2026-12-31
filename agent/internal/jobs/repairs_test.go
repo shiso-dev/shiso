@@ -129,6 +129,7 @@ func TestAReleaseThatNoDeployOfOursMade(t *testing.T) {
 	}
 	w.refuses("a link of an earlier SHISO", "sudo rm /opt/shiso/envs/41/current", argsOf())
 	os.Remove(w.s.at("/opt/shiso/envs/41/current"))
+	os.RemoveAll(w.s.at("/opt/shiso/envs/41/releases")) // without a state they are an earlier SHISO's too
 	w.mustAllow(argsOf())
 }
 

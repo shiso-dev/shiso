@@ -1,11 +1,12 @@
 package deploy
 
-// STUB, to be replaced: the record of the last run of a deploy, beside the state. Only its form is here, so that the
-// tests can write one. Nothing reads it yet.
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+)
 
-import "encoding/json"
-
-// RunFile lies beside the state.
+// RunFile lies beside the state: the record of the last run of a deploy. No file: there was none.
 const RunFile = "run.json"
 
 // The phases of a run.
@@ -33,4 +34,13 @@ type Run struct {
 func (r Run) Text() string {
 	b, _ := json.Marshal(r) // strings, a number and a bool always marshal
 	return string(b) + "\n"
+}
+
+// ParseRun reads exactly what Text writes. A phase that is not known is one that is not done.
+func ParseRun(raw []byte) (Run, error) {
+	var r Run
+	if json.Unmarshal(raw, &r) != nil || !bytes.Equal([]byte(r.Text()), raw) || r.Version != 1 {
+		return Run{}, errors.New("it does not have the form that this version of the agent writes")
+	}
+	return r, nil
 }

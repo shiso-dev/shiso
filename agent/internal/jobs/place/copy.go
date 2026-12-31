@@ -10,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -31,6 +32,8 @@ const (
 	folderMode, fileMode, programMode = 0o555, 0o444, 0o555
 	// Add-ons lie at most two folders below code/: code/OCA/server-tools/<module>. The agent's scan reads no deeper.
 	moduleDepth = 3
+	// roomEvery is how much of one file is written before the reserve is looked at again.
+	roomEvery = 64 << 20
 )
 
 var manifests = []string{"__manifest__.py", "__openerp__.py"}
@@ -250,7 +253,17 @@ func (c *copier) file(source, out *os.Root, name, full string, info fs.FileInfo)
 		return err
 	}
 	// Only the size that the reserve was looked at for: a file that grows meanwhile is refused.
-	n, err := io.Copy(to, io.LimitReader(in, info.Size()+1))
+	var n int64
+	for err == nil && n <= info.Size() {
+		var step int64
+		step, err = io.CopyN(to, in, min(roomEvery, info.Size()+1-n))
+		if n += step; err == nil {
+			err = c.j.room(c.all, 0)
+		}
+	}
+	if errors.Is(err, io.EOF) {
+		err = nil
+	}
 	if err := errors.Join(err, to.Chmod(mode), to.Close()); err != nil {
 		return err
 	}
@@ -395,6 +408,10 @@ func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) err
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
+	// Another file system that is mounted here is not this job's to change, and RemoveAll would empty it.
+	if err := sameDevice(dir, name); err != nil {
+		return err
+	}
 	if err := dir.Chmod(name, mode); err != nil {
 		return err
 	}
@@ -413,6 +430,22 @@ func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) err
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// sameDevice is an error when a folder lies on another device than the one that holds it.
+func sameDevice(dir *os.Root, name string) error {
+	held, err := dir.Lstat(".")
+	if err != nil {
+		return err
+	}
+	info, err := dir.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if info.Sys().(*syscall.Stat_t).Dev != held.Sys().(*syscall.Stat_t).Dev {
+		return refuse(cannotWrite)
 	}
 	return nil
 }

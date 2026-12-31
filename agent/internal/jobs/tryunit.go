@@ -31,7 +31,11 @@ func (s server) planTry(l List, who accountOf, facts factsJob) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	settings, err := s.serviceLines(l, facts.service, discover.ParseOptions(conf))
+	options := discover.ParseOptions(conf)
+	if err := hidesLog(l, options); err != nil {
+		return "", err
+	}
+	settings, err := s.serviceLines(l, facts.service, options)
 	if err != nil {
 		return "", err
 	}
@@ -62,6 +66,37 @@ func (s server) planTry(l List, who accountOf, facts factsJob) (string, error) {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String(), nil
+}
+
+// loadedLogger writes what the check of a release looks for when a registry is whole (try.loaded).
+const loadedLogger = "odoo.modules.loading"
+
+// aboveInfo are the levels of Odoo's log that keep that line out. One that Odoo does not know counts as INFO.
+var aboveInfo = []string{"WARNING", "WARN", "ERROR", "CRITICAL", "FATAL"}
+
+// hidesLog is an error when odoo.conf keeps from the check of a release what it reads in Odoo's log.
+func hidesLog(l List, options map[string]string) error {
+	end := fmt.Sprintf("Take the line out of %s, restart %s, and set the environment up again.", l.Conf, l.systemd())
+	// syslog: Odoo 17 and 18 read every value but these as true. log_config: Odoo 20 takes the log's place from a file.
+	for _, name := range []string{"syslog", "log_config"} {
+		if v := options[name]; v != "" && v != "False" && v != "false" {
+			return fmt.Errorf("odoo.conf has %s = %s, so SHISO cannot read Odoo's log when it checks a release. %s", name, v, end)
+		}
+	}
+	// The entry of the nearest logger counts, and of two for one logger the later one. The root logger is left out: the
+	// check's own --log-handler=:INFO comes after the file's.
+	nearest, level, entry := "", "", ""
+	for _, item := range strings.Split(options["log_handler"], ",") {
+		item = strings.TrimSpace(item)
+		name, value, found := strings.Cut(item, ":")
+		if found && name != "" && len(name) >= len(nearest) && strings.HasPrefix(loadedLogger+".", name+".") {
+			nearest, level, entry = name, value, item
+		}
+	}
+	if slices.Contains(aboveInfo, level) {
+		return fmt.Errorf("odoo.conf quiets odoo.modules in log_handler (%s), so SHISO cannot read Odoo's log when it checks a release. %s", entry, end)
+	}
+	return nil
 }
 
 // serviceLines are the lines of the service's unit and drop-ins that the check's unit repeats. The unit is readable

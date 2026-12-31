@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"slices"
 	"strconv"
@@ -74,7 +75,7 @@ func linesFor(shared []reached) string {
 // order meets no key. It leaves out what is read where the order is used: the agent, the machine, and whether the
 // service is separate. Each of those refuses while it is not filled in.
 func (s server) orderFacts(l, now List, st deploy.State) (statement.Server, error) {
-	if changed := l.changedTo(now); len(changed) > 0 {
+	if changed := s.changedSince(context.Background(), l, now); len(changed) > 0 {
 		return statement.Server{}, fmt.Errorf("the server is not as its administrator allowed it (%s): run the command again", strings.Join(changed, ", "))
 	}
 	y, err := s.readYes()
@@ -157,6 +158,10 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 	if err := e.Restore(); err != nil {
 		return l, nil, lock, "not_repaired", said(err)
 	}
+	// A record that is not written could let a release go that odoo.conf names by now.
+	if err := s.saveInUse(l, e); err != nil {
+		return l, nil, lock, "bad_state", said(err)
+	}
 	return l, e, lock, "", ""
 }
 
@@ -217,7 +222,7 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 		r["result"][0], r["reason"] = "refused", []string{plain(err.Error())}
 		return r
 	}
-	if changed := l.changedTo(now); len(changed) > 0 {
+	if changed := s.changedSince(ctx, l, now); len(changed) > 0 {
 		r["changed"] = changed
 	}
 	if l.Socket == now.Socket && l.Port == now.Port { // another database server than the one allowed is not asked
@@ -235,6 +240,20 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 	}
 	s.addons(ctx, l, now, e, s.limit-time.Since(start), r)
 	return r
+}
+
+// changedSince is changedTo and the group of the Odoo service, which is not in the list: the folder of the
+// environment has it. A group that cannot be found is another one. An environment that was never set up has no folder.
+func (s server) changedSince(ctx context.Context, l, now List) []string {
+	fields := l.changedTo(now)
+	_, _, has, unread := s.ownerOf(l.folder())
+	if errors.Is(unread, fs.ErrNotExist) {
+		return fields
+	}
+	if group, err := s.serviceGroup(ctx, l); err != nil || unread != nil || group != has {
+		fields = append(fields, "group")
+	}
+	return fields
 }
 
 // changedTo names the fields of the list that the server itself answers, and answers differently now: the
