@@ -179,8 +179,6 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
     ensure_roles()
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
     before: dict[str, Any] = {}
-    # That release had no setting with a list to choose from: going back would empty the list.
-    Setting.objects.filter(type="choice").delete()
     try:
         MigrationExecutor(connection).migrate(BEFORE)
         old = MigrationExecutor(connection).loader.project_state(BEFORE).apps
