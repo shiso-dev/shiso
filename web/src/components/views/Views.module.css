@@ -574,10 +574,14 @@
     flex-shrink: 1;
   }
 }
+/* The box is half the row and grows wider with its tags before it takes another line. The pager
+   keeps a fixed room, so its text, which arrives with the rows, never re-wraps the tags. */
 [data-page-frame] .toolbar {
   align-items: start;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns:
+    minmax(calc((100% - var(--space-3)) / 2), max-content)
+    minmax(min(18rem, calc((100% - var(--space-3)) / 2)), 1fr);
 }
 [data-page-frame] .toolbar > .fieldHelp {
   grid-column: 1 / -1;

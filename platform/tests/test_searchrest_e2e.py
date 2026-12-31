@@ -1,12 +1,14 @@
 """The search box in the browser (packet searchrest): the keyboard on a tag's cross, a favourite
 as one tag, a quick double Backspace, and a box of several tags."""
 
+from urllib.parse import urlencode
+
 import pytest
 from playwright.sync_api import Page, expect
 
 from base.tests.outbox_helpers import committed
 
-from .test_lists1_e2e import TERMS, chip, patient, search_by, start
+from .test_lists1_e2e import TERMS, chip, patient, query, search_by, start
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_web_e2e import page as page
@@ -38,7 +40,9 @@ def test_an_applied_favourite_is_one_tag(page: Page, live_server, ui_world):
     search_by(page, box, "name", "production")
     page.get_by_role("button", name="Search options").click()
     page.get_by_role("button", name="Save current search").click()
-    page.get_by_label("Favourite name").fill("Beta production")
+    # S6: the field has the keyboard
+    expect(page.get_by_label("Favourite name")).to_be_focused()
+    page.keyboard.type("Beta production")
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_role("button", name="Beta production", exact=True)).to_be_visible()
     page.goto(live_server.url + "/environments")
@@ -103,3 +107,85 @@ def test_an_unknown_search_field_is_left_out_and_said(page: Page, live_server, u
     expect(page.get_by_text("This list cannot be searched by").first).to_be_visible()
     expect(page.locator("main table")).to_be_visible(timeout=45000)
     expect(page.get_by_text("This did not load")).to_have_count(0)
+
+
+# one field each, long enough that two tags pass the middle third of the row
+WORDS = (
+    ("", "firstwordoftags"),
+    ("name", "secondwordoftags"),
+    ("client__name", "thirdwordoftags"),
+    ("name~1", "fourthword"),
+    ("client__name~1", "fifthword"),
+)
+# the box, where the list begins, and whether the field stands alone while the box could be wider
+# (the pager keeps 288px, or half the row where that is less)
+BOX = """() => {
+  const box = document.querySelector('[data-search-box]'), field = box.querySelector('input')
+  const bar = getComputedStyle(box.parentElement), b = box.getBoundingClientRect()
+  const gap = parseFloat(bar.columnGap), half = (box.parentElement.clientWidth - gap) / 2
+  const most = box.parentElement.clientWidth - gap - Math.min(288, half)
+  const tags = [...box.querySelectorAll('span:has(> button)')].map(e => e.getBoundingClientRect())
+  const f = field.getBoundingClientRect(), last = tags.at(-1)
+  return {left: b.left, width: b.width, height: b.height,
+    top: document.querySelector('main p[data-match], main table').getBoundingClientRect().top,
+    lines: new Set(tags.map(t => Math.round(t.top))).size,
+    alone: !!last && f.top + f.height / 2 - (last.top + last.height / 2) > 1,
+    narrow: b.width < most - 1}
+}"""
+
+
+@pytest.mark.parametrize("width", [1280, 1440])
+def test_the_box_grows_wider_before_downwards(page: Page, live_server, ui_world, width):
+    """Rule 6."""
+    page.set_viewport_size({"width": width, "height": 900})
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    seen = []
+    for count in (0, 1, 2, 5):
+        pairs = WORDS[:count]
+        fields = ",".join(field for field, _ in pairs)
+        words = "\n".join(word for _, word in pairs)
+        asked = urlencode({"search": words, "search_field": fields})
+        page.goto(f"{live_server.url}/environments?{asked}")
+        expect(page.locator("main table")).to_be_visible(timeout=45000)
+        expect(page.locator("[data-search-box] [data-cross]")).to_have_count(count)
+        expect(page.get_by_role("button", name="Search options")).to_be_visible()
+        page.wait_for_timeout(300)
+        seen.append(at := page.evaluate(BOX))
+        assert not (at["alone"] and at["narrow"]), (count, at)
+        assert at["lines"] <= 1 or not at["narrow"], (count, at)
+    assert len({at["left"] for at in seen}) == 1, seen
+    assert seen[1]["height"] == seen[0]["height"], seen
+    assert seen[2]["width"] > seen[0]["width"] + 20, seen
+
+
+@pytest.mark.parametrize("more", ["", "&group_by=client"])
+def test_nothing_found_offers_to_clear_the_search(page: Page, live_server, ui_world, more):
+    """Rule 7 (S2)."""
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/environments?filter=production&search=zzzz{more}")
+    expect(page.get_by_text("Nothing matches this search.")).to_be_visible(timeout=45000)
+    clear = page.get_by_role("button", name="Clear search")
+    at = clear.bounding_box()
+    page.wait_for_timeout(700)
+    assert clear.bounding_box() == at
+    # the keyboard reaches it from the box
+    box = page.locator("#list-search")
+    box.focus()
+    for _ in range(15):
+        page.keyboard.press("Tab")
+        if clear.evaluate("button => button === document.activeElement"):
+            break
+    expect(clear).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(clear).to_have_count(0)
+    expect(box).to_be_focused()
+    expect(chip(page, "Production")).to_be_visible()
+    assert "search" not in query(page), page.url
+
+
+def test_filters_alone_keep_their_sentence(page: Page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    domain = urlencode({"domain": '[["name","=","zzzz"]]'})
+    page.goto(f"{live_server.url}/environments?{domain}")
+    expect(page.get_by_text("match these filters.")).to_be_visible(timeout=45000)
+    expect(page.get_by_role("button", name="Clear search")).to_have_count(0)
