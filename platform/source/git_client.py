@@ -148,6 +148,8 @@ class Contents:
     requirements: list[Requirement]
     problems: list[Problem]
     size: int = 0  # bytes of the answer
+    # What the number counts (`number.excess`), of this repository alone.
+    used: tuple[int, ...] = ()
 
 
 def host_key(service: str, repository: int, address: str, ip: str, seconds: int) -> str:
@@ -481,7 +483,10 @@ def _contents(body: bytes) -> Contents:
     """An answer that came but does not fit says something about the commit, unlike a service that
     does not answer: it gets a reason of its own."""
     try:
-        answer = read_json(body, set(PARTS))
+        answer = read_json(body, {*PARTS, "used"})
+        used = answer["used"]
+        if not isinstance(used, list) or len(used) != 6 or not all(map(_amount, used)):
+            raise ValueError
         if isinstance(rows := answer["submodules"], list) and len(rows) > MOST_SUBMODULES:
             raise GitServiceError("contents")
         parts = {name: _part(name, answer[name]) for name in PARTS}
@@ -489,7 +494,11 @@ def _contents(body: bytes) -> Contents:
             raise ValueError
     except ValueError:
         raise GitServiceError("misfit") from None
-    return Contents(**parts, size=len(body))
+    return Contents(**parts, size=len(body), used=tuple(used))
+
+
+def _amount(value: Any) -> bool:
+    return type(value) is int and 0 <= value < 2**63
 
 
 def _part(name: str, rows: Any) -> list[Any]:

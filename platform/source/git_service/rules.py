@@ -195,7 +195,7 @@ MANIFESTS = ("__manifest__.py", "__openerp__.py")  # the first one counts
 PROBLEMS = {
     "manifest", "manifest_large", "manifest_ended", "requirements_large", "requirements_ended",
     "link", "link_nested", "entry", "name", "lfs", "compiled",
-    "submodule_path", "submodule_address", "extension",
+    "submodule_path", "submodule_address", "extension", "deep_path", "long_link",
 }  # fmt: skip
 MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line
 # To the main repository's address; the group is what stands behind the leading "./" and "../".

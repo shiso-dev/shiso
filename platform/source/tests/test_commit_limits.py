@@ -36,7 +36,9 @@ try:
     found = contents.read(call, Path(sys.argv[2]), None)
     out = {"reason": "", "kinds": sorted({one["kind"] for one in found["problems"]}),
            "modules": len(found["modules"]), "submodules": len(found["submodules"]),
-           "addresses": [one["address"] for one in found["submodules"]]}
+           "addresses": [one["address"] for one in found["submodules"]],
+           "followed": len(found["links"]), "links": found["used"][3],
+           "link_bytes": found["used"][4]}
 except Refused as error:
     out = {"reason": error.reason}
 peak = int(re.search(r"VmHWM:\\s+(\\d+)", Path("/proc/self/status").read_text())[1]) // 1024
@@ -112,16 +114,19 @@ def test_deep_links_are_named_and_take_little_memory(measure: Any) -> None:
     ],
     ids=["long", "outside", "short"],
 )
-def test_more_links_than_any_repository_has_end_the_reading(measure: Any, target: Any) -> None:
+def test_more_links_than_any_repository_has_are_counted_not_followed(
+    measure: Any, target: Any
+) -> None:
     found = measure(MODULE + [("120000", f"l{one}", target(one)) for one in range(20_000)])
-    assert found["reason"] == "contents"
+    assert (found["reason"], found["links"], found["followed"]) == ("", 20_000, 0)
     assert found["peak"] < 100 and found["cpu"] < 10
 
 
 def test_long_link_targets_of_few_links_have_an_end_in_total(measure: Any) -> None:
     links = [("120000", f"l{one}", b"%08d" % one + b"x" * 4000) for one in range(9000)]
     found = measure(MODULE + links)
-    assert found["reason"] == "contents"
+    assert (found["reason"], found["followed"]) == ("", 0)
+    assert found["link_bytes"] > 8 * MB
     assert found["peak"] < 100
 
 
