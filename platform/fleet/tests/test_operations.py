@@ -43,6 +43,7 @@ def test_repeated_identical_request_returns_the_same_operation(world):
         "id", "state", "action_type", "action_version", "targets", "plan_revision",
         "status_url", "actions",
         "created_at", "updated_at", "requester", "title", "summary", "status", "status_look",
+        "environment",
     }  # fmt: skip
 
     second = post(api, payload)

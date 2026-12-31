@@ -16,6 +16,7 @@ from django.urls import get_resolver
 from base.accounts.authority import AuthorityContext
 from base.tests.invitations_grants_helpers import api_as
 from base.view_engine.registry import VIEWSETS, declarations
+from server_config.services import replace_key
 from tests import rules_world
 
 FILE = Path(__file__).parent / "data" / "access_fleet_discovery.json"
@@ -113,6 +114,7 @@ def adder(world: Any) -> Any:
 
 
 def access_snapshot(world: Any) -> dict[str, Any]:
+    replace_key()  # an earlier test's flush takes the migration's key: the answers must not differ
     who = rules_world.people(world)
     built = rules_world.build(world, who)
     who["adder"] = adder(world)

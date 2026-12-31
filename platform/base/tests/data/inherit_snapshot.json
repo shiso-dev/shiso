@@ -830,6 +830,7 @@
      "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -894,6 +895,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "requester": {
@@ -1080,6 +1090,7 @@
      "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -1155,6 +1166,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "zzbravo-TAG-billing / zzbravo-TAG-staging",
+         "production": false,
+         "project": 2,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 2>",
        "plan_revision": 1,
        "requester": {
@@ -1361,7 +1381,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
-     "agent_permissions": "",
+     "agent_permissions": null,
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [
@@ -1448,7 +1468,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
-     "agent_permissions": "",
+     "agent_permissions": null,
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [
@@ -1910,6 +1930,7 @@
      "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -1970,6 +1991,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "requester": {
@@ -2310,6 +2340,7 @@
      "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2370,6 +2401,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "requester": {
@@ -2766,6 +2806,7 @@
      "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2826,6 +2867,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "requester": {
