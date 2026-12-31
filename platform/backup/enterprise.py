@@ -57,7 +57,7 @@ def _last(rows: QuerySet[Backup]) -> QuerySet[Backup]:
 def _known(rows: QuerySet[Backup]) -> list[Known]:
     return [
         Known(row, row.database, row.environment)
-        for row in _last(rows).select_related("environment__project")
+        for row in _last(rows).select_related("environment__project").prefetch_related(None)
         if row.database and row.environment
     ]
 

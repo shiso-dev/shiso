@@ -107,3 +107,7 @@ reason = "mail_server 0003 and monitoring 0013: the password of a mail server an
 [[accepted]]
 difference = '''vault_secret.ciphertext: values changed'''
 reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''accounts_rolecapability: rows added'''
+reason = "The permissions that came after the older version, from accounts_role_data.xml."

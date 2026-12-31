@@ -19,6 +19,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
 // Layout is where everything lives. DefaultLayout is the installed system.
@@ -26,6 +28,8 @@ type Layout struct {
 	StateDir            string // the agent's, owned by the agent user: journal.db and update/
 	RootDir             string // root only: the verified copy, the snapshot, the update state
 	AgentBin, HelperBin string
+	Tool                string // restic, which comes after the agent (tool.go); empty: none is handled
+	Units               string // where systemd's units are: a transfer unit says that backups are set up
 }
 
 func DefaultLayout(stateDir string) Layout {
@@ -34,6 +38,8 @@ func DefaultLayout(stateDir string) Layout {
 		RootDir:   "/var/lib/shiso-agent-update",
 		AgentBin:  "/usr/local/bin/shiso-agent",
 		HelperBin: "/usr/local/bin/shiso-agent-helper",
+		Tool:      parts.Restic,
+		Units:     "/etc/systemd/system",
 	}
 }
 

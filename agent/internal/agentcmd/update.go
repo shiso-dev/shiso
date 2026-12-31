@@ -51,20 +51,22 @@ func (u updates) onHeartbeat() {
 	}
 }
 
-// stager is nil when this build cannot update: auto_update = "off", or no valid release key.
+// stager is nil when this build has no valid release key. With auto_update = "off" it only brings the program that
+// comes with this version.
 func (u updates) stager(cfg config.Config, j *journal.Journal) *update.Stager {
 	switch {
-	case !cfg.AutoUpdate:
-		u.env.Log.Info("update checks are off (auto_update = \"off\")")
-		return nil
 	case u.env.ReleaseKey == nil:
 		u.env.Log.Warn("update checks are off: this build has no valid release public key")
 		return nil
 	}
+	if !cfg.AutoUpdate {
+		u.env.Log.Info("update checks are off (auto_update = \"off\")")
+	}
+	layout := update.DefaultLayout(u.layout.StateDir)
 	s := &update.Stager{
-		Layout: u.layout, BaseURL: cfg.PlatformURL, HTTP: u.env.HTTP, Key: u.env.ReleaseKey, NextKey: u.env.NextReleaseKey, Version: u.env.Version,
+		Layout: layout, BaseURL: cfg.PlatformURL, HTTP: u.env.HTTP, Key: u.env.ReleaseKey, NextKey: u.env.NextReleaseKey, Version: u.env.Version,
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Log: u.env.Log,
-		Hold: u.inProbation,
+		Hold: u.inProbation, NoUpdates: !cfg.AutoUpdate,
 		// A task that was accepted or started is not left to a restart if it can be avoided.
 		Busy: func() bool {
 			open, err := j.Unsettled()

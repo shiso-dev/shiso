@@ -57,14 +57,19 @@ class SectionSerializer(SettingFields):
 def different_for(fields: dict[str, Name]) -> list[dict[str, Any]]:
     """Each record with a value of its own for one of `fields`, by name, and for which."""
     models = {model._meta.label: model for model in configurable_models()}
-    own = set(
-        SettingValue.objects.filter(setting__key__in={key for key, _ in fields.values()})
-        .values_list("setting__key", "environment_type", "model", "record_id")
-    )  # fmt: skip
+    rows = SettingValue.objects.filter(setting__key__in={key for key, _ in fields.values()})
+    own = {
+        (key, kind, label, pk)
+        for key, kind, label, pk, levels in rows.values_list(
+            "setting__key", "environment_type", "model", "record_id", "setting__levels"
+        )
+        # else its module is not installed, or a release no longer declares the level
+        if label in models and models[label].settings_level in levels
+    }
     found: dict[tuple[str, str], list[str]] = {}
     for name, (key, kind) in fields.items():
         for *which, label, pk in own:
-            if which == [key, kind] and label in models:  # else its module is not installed
+            if which == [key, kind]:
                 found.setdefault((label, pk), []).append(name)
     records = [
         (record, found[label, str(record.pk)])

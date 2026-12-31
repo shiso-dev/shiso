@@ -2270,6 +2270,7 @@ export interface components {
         };
         /**
          * @description * `scheduled_work` - scheduled_work
+         *     * `tool_missing` - tool_missing
          *     * `waiting_for_approval` - waiting_for_approval
          *     * `failed_operation` - failed_operation
          *     * `operation_needs_attention` - operation_needs_attention
@@ -2284,6 +2285,7 @@ export interface components {
          *     * `same_project_not_approved` - same_project_not_approved
          *     * `open_incident` - open_incident
          *     * `silent_repository` - silent_repository
+         *     * `agent_update_needed` - agent_update_needed
          *     * `foreign_backup` - foreign_backup
          *     * `enterprise_ended` - enterprise_ended
          *     * `enterprise_ends_soon` - enterprise_ends_soon
@@ -2291,7 +2293,7 @@ export interface components {
          *     * `same_odoo_id` - same_odoo_id
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "pending_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
+        AttentionKindEnum: "scheduled_work" | "tool_missing" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "pending_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "agent_update_needed" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
         AttentionPage: {
             count: number;
             /** Format: uri */
@@ -2381,6 +2383,9 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly copies: components["schemas"]["Copy"][];
+            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            readonly server_copy_removable: boolean;
         };
         /** @description With the command, which costs queries of its own. */
         BackupDetail: {
@@ -2434,6 +2439,9 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly copies: components["schemas"]["Copy"][];
+            /** @description Only when a copy elsewhere was read back. SHISO removes nothing by this. */
+            readonly server_copy_removable: boolean;
             /**
              * @description What the server's administrator types to allow this backup; empty when that is not what
              *     is missing, and when the database or its service changed since.
@@ -2621,9 +2629,11 @@ export interface components {
             readonly attention_count: number;
             readonly has_chatter: boolean;
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -2649,6 +2659,7 @@ export interface components {
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
         };
         /** @description The list never shows people; only the detail and writes carry them. */
         ClientList: {
@@ -2770,6 +2781,27 @@ export interface components {
          * @enum {string}
          */
         ComparatorEnum: "gt" | "ge" | "lt" | "le";
+        /** @description One backup on one destination. It says nothing of the store. */
+        Copy: {
+            readonly destination: number;
+            readonly destination_name: string;
+            readonly state: components["schemas"]["CopyStateEnum"];
+            readonly state_label: string;
+            readonly text: string;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            /** Format: uuid */
+            readonly operation: string | null;
+        };
+        /**
+         * @description * `waiting` - Waiting
+         *     * `sending` - Sending
+         *     * `stored` - Stored
+         *     * `failed` - Failed
+         *     * `unheard` - Not heard
+         * @enum {string}
+         */
+        CopyStateEnum: "waiting" | "sending" | "stored" | "failed" | "unheard";
         Delivery: {
             readonly id: number;
             readonly channel: number;
@@ -3111,6 +3143,19 @@ export interface components {
                 name: string;
                 href: string;
             }[] | null;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    /** @description null: unknown. */
+                    value: string | null;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /**
          * @description * `production` - Production
@@ -3164,12 +3209,26 @@ export interface components {
                 icon: string;
             } | null;
             readonly open_incidents: number | null;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    /** @description null: unknown. */
+                    value: string | null;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /** @description What saves an environment, and its answer. */
         EnvironmentWriteRequest: {
             project: number;
             name: string;
             kind: components["schemas"]["EnvironmentKindEnum"];
+            backup__upload_limit?: string | null;
         };
         FollowBodyRequest: {
             /** @description Default: yourself */
@@ -3477,6 +3536,19 @@ export interface components {
             };
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    /** @description null: unknown. */
+                    value: string | null;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         HostListResponse: components["schemas"]["HostPage"] | components["schemas"]["ListGroups"];
         HostPage: {
@@ -4567,6 +4639,7 @@ export interface components {
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
         };
         PatchedColumnsRequest: {
             columns?: string[];
@@ -4597,6 +4670,7 @@ export interface components {
             project?: number;
             name?: string;
             kind?: components["schemas"]["EnvironmentKindEnum"];
+            backup__upload_limit?: string | null;
         };
         /**
          * @description The server's own page and what saves it. Whoever may add servers edits one, but only an
@@ -4606,6 +4680,7 @@ export interface components {
             name?: string;
             location?: string;
             provider?: string;
+            backup__upload_limit?: string | null;
         };
         PatchedInterfaceRequest: {
             start_page?: components["schemas"]["StartPageEnum"];
@@ -4653,6 +4728,7 @@ export interface components {
         PatchedProjectDetailRequest: {
             client?: number;
             name?: string;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };
@@ -4687,6 +4763,7 @@ export interface components {
             postgres_console?: components["schemas"]["PermissionLevel8Enum"];
             host_terminal?: components["schemas"]["PermissionLevel3Enum"];
             configure_access?: components["schemas"]["PermissionLevel3Enum"];
+            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
@@ -4955,11 +5032,13 @@ export interface components {
             } | null;
             readonly open_incidents: number | null;
             readonly environment_problems: number | null;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
-                    value: string;
+                    /** @description null: unknown. */
+                    value: string | null;
                     /** @description The record it stands on; null: it counts for everybody. */
                     source: {
                         level: string;
@@ -4973,6 +5052,7 @@ export interface components {
         ProjectDetailRequest: {
             client: number;
             name: string;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };
@@ -5395,6 +5475,8 @@ export interface components {
             readonly host_terminal_label: string;
             configure_access?: components["schemas"]["PermissionLevel3Enum"];
             readonly configure_access_label: string;
+            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
+            readonly manage_connections_label: string;
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             readonly discover_hosts_label: string;
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
@@ -11375,7 +11457,8 @@ export interface operations {
                     "application/json": {
                         inherited_settings: {
                             [key: string]: {
-                                value: string;
+                                /** @description null: unknown. */
+                                value: string | null;
                                 /** @description The record it stands on; null: it counts for everybody. */
                                 source: {
                                     level: string;
@@ -11423,7 +11506,8 @@ export interface operations {
                     "application/json": {
                         inherited_settings: {
                             [key: string]: {
-                                value: string;
+                                /** @description null: unknown. */
+                                value: string | null;
                                 /** @description The record it stands on; null: it counts for everybody. */
                                 source: {
                                     level: string;

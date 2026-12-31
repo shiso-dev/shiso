@@ -38,6 +38,7 @@ from workflows.tests.worker_fakes import (
 SECRET = "prune-password-sentinel-9f3a"
 PRUNES = scheduling.prune_jobs()
 OWNER = [job for job in PRUNES if job.role != "runtime"]
+APPEND_ONLY = [job for job in OWNER if job.role == "prune"]
 FAILED = "retention.prune_failed"
 
 
@@ -51,11 +52,13 @@ def switches(settings):
 @pytest.fixture
 def owner_password(monkeypatch):
     monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", SECRET)
+    monkeypatch.setenv("SHISO_RECOVERY_KEY", SECRET)
 
 
 @pytest.fixture
 def no_owner_password(monkeypatch):
     monkeypatch.delenv("SHISO_PRUNE_DB_PASSWORD", raising=False)
+    monkeypatch.delenv("SHISO_RECOVERY_KEY", raising=False)
 
 
 class Spawned:
@@ -165,7 +168,7 @@ def test_the_prune_worker_polls_its_queue_and_runs_only_prunes(monkeypatch, owne
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("job", OWNER, ids=lambda j: j.command)
+@pytest.mark.parametrize("job", APPEND_ONLY, ids=lambda j: j.command)
 def test_the_prune_worker_gives_an_append_only_prune_the_prune_password(
     monkeypatch, owner_password, job
 ):
@@ -186,7 +189,7 @@ def test_the_prune_worker_refuses_to_start_without_the_password_and_names_the_jo
 ):
     with pytest.raises(BaseException) as refused:  # noqa: B017  (SystemExit or an error)
         run_serve(prune_worker, monkeypatch, FakeClient())
-    assert all(job.id in str(refused.value) for job in OWNER)
+    assert all(job.id in str(refused.value) for job in APPEND_ONLY)
 
 
 @pytest.mark.django_db(transaction=True)

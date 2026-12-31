@@ -9,6 +9,7 @@ task instead of making another. The verdict reads `AgentTask.status`, never `sta
 fence or an interrupted mutation can never present as success (agent-v1.md section 11).
 """
 
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -109,10 +110,10 @@ def turns(operation: Operation) -> set[str]:
     return {f"{leases.TURN}{e['host_id']}" for e in planned(operation) if "watch" in e}
 
 
-def _blocked(operation: Operation) -> bool:
+def _blocked(operation: Operation, own: AbstractSet[str] = frozenset()) -> bool:
     """Whether a free turn would not help: it holds something already, or what its steps work on is
-    taken or waits for a person."""
-    wanted = [e["resource"] for e in planned(operation)]
+    taken or waits for a person. `own`: the turns among those, which it waits for."""
+    wanted = [e["resource"] for e in planned(operation) if e["resource"] not in own]
     held = ResourceLease.objects.filter(released_at=None)
     return (
         held.filter(operation=operation).exists()
@@ -154,10 +155,14 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     """For a person: the step that waits until another operation's job on its server is over. Until
     the operation has all it needs it has nothing. While somebody holds its service it does not wait
     but fails soon."""
-    if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
+    if operation.state != Operation.State.RUNNING:
         return None
     effects = planned(operation)
-    if AgentTask.objects.filter(operation=operation).exists() or _blocked(operation):
+    # A turn can be a step's own resource, as a send's is.
+    own = {e["resource"] for e in effects if e["resource"].startswith(leases.TURN)}
+    if not (names := turns(operation) | own):
+        return None
+    if AgentTask.objects.filter(operation=operation).exists() or _blocked(operation, own):
         return None
     held = ResourceLease.objects.filter(released_at=None, resource__in=names)
     busy = set(held.values_list("resource", flat=True)) | turns_ahead(operation)
@@ -196,6 +201,13 @@ def _with_memory(operation: Operation, step_id: str, args: dict[str, Any]) -> di
     if has_refused_memory(operation, step_id):
         return args
     return {**args, "memory_mb": action.job_memory(operation)}
+
+
+def _with_start_args(operation: Operation, step_id: str, args: dict[str, Any]) -> dict[str, Any]:
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.start_args is None or watch_of(operation, step_id) is None:
+        return args
+    return {**args, **action.start_args(operation)}
 
 
 def has_refused_memory(operation: Operation, step_id: str) -> bool:
@@ -280,7 +292,8 @@ def ensure_task(
                 generation = leases.acquire(operation, wanted, ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
-                args=_with_memory(operation, step_id, args), resource=resource,
+                args=_with_start_args(operation, step_id, _with_memory(operation, step_id, args)),
+                resource=resource,
                 fencing_generation=generation, authority_ref=authority_ref, ttl=ttl,
             )  # fmt: skip
     except IntegrityError:  # two attempts raced; the constraint kept the first

@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from fleet.agents import tools
 from fleet.agents.release_keys import release_key_file_text
 
 # Architecture -> the published files of that build, each with the Go package it is built from. The
@@ -46,6 +47,15 @@ class Command(BaseCommand):
             "compile in; default agent/release-key.pub. Dev and test builds pass a test key here, "
             "and the file is then also written to the output directory for the installer to pin; "
             "a release must use the default.",
+        )
+        parser.add_argument(
+            "--tools",
+            type=Path,
+            default=None,
+            help="a folder with the publishers' files (get_programs --archives). The "
+            "signed list then names the unpacked programs; the release does not contain them. "
+            "Only the pinned version is taken. Without it the list names none, and no server "
+            "gets one.",
         )
         parser.add_argument(
             "--go-tags",
@@ -81,6 +91,7 @@ class Command(BaseCommand):
         key_file: Path | None = options["release_key_file"]
         key = self._release_key(key_file or agent_dir / "release-key.pub")
         signer = self._signer(options["sign_key_file"])
+        programs = self._tools(options["tools"])
         out_dir = Path(
             options["output"] or settings.SHISO_AGENT_DIST_DIR
         ).resolve()  # go runs elsewhere
@@ -103,19 +114,9 @@ class Command(BaseCommand):
                 for leftover in temporaries.values():
                     leftover.unlink(missing_ok=True)
                 raise CommandError(f"go build failed for {package}.")
-        entries: dict[str, list[str]] = {arch: [] for arch in ARCHITECTURES}
-        for name, temporary in temporaries.items():
-            digest = hashlib.sha256(temporary.read_bytes()).hexdigest()
-            size = temporary.stat().st_size
-            entries[name.rsplit("-", 1)[1]].append(
-                f'"{name}": {json.dumps({"sha256": digest, "size": size})}'
-            )
-            self.stdout.write(f"{name} {version} sha256 {digest} ({size} bytes) -> {out_dir}")
-        # One line per architecture: install.sh reads a digest with sed, not a JSON parser.
-        lines = ",\n".join("    " + ", ".join(entries[arch]) for arch in ARCHITECTURES)
-        manifest = (
-            f'{{\n  "version": "{version}",\n  "os": "linux",\n  "files": {{\n{lines}\n  }}\n}}\n'
-        ).encode()
+        for name in tools.files():  # a release of an earlier make could hold them
+            (out_dir / name).unlink(missing_ok=True)
+        manifest = self._manifest(version, out_dir, temporaries, programs)
         # Binaries first, manifest and signature last, each by rename: a download never sees a
         # half-written file (it can still catch a new binary with the old manifest for an instant;
         # install.sh then refuses on the hash, an agent on the signature, and the next try works).
@@ -139,6 +140,53 @@ class Command(BaseCommand):
         signature_tmp.write_text(base64.b64encode(signer.sign(manifest)).decode() + "\n")
         os.replace(signature_tmp, signature_path)
         self.stdout.write("manifest.json.sig written.")
+
+    @staticmethod
+    def _tools(folder: Path | None) -> dict[str, bytes]:
+        """The programs, unpacked. Nothing but the pinned archives is ever taken."""
+        programs: dict[str, bytes] = {}
+        for name, file in tools.files().items() if folder else ():
+            assert folder is not None
+            archive = file.name
+            try:
+                packed = (folder / archive).read_bytes()
+            except OSError as exc:
+                raise CommandError(f"cannot read {folder / archive}: {exc}") from None
+            if hashlib.sha256(packed).hexdigest() != file.sha256:
+                raise CommandError(f"{archive} is not the pinned one: its SHA-256 differs.")
+            try:
+                programs[name] = tools.unpack(packed, tools.MAX_PROGRAM)
+            except tools.Refused as refused:
+                raise CommandError(f"{archive}: {refused}.") from None
+        return programs
+
+    def _manifest(
+        self,
+        version: str,
+        out_dir: Path,
+        temporaries: dict[str, Path],
+        programs: dict[str, bytes],
+    ) -> bytes:
+        """One line per architecture, and one per program that comes after the agent: install.sh
+        reads a digest with sed, not a JSON parser."""
+        entries: dict[str, list[str]] = {}
+        for name, temporary in temporaries.items():
+            content = temporary.read_bytes()
+            digest, size = hashlib.sha256(content).hexdigest(), len(content)
+            entries.setdefault(name.rsplit("-", 1)[1], []).append(
+                f'"{name}": {json.dumps({"sha256": digest, "size": size})}'
+            )
+            self.stdout.write(f"{name} {version} sha256 {digest} ({size} bytes) -> {out_dir}")
+        for name, content in programs.items():
+            digest = hashlib.sha256(content).hexdigest()
+            version_of = tools.PROGRAMS[tools.files()[name].program].version
+            entry = {"sha256": digest, "size": len(content), "version": version_of}
+            entries[name] = [f'"{name}": {json.dumps(entry)}']
+            self.stdout.write(f"{name} {version_of} sha256 {digest}, named and not shipped")
+        lines = ",\n".join("    " + ", ".join(line) for line in entries.values())
+        return (
+            f'{{\n  "version": "{version}",\n  "os": "linux",\n  "files": {{\n{lines}\n  }}\n}}\n'
+        ).encode()
 
     @staticmethod
     def _release_key(path: Path) -> str:
