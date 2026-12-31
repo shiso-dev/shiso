@@ -5,7 +5,7 @@ import {
   type ComponentType,
 } from "react";
 import { CancelledError } from "@tanstack/react-query";
-import { ApiError } from "../api/client";
+import { ApiError, refusalCode, TWO_STEP_REQUIRED } from "../api/client";
 import {
   hold,
   NetworkError,
@@ -164,6 +164,8 @@ export function routeError(error: unknown, where: Where = {}): ErrorRoute {
   if (error instanceof NetworkError) return "banner";
   if (error instanceof ApiError) {
     if (error.status === 401) return "signin";
+    // The set-up page is on its way (api/client.ts).
+    if (refusalCode(error.detail) === TWO_STEP_REQUIRED) return "signin";
     if (where.query) return "inline";
     if (error.status >= 500) return "full";
     if (error.status === 400 && where.fields && fieldShaped(error.detail))

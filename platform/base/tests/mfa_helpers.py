@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal.auth import format_hotp_value, generate_totp_secret, hotp_value
-from allauth.mfa.utils import encrypt
+from allauth.mfa.utils import decrypt, encrypt
 
 from base.accounts.models import User
 
@@ -16,7 +16,11 @@ NOW = 1_800_000_000  # seconds; the TOTP period is 30
 
 def add_totp(user: User) -> str:
     """Give `user` a TOTP authenticator directly (for tests that are not about enrolment). In bulk,
-    because a saved one writes the audit row of somebody adding it."""
+    because a saved one writes the audit row of somebody adding it. A person who has one keeps
+    it."""
+    held = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).first()
+    if held is not None:
+        return str(decrypt(held.data["secret"]))
     secret: str = generate_totp_secret()
     Authenticator.objects.bulk_create(
         [Authenticator(user=user, type=Authenticator.Type.TOTP, data={"secret": encrypt(secret)})]

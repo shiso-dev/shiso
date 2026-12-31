@@ -46,6 +46,7 @@
           <field name="username" string="Username"/>
           <field name="email" string="Email"/>
           <field name="status" readonly="1" string="Status" widget="status" start="Not invited"/>
+          <field name="two_step" readonly="1" string="Two-step sign-in"/>
         </group>
         <group name="access" string="Access">
           <field name="grants" readonly="1" string="Access" widget="access" block="1"/>
@@ -66,6 +67,7 @@
       <search name="people.filters">
         <field name="username"/>
         <field name="email"/>
+        <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
         <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
       </search>
