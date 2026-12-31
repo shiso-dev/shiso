@@ -167,7 +167,9 @@ def test_nothing_still_names_the_old_series(prepared: Path) -> None:
         p.relative_to(prepared).as_posix()
         for folder in ("platform", "docs")
         for p in (prepared / folder).rglob("*")
-        if p.suffix in (".py", ".md") and "0.0.1." in p.read_text(encoding="utf-8")
+        # not the end of 20.0.1.0, a version of an Odoo module
+        if p.suffix in (".py", ".md")
+        and re.search(r"(?<!\d)0\.0\.1\.", p.read_text(encoding="utf-8"))
     }
     assert left - has_its_own == set()
 

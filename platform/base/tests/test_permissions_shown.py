@@ -19,7 +19,9 @@ CHECKS = {"for_user", "for_people", "authority_of", "holds", "has_capability",
           "_capable", "holds_capability"}  # fmt: skip
 
 
-NOT_SHOWN_YET = {"trigger_backup"}  # works, and comes to the role page later
+# They work, and come to the role page later: the second one with the first real deploy, as long as
+# it allows no more than the check of one.
+NOT_SHOWN_YET = {"trigger_backup", "deploy_nonprod"}
 
 
 def checked_in_code() -> set[str]:
