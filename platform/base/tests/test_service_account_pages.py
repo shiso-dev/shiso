@@ -79,10 +79,16 @@ def test_the_views_are_a_list_and_a_form_with_tokens_messages_and_the_gear(admin
     assert [n["label"] for n in nodes if n["type"] == "tab"] == ["Tokens"]
     assert any(n["type"] == "chatter" for n in nodes)
     buttons = {n["action"]: n for n in nodes if n["type"] == "button"}
-    assert set(buttons) == {"deactivate"}
+    # Clear history stands on every record that has messages.
+    assert set(buttons) == {"deactivate", "clear_history"}
     assert buttons["deactivate"]["confirm"].startswith("Its tokens stop working straight away.")
     assert buttons["deactivate"]["visible"]  # not offered once the account is inactive
     assert buttons["deactivate"]["final"] is True  # no Undo: nothing reactivates an account
+
+
+def test_the_owner_field_offers_people_by_name(admin, owner):
+    rows = api_as(admin).get("/api/v1/models/accounts.user/?search=owner&ordering=name")
+    assert [row["name"] for row in rows.json()["results"]] == ["owner"]
 
 
 def test_the_menu_opens_the_list_for_the_same_people(admin, owner):

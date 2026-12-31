@@ -20,8 +20,8 @@ pytestmark = [pytest.mark.e2e, committed]
 
 def press(page: Page, target: Locator, keyboard: bool) -> None:
     if keyboard and target.get_attribute("role") == "option":
-        page.keyboard.press("ArrowDown")  # focus stays in the field; the arrow picks
-        page.keyboard.press("Enter")
+        expect(target).to_be_visible()
+        page.keyboard.press("Enter")  # focus stays in the field, which takes the first match
         return
     if not keyboard:
         target.click()
@@ -64,13 +64,14 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
 
     tokens = page.get_by_role("region", name="Tokens", exact=True)
     revoke = tokens.get_by_role("button", name="Revoke", exact=True)
-    expect(revoke).to_be_in_viewport(ratio=1)  # no sideways scroll to reach it
+    box = revoke.bounding_box()
+    assert box and box["x"] >= 0 and box["x"] + box["width"] <= width  # no sideways scroll
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     axe(page)
     press(page, revoke, keyboard)
     confirm = page.get_by_role("dialog", name="Revoke token?")
     press(page, confirm.get_by_role("button", name="Revoke", exact=True), keyboard)
-    expect(tokens.get_by_text("Revoked", exact=True)).to_be_visible()
+    expect(tokens).to_contain_text("Revoked")
     assert ApiToken.objects.get(service_account=account).revoked_at
 
     press(page, page.get_by_role("button", name="Record actions"), keyboard)

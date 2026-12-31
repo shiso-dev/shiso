@@ -21584,6 +21584,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "email": {
                         "type": "string",
                         "format": "email",
@@ -21708,6 +21712,7 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "name",
                     "permissions",
                     "status",
                     "username"
@@ -24818,6 +24823,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "email": {
                         "type": "string",
                         "format": "email",
@@ -24918,6 +24927,7 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "name",
                     "status",
                     "username"
                 ]

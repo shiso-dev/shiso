@@ -32,6 +32,8 @@ def scope_label(grant: Grant) -> str:
 
 class UserSerializer(ActionSerializer[User]):
     display_name = serializers.SerializerMethodField()
+    # A field that picks a person shows `name`, as on every other model.
+    name = serializers.SerializerMethodField(method_name="get_display_name")
     status = serializers.SerializerMethodField()
     access = serializers.SerializerMethodField()
     inactive = serializers.SerializerMethodField()
@@ -39,8 +41,8 @@ class UserSerializer(ActionSerializer[User]):
     class Meta:
         model = User
         fields = [
-            "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
-            "is_archived", "is_service_account", "last_login", "actions",
+            "id", "username", "display_name", "name", "email", "status", "access", "is_active",
+            "inactive", "is_archived", "is_service_account", "last_login", "actions",
         ]  # fmt: skip
         read_only_fields = fields
 
