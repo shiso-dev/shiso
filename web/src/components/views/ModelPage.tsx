@@ -1,5 +1,5 @@
 import { isFiltered } from "../../lib/filtered";
-import { ClearSearch } from "./EmptyState";
+import { ClearSearch, clearerOf } from "./EmptyState";
 import { usePageLocation } from "../../lib/use-page-location";
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -331,13 +331,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     );
   }
   // of the address whose rows are shown, so the sentence and its button arrive together
-  const clearSearch = params.get("search")?.trim()
-    ? () => {
-        change({ search: undefined, search_field: undefined });
-        // the button goes with the empty result
-        document.getElementById("list-search")?.focus();
-      }
-    : null;
+  const clearSearch = clearerOf(params, change);
   return (
     <section>
       <ListHeader

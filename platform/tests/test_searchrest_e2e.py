@@ -183,6 +183,15 @@ def test_nothing_found_offers_to_clear_the_search(page: Page, live_server, ui_wo
     assert "search" not in query(page), page.url
 
 
+def test_attention_offers_to_clear_the_search(page: Page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/attention?search=zzzz")
+    expect(page.get_by_text("Nothing matches this search.")).to_be_visible(timeout=45000)
+    page.get_by_role("button", name="Clear search").click()
+    expect(page.locator("#list-search")).to_be_focused()
+    assert "search" not in query(page), page.url
+
+
 def test_filters_alone_keep_their_sentence(page: Page, live_server, ui_world):
     authenticate(page, live_server, ui_world["users"]["administrator"])
     domain = urlencode({"domain": '[["name","=","zzzz"]]'})
