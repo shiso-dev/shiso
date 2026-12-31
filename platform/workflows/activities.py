@@ -162,9 +162,10 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
 
 
 def _note_wait(operation: Operation) -> None:
-    """Note that it asked, which keeps its place among those that wait."""
+    """Note that it asked, which keeps its place among those that wait. Its clock has not started."""
     # not `save`: nothing about the operation changed that its followers need to hear
     Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
+    services.job_waits(operation)
 
 
 def _refused(exc: LeaseConflict) -> ApplicationError:
@@ -198,7 +199,6 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
             _note_wait(operation)
-            services.job_waits(operation)
             return None
         raise _refused(exc) from exc
     if operation.turn_asked_at:
