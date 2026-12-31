@@ -110,7 +110,7 @@ def test_a_refused_look_says_refused_until_something_is_set_up(allowed: World) -
 
 def test_how_much_else_is_reached_is_a_count_and_no_name(allowed: World) -> None:
     looked(allowed, {"result": "ready", "text": [NEIGHBOUR], "others": 2})
-    assert state(allowed) == "Not set up · 2 others can be reached"
+    assert state(allowed) == "Not set up · its code can also reach 2 things of others"
     assert NEIGHBOUR not in str(page(allowed))
 
 
@@ -125,7 +125,7 @@ def test_without_the_right_the_state_and_no_button_and_no_server(allowed: World)
 
 def test_without_the_agent_permission_the_button_is_grey_and_names_it(world: World) -> None:
     one = buttons(world)["set_up_server"]
-    assert not one["allowed"] and shown(one) and "Agent permissions" in one["reason"]
+    assert not one["allowed"] and shown(one) and "Allow operations…" in one["reason"]
 
 
 def test_without_an_adopted_odoo_there_is_no_button(allowed: World) -> None:
@@ -149,7 +149,7 @@ def test_outdated_says_what_changed(allowed: World, change: Any, word: str) -> N
 def test_an_outdated_key_and_a_yes_taken_back(allowed: World) -> None:
     applied(allowed, {"result": "done"})
     said(allowed, ["A" * 43 + "="])
-    assert state(allowed) == "Outdated: the server's key"
+    assert state(allowed) == "Outdated: the server has an old key of SHISO"
     said(allowed, [])  # `job remove server` removes every job
     assert not EnvironmentSetup.objects.exists()
     assert state(allowed) == "Not set up"
