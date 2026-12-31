@@ -300,6 +300,25 @@ def _needs_attention(operation: Operation, reason: str, **detail: Any) -> None:
     )
 
 
+def _refuse_step(operation: Operation, differs: list[str]) -> None:
+    """A step that is none of the plan's stops an operation under way. On one that stopped already
+    it is still written down, once, so nothing grows. Call inside the transaction that locked it."""
+    detail = {"differs": ", ".join(differs)}
+    if operation.state in UNDER_WAY:
+        _needs_attention(operation, steps.NOT_THE_PLANNED_STEP, **detail)
+        return
+    told = AuditEvent.objects.filter(target_id=str(operation.pk), detail__has_key="differs")
+    if not told.exists():
+        audit.record(
+            system_actor(),
+            "operation.step_refused",
+            operation,
+            client=services.audit_client(operation),
+            outcome=AuditEvent.Outcome.DENIED,
+            detail=detail,
+        )
+
+
 def _succeed(operation: Operation) -> None:
     """Only with a stored result for every step; call inside the transaction that locked it."""
     recorded = operation.result
@@ -474,8 +493,7 @@ def run_agent_task(
         )  # fmt: skip
     except steps.StepRefused as refused:
         with transaction.atomic():
-            operation = _lock(operation_id)
-            _needs_attention(operation, steps.NOT_THE_PLANNED_STEP, differs=refused.differs)
+            _refuse_step(_lock(operation_id), refused.differs)
         return {"outcome": "needs_attention", "reason": steps.NOT_THE_PLANNED_STEP}
     watched = steps.watch_of(operation, step_id) is not None
     if watched:

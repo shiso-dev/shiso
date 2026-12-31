@@ -107,7 +107,7 @@ def test_the_refusal_ends_as_needs_attention_and_is_audited_without_values(what)
     operation.refresh_from_db()
     assert operation.state == S.NEEDS_ATTENTION
     row = AuditEvent.objects.get(action="operation.needs_attention")
-    assert row.detail["differs"] == ["step" if what == "step_id" else what]
+    assert row.detail["differs"] == ("step" if what == "step_id" else what)
     assert row.detail["reason"] == verdict["reason"] == steps.NOT_THE_PLANNED_STEP
     assert "secret-path" not in str(row.detail) and "999999" not in str(row.detail)
     assert not AgentTask.objects.exists()
