@@ -433,13 +433,13 @@ def test_more_keys_grow_the_query_about_evenly() -> None:
     Project.objects.create(name="a", client=Client.objects.create(name="Al Noor", slug="al-noor"))
     api = api_as(make_admin("search-growth"))
     sizes = []
-    for count in (2, 8):
+    for count in (2, 5):
         keys = ",".join(f"~{n}" for n in range(1, count + 1))
         text = "%0A".join("a" * count)
         with CaptureQueriesContext(connection) as queries:
             assert _rows(api, "tenancy.project", f"search={text}&search_field={keys}")
         sizes.append(max(len(q["sql"]) for q in queries))
-    assert sizes[1] < 8 * sizes[0], sizes
+    assert sizes[1] < 2 * sizes[0], sizes
 
 
 def test_the_search_by_a_person_reads_only_the_name_the_row_shows(world) -> None:
@@ -451,7 +451,6 @@ def test_the_search_by_a_person_reads_only_the_name_the_row_shows(world) -> None
     nameless = make_admin("search-nameless")
     other = _operation(world, nameless, "nameless", "B1-stg")
     api = api_as(nameless)
-    mention(named, world.envs["A1-stg"], nameless)
 
     def found(model: str, field: str, word: str) -> list[Any]:
         query = urlencode({"search": word, "search_field": field})
@@ -462,11 +461,22 @@ def test_the_search_by_a_person_reads_only_the_name_the_row_shows(world) -> None
     for word in ("Nadia", "Nadia Rehman"):
         assert found("operations.operation", "requester", word) == [str(operation.pk)], word
     assert found("operations.operation", "requester", "search-nameless") == [str(other.pk)]
-    assert found("mail.notification", "author", "search-login") == []
-    assert len(found("mail.notification", "author", "Nadia")) == 1
-    mention(nameless, world.envs["A1-stg"], named)
-    api = api_as(named)
-    assert len(found("mail.notification", "author", "search-nameless")) == 1
+
+
+def test_the_inbox_finds_an_author_by_the_name_the_row_shows(world) -> None:
+    named, nameless = make_admin("search-login"), make_admin("search-nameless")
+    User.objects.filter(pk=named.pk).update(first_name="Nadia", last_name="Rehman")
+    named.refresh_from_db()
+    for author, reader in ((named, nameless), (nameless, named)):
+        mention(author, world.envs["A1-stg"], reader)
+
+    def count(user: User, word: str) -> int:
+        query = f"search={word}&search_field=author"
+        return len(_rows(api_as(user), "mail.notification", query))
+
+    assert count(nameless, "search-login") == 0
+    assert count(nameless, "Nadia") == 1
+    assert count(named, "search-nameless") == 1
 
 
 def test_the_names_a_search_of_targets_reads_are_only_those_sent(world) -> None:
@@ -484,9 +494,12 @@ def test_the_names_a_search_of_targets_reads_are_only_those_sent(world) -> None:
         owner = None if field == "target_host" else world.b
         OperationTarget.objects.create(operation=operation, client=owner, **{field: record})
     reader, boss = principal(world), make_admin("search-trim-boss")
-    for word in targets:
-        for user, expected in ((reader, False), (boss, True)):
-            request = Request(APIRequestFactory().get("/"))
-            request.user = user
-            found = Operation.objects.filter(_targets_named(request, word))
-            assert found.exists() is expected, (word, user.username)
+
+    def found(user: User) -> set[str]:
+        request = Request(APIRequestFactory().get("/"))
+        request.user = user
+        rows = Operation.objects
+        return {word for word in targets if rows.filter(_targets_named(request, word)).exists()}
+
+    assert found(reader) == set()
+    assert found(boss) == set(targets)
