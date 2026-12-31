@@ -1,6 +1,7 @@
 import type { ViewNode } from "../../lib/view-types";
 import {
   facetLabels,
+  fieldName,
   readTerms,
   removeLeaf,
   writeTerms,
@@ -53,8 +54,13 @@ export function leftOfFavourite(
     return "broken";
   for (let at = labels.length - 1; at >= 0; at--)
     if (heldLabels.includes(labels[at]!)) domain = removeLeaf(domain!, at);
+  const heldKeys = heldTerms.map(termPart);
+  const left = terms.filter((term) => !heldKeys.includes(termPart(term)));
   const held = new Set([
-    ...heldTerms.map(termPart),
+    // a tag is the favourite's when all of its words are
+    ...heldTerms
+      .filter(([key]) => !left.some(([at]) => at === key))
+      .map(([key]) => `term:${key}`),
     ...heldFilters.map((key) => `filter:${key}`),
     ...heldLabels.map((label) => `domain:${label}`),
     ...(group ? ["group"] : []),
@@ -62,7 +68,8 @@ export function leftOfFavourite(
   return {
     held,
     values: {
-      ...writeTerms(terms.filter((term) => !held.has(termPart(term)))),
+      // what was added is now the field's own again
+      ...writeTerms(left.map(([key, text]) => [fieldName(key), text])),
       filter:
         filters.filter((key) => !heldFilters.includes(key)).join(",") ||
         undefined,
@@ -82,10 +89,11 @@ export function withoutUnknownSearches(
 ) {
   const unknown = (params.get("search_field") ?? "")
     .split(",")
+    .map(fieldName)
     .find((field) => field && !known.includes(field));
   if (!unknown) return null;
   const kept = readTerms(params).filter(
-    ([field]) => !field || known.includes(field),
+    ([key]) => !fieldName(key) || known.includes(fieldName(key)),
   );
   return { unknown, values: writeTerms(kept) as Values };
 }

@@ -14,6 +14,7 @@ import { text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
 import {
   facetLabels,
+  fieldName,
   readTerms,
   recordLeaves,
   removeLeaf,
@@ -33,7 +34,6 @@ import { notify } from "../Toasts";
 import {
   holdsOf,
   leftOfFavourite,
-  termPart,
   withoutUnknownSearches,
   type Values,
 } from "./search-holds";
@@ -175,8 +175,11 @@ export function ListToolbar({
   // logs' regular expression) has no tags: its box holds the one search.
   const boxed = node?.search_options?.some((option) => option.in_box);
   const fieldOf = (key: string) =>
-    node?.search_options?.find((field) => field.key === key && !field.in_box);
-  const isTag = ([field]: Term) => (field ? Boolean(fieldOf(field)) : !boxed);
+    node?.search_options?.find(
+      (field) => field.key === fieldName(key) && !field.in_box,
+    );
+  const isTag = ([key]: Term) =>
+    fieldName(key) ? Boolean(fieldOf(key)) : !boxed;
   const typed = readTerms(params).find((term) => !isTag(term))?.[1] ?? "";
   const [search, setSearch] = useState(typed);
   // What was sent to the address and is not yet shown by it: the screen shows the address before
@@ -294,15 +297,16 @@ export function ListToolbar({
   const grouping = standingParams.get("group_by");
   const facets: Facet[] = [
     ...linked,
-    ...tags.map(([field, text], index) => ({
-      key: `filter:term${index}`,
-      part: termPart([field, text]),
-      label: `${fieldOf(field)?.label ?? "All fields"}: ${text}`,
+    // one tag for each field, its words joined by "or" (as Odoo)
+    ...[...new Set(tags.map(([key]) => key))].map((key) => ({
+      key: `filter:term:${key}`,
+      part: `term:${key}`,
+      label: `${fieldOf(key)?.label ?? "All fields"}: ${tags
+        .filter(([at]) => at === key)
+        .map(([, text]) => text)
+        .join(" or ")}`,
       icon: "filter",
-      remove: () =>
-        sendTerms(
-          standing.filter(([at, value]) => at !== field || value !== text),
-        ),
+      remove: () => sendTerms(standing.filter(([at]) => at !== key)),
     })),
     ...active.map((key) => ({
       key: `filter:${key}`,
@@ -362,9 +366,13 @@ export function ListToolbar({
     facets.splice(linked.length, 0, star);
   }
   function commit(field = "") {
-    const added: Term[] = search.trim() ? [[field, search]] : [];
+    // what is added to a favourite must match it too, so it takes a key the favourite does not use
+    let key = field;
+    if (rest && rest !== "broken")
+      for (let n = 1; rest.held.has(`term:${key}`); n++) key = `${field}~${n}`;
+    const added: Term[] = search.trim() ? [[key, search]] : [];
     const kept = tags.filter(
-      ([at, text]) => at !== field || text !== added[0]?.[1],
+      ([at, text]) => at !== key || text !== added[0]?.[1],
     );
     sendTerms([...kept, ...added]);
     if (!boxed) setSearch("");

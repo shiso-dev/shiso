@@ -39,8 +39,14 @@ def search_terms(params: Any) -> list[tuple[str, str]]:
     return terms
 
 
+def field_of(key: str) -> str:
+    """The field a search asks. Its key may carry a number (`name~1`): words added to a favourite
+    that already searches the field, which must match as well as the favourite's."""
+    return key.partition("~")[0]
+
+
 def by_field(terms: list[tuple[str, str]]) -> dict[str, list[str]]:
-    """Two fields must both match; two texts of one field, either."""
+    """Two keys must both match; two texts of one key, either."""
     grouped: dict[str, list[str]] = {}
     for field, text in terms:
         grouped.setdefault(field, []).append(text)
@@ -99,7 +105,7 @@ class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
         self.one = ("", "")  # no search yet: the equality filters only
         queryset = super().filter_queryset(request, queryset, view)
         # every named field, also one that has no text
-        if set(fields) - {"", *self.get_search_fields(view, request)}:
+        if set(map(field_of, fields)) - {"", *self.get_search_fields(view, request)}:
             raise ValidationError({"search_field": "Contains an unsupported search field."})
         for field, texts in by_field(terms).items():
             either = Q()
@@ -118,7 +124,8 @@ class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
 
     def get_search_fields(self, view: Any, request: Request) -> list[str]:
         fields = sent_fields(view, request, super().get_search_fields(view, request) or [])
-        key = self.one[0] or None if self.one else request.query_params.get("search_field")
+        key = self.one[0] if self.one else request.query_params.get("search_field")
+        key = field_of(key or "") or None
         if key is not None:
             if key not in fields:
                 raise ValidationError({"search_field": "Contains an unsupported search field."})

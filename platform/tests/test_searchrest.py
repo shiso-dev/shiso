@@ -1,7 +1,9 @@
 """searchrest rules 1 and 2: every text a list shows as a column can be searched, and a search
 over a relation costs no queries."""
 
+from random import Random
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import FieldDoesNotExist
@@ -280,3 +282,26 @@ def test_an_old_scan_reason_is_read_without_its_password(world) -> None:
     Scan.objects.filter(pk=scan.pk).update(reason="could not connect: password=hunter2")
     [shown] = _rows(api_as(admin), "discovery.scan", "")
     assert shown["reason"] == "could not connect: password=***"
+
+
+def test_what_is_added_to_a_favourite_only_narrows_it() -> None:
+    """A word of its own key (`name~1`) must match too, also for a field the favourite uses."""
+    client = Client.objects.create(name="Al Noor", slug="al-noor")
+    for name in ("alpha beta", "alpha", "beta", "gamma delta", "delta alpha"):
+        Project.objects.create(name=name, client=client)
+    api = api_as(make_admin("search-subset"))
+
+    def names(terms: list[tuple[str, str]]) -> set[str]:
+        fields = ",".join(field for field, _ in terms)
+        query = urlencode({"search": "\n".join(t for _, t in terms), "search_field": fields})
+        return {row["name"] for row in _rows(api, "tenancy.project", query)}
+
+    random = Random(4)
+    words, fields = ("alp", "bet", "gam", "del", "noor", "zzz"), ("", "name", "client__name")
+    for _ in range(40):
+        favourite = [(random.choice(fields), random.choice(words)) for _ in range(2)]
+        field, word = random.choice(fields), random.choice(words)
+        added = names([*favourite, (f"{field}~1", word)])
+        assert added == names(favourite) & names([(field, word)]), (favourite, field, word)
+    assert names([("name~1", "gam")]) == {"gamma delta"}
+    assert names([("name", "gam"), ("name", "bet")]) == {"gamma delta", "alpha beta", "beta"}
