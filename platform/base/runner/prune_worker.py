@@ -24,6 +24,7 @@ from base.runner.queues import CONNECT_TIMEOUT, GRACEFUL_SHUTDOWN
 PRUNE_ACTIVITY_THREADS = 8
 WORKFLOWS = [PruneWorkflow]
 ACTIVITIES = [prune_activities.run_prune]
+check_secrets = roles.check  # also what `--check` asks first
 
 
 async def probe() -> Client:

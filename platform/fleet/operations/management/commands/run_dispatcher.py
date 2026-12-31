@@ -3,7 +3,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from base.runner.management.commands.run_worker import CHECK_HELP, check, end
+from base.runner.check import CHECK_HELP, check, end
 
 
 class Command(BaseCommand):
