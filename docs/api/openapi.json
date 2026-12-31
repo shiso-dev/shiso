@@ -13750,11 +13750,12 @@
                     "captured",
                     "unsure",
                     "usable",
+                    "lost",
                     "failed",
                     "expired"
                 ],
                 "type": "string",
-                "description": "* `running` - Running\n* `captured` - On its own server only\n* `unsure` - May be deleted\n* `usable` - Usable\n* `failed` - Failed\n* `expired` - Expired"
+                "description": "* `running` - Running\n* `captured` - On its own server only\n* `unsure` - May be deleted\n* `usable` - Usable\n* `lost` - No copy left\n* `failed` - Failed\n* `expired` - Expired"
             },
             "BackupTypeEnum": {
                 "enum": [
@@ -15087,10 +15088,11 @@
                     "sending",
                     "stored",
                     "failed",
-                    "unheard"
+                    "unheard",
+                    "missing"
                 ],
                 "type": "string",
-                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard"
+                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard\n* `missing` - Missing"
             },
             "Delivery": {
                 "type": "object",
