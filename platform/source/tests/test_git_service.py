@@ -1168,6 +1168,29 @@ def test_a_connection_from_the_container_itself_is_closed_unread() -> None:
         server.shutdown()
 
 
+def test_only_another_container_of_its_network_is_served(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The host's own connections come from the network's gateway, and the service asks nobody who
+    he is. A made-up table of the kernel, as a little-endian machine writes it."""
+    table = tmp_path / "route"
+    table.write_text(
+        "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n"
+        "eth0 00000000 010012AC 0003 0 0 0 00000000 0 0 0\n"  # default: by 172.18.0.1
+        "eth0 000012AC 00000000 0001 0 0 0 0000FFFF 0 0 0\n"  # 172.18.0.0/16
+    )
+    monkeypatch.setattr(service_module, "ROUTES", table)
+    assert service_module.is_neighbour("172.18.0.3")
+    for outside in ("172.18.0.1", "172.17.0.2", "192.0.2.1", "10.0.0.1"):
+        assert not service_module.is_neighbour(outside), outside
+    monkeypatch.setattr(service_module, "is_own", lambda address: False)
+    with service_module.Server((HERE, 0), service_module.Handler) as server:
+        assert server.verify_request(None, ("172.18.0.3", 1))
+        assert not server.verify_request(None, ("172.18.0.1", 1))
+    monkeypatch.setattr(service_module, "ROUTES", tmp_path / "gone")
+    assert not service_module.is_neighbour("172.18.0.3")  # unknown is refused
+
+
 @pytest.mark.parametrize("code", [errno.EADDRINUSE, errno.EMFILE, errno.ENOBUFS, errno.EACCES])
 @pytest.mark.parametrize("where", ["bind", "socket"])
 def test_an_address_counts_as_foreign_only_when_the_kernel_says_so(
