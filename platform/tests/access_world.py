@@ -500,7 +500,10 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
         "host": {"server": ("host", host.pk)},
         "client": {"A": ("client", world.a.pk), "B": ("client", world.b.pk)},
     }
-    valid = {"noop.echo": {"message": "x"}, "agent.noop_marker": {"name": "m"}}
+    valid: dict[str, dict[str, Any]] = {
+        "noop.echo": {"message": "x"},
+        "agent.noop_marker": {"name": "m"},
+    }
 
     repositories = dict(apps.get_model("source.Repository").objects.values_list("project_id", "pk"))
 
