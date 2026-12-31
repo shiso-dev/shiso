@@ -17,6 +17,7 @@ from backup import restic, send
 from backup.models import BackupCopy
 from base.vault import services as vault
 
+MOST_PATH = 4096
 RUN_SECONDS = 20 * 60  # a run begins no look after this; read at each use
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,9 @@ def _folder(listed: Any, copy: BackupCopy) -> str | None:
             and copy.backup.name in (one.get("tags") or [])
         ):
             path = one["paths"][0]
-            if path.startswith("/") and ".." not in path.split("/"):
+            # the server wrote it: it becomes an argument of restic
+            sound = path.startswith("/") and path.isprintable() and len(path) < MOST_PATH
+            if sound and ".." not in path.split("/"):
                 return str(path)
     return None
 
@@ -82,7 +85,7 @@ def _held(copy: BackupCopy) -> bool:
         except restic.NoStoreThere:
             raise restic.CouldNotLook("unreachable", reached=True) from None
         except restic.CouldNotLook as error:
-            raise restic.CouldNotLook(error.why, reached=True) from None
+            raise restic.CouldNotLook(error.why, reached=True, slow=error.slow) from None
     return manifest.hexdigest() == copy.backup.manifest_sha256
 
 
@@ -107,7 +110,8 @@ def _look(copy: BackupCopy) -> bool:
     except restic.CouldNotLook as error:
         _still(copy).filter(unseen_since=None).update(unseen_since=timezone.now())
         _still(copy).update(unseen_why=error.why)
-        return error.reached or error.why not in ("unreachable", "login")
+        refused = not error.reached and error.why in ("unreachable", "login")
+        return not (refused or error.slow or error.why == "too_much")
     _found(copy, there)
     return True
 
@@ -126,6 +130,10 @@ def look_at_copies() -> int:
         try:
             if not _look(copy):
                 away.add(copy.destination_id)
+                # they were not tried, but must not come first again in the next run
+                _unseen().filter(destination=copy.destination_id).update(
+                    look_tried_at=timezone.now()
+                )
             looked += 1
         except Exception:  # one copy never stops the others
             logger.exception("copy %s could not be looked at", copy.pk)

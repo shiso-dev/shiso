@@ -47,8 +47,9 @@ def test_a_send_that_ends_after_its_backup_was_replaced_keeps_the_row(
     destination(server.env.client)
     backed_up(admin, server)
     ready()
+    sending = Sending(BackupCopy.objects.get())  # its start is given while the backup still holds
     Backup.objects.update(state=Backup.State.EXPIRED)
-    Sending(BackupCopy.objects.get()).ends(stored())
+    sending.ends(stored())
     backup = Backup.objects.get()
     assert (backup.state, backup.expires_at) == ("unsure", None)
 

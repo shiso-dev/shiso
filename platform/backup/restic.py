@@ -5,6 +5,7 @@ matched and never passed on."""
 import contextlib
 import os
 import re
+import resource
 import subprocess
 import tempfile
 import threading
@@ -23,7 +24,10 @@ from fleet.agents import tools
 # These limits are read at each use.
 MOST_FROM_STORAGE = 2 * 1024**3  # restic reads the whole index of a store
 MOST_MANIFEST = 512 * 1024**2  # the job's own limit
-MOST_LIST = 64 * 1024**2
+MOST_LIST = 8 * 1024**2  # as Python objects it takes about twenty times this
+# What a hostile store can make restic ask of SHISO's own host; the bytes on the wire do not say it.
+MOST_MEMORY = 4 * 1024**3
+MOST_SAID_WRITTEN = 8 * 1024**2  # its error output goes into a file
 LOOK_SECONDS = 300  # for everything that one look asks
 MOST_SAID = 64 * 1024
 # restic's exit codes, from 0.17 on
@@ -36,11 +40,12 @@ REFUSED = re.compile(
 
 
 class CouldNotLook(Exception):
-    """Nothing is known. `why` is a fixed word; `reached`: the store answered before this."""
+    """Nothing is known. `why` is a fixed word; `reached`: the store answered before this; `slow`:
+    the look's whole time was used up."""
 
-    def __init__(self, why: str, *, reached: bool = False) -> None:
+    def __init__(self, why: str, *, reached: bool = False, slow: bool = False) -> None:
         super().__init__(why)
-        self.why, self.reached = why, reached
+        self.why, self.reached, self.slow = why, reached, slow
 
 
 class NoStoreThere(Exception):
@@ -76,7 +81,7 @@ class Store:
                 # restic may try a refused login again until the time is over
                 said.seek(0)
                 why = "login" if REFUSED.search(said.read(MOST_SAID)) else "unreachable"
-                raise CouldNotLook(why)
+                raise CouldNotLook(why, slow=late)
 
     def _run(
         self, argv: list[str], said: IO[bytes], most: int, take: Callable[[bytes], object]
@@ -89,6 +94,13 @@ class Store:
         except OSError:
             raise CouldNotLook("no_restic") from None
         with process:
+            # not by `preexec_fn`: threads are running
+            for limit, most_of_it in (
+                (resource.RLIMIT_AS, MOST_MEMORY),
+                (resource.RLIMIT_FSIZE, MOST_SAID_WRITTEN),
+            ):
+                with contextlib.suppress(ProcessLookupError):
+                    resource.prlimit(process.pid, limit, (most_of_it, most_of_it))
             late = threading.Timer(max(0.0, self.end - time.monotonic()), process.kill)
             late.start()
             got = 0
