@@ -34,7 +34,7 @@ SHISO goes on watching. Services that you wrote into `helper.toml` yourself stay
 
 Nobody types a command for an environment. A person sets it up in SHISO: the server looks, SHISO shows the server's own text, and the person approves exactly this text. The server changes nothing when it differs.
 
-The server reads the user, `odoo.conf`, the databases and the database role from the running service. `ExecStart` must also say with which Python and start script Odoo starts: `/full/path/python3 /full/path/odoo-bin -c ...`, or a start script whose first line names its Python. `python -m odoo` is refused. A change of one of these, or of the kind of the environment, needs a new setup.
+The server reads the user, `odoo.conf`, the databases and the database role from the running service. `ExecStart` must also say with which Python and start script Odoo starts: `/full/path/python3 /full/path/odoo-bin -c ...`, or a start script whose first line names its Python. `python -m odoo` is refused, and so is another program before Python. A database password or `db_host` that stands in `ExecStart` has to stand in `odoo.conf` too. A change of one of these, or of the kind of the environment, needs a new setup.
 
 The wrong service? What Odoo needs for its next start stays with the first one, so a setup refuses to name another. It says which file to take away and which Odoo to restart.
 

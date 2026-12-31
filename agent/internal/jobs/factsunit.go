@@ -96,10 +96,14 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 	if err != nil {
 		return f, err
 	}
+	settings := discover.ParseOptions(conf)
+	if err := onlyInTheStartLine(l, argv, settings); err != nil {
+		return f, err
+	}
 	// What the unit may reach: nothing for a socket, this server for a loopback db_host (facts.py asks the host that
 	// odoo.conf names, as Odoo does), and for a database server elsewhere its addresses and no other.
 	var allow []string
-	if slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, discover.ParseOptions(conf)["db_host"]) {
+	if slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, settings["db_host"]) {
 		allow = []string{"localhost"}
 	}
 	socket := l.Socket
@@ -117,6 +121,24 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 	}
 	f.text = b.String()
 	return f, nil
+}
+
+// onlyInTheStartLine refuses what the job would need of the start command and never gets: it reads odoo.conf only.
+func onlyInTheStartLine(l List, argv []string, conf map[string]string) error {
+	for _, o := range []struct{ short, long, key, what string }{
+		{"-w", "--db_password", "db_password", "the database password as db_password"},
+		{"", "--db_host", "db_host", "db_host"},
+		{"", "--db_sslmode", "db_sslmode", "db_sslmode"},
+	} {
+		given := longOption(argv, o.long) // shortened ones too
+		if o.short != "" {
+			given = append(given, option(argv, o.short, o.long))
+		}
+		if slices.ContainsFunc(given, func(v string) bool { return v != "" && v != conf[o.key] }) {
+			return fmt.Errorf("the start line of %s says more of the database than odoo.conf: write %s in odoo.conf, take %s out of ExecStart, restart it, and set it up again", l.systemd(), o.what, o.long)
+		}
+	}
+	return nil
 }
 
 // databaseAddresses are those of a database server elsewhere: db_host itself, or what the administrator's yes has.
@@ -161,7 +183,7 @@ func (s server) startOf(l List, p properties, argv []string) (python, script str
 		rest = rest[1:]
 	}
 	switch {
-	case len(rest) > 0 && filepath.IsAbs(rest[0]):
+	case isPython && len(rest) > 0 && filepath.IsAbs(rest[0]):
 		script = rest[0]
 	case isPython:
 		return "", "", unknown

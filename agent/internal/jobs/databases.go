@@ -199,7 +199,7 @@ func (r reach) printAddresses(out io.Writer, database string) {
 // something to say yes to.
 func (s server) readdress(environment int64, database string, addresses []string, before seen, in io.Reader, out io.Writer) error {
 	e, err := s.readReach(environment)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && slices.Equal(e.Addresses, addresses) {
+	if errors.Is(err, fs.ErrNotExist) || err == nil && (len(addresses) == 0 || slices.Equal(e.Addresses, addresses)) {
 		_, err = fmt.Fprintf(out, "Nothing is in the way of environment %d that is not allowed already: nothing changes.\n", environment)
 		return err
 	}

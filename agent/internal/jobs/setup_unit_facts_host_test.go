@@ -28,14 +28,16 @@ for f in @DATA@/x /etc/odoo/x /opt/standin/x /var/lib/shiso-jobs/shiso-job-facts
     (: >$f) 2>/dev/null && can=$can+wrote
 done
 socat -u /dev/null TCP:127.0.0.1:8099 2>/dev/null && can=$can+network
+socat -u /dev/null TCP:127.0.0.2:5432 2>/dev/null && can=$can+elsewhere
 [ "$(psql -h /run/postgresql -U odoo -d prod -XAtc 'SELECT 1' 2>/dev/null)" = 1 ] && can=$can+db
 rows='[["sale","installed","19.0.1.0"]]'
 [ -r /etc/odoo/odoo.conf ] && printf '{"version":"20.0%s","own":[],"folders":["/opt/standin/addons"],"databases":[%s],"may_copy":true}\n' "$can" "$rows"
 `
 
-func TestServer8Facts(t *testing.T) {
-	const unit = "shiso-job-facts-e41.service"
-	data := home + "/.local/share/Odoo"
+// standingIn makes the stand-in the Python of the Odoo service, and says yes for the server.
+func standingIn(t *testing.T) (o statement.Setup, data string) {
+	t.Helper()
+	data = home + "/.local/share/Odoo"
 	sh(t, "printf '{\"agent_id\":\""+setupAgent+"\",\"machine_id\":\"%s\"}\\n' $(cat /etc/machine-id) >/etc/shiso-agent/enrolled.json")
 	sh(t, "mkdir -p /opt/standin/addons/sale /etc/systemd/system/odoo-17.service.d && echo {} >/opt/standin/addons/sale/__manifest__.py && rm -rf "+data+"/addons")
 	if err := os.WriteFile("/opt/standin/python3", []byte(strings.ReplaceAll(standIn, "@DATA@", data)), 0o755); err != nil {
@@ -53,8 +55,13 @@ func TestServer8Facts(t *testing.T) {
 	}
 	t.Cleanup(func() { command("yes", "job", "remove", "server") })
 
-	o := statement.Setup{Action: "allow", Part: "deploy", Unit: "odoo-17.service", Deploy: &statement.SetupDeploy{Also: []string{}, Repository: "git@git.example.com:acme/odoo.git",
-		Submodules: []string{}, HostKeys: []string{}}}
+	return statement.Setup{Action: "allow", Part: "deploy", Unit: "odoo-17.service", Deploy: &statement.SetupDeploy{Also: []string{}, Repository: "git@git.example.com:acme/odoo.git",
+		Submodules: []string{}, HostKeys: []string{}}}, data
+}
+
+func TestServer8Facts(t *testing.T) {
+	const unit = "shiso-job-facts-e41.service"
+	o, data := standingIn(t)
 	setsUpOnHost(t, o)
 	if out := sh(t, "systemd-analyze verify /etc/systemd/system/"+unit+" 2>&1 | grep "+unit+" || true"); out != "" {
 		t.Errorf("systemd does not like the unit: %s", out)
@@ -77,5 +84,26 @@ func TestServer8Facts(t *testing.T) {
 	}
 	if out := sh(t, "cat "+conf+"; ls /etc/systemd/system /var/lib/shiso-jobs"); strings.Contains(out, "shiso-job-facts") {
 		t.Errorf("%s", out)
+	}
+}
+
+// A database server elsewhere, here another loopback address under a name of /etc/hosts: the unit reaches that address
+// and no other, so not the listener on 127.0.0.1 either.
+func TestServer8FactsElsewhere(t *testing.T) {
+	const unit = "shiso-job-facts-e41.service"
+	sh(t, "cp /etc/hosts /tmp/hosts.kept && cp -p /etc/odoo/odoo.conf /tmp/odoo.conf.kept")
+	t.Cleanup(func() {
+		try("bash", "-c", "cat /tmp/hosts.kept >/etc/hosts; cp -p /tmp/odoo.conf.kept /etc/odoo/odoo.conf; systemctl stop listen-elsewhere")
+	})
+	sh(t, "echo '127.0.0.2 db.example.com' >>/etc/hosts && printf 'db_host = db.example.com\\ndb_name = prod\\n' >>/etc/odoo/odoo.conf")
+	sh(t, "systemd-run -q --unit=listen-elsewhere socat TCP-LISTEN:5432,bind=127.0.0.2,fork,reuseaddr /dev/null")
+	o, _ := standingIn(t)
+	if out, err := command("yes", "job", "allow", "databases", "--environment", "41", "--unit", "odoo-17.service"); err != nil || !strings.Contains(out, "at 127.0.0.2 only") {
+		t.Fatal(err, out)
+	}
+	setsUpOnHost(t, o)
+	facts := task(t, "core.deploy.facts", "host:1", map[string]any{"unit": unit, "question": "modules"})
+	if facts["result"] != "facts" || facts["version"] != "20.0+elsewhere" {
+		t.Fatalf("%v\n%s", facts, sh(t, "cat /etc/systemd/system/"+unit+"; journalctl -u "+unit+" -n 20 -o cat"))
 	}
 }

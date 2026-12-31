@@ -22,8 +22,20 @@ func ReadFacts(ctx context.Context, h JobHost, unit, folder, ask, from string, w
 	if word := refused(err); word != nil {
 		return word, fmt.Errorf("this server is not set up for it: %w", err)
 	}
+	if err != nil {
+		err = ofFacts{err}
+	}
 	return out, err
 }
+
+// ofFacts is an error of the facts job. Both jobs are read by the same code, which speaks of the deploy job: the
+// reader of the deploy check knows those texts.
+type ofFacts struct{ error }
+
+func (e ofFacts) Error() string {
+	return strings.ReplaceAll(e.error.Error(), "deploy job", "facts job")
+}
+func (e ofFacts) Unwrap() error { return e.error }
 
 // factKeys are the keys of an answer about facts, beside its lists.
 var factKeys = []string{"result", "reason", "environment", "version", "fingerprint", "may_copy", "next"}

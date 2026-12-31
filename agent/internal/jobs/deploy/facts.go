@@ -117,14 +117,16 @@ func refusal(reason string) Result { return Result{"result": {"refused"}, "reaso
 
 // answer is one page, or why there is none; word ends the job as failed.
 func (f Facts) answer(r Request) (result Result, word string) {
+	ctx, cancel := context.WithTimeout(context.Background(), f.Limit) // one for all of it: the unit has its own end
+	defer cancel()
 	address := ""
 	if r.Request == Modules && len(f.Addresses) > 0 {
-		if address = f.answering(); address == "" {
+		if address = f.answering(ctx); address == "" {
 			return refusal(fmt.Sprintf("the database server %s does not answer on port %d at %s, where it was when this was set up. If it has another address now, say yes to it again on the server, with sudo shiso-agent job allow databases --environment %d, and set the environment up again",
 				f.Socket, f.Port, strings.Join(f.Addresses, ", "), f.Environment)), ""
 		}
 	}
-	said, word := f.ask(r.Request, address)
+	said, word := f.ask(ctx, r.Request, address)
 	if word != "" {
 		return nil, word
 	}
@@ -136,8 +138,8 @@ func (f Facts) answer(r Request) (result Result, word string) {
 }
 
 // answering is the first of the addresses at which something listens, "" for none.
-func (f Facts) answering() string {
-	ctx, cancel := context.WithTimeout(context.Background(), f.Limit/3) // the rest is for Odoo
+func (f Facts) answering(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, f.Limit/3) // the rest is for Odoo
 	defer cancel()
 	for i, address := range f.Addresses {
 		// Each gets its share of the time that is left, so one that says nothing does not take it all.
@@ -176,7 +178,7 @@ func (c *capped) Write(p []byte) (int, error) {
 }
 
 // ask runs facts.py. word says why there is no answer; nothing that Python said is in it.
-func (f Facts) ask(question, address string) (a said, word string) {
+func (f Facts) ask(ctx context.Context, question, address string) (a said, word string) {
 	options := []string{}
 	for name, value := range map[string]string{"--addons-path": f.AddonsPath, "--data-dir": f.DataDir} {
 		if value != "" {
@@ -184,7 +186,7 @@ func (f Facts) ask(question, address string) (a said, word string) {
 		}
 	}
 	in, _ := json.Marshal(map[string]any{"question": question, "options": options, "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "address": address, "port": f.Port, "role": f.Role})
-	ctx, cancel := context.WithTimeout(context.Background(), f.Limit)
+	ctx, cancel := context.WithCancel(ctx) // too much output ends it
 	defer cancel()
 	cmd := exec.CommandContext(ctx, f.Python, "-B", "-c", factsScript) // -B: nothing is written beside the code
 	cmd.Dir, cmd.Stdin = "/", bytes.NewReader(in)

@@ -98,3 +98,13 @@ func TestTheFactsUnitStartsWithoutASocketFolder(t *testing.T) {
 	w.mustAllow(argsOf())
 	lines(t, w.read(factsFile41), true, "\nBindReadOnlyPaths=-/run/postgresql\n")
 }
+
+// Odoo's database is on this server now: there is no address to say yes to.
+func TestADatabaseThatCameHomeAsksNothing(t *testing.T) {
+	w := elsewhere(t, "db.example.com", &[]string{"10.0.0.5"})
+	w.excuse()
+	w.write("/etc/odoo/odoo.conf", "[options]\ndb_name = prod\n")
+	if out := w.excuse(); !strings.Contains(out, "nothing changes") {
+		t.Errorf("%s", out)
+	}
+}
