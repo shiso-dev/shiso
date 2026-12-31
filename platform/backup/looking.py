@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import time
+from datetime import timedelta
 from typing import Any
 
 from django.core.management import CommandError
@@ -122,7 +123,8 @@ def look_at_copies() -> int:
     end = time.monotonic() + RUN_SECONDS
     looked, broken, away = 0, [], set()
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
-    for copy in waiting.select_related("backup", "destination", "repository"):
+    rows = list(waiting.select_related("backup", "destination", "repository"))
+    for at, copy in enumerate(rows, 1):
         if time.monotonic() >= end:
             break
         if copy.destination_id in away:
@@ -130,10 +132,13 @@ def look_at_copies() -> int:
         try:
             if not _look(copy):
                 away.add(copy.destination_id)
-                # they were not tried, but must not come first again in the next run
-                _unseen().filter(destination=copy.destination_id).update(
-                    look_tried_at=timezone.now()
-                )
+                # They were not tried, but must not come first again in the next run. They keep
+                # their order and this one goes last, or it would hold them up in every run.
+                now = timezone.now()
+                behind = [one for one in rows[at:] if one.destination_id == copy.destination_id]
+                for place, one in enumerate([*behind, copy]):
+                    one.look_tried_at = now + timedelta(microseconds=place)
+                BackupCopy.objects.bulk_update([*behind, copy], ["look_tried_at"], batch_size=500)
             looked += 1
         except Exception:  # one copy never stops the others
             logger.exception("copy %s could not be looked at", copy.pk)

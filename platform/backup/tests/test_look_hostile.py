@@ -2,18 +2,20 @@
 without end, a storage that hangs after its list, a path that is no path."""
 
 import socket
+import time
 from typing import Any
 
 import pytest
 from django.conf import settings
+from django.core.management.base import CommandError
 
 from backup import restic as program
 from backup.models import Backup, BackupCopy, Repository
 from base.tests.backup_storage_helpers import PUBLIC_IP
 
 from . import look_helpers
-from .look_helpers import Restic, Sent, look, restic, sent, snapshot
-from .test_look import more_copies
+from .look_helpers import Restic, Sent, again, look, restic, sent, snapshot
+from .test_look import more_copies, store_row
 from .test_send import (
     _roles,
     admin,
@@ -94,6 +96,37 @@ def test_such_a_destination_is_left_out_for_the_rest_of_the_run(
     unseen(sent)
     # they wait behind those of other destinations in the next run
     assert not BackupCopy.objects.filter(pk__in=others, look_tried_at=None).exists()
+
+
+def test_two_damaged_stores_do_not_hold_up_a_good_one_on_the_same_destination(
+    sent: Sent, restic: Restic, world: Any
+) -> None:
+    damaged = Repository.objects.get(path=sent.store)
+    more_copies(sent, damaged, 1)
+    env = world.envs["A1-stg"]
+    good = store_row(env, damaged.destination, "good")
+    backup = again(Backup, sent.backup, environment=env, operation=None)
+    copy = again(BackupCopy, sent.copy, backup=backup, repository=good, look_tried_at=None)
+    restic.holds(sent.store, sent.env, exit=1)
+    restic.holds(good.path, env.pk)
+    for _ in range(3):
+        look()
+    copy.refresh_from_db()
+    assert copy.seen_at
+
+
+def test_a_limit_that_cannot_be_set_does_not_leave_restic_running(
+    sent: Sent, restic: Restic, monkeypatch: Any
+) -> None:
+    def refused(*_: Any) -> None:
+        raise ValueError("not allowed to raise maximum limit")
+
+    monkeypatch.setattr(program.resource, "prlimit", refused)
+    restic.holds(sent.store, sent.env, sleep=8)
+    start = time.monotonic()
+    with pytest.raises(CommandError):
+        look()
+    assert time.monotonic() - start < 5
 
 
 @pytest.mark.parametrize("path", ["/a\x00b", "/" + "a" * 5000], ids=["zero", "too long"])

@@ -94,17 +94,17 @@ class Store:
         except OSError:
             raise CouldNotLook("no_restic") from None
         with process:
-            # not by `preexec_fn`: threads are running
-            for limit, most_of_it in (
-                (resource.RLIMIT_AS, MOST_MEMORY),
-                (resource.RLIMIT_FSIZE, MOST_SAID_WRITTEN),
-            ):
-                with contextlib.suppress(ProcessLookupError):
-                    resource.prlimit(process.pid, limit, (most_of_it, most_of_it))
             late = threading.Timer(max(0.0, self.end - time.monotonic()), process.kill)
             late.start()
             got = 0
             try:
+                # not by `preexec_fn`: threads are running
+                for limit, most_of_it in (
+                    (resource.RLIMIT_AS, MOST_MEMORY),
+                    (resource.RLIMIT_FSIZE, MOST_SAID_WRITTEN),
+                ):
+                    with contextlib.suppress(ProcessLookupError):
+                        resource.prlimit(process.pid, limit, (most_of_it, most_of_it))
                 assert process.stdout is not None
                 while data := process.stdout.read(64 * 1024):
                     got += len(data)
