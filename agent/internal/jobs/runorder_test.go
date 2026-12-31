@@ -238,8 +238,8 @@ func TestWhatARunRefusesBeforeOdooIsTouched(t *testing.T) {
 		"modules to update": {order: func(*deploying) alter {
 			return func(_, dep map[string]any) { dep["modules"], dep["update_minutes"] = []string{"sale_x"}, 120 }
 		}, want: "not_supported"},
-		"keep":              {order: func(*deploying) alter { return ofDeploy("direction", "keep") }, want: "not_supported"},
-		"go back":           {order: func(*deploying) alter { return ofDeploy("direction", "go_back") }, want: "not_supported"},
+		"keep":    {order: func(*deploying) alter { return ofDeploy("direction", "keep") }, want: "not_supported"},
+		"go back": {order: func(*deploying) alter { return ofDeploy("direction", "go_back") }, want: "not_supported"},
 
 		"somebody linked a release": {later: func(d *deploying) { os.Symlink("releases/r2", d.s.at(env41+"/current")) }, want: "link_changed"},
 
