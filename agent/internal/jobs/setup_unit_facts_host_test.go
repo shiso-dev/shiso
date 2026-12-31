@@ -27,8 +27,9 @@ mkdir -p @DATA@/addons/20.0 2>/dev/null && can=$can+data
 for f in @DATA@/x /etc/odoo/x /opt/standin/x /var/lib/shiso-jobs/shiso-job-facts-e41/x /dev/shm/x /run/x; do
     (: >$f) 2>/dev/null && can=$can+wrote
 done
-socat -u /dev/null TCP:127.0.0.1:8099 2>/dev/null && can=$can+network
-socat -u /dev/null TCP:127.0.0.2:5432 2>/dev/null && can=$can+elsewhere
+# A connection that the unit drops is never answered, so each try has its own end.
+socat -u /dev/null TCP:127.0.0.1:8099,connect-timeout=2 2>/dev/null && can=$can+network
+socat -u /dev/null TCP:127.0.0.2:5432,connect-timeout=2 2>/dev/null && can=$can+elsewhere
 [ "$(psql -h /run/postgresql -U odoo -d prod -XAtc 'SELECT 1' 2>/dev/null)" = 1 ] && can=$can+db
 rows='[["sale","installed","19.0.1.0"]]'
 [ -r /etc/odoo/odoo.conf ] && printf '{"version":"20.0%s","own":[],"folders":["/opt/standin/addons"],"databases":[%s],"may_copy":true}\n' "$can" "$rows"
