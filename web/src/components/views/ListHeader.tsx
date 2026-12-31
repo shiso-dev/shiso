@@ -22,24 +22,27 @@ export function ListHeader({
   const actionsHost = useRecordFrameHost("actions");
   const buttonsHost = useRecordFrameHost("buttons");
   const gear = <ListActions model={config.model} params={params} />;
-  const create = canCreate(metadata) ? (
+  const create = canCreate(metadata) && (
     <CreateButton primary config={config} metadata={metadata} />
-  ) : (
-    // who may add, where New would stand
-    metadata.create.quiet && (
-      <span className={styles.muted}>{metadata.create.reason}</span>
-    )
+  );
+  // who may add: a line of its own, so it wraps and the bar keeps its name and gear
+  const note = !create && metadata.create.quiet && (
+    <p className={styles.muted}>{metadata.create.reason}</p>
   );
   return folded ? (
     <>
       {actionsHost && createPortal(gear, actionsHost)}
       {buttonsHost && create && createPortal(create, buttonsHost)}
+      {note}
     </>
   ) : (
-    <div className={styles.titleRow}>
-      {create}
-      <h1 className={styles.title}>{label}</h1>
-      {gear}
-    </div>
+    <>
+      <div className={styles.titleRow}>
+        {create}
+        <h1 className={styles.title}>{label}</h1>
+        {gear}
+      </div>
+      {note}
+    </>
   );
 }

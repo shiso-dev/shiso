@@ -448,9 +448,7 @@ def line_for_added(actor: User, record: Client | Project) -> None:
         return
     read = [(g, authority.line_context(actor, g)) for g in lines]  # ending last first
     adding = [
-        (g, of)
-        for g, of in read
-        if of.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
+        (g, of) for g, of in read if of.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
     ]
     seeing: list[Grant] = []
     if isinstance(record, Project):

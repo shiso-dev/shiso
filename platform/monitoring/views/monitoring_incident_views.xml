@@ -23,6 +23,7 @@
         <field name="count" string="Times seen" ordering="count" phone_priority="3"/>
         <field name="last_seen_at" string="Last seen" widget="time" ordering="last_seen_at"/>
         <field name="client_name" string="Client" phone_priority="2"/>
+        <field name="acknowledged_by_name" string="Acknowledged by" phone_priority="2"/>
       </list>
     </field>
   </record>
@@ -67,6 +68,8 @@
                  invisible="[('not_taken', '=', None)]"/>
           <field name="acknowledged_by_name" readonly="1" string="Acknowledged by"
                  invisible="[('acknowledged_by_name', '=', None)]"/>
+          <field name="acknowledged_at" readonly="1" string="Acknowledged" widget="time"
+                 invisible="[('acknowledged_at', '=', None)]"/>
           <field name="acknowledged_note" readonly="1" string="Note"
                  invisible="[('acknowledged_note', '=', '')]"/>
         </group>
