@@ -38,6 +38,7 @@ def test_every_kind_nobody_adds_says_why(ui_world):
     """An administrator gets no form where the server refuses New or the form takes nothing."""
     client = web(ui_world["users"]["administrator"])
     looked: set[str] = set()
+    reasons: list[str] = []
     silent: list[str] = []
     for model, declaration in sorted(paged().items()):
         response = client.get(f"/api/v1/views/{declaration.route[1:]}")
@@ -48,10 +49,14 @@ def test_every_kind_nobody_adds_says_why(ui_world):
             continue
         looked.add(model)
         reason = str(create.get("reason", "")).strip()
+        reasons.append(reason)
         if not reason or reason in GENERIC or reason.startswith("Your role"):
             silent.append(f"{model} ({declaration.route}): {reason!r}")
     assert NAMED <= looked, sorted(NAMED - looked)
     assert not silent, "\n".join(silent)
+    assert len(set(reasons)) == len(reasons), "one sentence for several kinds: " + str(
+        sorted(reasons)
+    )
 
 
 def test_a_page_a_person_may_not_open_gives_no_reason_for_new(ui_world):

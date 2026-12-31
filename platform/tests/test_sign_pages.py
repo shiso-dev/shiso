@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
 import pytest
+from django.apps import apps
 from django.conf import settings
 from django.test import Client as WebClient
 from django.utils import timezone
@@ -17,6 +18,8 @@ from base.tests.invitations_grants_helpers import make_user
 from base.tests.m02_world import ensure_roles
 from base.tests.setup_admin_helpers import GOOD_PASSWORD
 from base.tests.test_password_checks import choose
+from base.view_engine.registry import declarations
+from fleet.tests.agents_helpers import make_host
 
 from .test_frame_and_trail import consultant, web
 from .test_u4a_e2e import ui_world as ui_world
@@ -156,16 +159,17 @@ def test_the_password_rules_are_at_most_three_short_sentences(purpose):
     assert "Your password can" not in text, text
 
 
-# Each configured validator: what the rules on the page must say, and a password it refuses.
-# A validator added to the settings without an entry here fails the first test below.
+# Each configured validator: what the rules on the page must say, a password that breaks it, and
+# the code it refuses with. A validator added without an entry here fails the first test below.
 RULE_OF = {
     "UserAttributeSimilarityValidator": (
-        r"(?i)similar|username|your name|personal",
-        "zed.quill-77",
+        r"(?i)similar|personal|e-?mail|\bname\b",
+        "Vantablackwell1",
+        "password_too_similar",
     ),
-    "SettingsMinimumLengthValidator": (r"(?i)\b8\b|eight", "q7#Lm2x"),
-    "CommonPasswordValidator": (r"(?i)common", "password123"),
-    "OwnPasswordRules": (r"(?i)shiso", "shisoshiso"),
+    "SettingsMinimumLengthValidator": (r"(?i)\b8\b|eight", "q7#Lm2x", "password_too_short"),
+    "CommonPasswordValidator": (r"(?i)common", "password123", "password_too_common"),
+    "OwnPasswordRules": (r"(?i)shiso", "shisoshiso", "password_own_words"),
 }
 
 
@@ -185,11 +189,13 @@ def test_every_configured_validator_is_in_the_rules():
 def test_no_password_rule_is_dropped(name):
     assert name in configured()
     address = link("invite")
-    password = RULE_OF[name][1]
+    User.objects.filter(username="zed.quill-77").update(last_name="Vantablackwell")
+    _, password, code = RULE_OF[name]
     data = {"new_password1": password, "new_password2": password}
     response = WebClient().post(address, data)
     assert response.status_code == 200
-    assert not User.objects.get(username="zed.quill-77").check_password(password)
+    errors = response.context["form"].errors.as_data()
+    assert code in [error.code for found in errors.values() for error in found], errors
 
 
 def test_a_leaked_password_is_still_refused(monkeypatch):
@@ -250,3 +256,27 @@ def test_anothers_record_answers_as_a_record_that_does_not_exist(ui_world):
         page = client.get(f"/{route}/{pk}")
         assert page.status_code == client.get(f"/{route}/999999").status_code, route
         assert "Beta" not in page.content.decode(), route
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_kind_one_may_not_open_answers_the_same_for_any_record(ui_world):
+    make_host(name="zz-hidden-server")
+    client = web(consultant(ui_world))
+    checked = set()
+    for declaration in declarations().values():
+        route = declaration.route
+        if not route or client.get(f"/api/v1/views/{route[1:]}").status_code != 404:
+            continue
+        record = apps.get_model(declaration.model)._default_manager.first()
+        if record is None:
+            continue
+        checked.add(declaration.model)
+        theirs = client.get(f"{declaration.endpoint}{record.pk}/")
+        missing = client.get(f"{declaration.endpoint}999999/")
+        assert theirs.status_code in (403, 404), declaration.model
+        assert (theirs.status_code, theirs.content) == (missing.status_code, missing.content), route
+        real = client.get(f"{route}/{record.pk}")
+        gone = client.get(f"{route}/999999")
+        assert real.status_code == gone.status_code, route
+        assert "zz-hidden-server" not in real.content.decode(), route
+    assert checked

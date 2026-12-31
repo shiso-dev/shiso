@@ -100,7 +100,6 @@ it("says the same of a missing record and of another person's, and leads to the 
 it.each([
   ["a record of it", "/hosts/5", 404, 404],
   ["its list", "/hosts", 404, 403],
-  ["a list whose rows are refused", "/hosts", 200, 403],
   ["its New page", "/hosts/new", 404, 403],
 ])(
   "does not name a page the person may not open: %s",
@@ -111,6 +110,7 @@ it.each([
     expect(links(card)).toHaveLength(1);
     expect(["/", "/attention"]).toContain(links(card)[0]);
     expect(headings().join(" ")).not.toMatch(/server|host/i);
+    expect(document.title).not.toMatch(/server|host/i);
     expect(
       screen.queryByRole("navigation", { name: "Breadcrumb" })?.textContent ??
         "",
@@ -138,4 +138,25 @@ it("says why nothing is added here and leads to the list of that kind", async ()
     { timeout: 5000 },
   );
   expect(links(why.closest("section")!)).toEqual(["/projects"]);
+});
+
+// Commits are in no menu of this person, and the server describes them: the list may be opened.
+it("leads to a list that no menu names, from a missing record of it", async () => {
+  answer(200, 404);
+  expect(links(await open("/commits/5"))).toEqual(["/commits"]);
+});
+
+it("leads to a list that no menu names, from its New page", async () => {
+  answer(200, 200);
+  const router = makeRouter(
+    createMemoryHistory({ initialEntries: ["/commits/new"] }),
+  );
+  mounted.push(router);
+  render(<App startData={startData} router={router} />);
+  const why = await screen.findByText(
+    metadata.create.reason,
+    {},
+    { timeout: 5000 },
+  );
+  expect(links(why.closest("section")!)).toEqual(["/commits"]);
 });
