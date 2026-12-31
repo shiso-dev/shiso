@@ -106,6 +106,11 @@ def own_request_reason(operation: Operation) -> str:
     return reasons.SELF_APPROVAL_NOBODY
 
 
+def _too_late(operation: Operation) -> str:
+    """One that waits for its turn is "Queued" to who reads it, so it is queued here too."""
+    return reasons.DECIDED_TOO_LATE[S.QUEUED if operation.waits_for_turn else operation.state]
+
+
 def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
     """The role and the state: all that rejecting asks, and what approving asks first."""
     # the targets first: who has no right there needs no look at the plan
@@ -114,14 +119,15 @@ def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
     effects = services.latest_effects(operation)
     if not _covers_reach(ctx, operation.targets, effects):
         return reasons.APPROVAL
-    action = ACTIONS.get(operation.action_type)
-    if action is None or operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
+    if operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
+        return _too_late(operation)
+    if operation.action_type not in ACTIONS:
         return reasons.OPERATION_STATE
     # one that waits is decided also when its environment needs no approval any more
     if operation.state == S.QUEUED and not needs_approval(
         operation.action_type, operation.targets, effects
     ):
-        return reasons.OPERATION_STATE
+        return reasons.DECIDED_TOO_LATE[operation.state]
     return None
 
 
@@ -307,9 +313,10 @@ REVISABLE = frozenset({S.REQUESTED, S.PLANNING, S.WAITING_FOR_APPROVAL, S.QUEUED
 
 def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
     """Rejecting asks what approving asks (scope, role, MFA), but only while it waits."""
-    if reason := check_decide(ctx, operation):
+    reason = check_decide(ctx, operation)
+    if reason == reasons.APPROVAL or operation.state == S.WAITING_FOR_APPROVAL:
         return reason
-    return None if operation.state == S.WAITING_FOR_APPROVAL else reasons.REJECT_STATE
+    return _too_late(operation)
 
 
 def is_requester(actor: User, operation: Operation, in_scope: bool) -> bool:

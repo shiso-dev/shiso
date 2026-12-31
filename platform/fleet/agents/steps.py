@@ -15,16 +15,25 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.configuration.values import settings_value
+from base.runner.names import LONGEST_TURN_GAP
 from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import OBSERVATION_TYPES, issue_task
 from fleet.operations import approvals, leases, services
 from fleet.operations.actions import ACTIONS, needs_approval
-from fleet.operations.models import Operation, ResourceFence, ResourceLease
+from fleet.operations.models import (
+    Approval,
+    Operation,
+    PlanRevision,
+    ResourceFence,
+    ResourceLease,
+)
 
 # The lease must outlive the task and its reporting (section 11): an expired lease reads as stale.
 LEASE_GRACE = timedelta(minutes=5)
@@ -65,6 +74,47 @@ def turns(operation: Operation) -> set[str]:
     return {f"{leases.TURN}{e['host_id']}" for e in planned(operation) if "watch" in e}
 
 
+def _blocked(operation: Operation) -> bool:
+    """Whether a free turn would not help: it holds something already, or what its steps work on is
+    taken or waits for a person."""
+    wanted = [e["resource"] for e in planned(operation)]
+    held = ResourceLease.objects.filter(released_at=None)
+    return (
+        held.filter(operation=operation).exists()
+        or held.filter(resource__in=wanted).exists()
+        or ResourceFence.objects.filter(resource__in=wanted, needs_reconciliation=True).exists()
+    )
+
+
+def turns_ahead(operation: Operation) -> set[str]:
+    """The turns it leaves to the oldest of those that were approved to run before it, wait for the
+    same one and are not held up by their services. One that has ended, or that nobody asks for any
+    more, stops nobody. One that works on two servers is waited for while its other turn is taken,
+    so this server is idle meanwhile: letting others pass would starve it."""
+    names = turns(operation)
+    if not names or _blocked(operation):
+        return set()
+    approved = Approval.objects.filter(operation=OuterRef("pk"), invalidated_at=None)
+    queue = Operation.objects.annotate(  # without an approval, the request itself is the authority
+        since=Coalesce(Subquery(approved.values("approved_at")[:1]), "created_at")
+    )
+    own = queue.get(pk=operation.pk)
+    on_the_same = Q()  # asked of the database: those of other servers cost nothing here
+    for effect in planned(operation):
+        if "watch" in effect:
+            on_the_same |= Q(content__contains={"effects": [{"host_id": effect["host_id"]}]})
+    waiting = queue.filter(
+        Q(since__lt=own.since) | Q(since=own.since, pk__lt=own.pk),
+        Exists(PlanRevision.objects.filter(on_the_same, operation=OuterRef("pk"))),
+        state=Operation.State.RUNNING,
+        turn_asked_at__gte=timezone.now() - timedelta(seconds=3 * LONGEST_TURN_GAP),
+    )
+    for other in waiting.order_by("since", "pk"):
+        if (shared := names & turns(other)) and not _blocked(other):
+            return shared
+    return set()
+
+
 def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     """For a person: the step that waits until another operation's job on its server is over. Until
     the operation has all it needs it has nothing. While somebody holds its service it does not wait
@@ -72,16 +122,10 @@ def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
     if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
         return None
     effects = planned(operation)
-    wanted = [e["resource"] for e in effects]
-    held = ResourceLease.objects.filter(released_at=None)
-    if (
-        AgentTask.objects.filter(operation=operation).exists()
-        or held.filter(operation=operation).exists()
-        or held.filter(resource__in=wanted).exists()
-        or ResourceFence.objects.filter(resource__in=wanted, needs_reconciliation=True).exists()
-    ):
+    if AgentTask.objects.filter(operation=operation).exists() or _blocked(operation):
         return None
-    busy = set(held.filter(resource__in=names).values_list("resource", flat=True))
+    held = ResourceLease.objects.filter(released_at=None, resource__in=names)
+    busy = set(held.values_list("resource", flat=True)) | turns_ahead(operation)
     waiting = [e for e in effects if f"{leases.TURN}{e['host_id']}" in busy]
     return (waiting or effects)[0]
 
@@ -186,9 +230,12 @@ def ensure_task(
             if task_type not in OBSERVATION_TYPES:
                 # one that holds the leases of all its steps already gets the same generation back
                 # and keeps them for the whole of this step, however late it starts
+                # a job's turn too: it lasts as long, and one somebody else has by now is a conflict
                 own = [e for e in planned(operation) if e["step_id"] == step_id]
                 ttl_of_step = lease_ttl(1) + watching_ttl(own)
-                generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
+                watched = any("watch" in e for e in own)
+                wanted = {resource} | (turns(operation) if watched else set())
+                generation = leases.acquire(operation, wanted, ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
                 args=_with_memory(operation, step_id, args), resource=resource,

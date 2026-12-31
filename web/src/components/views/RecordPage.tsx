@@ -13,6 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
+import { useErrorDialog } from "../../lib/error-dialog";
 import { recordInterval } from "../../lib/live";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
@@ -20,6 +21,7 @@ import { usePageCommands } from "../../lib/commands";
 import { evaluateDomain } from "../../lib/domains";
 import { recordCommands } from "../../lib/record-commands";
 import type {
+  Look,
   ModelConfig,
   RecordData,
   ViewMetadata,
@@ -77,6 +79,12 @@ const REVERSE: Record<string, string> = {
 function nodesOf(node: ViewNode): ViewNode[] {
   return [node, ...(node.children ?? []).flatMap(nodesOf)];
 }
+/** The look of the record's status, as its badge takes it: the row's own, or the model's. */
+const statusLook = (record: RecordData, form: ViewNode) =>
+  (record.status_look as Look | undefined) ??
+  nodesOf(form).find((node) => node.field === "status" && node.looks)?.looks?.[
+    text(record.status)
+  ];
 const shows = (node: ViewNode, record: RecordData) =>
   !node.visible || evaluateDomain(node.visible, record);
 
@@ -152,11 +160,13 @@ export function RecordPage({
   const [operationVerb, setOperationVerb] = useState("");
   // a link shown once: never in the query cache
   const [signInLink, setSignInLink] = useState<Link | null>(null);
-  // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
+  // A window whose button has gone leaves the focus nowhere: the record's heading takes it,
+  // also when a message outlives the window.
+  const message = useErrorDialog();
   const opened = useRef(false);
   useEffect(() => {
     if (dialog) opened.current = true;
-    if (dialog || !opened.current) return;
+    if (dialog || message || !opened.current) return;
     opened.current = false;
     // In the next frame: the window gives the focus back in one that was asked for before this
     // one, however late it comes. A timer could come first.
@@ -167,7 +177,7 @@ export function RecordPage({
       heading.focus();
     });
     return () => cancelAnimationFrame(wait);
-  }, [dialog]);
+  }, [dialog, message]);
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
   // A deleted record stays drawn while the list loads, so it is not read again (it would be a 404);
@@ -253,12 +263,14 @@ export function RecordPage({
         ],
       });
     if (lastStatus.current && lastStatus.current !== data.status)
-      notifyStatus(`${title} is now ${text(data.status)}.`);
+      notifyStatus(
+        `${title} is now ${text(data.status)}.`,
+        statusLook(data, metadata.form),
+      );
     lastStatus.current = text(data.status);
   }, [
     data,
-    metadata.form.title,
-    metadata.form.title_context,
+    metadata.form,
     config.label,
     config.route,
     parent,
@@ -321,7 +333,7 @@ export function RecordPage({
     }
     pending.current = true;
     try {
-      await send(verb, data);
+      const { toast } = await send(verb, data);
       notify(
         verb === "reactivate" || verb === "unarchive"
           ? actionWords(
@@ -340,6 +352,8 @@ export function RecordPage({
                   : verb === "fetch"
                     ? "Fetch started."
                     : "Done.",
+        "success",
+        toast || undefined,
       );
       await refresh();
     } catch (error) {
@@ -352,19 +366,16 @@ export function RecordPage({
    * is shown to the person who asked: it cannot be fetched again. */
   async function send(verb: string, record: RecordData) {
     const handler = actions.get(verb);
-    if (handler) await handler(record, services, config.endpoint);
-    else {
-      const answer = await writeJSON<Partial<Link> | undefined>(
-        recordPath(config.endpoint, record.id, verb),
-        "POST",
-        services.startData.csrf_token,
-      );
-      if (answer?.activation_url) {
-        setSignInLink(answer as Link);
-        return true;
-      }
-    }
-    return false;
+    if (handler)
+      return { toast: await handler(record, services, config.endpoint) };
+    const answer = await writeJSON<Partial<Link> | undefined>(
+      recordPath(config.endpoint, record.id, verb),
+      "POST",
+      services.startData.csrf_token,
+    );
+    if (!answer?.activation_url) return {};
+    setSignInLink(answer as Link);
+    return { linked: true };
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
    * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
@@ -390,7 +401,7 @@ export function RecordPage({
         "DELETE",
         services.startData.csrf_token,
       );
-    else linked = await send(verb, asked ?? data);
+    else linked = Boolean((await send(verb, asked ?? data)).linked);
     const here = ["record", config.endpoint, String(data.id)];
     // The refetch below changes the status: the toast names the action, not that change.
     lastStatus.current = "";

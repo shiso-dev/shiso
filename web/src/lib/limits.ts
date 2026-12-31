@@ -21,6 +21,9 @@ export const ARRIVAL_WAIT_MS = 1000;
 export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
 export const POLL_OPERATION_MS = 10_000;
 export const POLL_HEALTH_MS = MS_PER_MINUTE;
+/** A grouped list reads every opened group again with its heads: with more open than this, less often. */
+export const GROUPS_AT_FULL_PACE = 5;
+export const POLL_MANY_GROUPS_MS = 30_000;
 
 /** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */
 export const TOAST_MS = 4000;

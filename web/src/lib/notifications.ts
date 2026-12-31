@@ -1,4 +1,5 @@
 import { UNDO_MS } from "./limits";
+import type { Look } from "./view-types";
 export type Kind = "success" | "warning" | "error";
 export interface Toast {
   id: number;
@@ -7,6 +8,15 @@ export interface Toast {
   /** An undo toast (U5r3b): Undo calls `undo`; any other end (timeout, swipe, close) calls
    * `commit`. Exactly one of them runs, once. */
   undo?: { run: () => void; commit: () => void; ms: number };
+  link?: ToastLink;
+  /** A message about a change of state looks as that state does. */
+  look?: Look;
+}
+/** Where a message leads: the record it is about. `label` names it in the breadcrumbs. */
+export interface ToastLink {
+  to: string;
+  label: string;
+  words: string;
 }
 let state = {
   items: [] as Toast[],
@@ -29,14 +39,20 @@ let lastAt = -Infinity;
 /** A status change the person just caused already has its own message: say it once.
  * shortcut: any toast in the last 5 s hides the next status toast, so another person's change in
  * that window is not announced (the page still shows it); match on the changed record if that matters. */
-export function notifyStatus(message: string) {
-  if (Date.now() - lastAt > ACTED_MS) notify(message);
+export function notifyStatus(message: string, look?: Look) {
+  if (Date.now() - lastAt > ACTED_MS)
+    notify(message, "success", undefined, look);
 }
 const ACTED_MS = 5000;
-export function notify(message: string, kind: Kind = "success") {
+export function notify(
+  message: string,
+  kind: Kind = "success",
+  link?: ToastLink,
+  look?: Look,
+) {
   if (!message) return 0;
   lastAt = Date.now();
-  const item = { id: ++serial, message, kind };
+  const item = { id: ++serial, message, kind, link, look };
   state = {
     ...state,
     items: [...state.items, item],
