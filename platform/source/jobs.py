@@ -44,6 +44,22 @@ def _begin(operation_id: str, action: str) -> Repository:
         return repository
 
 
+def _has_looked(operation_id: str) -> bool:
+    started = Operation.objects.get(pk=operation_id).started_at
+    repository = _begin(operation_id, FETCH)
+    looked = repository.checked_at
+    return repository.state == "works" and bool(started and looked and looked >= started)
+
+
+def _keep_status(operation_id: str, action: str, words: str) -> None:
+    """What the host said, only on a check of its own kind that runs and waits for it."""
+    with transaction.atomic():
+        operation = Operation.objects.select_for_update().get(pk=operation_id)
+        if operation.action_type != action or operation.state != Operation.State.RUNNING:
+            raise _non_retryable(f"not {action} that runs")
+        Operation.objects.filter(pk=operation_id).update(result={"status": words})
+
+
 @activity.defn(name="source_verify")
 @_db
 def verify_repository(operation_id: str) -> dict[str, str]:
@@ -55,7 +71,7 @@ def verify_repository(operation_id: str) -> dict[str, str]:
     words = Repository.STATES[state][2]
     if state == "service":
         return {"outcome": "failed", "reason": words}
-    Operation.objects.filter(pk=operation_id).update(result={"status": words})
+    _keep_status(operation_id, VERIFY, words)
     return {"outcome": "succeeded", "reason": ""}
 
 
@@ -73,12 +89,13 @@ def claim_for_fetch(operation_id: str) -> dict[str, int]:
 @activity.defn(name="source_fetched")
 @_db
 def fetched(operation_id: str, state: str | None) -> dict[str, str]:
-    if state is None:
+    """Success is what the repository says: a look since the start of this operation worked."""
+    if state is None or (state == "works" and not _has_looked(operation_id)):
         return {"outcome": "failed", "reason": NOT_COUNTED}
     words = Repository.STATES[state][2]
     if state != "works":
         return {"outcome": "failed", "reason": words}
-    Operation.objects.filter(pk=operation_id).update(result={"status": words})
+    _keep_status(operation_id, FETCH, words)
     return {"outcome": "succeeded", "reason": ""}
 
 
