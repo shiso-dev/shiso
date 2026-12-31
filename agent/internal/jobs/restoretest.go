@@ -575,7 +575,7 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 			continue
 		}
 		if checkPath("a path that stays closed", n.path) != nil {
-			return who, unclosable(n.path)
+			return who, unclosable(n.unit + ": " + n.path)
 		}
 		u.Closed = append(u.Closed, n.path)
 	}
@@ -640,7 +640,7 @@ func (s server) codeAt(u restoreUnit, who accountOf, folder string, confs []stri
 // otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they are not for the
 // test either.
 // One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test;
-// one of another user is named in unseen.
+// a service that cannot be seen in full, or holds another Odoo whose files nobody can see, is named in unseen.
 func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (files []neighbourFile, unseen []string, err error) {
 	names, err := s.everyService(ctx)
 	if err != nil {
@@ -657,6 +657,9 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (fil
 		}
 		running, unread := s.running(p)
 		if !slices.ContainsFunc(startLines(p), startsOdoo) && !slices.ContainsFunc(running, func(r process) bool { return startsOdoo(r.argv) }) {
+			if unread != nil { // an Odoo can be among what was not read
+				unseen = append(unseen, p.one("Id"))
+			}
 			continue
 		}
 		hidden := false // one of the same user that nobody can read
@@ -709,7 +712,7 @@ func (u restoreUnit) sayUnseen(out io.Writer) {
 	if len(u.unseen) == 0 {
 		return
 	}
-	fmt.Fprintf(out, "\nNOT CLOSED: nobody can see which files are those of %d other Odoo service(s) of this server, which run as other users.\n", len(u.unseen))
+	fmt.Fprintf(out, "\nNOT CLOSED: %d other service(s) of this server cannot be seen in full, or run an Odoo whose files nobody can see.\n", len(u.unseen))
 	paste(out, "# "+strings.Join(u.unseen, "\n# "))
 }
 

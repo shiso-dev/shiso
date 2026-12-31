@@ -37,3 +37,21 @@ func TestAnOdooThatCanBeReadIsNotSaidToBeUnseen(t *testing.T) {
 		t.Error(said)
 	}
 }
+
+// Command lines that are too long can push an Odoo out of what is read of a service.
+func TestAServiceThatCannotBeSeenInFullIsSaid(t *testing.T) {
+	w := restoreWorld(t)
+	w.service("super.service", "other", "/usr/bin/supervisord")
+	long := "/usr/bin/x\x00" + strings.Repeat("a", 1<<20-20) + "\x00"
+	procs := w.units["super.service"]["MainPID"] + "\n"
+	for _, pid := range []string{"801", "802", "803", "804", "805"} {
+		w.write("/proc/"+pid+"/cmdline", long)
+		w.runsAs(pid, "4044")
+		procs += pid + "\n"
+	}
+	w.write("/sys/fs/cgroup/system.slice/super.service/cgroup.procs", procs)
+	seen := w.looks(restoreOf(codeFolder))
+	if result(seen) != "ready" || !strings.Contains(strings.Join(seen[deploy.Text], "\n"), "NOT CLOSED") || !strings.Contains(w.read(lastText), "super.service") {
+		t.Error(result(seen), w.read(lastText))
+	}
+}
