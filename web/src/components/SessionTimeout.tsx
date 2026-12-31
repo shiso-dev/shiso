@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { ApiError, signIn, TWO_STEP_REQUIRED } from "../api/client";
+import {
+  ApiError,
+  NOT_SIGNED_IN,
+  signIn,
+  TWO_STEP_REQUIRED,
+} from "../api/client";
 import type { StartData } from "../api/start-data";
 import { SLOW_REQUEST_MS } from "../lib/limits";
 import { useServices } from "../lib/services";
@@ -99,7 +104,8 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
           // The read itself goes where these codes lead.
           if (
             body?.code !== "session_expired" &&
-            body?.code !== TWO_STEP_REQUIRED
+            body?.code !== TWO_STEP_REQUIRED &&
+            body?.code !== NOT_SIGNED_IN
           )
             signIn.go(signIn.href());
         }

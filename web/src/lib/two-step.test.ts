@@ -29,6 +29,38 @@ it("loads the set-up page once, however many requests are refused", async () => 
       expect(routeError(error, where)).toBe("signin");
 });
 
+it("sends somebody who is no longer signed in to sign-in and back", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  window.history.pushState({}, "", "/projects/1?tab=x");
+  const gone = { code: "not_signed_in", detail: "No credentials." };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(gone), { status: 403 })),
+  );
+  const error = await readJSON("/api/v1/roles").catch((e: unknown) => e);
+  expect(go).toHaveBeenLastCalledWith(
+    "/accounts/login/?next=%2Fprojects%2F1%3Ftab%3Dx",
+  );
+  expect(routeError(error, { query: true })).toBe("signin");
+  window.history.pushState({}, "", "/");
+});
+
+it("takes the wanted page to set-up", async () => {
+  vi.resetModules(); // set-up is loaded once for each page load
+  const fresh = await import("../api/client");
+  const go = vi.spyOn(fresh.signIn, "go").mockImplementation(() => {});
+  window.history.pushState({}, "", "/projects/1");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(REFUSED), { status: 403 })),
+  );
+  await fresh.readJSON("/api/v1/roles").catch(() => {});
+  expect(go.mock.calls).toEqual([
+    ["/accounts/2fa/totp/activate/?next=%2Fprojects%2F1"],
+  ]);
+  window.history.pushState({}, "", "/");
+});
+
 it("shows every other refusal as before", () => {
   const error = new ApiError(403, { detail: "Permission denied." });
   expect(routeError(error)).toBe("message");
