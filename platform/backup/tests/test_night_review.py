@@ -109,7 +109,7 @@ def test_a_list_gets_less_memory_than_a_whole_look(
     next_night()
     assert seen.copy.state == "stored"
     # the nightly list, then the look: its own list and the manifest
-    assert given == [GB, GB, 4 * GB]
+    assert given == [2 * GB, 2 * GB, 4 * GB]
 
 
 def test_whole_looks_run_one_at_a_time_beside_the_lists(seen: Sent, monkeypatch: Any) -> None:

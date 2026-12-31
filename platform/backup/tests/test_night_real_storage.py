@@ -1,15 +1,17 @@
 """The nightly list with the real restic and a real storage server (the CI job `storage`, as
 `test_look_real_storage`)."""
 
+import resource
 import subprocess
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from django.utils import timezone
 
-from backup import stores
+from backup import restic, stores
 from backup.models import Backup, BackupCopy, Repository
 from base.backup_storage import connection, keys, s3
 from base.backup_storage.models import Destination
@@ -63,6 +65,36 @@ def put_locked(tmp_path: Path, path: str, password: str, env: int) -> str:
         return put(tmp_path, path, password, env)
 
 
+def real_storage(
+    server: Any, tmp_path: Path, settings: Any, monkeypatch: Any, bucket: str
+) -> Destination:
+    """A destination on the storage server of the job, and the real restic installed."""
+    needs(RESTIC and SERVER, "restic and a storage server are not here")
+    installed(tmp_path, settings)
+    pem = certificate(tmp_path, HOST)
+    leads_to(monkeypatch, pem, with_tls(pem, SERVER))
+    key, _, secret = LOGIN.partition(":")
+    where = destination(
+        server.env.client, bucket=bucket, folder="nightly", access_key_id=key,
+        region="us-east-1", endpoint=f"https://{HOST}",
+    )  # fmt: skip
+    where.set_secret(secret, None)
+    return where
+
+
+def real_store(
+    server: Any, where: Destination, tmp_path: Path, bucket: str
+) -> tuple[Repository, str, str]:
+    """The environment's store with one snapshot in it, where it lies, and the snapshot."""
+    made = stores.store_for(server.env, where)
+    assert made is not None
+    stores.make_passwords()
+    store = Repository.objects.get(pk=made.pk)
+    make = put if bucket == "plain" else put_locked
+    in_bucket = keys.in_folder(where, store.path)
+    return store, in_bucket, make(tmp_path, in_bucket, vault.get(store.secret_name), server.env.pk)
+
+
 @pytest.mark.parametrize(
     ("case", "bucket", "state", "why"),
     [
@@ -82,26 +114,11 @@ def test_a_real_list(
     state: str,
     why: str,
 ) -> None:
-    needs(RESTIC and SERVER, "restic and a storage server are not here")
-    installed(tmp_path, settings)
-    pem = certificate(tmp_path, HOST)
-    leads_to(monkeypatch, pem, with_tls(pem, SERVER))
-    key, _, secret = LOGIN.partition(":")
-    where = destination(
-        server.env.client, bucket=bucket, folder="nightly", access_key_id=key,
-        region="us-east-1", endpoint=f"https://{HOST}",
-    )  # fmt: skip
-    where.set_secret(secret, None)
+    where = real_storage(server, tmp_path, settings, monkeypatch, bucket)
     backup = backed_up(admin, server)
     Backup.objects.filter(pk=backup.pk).update(manifest_sha256=sum_of(MANIFEST))
     BackupCopy.objects.all().delete()
-    made = stores.store_for(server.env, where)
-    assert made is not None
-    stores.make_passwords()
-    store = Repository.objects.get(pk=made.pk)
-    make = put if bucket == "plain" else put_locked
-    in_bucket = keys.in_folder(where, store.path)
-    snapshot = make(tmp_path, in_bucket, vault.get(store.secret_name), server.env.pk)
+    store, in_bucket, snapshot = real_store(server, where, tmp_path, bucket)
     copy = BackupCopy.objects.create(
         backup=backup, destination=where, repository=store, state="stored", snapshot=snapshot,
         checked_at=timezone.now(),
@@ -118,3 +135,37 @@ def test_a_real_list(
     copy.refresh_from_db()
     assert (copy.state, copy.unseen_why) == (state, why)
     assert bool(Repository.objects.get(pk=store.pk).looked_at) is not bool(why)
+
+
+def reserved(pid: int) -> int:
+    """The addresses that the process holds, in bytes; 0 once it has ended."""
+    for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+        if line.startswith("VmSize:"):
+            return int(line.split()[1]) * 1024
+    return 0
+
+
+def test_a_list_succeeds_when_its_limit_comes_after_restic_has_started(
+    admin: Any, server: Any, tmp_path: Path, settings: Any, monkeypatch: Any
+) -> None:
+    where = real_storage(server, tmp_path, settings, monkeypatch, "plain")
+    store, _, snapshot = real_store(server, where, tmp_path, "plain")
+    real, waited = resource, list[int]()
+
+    def late(pid: int, limit: int, value: tuple[int, int]) -> None:
+        if limit == real.RLIMIT_AS:
+            end = time.monotonic() + 30
+            while (size := reserved(pid)) <= 1024**3:
+                if not size or time.monotonic() >= end:
+                    pytest.fail("restic was not seen above 1 GB of addresses within 30 seconds")
+                time.sleep(0.005)
+            waited.append(size)
+        real.prlimit(pid, limit, value)
+
+    made = SimpleNamespace(RLIMIT_AS=real.RLIMIT_AS, RLIMIT_FSIZE=real.RLIMIT_FSIZE, prlimit=late)
+    monkeypatch.setattr(restic, "resource", made)
+    listed = bytearray()
+    with restic.opened(where, vault.get(store.secret_name), store.path) as opened:
+        opened.read("snapshots", "--json", most=restic.MOST_LIST, take=listed.extend)
+    assert waited
+    assert snapshot.encode() in listed

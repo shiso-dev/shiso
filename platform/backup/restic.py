@@ -27,7 +27,7 @@ MOST_MANIFEST = 512 * 1024**2  # the job's own limit
 MOST_LIST = 8 * 1024**2  # as Python objects it takes about twenty times this
 # What a hostile store can make restic ask of SHISO's own host; the bytes on the wire do not say it.
 MOST_MEMORY = 4 * 1024**3
-MOST_LIST_MEMORY = 1024**3  # a list reads no index, and several run at once
+MOST_LIST_MEMORY = 2 * 1024**3  # restic reserves about 1.2 GB of it in addresses when it starts
 MOST_SAID_WRITTEN = 8 * 1024**2  # its error output goes into a file
 LOOK_SECONDS = 300  # for everything that one look asks
 MOST_SAID = 64 * 1024

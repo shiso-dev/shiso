@@ -156,9 +156,10 @@ def _no_store(store: Repository, copies: list[BackupCopy]) -> None:
     gone."""
     stored = [one for one in copies if one.state == S.STORED]
     if any(one.unseen_why != "no_store" for one in stored):
-        _not_seen(copies, "no_store")
-        rows = BackupCopy.objects.filter(pk__in=[one.pk for one in stored])
-        rows.update(look_tried_at=timezone.now())  # when this was first said
+        with transaction.atomic():  # the word never stands without its hour
+            _not_seen(copies, "no_store")
+            rows = BackupCopy.objects.filter(pk__in=[one.pk for one in stored])
+            rows.update(look_tried_at=timezone.now())  # when this was first said
         return
     since = timezone.now() - ASK_AGAIN
     if all(one.look_tried_at and one.look_tried_at <= since for one in stored):
@@ -189,6 +190,8 @@ class _Run:
     # by destination: those not asked any more, then those that did not answer
     skipped: dict[int, list[Repository]] = field(default_factory=dict)
     failed: dict[int, list[Repository]] = field(default_factory=dict)
+    # listed, and no look at their missing copies began: they stay due
+    unlooked: list[Repository] = field(default_factory=list)
     broken: list[str] = field(default_factory=list)
 
     def fill(self, pool: ThreadPoolExecutor) -> None:
@@ -208,8 +211,10 @@ class _Run:
         # one at a time: a whole look may take much more memory than a list
         while self.back and not self.whole and time.monotonic() < self.end:
             store, back = self.back.popleft()
-            if store.destination_id not in self.failed:
-                self.whole[pool.submit(_look_again, back, self.end)] = (store, back)
+            if store.destination_id in self.failed:
+                self.unlooked.append(store)
+                continue
+            self.whole[pool.submit(_look_again, back, self.end)] = (store, back)
 
     def take_list(self, done: Future[set[str] | None]) -> None:
         store, copies = self.running.pop(done)
@@ -233,24 +238,36 @@ class _Run:
     def take_looks(self, done: Future[Looks]) -> None:
         store, back = self.whole.pop(done)
         try:
-            looks = done.result()
+            if not (looks := done.result()):
+                self.unlooked.append(store)
             _looked(looks)
             for _, there in looks:
                 if isinstance(there, restic.CouldNotLook):
                     self.leave_out(store, there)
         except Exception:
-            self.log(store, back)
+            # those that `_looked` brought back before it broke were seen
+            self.log(store, back, only=S.MISSING)
+
+    def keep_due(self) -> None:
+        for store in [*self.unlooked, *(store for store, _ in self.back)]:
+            Repository.objects.filter(pk=store.pk).update(looked_at=store.looked_at)
 
     def leave_out(self, store: Repository, error: restic.CouldNotLook) -> None:
         if looking.ends_destination(error):
             self.failed.setdefault(store.destination_id, []).append(store)
 
-    def log(self, store: Repository, copies: list[BackupCopy] | None = None) -> None:
+    def log(
+        self, store: Repository, copies: list[BackupCopy] | None = None, only: str | None = None
+    ) -> None:
         """A store, or the look at `copies` of it, broke: what was not seen says so."""
         logger.exception("store %s could not be listed", store.pk)
         self.broken.append(f"store {store.pk}")
         try:
-            _not_seen(_copies(store) if copies is None else copies, "unreachable")
+            copies = _copies(store) if copies is None else copies
+            if only:
+                rows = BackupCopy.objects.filter(pk__in=[one.pk for one in copies], state=only)
+                copies = list(rows)
+            _not_seen(copies, "unreachable")
         except Exception:
             logger.exception("the copies of store %s could not be marked", store.pk)
 
@@ -268,6 +285,7 @@ def list_stores(end: float) -> list[str]:
                 else:
                     run.take_looks(done)
             run.fill(pool)
+    run.keep_due()
     for destination, failed in run.failed.items():
         untried = [s for s in run.waiting if s.destination_id == destination]
         looking.put_behind(Repository, [*run.skipped.get(destination, []), *untried, *failed])
