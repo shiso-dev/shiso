@@ -9,7 +9,7 @@ from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent
 from fleet.service_control import planning
-from server_config import checks, services, setup
+from server_config import checks, setup
 from server_config.models import EnvironmentSetup
 
 NOT_SET_UP = "Not set up"
@@ -24,7 +24,8 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     """`step` is the look's or the set-up's planned step, `answer` what `read_answer` gave."""
     order = step.get("order") or step["args"]["setup"]
     result, removes = answer["result"], order["action"] == "remove"
-    did = result == "done" or (result == "nothing" and "order" not in step)
+    # "nothing": the server is as asked already, to a look and to an order alike
+    did = result in ("done", "nothing")
     environment_id = step["args"]["environment"]
     rows = EnvironmentSetup.objects.filter(environment=environment_id)
     part = order["part"]
@@ -40,11 +41,12 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     fields: dict[str, Any] = {}
     if did:
         fields = {"set_up": True, "refused": False, **ticks}
-    elif result == "refused":
-        fields = {"refused": True}
+    elif result in ("refused", "ready"):
+        fields = {"refused": result == "refused"}
     if answer.get("others") is not None:
         fields["others"] = answer["others"]
-    if not fields:
+    # a text to approve is no row of its own: it only ends an earlier refusal
+    if not fields or (fields == {"refused": False} and not rows.filter(part=part).exists()):
         return
     EnvironmentSetup.objects.update_or_create(
         environment_id=environment_id,
@@ -76,10 +78,7 @@ def forget_server(host_id: int) -> None:
 def _key_is_current(host_id: int) -> bool:
     agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
     keys = (agent and agent.server_keys) or []
-    try:
-        return services.public_key() in keys
-    except Exception:  # no readable signing key: no key of a server is current
-        return False
+    return Agent.approval_key() in keys  # type: ignore[attr-defined]
 
 
 def _outdated(environment: Environment, rows: list[EnvironmentSetup]) -> list[str]:

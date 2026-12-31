@@ -175,3 +175,14 @@ def test_what_the_dialog_is_given(allowed: World) -> None:
 def test_the_form_has_the_field_and_the_two_buttons(world: World) -> None:
     text = str(api_as(world.admin).get("/api/v1/views/tenancy.Environment").json()["form"])
     assert "Server setup" in text and "Set up on server" in text and "Server setup…" in text
+
+
+def test_an_order_that_finds_nothing_to_do_is_ready_too(allowed: World) -> None:
+    applied(allowed, {"result": "nothing"})
+    assert state(allowed) == "Ready: backups"
+
+
+def test_a_later_check_that_is_not_refused_ends_refused(allowed: World) -> None:
+    looked(allowed, {"result": "refused", "reason": "no"})
+    looked(allowed, {"result": "ready", "text": ["a"]})
+    assert state(allowed) == "Not set up"

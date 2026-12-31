@@ -195,3 +195,37 @@ it("says so when the look did not finish", async () => {
     expect(screen.getByText("The server has not answered.")).toBeTruthy(),
   );
 });
+
+it("shows the server's reason beside why a set-up did not do it", async () => {
+  open({
+    apply: { state: "failed" },
+    text: { outcome: "The server refused.", reason: "the database is open" },
+  });
+  await press("Check");
+  await press("Set up");
+  expect(await screen.findByText(/the database is open/)).toBeTruthy();
+});
+
+it.each(["rejected", "cancelled"])(
+  "says a %s set-up was not run",
+  async (state) => {
+    open({
+      apply: { state },
+      text: { outcome: "The server has not answered." },
+    });
+    await press("Check");
+    await press("Set up");
+    expect(await screen.findByText(/The set-up was not run/)).toBeTruthy();
+  },
+);
+
+it("can be tried again when what the server said cannot be read", async () => {
+  open({ text: undefined });
+  vi.spyOn(services.useServices().data, "read").mockRejectedValue(
+    new Error("no"),
+  );
+  await press("Check");
+  expect(
+    await screen.findByRole("button", { name: /again|retry/i }),
+  ).toBeTruthy();
+});

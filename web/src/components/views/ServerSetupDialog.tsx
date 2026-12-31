@@ -25,6 +25,7 @@ import styles from "./Views.module.css";
 const OPERATIONS = modelRoute("operations.operation");
 const UNDER_WAY = ["queued", "running", "waiting_for_approval"];
 const DID_NOT_END = "The set-up did not finish.";
+const NOT_RUN = ["rejected", "cancelled"];
 
 interface Choices {
   host: number;
@@ -266,6 +267,14 @@ function Look({
   const operation = useOperation(id);
   const state = operation.data?.state ?? "queued";
   const words = useServerWords(id, state);
+  const failed = operation.error ?? words.error;
+  if (failed)
+    return (
+      <RequestState
+        error={failed}
+        retry={() => void Promise.all([operation.refetch(), words.refetch()])}
+      />
+    );
   if (UNDER_WAY.includes(state) || !words.data)
     return <p role="status">The server is looking. Nothing changes.</p>;
   const { result, reason, message } = words.data;
@@ -313,7 +322,10 @@ function Ending({
   if (state === "succeeded") return <p role="status">Done.</p>;
   return (
     <p role="alert" className={styles.notice}>
-      {words.data?.outcome || DID_NOT_END} {link}
+      {NOT_RUN.includes(state)
+        ? "The set-up was not run."
+        : words.data?.outcome || DID_NOT_END}{" "}
+      {words.data?.reason} {link}
     </p>
   );
 }
