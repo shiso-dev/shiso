@@ -440,7 +440,7 @@ jobs:
     if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -467,6 +467,8 @@ jobs:
           image=$(grep -om1 'python:[^ ]*' deploy/prod/Dockerfile)
           for try in 1 2 3; do docker pull -q "$image" && break; sleep 30; done
       - run: bash scripts/acceptance/prod_image.sh "$RUNNER_TEMP/agent-dist" "$RUNNER_TEMP/agent.key"
+      # The image of the step before, started as the whole stack of deploy/prod/compose.yaml.
+      - run: bash scripts/acceptance/prod_stack.sh
 
   # Backup destinations with the real rclone and restic and a storage server that knows versions and
   # locks. No database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
