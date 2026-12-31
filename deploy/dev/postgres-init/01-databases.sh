@@ -19,6 +19,7 @@ SET log_transaction_sample_rate = 0;
 \getenv tpw TEMPORAL_DB_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'tuser', :'tpw')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'tuser') \gexec
+ALTER ROLE :"tuser" PASSWORD :'tpw';
 SELECT 'CREATE DATABASE shiso_app'
  WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'shiso_app') \gexec
 SELECT format('CREATE DATABASE %I OWNER %I', d, :'tuser')
