@@ -88,9 +88,13 @@ def test_a_message_over_a_window_is_part_of_neither_outside(
     window.get_by_role("button", name="Copy link").click()
     cross = page.get_by_role("button", name=re.compile("^Dismiss: Could not copy"))
     expect(cross).to_be_visible()
-    page.keyboard.press("F6")  # the keyboard reaches it
+    page.keyboard.press("F6")  # the keyboard reaches the newest first
     expect(cross).to_be_focused()
-    page.keyboard.press("F6")  # and comes back
+    # and on through older messages ("Sign-in reset." if it is still there) back into the window
+    for _ in range(3):
+        page.keyboard.press("F6")
+        if window.evaluate("w => w.contains(document.activeElement)"):
+            break
     assert window.evaluate("w => w.contains(document.activeElement)")
     cross.click()
     expect(cross).to_have_count(0)

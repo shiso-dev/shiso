@@ -88,19 +88,19 @@ export function Toasts({ page = "" }: { page?: string }) {
   useEffect(() => {
     if (page) announce(page);
   }, [page]);
-  // F6 goes to the messages and back, also from a window, which keeps Tab to itself
+  // F6 goes through the messages, the newest first, and then back; also from a window, which
+  // keeps Tab to itself
   const stack = useRef<HTMLOListElement>(null);
   const from = useRef<Element | null>(null);
   useShortcut("messages", (event) => {
-    const button = stack.current?.querySelector<HTMLElement>("button");
-    if (!button) return;
+    const buttons = [...(stack.current?.children ?? [])]
+      .reverse()
+      .flatMap((item) => [...item.querySelectorAll("button")]);
+    if (!buttons.length) return;
     event.preventDefault();
-    if (stack.current!.contains(document.activeElement))
-      (from.current as HTMLElement | null)?.focus();
-    else {
-      from.current = document.activeElement;
-      button.focus();
-    }
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) from.current = document.activeElement;
+    (buttons[at + 1] ?? (from.current as HTMLElement | null))?.focus();
   });
   return (
     // the top layer: react-aria does not close a window or a popover for a press here, and does

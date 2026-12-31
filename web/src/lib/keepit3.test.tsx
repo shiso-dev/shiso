@@ -69,6 +69,28 @@ it("keeps the message while the keyboard is on it", async () => {
   expect(messages()).toHaveLength(1);
 });
 
+it("goes with F6 to the newest message first, to each one, and back", async () => {
+  const user = userEvent.setup();
+  render(
+    <>
+      <button type="button">Here</button>
+      <Toasts />
+    </>,
+  );
+  const here = screen.getByRole("button", { name: "Here" });
+  here.focus();
+  act(() => notify("Sign-in reset."));
+  act(() => notify("It failed.", "error"));
+  const cross = (name: string) =>
+    screen.getByRole("button", { name: `Dismiss: ${name}` });
+  await user.keyboard("{F6}");
+  expect(document.activeElement).toBe(cross("It failed."));
+  await user.keyboard("{F6}");
+  expect(document.activeElement).toBe(cross("Sign-in reset."));
+  await user.keyboard("{F6}");
+  expect(document.activeElement).toBe(here);
+});
+
 it("keeps a panel open when a message is pressed", async () => {
   const user = userEvent.setup();
   const closed = vi.fn();
