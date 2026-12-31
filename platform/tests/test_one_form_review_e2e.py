@@ -466,8 +466,12 @@ def test_the_title_does_not_move_on_edit_in_any_form(signed_in, live_server, ui_
         if not keys:
             if (bare := minimal(page, live_server, declaration)) is None:
                 continue
-            keys, mock = [1], re.compile(
-                re.escape(f"{live_server.url}{declaration.endpoint.rstrip('/')}/1") + r"/?(\?.*)?$"
+            keys, mock = (
+                [1],
+                re.compile(
+                    re.escape(f"{live_server.url}{declaration.endpoint.rstrip('/')}/1")
+                    + r"/?(\?.*)?$"
+                ),
             )
             page.route(mock, partial(answer, json.dumps(bare[0])))
         for key in keys:
