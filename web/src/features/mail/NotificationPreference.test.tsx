@@ -35,6 +35,7 @@ type Facts = {
   notification: "bell" | "email";
   has_email: boolean;
   can_send: boolean;
+  note: string;
 };
 
 function setup(change: Partial<Facts> = {}, mail = true) {
@@ -42,6 +43,7 @@ function setup(change: Partial<Facts> = {}, mail = true) {
     notification: "bell",
     has_email: true,
     can_send: true,
+    note: "Emails go to ann@example.com.",
     ...change,
   };
   const fetched = vi.fn(async (url: string) => {
@@ -97,6 +99,17 @@ it("shows the choice beside Two-step sign-in, with a help for both", async () =>
   ).toBeTruthy();
 });
 
+it("shows the address the server names, and what a person is told about", async () => {
+  const { draw, user } = setup();
+  draw();
+  await radio("By email");
+  expect(screen.getByText("Emails go to ann@example.com.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Help: Notifications" }));
+  expect(
+    (await screen.findByRole("tooltip")).textContent,
+  ).toContain("Creating a record or writing on it makes you follow it.");
+});
+
 it("saves a choice at once and says so", async () => {
   const { draw, services, user } = setup();
   const notify = vi.spyOn(services.notifications, "notify");
@@ -111,23 +124,27 @@ it("saves a choice at once and says so", async () => {
     expect(notify).toHaveBeenCalledWith("Preferences saved."),
   );
   expect(((await radio("By email")) as HTMLInputElement).checked).toBe(true);
-  expect(screen.queryByText(/no email can be sent yet/i)).toBeNull();
+  expect(screen.queryByText(/no outgoing mail server is active/i)).toBeNull();
 });
 
-it("says that no email can be sent yet, and still saves", async () => {
+it("says where notifications go while no mail server is active, and saves", async () => {
   const { draw, services, user } = setup({ can_send: false });
   draw();
   await radio("By email");
-  expect(screen.queryByText(/no email can be sent yet/i)).toBeNull();
+  expect(screen.queryByText(/no outgoing mail server is active/i)).toBeNull();
   await user.click(await radio("By email"));
-  expect(await screen.findByText(/no email can be sent yet/i)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      /until there is one, notifications appear in the bell/i,
+    ),
+  ).toBeTruthy();
   expect(services.data.write).toHaveBeenCalled();
 });
 
 it("does not let a person without an address choose email, and says why", async () => {
-  setup({ has_email: false }).draw();
+  setup({ has_email: false, note: "Ask an administrator to add one." }).draw();
   expect(((await radio("By email")) as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByText(/has no email address/i)).toBeTruthy();
+  expect(screen.getByText("Ask an administrator to add one.")).toBeTruthy();
 });
 
 it("is read before the page is shown", async () => {

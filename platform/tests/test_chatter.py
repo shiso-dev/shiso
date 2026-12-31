@@ -126,7 +126,12 @@ def test_a_service_account_leaves_no_chatter_behind(world, way):
 # 8. bell or email
 def test_a_notification_carries_the_persons_choice(world):
     from mail.models import Notification, PersonSettings
+    from tests.test_mail_queue import mail_server
 
+    mail_server(2525)  # without one a person who chose email is told by the bell
+    world.amy.email = "amy@example.com"
+    world.amy.save(update_fields=["email"])
+    track(world.amy, world.admin)
     follow(world.amy, world.a.env)
     PersonSettings.objects.create(person=world.amy, notification="email")
     message = cw.post(world.ann, world.a.env).json()["id"]

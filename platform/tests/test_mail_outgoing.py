@@ -1,44 +1,43 @@
-"""Emails from the chatter: who gets one, what it holds, the signed addresses, the files, and what
-removes an unsent one. Sent for real to a local test server."""
+"""Emails from the chatter: who gets one, what it holds and calls itself, the files, what removes
+an unsent one and what comes back to the bell. Sent for real to a local test server."""
 
 import email
 import re
 from collections.abc import Iterator
 from email.message import EmailMessage
 from email.policy import default as email_policy
+from email.utils import parseaddr
 from importlib import import_module
-from types import SimpleNamespace
+from pathlib import Path
 from typing import Any
 
 import pytest
 from django.apps import apps
-from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import Client as Browser
 
 from base.accounts.models import Grant
+from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.configuration.values import forget
 from base.tests.invitations_grants_helpers import api_as
 from base.tests.m02_world import ensure_roles
+from fleet.tests.outbox_helpers import make_operation
 from mail import clear_history, followers, routing
 from mail.models import Channel, Message, Notification, PersonSettings
 from monitoring.tests.channel_helpers import closed_port, fake_smtp, set_setting
 from tests import chatter_world as world
 from tests.test_mail_queue import mail_server
 
-DOMAIN = "mail.example.com"
-SECRET_NAME = "Project a"  # a linked record of the environment
+LINKED_NAME = "Client a"  # a linked record the pages do not show beside the environment's name
+ENV = "Environment Project a / Env a"  # as the bell and the inbox name it
+NO_REPLY = "To answer, open the record in SHISO. Replies to this email are not read."
 pytestmark = pytest.mark.django_db
 
 
 def queue() -> Any:
     return import_module("base.mail_server.queue")
-
-
-def addresses() -> Any:
-    return import_module("mail.outgoing.addresses")
 
 
 def mails() -> Any:
@@ -63,12 +62,6 @@ def smtp(w: Any) -> Iterator[Any]:
     with fake_smtp() as server:
         mail_server(server.port)
         yield server
-
-
-@pytest.fixture
-def domain(w: Any) -> None:
-    set_setting("mail.catchall_domain", DOMAIN)
-    forget()
 
 
 def by_email(person: Any) -> None:
@@ -113,51 +106,6 @@ def files(mail: EmailMessage) -> dict[str, Any]:
     return {str(p.get_filename()): p.get_payload(decode=True) for p in mail.iter_attachments()}
 
 
-# ---- 18: signed addresses -----------------------------------------------------------------------
-
-
-def test_a_reply_and_a_bounce_address_verify_and_nothing_else_does(w, settings):
-    made = addresses().reply_address("note", w.a.env, w.amy.pk, DOMAIN)
-    local, _, domain = made.partition("@")
-    assert domain == DOMAIN and local.startswith("reply+") and len(local) <= 64
-    found = addresses().read_reply(made)
-    assert found == ("note", "tenancy.environment", str(w.a.env.pk), w.amy.pk)
-    assert addresses().read_reply(made.upper()) == found  # a mail server changed the case
-    for i, char in enumerate(local):
-        changed = local[:i] + ("2" if char != "2" else "3") + local[i + 1 :]
-        assert addresses().read_reply(f"{changed}@{DOMAIN}") is None, changed
-    bounce = addresses().bounce_address(1234567, DOMAIN)
-    assert addresses().read_bounce(bounce) == 1234567
-    assert addresses().read_reply(bounce) is None and addresses().read_bounce(made) is None
-    swapped = "bounce+" + local.removeprefix("reply+")
-    assert addresses().read_bounce(f"{swapped}@{DOMAIN}") is None
-    for junk in ("", "reply+", "reply+\u212a.1.1.x@example.com", "reply+_1.+1. 1.x", "a@b"):
-        assert addresses().read_reply(junk) is None and addresses().read_bounce(junk) is None
-
-    old = settings.SECRET_KEY
-    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = "a-new-key" * 8, [old]
-    assert addresses().read_reply(made) == found
-    settings.SECRET_KEY_FALLBACKS = []
-    assert addresses().read_reply(made) is None
-
-
-def test_the_longest_reply_address_fits_and_verifies(w, monkeypatch):
-    """A UUID record, a person and a content type far above any real number."""
-    from django.contrib.contenttypes.models import ContentType
-    from django.utils.module_loading import import_string
-
-    operation = import_string("fleet.operations.models.Operation")(
-        pk="ffffffff-ffff-ffff-ffff-ffffffffffff"
-    )
-    meta = operation._meta
-    found = SimpleNamespace(pk=46655, app_label=meta.app_label, model=meta.model_name)
-    monkeypatch.setattr(ContentType.objects, "get_for_model", lambda *a, **k: found)
-    monkeypatch.setattr(ContentType.objects, "get_for_id", lambda pk: found)
-    local = addresses().reply_address("message", operation, 2**31 - 1, DOMAIN).partition("@")[0]
-    assert len(local) <= 64, len(local)
-    assert addresses().read_reply(local)[2] == str(operation.pk)
-
-
 # ---- 22 to 26: one email, two parts, headers ----------------------------------------------------
 
 
@@ -181,6 +129,7 @@ def test_a_person_who_chose_in_shiso_gets_no_email(w, smtp):
 
 
 def test_a_post_that_is_rolled_back_leaves_no_email(w):
+    mail_server(2525)
     follow(w.amy, w.a.env)
     with pytest.raises(RuntimeError), transaction.atomic():
         say(w.ann, w.a.env)
@@ -190,6 +139,7 @@ def test_a_post_that_is_rolled_back_leaves_no_email(w):
 
 
 def test_the_email_counts_as_read_when_it_is_queued(w):
+    mail_server(2525)
     tell(w)
     row = Notification.objects.get(person=w.amy)
     assert row.read_at is not None and row.mail == mails().get()
@@ -200,11 +150,11 @@ def test_text_and_html_with_author_record_text_and_link(w, smtp):
     (mail,) = send(smtp)
     link = f"https://shiso.example.com/environments/{w.a.env.pk}"
     for part in (plain(mail), html(mail)):
-        assert "ann" in part and "Env a" in part and link in part
-        assert SECRET_NAME not in part
+        assert "ann" in part and ENV in part and link in part
+        assert LINKED_NAME not in part
     assert "Disk is <full> & slow" in plain(mail)
     assert "Disk is &lt;full&gt; &amp; slow" in html(mail) and "<full>" not in html(mail)
-    assert "Env a" in mail["Subject"] and SECRET_NAME not in mail["Subject"]
+    assert mail["Subject"] == ENV
 
 
 def test_tracked_values_are_never_in_an_email(w, smtp):
@@ -218,6 +168,9 @@ def test_tracked_values_are_never_in_an_email(w, smtp):
     (mail,) = send(smtp)
     for part in (plain(mail), html(mail), mail["Subject"]):
         assert "raw_field_name" not in part and "old-value" not in part
+    assert f"System changed {ENV}" in plain(mail)
+    assert "Open the record to see what changed." in plain(mail)
+    assert parseaddr(str(mail["From"])) == ("SHISO", "shiso@example.com")
 
 
 def test_the_headers_keep_a_record_together_and_holiday_replies_away(w, smtp):
@@ -230,51 +183,145 @@ def test_the_headers_keep_a_record_together_and_holiday_replies_away(w, smtp):
     assert thread.endswith("@shiso.example.com>") and str(w.a.env.pk) not in thread.split("@")[1]
     assert first["Auto-Submitted"] == "auto-generated"
     assert first["X-Auto-Response-Suppress"] == "All"
-    assert first["From"] == "shiso@example.com"
+    assert parseaddr(str(first["From"])) == ("ann (SHISO)", "shiso@example.com")
+    assert smtp.messages[0]["from"] == "shiso@example.com"  # the envelope stays the address
 
 
-def test_a_record_name_with_a_line_break_adds_no_header(w, smtp, domain):
+def test_two_environments_of_one_name_give_two_subjects(w, smtp):
+    by_email(w.admin)
+    for made in (w.a, w.b):
+        type(made.env).objects.filter(pk=made.env.pk).update(name="Production")
+        say(w.ann if made is w.a else w.bob, made.env, "x", mentions=[w.admin.pk])
+    assert sorted(m["Subject"] for m in send(smtp)) == [
+        "Environment Project a / Production",
+        "Environment Project b / Production",
+    ]
+
+
+def test_an_operation_is_named_by_its_title_and_never_by_its_key(w, smtp):
+    by_email(w.admin)
+    operation = make_operation(w.admin, w.a.client)
+    message = Message.objects.create(
+        model="operations.operation", record_id=str(operation.pk), kind="message",
+        author=w.ann, body="x",
+    )  # fmt: skip
+    routing.notify(message, [w.admin.pk])
+    (mail,) = send(smtp)
+    assert LINKED_NAME in mail["Subject"]  # the title names what the operation acts on
+    for said in (mail["Subject"], plain(mail).split("Open in SHISO")[0]):
+        assert str(operation.pk) not in said
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        'Ann "A", <boss@evil.example>',
+        "Ann\r\nBcc: x@evil.example",
+        "Ann\x00\x1b\u2028B",
+        "Zo\u00eb",
+    ],
+)
+def test_any_name_stays_one_sender_with_the_servers_address(w, smtp, name):
+    w.ann.__class__.objects.filter(pk=w.ann.pk).update(first_name=name)
+    tell(w)
+    (mail,) = send(smtp)
+    (sender,) = mail["From"].addresses
+    assert sender.addr_spec == "shiso@example.com" and mail["Bcc"] is None
+    assert sender.display_name.endswith(" (SHISO)") and sender.display_name.isprintable()
+    assert smtp.messages[0]["to"] == ["amy@example.com"]
+
+
+def test_the_system_is_the_sender_shiso(w, smtp):
+    follow(w.amy, w.a.env)
+    message = Message.objects.create(
+        model="tenancy.environment", record_id=str(w.a.env.pk), kind="tracking",
+        author=system_actor(), body="x",
+    )  # fmt: skip
+    routing.notify(message, [w.amy.pk])
+    (mail,) = send(smtp)
+    assert parseaddr(str(mail["From"])) == ("SHISO", "shiso@example.com")
+    assert "System changed" in plain(mail)
+
+
+def test_every_email_says_how_to_answer_and_how_to_stop_it(w, smtp):
+    tell(w)
+    (mail,) = send(smtp)
+    assert mail["Reply-To"] is None and smtp.messages[0]["from"] == "shiso@example.com"
+    for said in (plain(mail), html(mail)):
+        assert NO_REPLY in said and "Open in SHISO" in said
+        assert "You chose to be told by email." in said
+        assert "https://shiso.example.com/preferences" in said
+
+
+def test_the_emails_colours_are_the_apps(w):
+    root = Path(__file__).parents[2]
+    tokens = (root / "web/src/tokens/tokens.css").read_text(encoding="utf-8")
+    page = (root / "platform/mail/templates/mail/notification.html").read_text(encoding="utf-8")
+    used = set(re.findall(r"#[0-9a-f]{6}\b", page))
+    assert used and used <= set(re.findall(r"#[0-9a-f]{6}\b", tokens))
+
+
+# ---- what cannot go by email comes to the bell --------------------------------------------------
+
+
+def row_of(person: Any) -> Any:
+    return Notification.objects.get(person=person)
+
+
+def test_without_an_active_mail_server_the_bell_is_told(w):
+    mail_server(2525, active=False)
+    tell(w)
+    row = row_of(w.amy)
+    assert (row.channel, row.read_at) == (Channel.BELL, None) and mails().count() == 0
+
+
+def test_an_email_the_queue_gives_up_comes_back_to_the_bell_once(w):
+    set_setting("base.mail_max_attempts", "1")
+    forget()
+    mail_server(closed_port())
+    tell(w)
+    assert row_of(w.amy).channel == Channel.EMAIL
+    queue().send_due()
+    row = row_of(w.amy)
+    assert mails().get().state == "gave_up"
+    assert (row.channel, row.read_at) == (Channel.BELL, None)
+    assert mails().count() == 1 and queue().send_due() == 0
+
+
+@pytest.mark.parametrize("address", ["", "not an address"])
+def test_an_address_lost_while_the_email_waits_brings_it_to_the_bell(w, smtp, address):
+    tell(w)
+    w.amy.__class__.objects.filter(pk=w.amy.pk).update(email=address)
+    assert send(smtp) == []
+    row = row_of(w.amy)
+    assert (row.channel, row.read_at) == (Channel.BELL, None)
+
+
+def test_the_email_and_its_link_are_written_together(w, monkeypatch):
+    """Outside a transaction a worker must not find the queued row without its notification."""
+    mail_server(2525)
+    follow(w.amy, w.a.env)
+    message = Message.objects.create(
+        model="tenancy.environment", record_id=str(w.a.env.pk), kind="message", body="x"
+    )
+    depth, add = [], queue().add
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        depth.append(len(connection.savepoint_ids))
+        return add(*args, **kwargs)
+
+    monkeypatch.setattr(queue(), "add", spy)
+    outside = len(connection.savepoint_ids)
+    routing.notify(message, [w.amy.pk])
+    assert depth and depth[0] > outside
+
+
+def test_a_record_name_with_a_line_break_adds_no_header(w, smtp):
     w.a.env.__class__.objects.filter(pk=w.a.env.pk).update(name="Env\r\nBcc: x@example.com <b>")
     tell(w)
     (mail,) = send(smtp)
     assert mail["Bcc"] is None and smtp.messages[0]["to"] == ["amy@example.com"]
     assert "<b>" not in html(mail)
-
-
-# ---- 27, 28: reply and bounce addresses ---------------------------------------------------------
-
-
-def test_without_a_domain_there_is_no_reply_address_and_the_email_says_so(w, smtp):
-    tell(w)
-    (mail,) = send(smtp)
-    assert mail["Reply-To"] is None and smtp.messages[0]["from"] == "shiso@example.com"
-    assert "Replies to this email are not read." in plain(mail)
-
-
-def test_with_a_domain_replies_and_bounces_are_signed(w, smtp, domain):
-    tell(w)
-    (mail,) = send(smtp)
-    found = addresses().read_reply(str(mail["Reply-To"]))
-    assert found == ("message", "tenancy.environment", str(w.a.env.pk), w.amy.pk)
-    assert addresses().read_bounce(smtp.messages[0]["from"]) == mails().get().pk
-    assert mail["From"] == "shiso@example.com" and "not read" not in plain(mail)
-
-
-def test_a_mentioned_person_who_does_not_follow_gets_a_reply_address(w, smtp, domain):
-    say(w.ann, w.a.env, "look @amy", kind="note", mentions=[w.amy.pk])
-    (mail,) = send(smtp)
-    found = addresses().read_reply(str(mail["Reply-To"]))
-    assert found == ("note", "tenancy.environment", str(w.a.env.pk), w.amy.pk)
-
-
-def test_the_domain_setting_takes_a_plain_domain_only(w):
-    check = import_module("mail.outgoing.addresses").check_domain
-    for good in ("", "mail.example.com", "xn--bcher-kva.example"):
-        check(good)
-    for bad in ("a@example.com", "https://b.example", "b.example/x", "b.example:25", "localhost",
-                "b .example", "b.example\r\n", "-b.example", "b..example"):  # fmt: skip
-        with pytest.raises((ValueError, ValidationError)):
-            check(bad)
 
 
 # ---- 19, 30: asked again, and removed ------------------------------------------------------------
@@ -294,6 +341,8 @@ def test_whoever_lost_the_right_before_the_next_attempt_gets_nothing(w, smtp, lo
     assert send(smtp) == []
     row = mails().get()
     assert row.state == "skipped" and row.last_error
+    if lost != "no address":
+        assert Notification.objects.get(person=w.amy).channel == Channel.EMAIL
 
 
 def test_the_address_of_now_is_used(w, smtp):
@@ -354,6 +403,9 @@ def test_above_the_limit_all_files_become_links(w, smtp):
     links = re.findall(r"https://shiso\.example\.com/api/v1/mail/attachments/\d+/download",
                        plain(mail))  # fmt: skip
     assert len(links) == 2 and "big.bin" in plain(mail) and "small.txt" in html(mail)
+    for said in (plain(mail), html(mail)):
+        assert "too large to attach, sign in to SHISO to download" in said
+        assert re.search(r"big\.bin.{0,20}\(781\.3\s+KB\)", said, re.S)
 
 
 def test_files_this_process_cannot_read_become_links(w, smtp, settings, tmp_path):
@@ -361,6 +413,7 @@ def test_files_this_process_cannot_read_become_links(w, smtp, settings, tmp_path
     settings.MEDIA_ROOT = str(tmp_path / "elsewhere")  # a worker without the volume
     (mail,) = send(smtp)
     assert files(mail) == {} and "/download" in plain(mail)
+    assert "not attached" in plain(mail) and "too large" not in plain(mail)
 
 
 def test_a_link_to_a_file_asks_for_sign_in_and_checks_access(w):

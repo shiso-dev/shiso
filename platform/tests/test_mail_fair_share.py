@@ -1,5 +1,5 @@
 """The queue takes turns between addresses and between alerts and other email, and hands a whole
-email to the server: HTML, files and an envelope sender."""
+email to the server: sender name, HTML and files."""
 
 import email
 from email.policy import default as email_policy
@@ -50,12 +50,12 @@ def test_a_flood_of_alerts_lets_other_email_through(source: Source, sent):
 
 
 @pytest.mark.django_db
-def test_html_files_and_an_envelope_sender_reach_the_server(source: Source):
+def test_the_sender_name_html_and_files_reach_the_server(source: Source):
     source.content = {
         "subject": "s",
         "text": "plain words",
         "html": "<p>rich words</p>",
-        "envelope": "bounce+1.x@mail.example.com",
+        "sender": "Ann (SHISO)",
         "files": [queue().File("a\r\nb.txt", b"abc", "application/octet-stream")],
     }
     with fake_smtp() as smtp:
@@ -64,7 +64,8 @@ def test_html_files_and_an_envelope_sender_reach_the_server(source: Source):
         queue().send_due()
     (row,) = smtp.messages
     got = email.message_from_string(row["data"], policy=email_policy)
-    assert row["from"] == "bounce+1.x@mail.example.com" and got["From"] == "shiso@example.com"
+    assert row["from"] == "shiso@example.com"
+    assert str(got["From"]) == '"Ann (SHISO)" <shiso@example.com>'
     assert part(got, "plain").strip() == "plain words"
     assert "rich words" in part(got, "html")
     (file,) = got.iter_attachments()
@@ -89,28 +90,21 @@ def test_a_large_email_arrives_whole(source: Source):
 
 
 @pytest.mark.django_db
-def test_signed_addresses_and_secrets_stay_out_of_the_stored_error(source: Source, monkeypatch):
-    signed = "bounce+1.abcdefghij@mail.example.com"
-    source.content = {
-        "subject": "s",
-        "text": "t",
-        "envelope": signed,
-        "headers": {"Reply-To": "reply+m1.2.3.secretsig@mail.example.com"},
-    }
-    said = f"550 no {signed} reply+m1.2.3.secretsig@mail.example.com password=hunter2"
+def test_addresses_and_secrets_stay_out_of_the_stored_error(source: Source, monkeypatch):
+    source.content = {"subject": "s", "text": "t"}
 
     class Refused(Exception):
         smtp_code = 550
-        smtp_error = said.encode()
+        smtp_error = b"550 no someone@example.com from shiso@example.com password=hunter2"
 
     def refuse(self: Any, *args: Any, **kwargs: Any) -> None:
         raise Refused
 
     monkeypatch.setattr("django.core.mail.EmailMultiAlternatives.send", refuse)
     mail_server(25, "")
-    add()
+    add("someone@example.com")
     queue().send_due()
     error = mails().get().last_error
     assert "550" in error and PASSWORD not in error
-    for hidden in ("abcdefghij", "secretsig", "hunter2"):
+    for hidden in ("someone@example.com", "shiso@example.com", "hunter2"):
         assert hidden not in error
