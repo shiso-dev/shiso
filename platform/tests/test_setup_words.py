@@ -1,5 +1,6 @@
 """What pages and messages say about a server's set-up."""
 
+import json
 from typing import Any
 
 import pytest
@@ -78,6 +79,28 @@ def test_an_operation_names_its_environment(allowed: World) -> None:
     assert page["summary"]["latest_operation"]["id"] == str(operation.pk)
     assert page["server_setup"] == "Waiting for approval"
     assert page["server_setup_operation"] == str(operation.pk)
+
+
+def test_a_persons_own_filter_finds_what_the_address_finds(allowed: World) -> None:
+    operation = create(allowed, setup.APPLY, {"look": str(looked(allowed).pk)})
+    api, pk = api_as(allowed.admin), allowed.env.pk
+
+    def found(**query: Any) -> bool:
+        answer = api.get("/api/v1/models/operations.operation/", query)
+        assert answer.status_code == 200, answer.content
+        return str(operation.pk) in [row["id"] for row in answer.json()["results"]]
+
+    for condition, expected in (
+        (["environment", "=", pk], True),
+        (["environment", "in", [pk, 999_999]], True),
+        (["environment", "=", 999_999], False),
+        (["environment", "!=", pk], False),
+        (["environment", "not in", [999_999]], True),
+    ):
+        assert found(domain=json.dumps([condition])) is expected, condition
+    assert found(environment=pk) and not found(environment=999_999)
+    options = api.get("/api/v1/views/operations.operation").json()["list"]["filter_options"]
+    assert "environment" in [option["key"] for option in options]
 
 
 def test_a_removal_is_named_as_that(allowed: World) -> None:
