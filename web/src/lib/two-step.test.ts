@@ -45,6 +45,20 @@ it("sends somebody who is no longer signed in to sign-in and back", async () => 
   window.history.pushState({}, "", "/");
 });
 
+it("leaves the page to the person's own Sign out", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  go.mockClear();
+  signIn.signOutStarted();
+  const gone = { code: "not_signed_in" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(gone), { status: 403 })),
+  );
+  await readJSON("/api/v1/roles").catch(() => {});
+  expect(go).not.toHaveBeenCalled();
+  signIn.signingOutUntil = 0;
+});
+
 it("takes the wanted page to set-up", async () => {
   vi.resetModules(); // set-up is loaded once for each page load
   const fresh = await import("../api/client");

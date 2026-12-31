@@ -25,6 +25,7 @@ from django.http import (
     HttpResponseRedirect,
 )
 from django.urls import reverse
+from django.utils.encoding import iri_to_uri
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -41,8 +42,11 @@ CAME_FROM_KEY = "two_step_came_from"  # where the turn-off refusal's button lead
 
 
 def _own_address(request: HttpRequest, address: str) -> str:
-    """`address` if allauth would follow it as a `next` (SHISO's own), else the start page."""
-    return address if address and get_adapter(request).is_safe_url(address) else "/"
+    """`address` if allauth would follow it as a `next` (SHISO's own), else the start page.
+    Encoded as a redirect is: the check passes tabs and line breaks, which a browser drops from a
+    link, so `/<tab>//host` would leave SHISO."""
+    ok = address and get_adapter(request).is_safe_url(address)
+    return iri_to_uri(address) if ok else "/"
 
 
 @login_stage_required(stage=TrustStage.key, redirect_urlname="account_login")  # type: ignore[untyped-decorator]
@@ -136,7 +140,8 @@ class TurnOffTwoStepView(DeactivateTOTPView):  # type: ignore[misc]
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
         """Notes where the person came from before allauth's password question hides it."""
-        if request.method == "GET":
+        # Signed in only: a stranger's GET would otherwise leave a session row.
+        if request.method == "GET" and request.user.is_authenticated:
             came_from = request.META.get("HTTP_REFERER", "")
             if not came_from:
                 request.session.pop(CAME_FROM_KEY, None)
@@ -161,7 +166,7 @@ class RecoveryCodesView(ViewRecoveryCodesView):  # type: ignore[misc]
     and "Open SHISO"."""
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        wanted = get_next_redirect_url(self.request) or "/"
+        wanted = _own_address(self.request, get_next_redirect_url(self.request) or "")
         first = "next" in self.request.GET
         return {**super().get_context_data(**kwargs), "first_codes": first, "open_shiso": wanted}
 
