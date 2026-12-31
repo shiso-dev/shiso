@@ -13,6 +13,7 @@ import { reportError } from "../../lib/error-routing";
 import { formErrors } from "../../lib/form-errors";
 import { copyText } from "../../lib/copy";
 import { useServices, type Services } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import { notify } from "../Toasts";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 import {
@@ -116,6 +117,7 @@ function IssueToken({
   const [copied, setCopied] = useState(false);
   const shown = useRef<HTMLInputElement>(null);
   const write = useWrite(() => {});
+  useBeforeUnload(() => Boolean(secret));
   const issue = () =>
     write.run(async () => {
       const result = await data.write<{ token: string }>(

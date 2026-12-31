@@ -4,6 +4,7 @@ import { writeJSON } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
 import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import type { ModelConfig, RecordData } from "../../lib/view-types";
 import { FieldGroup, FieldRow } from "./FieldInput";
 import {
@@ -39,6 +40,7 @@ export default function InviteDialog({
   const [anew] = useState(again);
   const [copied, setCopied] = useState(false);
   const shown = useRef<HTMLInputElement>(null);
+  useBeforeUnload(() => Boolean(link));
   async function issue() {
     if (busy.current) return;
     busy.current = true;

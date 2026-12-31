@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
 import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import type {
   ModelConfig,
   RecordData,
@@ -67,6 +68,7 @@ export default function AddServer({
   const command = issued
     ? `curl -fsSL ${issued.platform_url}/agent/v1/install.sh | sudo sh -s -- --url ${issued.platform_url}${issued.release_key ? ` --release-key ${issued.release_key}` : ""}`
     : "";
+  useBeforeUnload(() => Boolean(issued));
   const commandShown = useRef<HTMLElement>(null);
   const tokenShown = useRef<HTMLElement>(null);
   async function copy(
