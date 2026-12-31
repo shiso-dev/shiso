@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="backup_action_backups" model="ir.actions.client">
+    <field name="name">Backups</field>
+    <field name="tag">settings_section</field>
+    <field name="path">/settings/backups</field>
+    <field name="context">{'section': 'backups'}</field>
+  </record>
+  <menuitem id="backup_menu_backups" name="Backups" parent="base.menu_settings_projects"
+            action="backup_action_backups" sequence="10" groups="administrator" web_icon="database"/>
+</odoo>

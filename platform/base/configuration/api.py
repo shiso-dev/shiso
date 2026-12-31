@@ -19,12 +19,26 @@ from base.view_engine.model_api import ModelAPI, model_viewset
 
 
 def words(setting: Setting, raw: str) -> str:
-    """`raw` as the screen says it: Yes or No, or the label of a choice. A broken value reads as
-    stored, so it can be seen and repaired."""
+    """`raw` as the screen says it: Yes or No, the label of a choice, or the word a setting has
+    for 0. A broken value reads as stored, so it can be seen and repaired."""
+    if setting.zero_word and raw == "0":
+        return setting.zero_word
     if setting.type == BOOL:
         yes_no = {**dict.fromkeys(TRUE_WORDS, "Yes"), **dict.fromkeys(FALSE_WORDS, "No")}
         return yes_no.get(raw.lower(), raw)
     return dict(setting.choices).get(raw, raw) if setting.type == CHOICE else raw
+
+
+def value_input(setting: Setting) -> dict[str, Any]:
+    """What the input of a value differs in by the setting's type; the value stays text."""
+    choices = [{"value": value, "label": label} for value, label in setting.choices]
+    inputs: dict[str, dict[str, Any]] = {
+        BOOL: {"type": "checkbox", "required": False},
+        INT: {"type": "text", "inputmode": "numeric"},
+        CHOICE: {"type": "select", "choices": choices},
+        TIME: {"type": "time"},
+    }
+    return inputs.get(setting.type, {})
 
 
 class SettingListSerializer(ActionSerializer[Setting]):
@@ -72,15 +86,7 @@ class SettingSerializer(SettingListSerializer):
         return words(obj, obj.default)
 
     def get_value_input(self, obj: Setting) -> dict[str, Any]:
-        """What the input of `value` differs in by the setting's type; the value stays text."""
-        choices = [{"value": value, "label": label} for value, label in obj.choices]
-        inputs: dict[str, dict[str, Any]] = {
-            BOOL: {"type": "checkbox", "required": False},
-            INT: {"type": "text", "inputmode": "numeric"},
-            CHOICE: {"type": "select", "choices": choices},
-            TIME: {"type": "time"},
-        }
-        return inputs.get(obj.type, {})
+        return value_input(obj)
 
     def to_representation(self, instance: Setting) -> dict[str, Any]:
         # The form shows the value in use; the stored column is empty until somebody changes it.

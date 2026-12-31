@@ -51,6 +51,13 @@ def _has_looked(operation_id: str) -> bool:
     return repository.state == "works" and bool(started and looked and looked >= started)
 
 
+def _words(operation_id: str, action: str, state: str) -> str:
+    """What the check says of its outcome: the state, and what to do where a limit caused it."""
+    words = Repository.STATES[state][2]
+    limit = services.limit_reached(_begin(operation_id, action))
+    return f"{words}. {limit}" if limit else words
+
+
 def _keep_status(operation_id: str, action: str, words: str) -> None:
     """What the host said, only on a check of its own kind that runs and waits for it."""
     with transaction.atomic():
@@ -68,7 +75,7 @@ def verify_repository(operation_id: str) -> dict[str, str]:
     state = services.verify(_begin(operation_id, VERIFY).pk)
     if state is None:
         return {"outcome": "failed", "reason": CHANGED}
-    words = Repository.STATES[state][2]
+    words = _words(operation_id, VERIFY, state)
     if state == "service":
         return {"outcome": "failed", "reason": words}
     _keep_status(operation_id, VERIFY, words)
@@ -92,7 +99,7 @@ def fetched(operation_id: str, state: str | None) -> dict[str, str]:
     """Success is what the repository says: a look since the start of this operation worked."""
     if state is None or (state == "works" and not _has_looked(operation_id)):
         return {"outcome": "failed", "reason": NOT_COUNTED}
-    words = Repository.STATES[state][2]
+    words = _words(operation_id, FETCH, state)
     if state != "works":
         return {"outcome": "failed", "reason": words}
     _keep_status(operation_id, FETCH, words)
