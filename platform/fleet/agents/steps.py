@@ -68,10 +68,12 @@ def _agent_effects(revision: PlanRevision | None) -> list[dict[str, Any]]:
     return [e for e in effects if e["effect"] == "agent_task"]
 
 
-def _step(operation: Operation, step_id: str, task: AgentTask | None) -> dict[str, Any] | None:
-    """The step as the database has it. For a task that is there, the plan revision whose approval
-    it was made under counts, also when there is a newer one; else the newest, which is the only one
-    an approval can hold for."""
+def _checked_step(
+    operation: Operation, step_id: str, task: AgentTask | None, given: dict[str, Any]
+) -> dict[str, Any]:
+    """The step as the database has it; `StepRefused` when there is none or `given` differs from
+    it. For a task that is there, the plan revision whose approval it was made under counts, also
+    when there is a newer one; else the newest, which is the only one an approval can hold for."""
     action = ACTIONS.get(operation.action_type)
     if action is not None and action.steps is not None:
         found = action.steps(operation)
@@ -79,7 +81,12 @@ def _step(operation: Operation, step_id: str, task: AgentTask | None) -> dict[st
         kind, _, pk = (task.authority_ref if task else "").partition(":")
         approved = operation.approvals.get(pk=pk).plan_revision if kind == "approval" else None
         found = _agent_effects(approved) if approved else planned(operation)
-    return next((e for e in found if e["step_id"] == step_id), None)
+    step = next((e for e in found if e["step_id"] == step_id), None)
+    if step is None:
+        raise StepRefused(["step"])
+    if differs := [name for name, value in given.items() if step[name] != value]:
+        raise StepRefused(differs)
+    return step
 
 
 def watch_of(operation: Operation, step_id: str) -> dict[str, Any] | None:
@@ -221,15 +228,11 @@ def ensure_task(
     What the caller says of the step must be what the operation's plan says, else `StepRefused`; the
     task is made from the plan's values. Raises `leases.LeaseConflict` while another operation holds
     the resource, ValidationError when the host has no active agent or the operation has no approval
-    that still holds, and PermissionDenied
-    when no approval is needed and the requester has lost the right."""
+    that still holds, and PermissionDenied when no approval is needed and the requester has lost
+    the right."""
     existing = AgentTask.objects.filter(operation=operation, step_id=step_id).first()
-    step = _step(operation, step_id, existing)
-    if step is None:
-        raise StepRefused(["step"])
     given = {"task_type": task_type, "args": args, "resource": resource, "host_id": host_id}
-    if differs := [name for name, value in given.items() if step[name] != value]:
-        raise StepRefused(differs)
+    step = _checked_step(operation, step_id, existing, given)
     if existing is not None:
         return existing
     task_type, args, resource, host_id = (step[name] for name in given)

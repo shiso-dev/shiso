@@ -27,7 +27,6 @@ pytestmark = pytest.mark.django_db
 admin_and_client = admin_and_client  # the fixture, imported for pytest to find
 
 
-
 def report(task: AgentTask, *states: str, **kw: Any) -> None:
     """The agent reporting states in order, as record_result accepts them."""
     for seq, state in enumerate(states, start=1):
