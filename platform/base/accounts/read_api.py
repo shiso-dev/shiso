@@ -41,8 +41,7 @@ class UserSerializer(ActionSerializer[User]):
         model = User
         fields = [
             "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
-           ,
-            "two_step_missing",            "is_archived", "is_service_account", "last_login", "actions",
+            "two_step_missing", "is_archived", "is_service_account", "last_login", "actions",
         ]  # fmt: skip
         read_only_fields = fields
 
