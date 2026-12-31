@@ -13,7 +13,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 - On a server where a site was removed from the web proxy before this release, only administrators can read the web proxy's log for 30 days from the first complete scan: SHISO did not keep whose site it was. After that other people read the lines written from then on; the older ones stay with administrators.
 
 - The proxy in front of SHISO must send `/api/v1/bus` to the async process (port 8001), as it does with `/agent/v1/logs/`, and wait at least 30 seconds for an answer. Without it the bell still works, but a page shows new notifications only when you open another page or come back to the window.
-- After the update, restart every worker (`run_worker` and `run_background_worker`): until then no alerts go out, neither by email nor in the app.
+- Stop every program of SHISO before you update, the web processes too. Run the migrations. Then start the new release, with both workers (`run_worker` and `run_background_worker`): without them no alerts go out, neither by email nor in the app. If old and new programs ran side by side all the same, and somebody changed the address of a mail server or webhook or saved a secret then, enter its password, signing secrets and headers again before you start the workers. To go back to the version before, see [the programs of SHISO](docs/admin/processes.md#going-back-to-the-version-before).
 
 ### Added
 
@@ -33,6 +33,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ### Changed
 
+- The passwords of mail servers and the secrets of alert channels are no longer listed under **Settings > Secrets**. You change them on the mail server or the channel itself.
 - Whoever may approve an operation, or asked for it, can read its plan, also without the permission "View logs".
 - An administrator can cancel a rejected operation of somebody else, for example of a person who left. The reason stands in the audit log, and the page keeps the reason of the rejection.
 - Clearer names: "Measurements in a row", "Original threshold" and "Original severity" in the alert rules, "Trusted since" for a trusted browser, "Changes in other modules" of a module, "Sign-in name" of a mail server.

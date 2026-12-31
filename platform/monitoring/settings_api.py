@@ -19,6 +19,7 @@ from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.vault import services as vault
 from base.vault.models import Secret
+from base.view_engine.inputs import WholeRow
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 from monitoring.alert_api import ScopedEnvironmentField, ScopedProjectField
 from monitoring.channels import contract
@@ -77,7 +78,7 @@ def remove_secret(channel: Channel, field: str, actor: Any) -> None:
         vault.remove(actor, secret)
 
 
-class HeaderLineSerializer(serializers.Serializer[dict[str, str]]):
+class HeaderLineSerializer(WholeRow, serializers.Serializer[dict[str, str]]):
     name = serializers.CharField(max_length=64)
     value = serializers.CharField(
         write_only=True,

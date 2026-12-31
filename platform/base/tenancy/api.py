@@ -24,6 +24,7 @@ from base.configuration.record_settings import RecordSettings
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
 from base.tracking import track
+from base.view_engine.inputs import WholeRow
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
 INACTIVE_CLIENT = "This client is inactive. Reactivate it first."
@@ -35,7 +36,7 @@ class ContactLines(serializers.ListSerializer[ClientContact]):
     reorderable = False
 
 
-class ClientContactSerializer(serializers.Serializer[ClientContact]):
+class ClientContactSerializer(WholeRow, serializers.Serializer[ClientContact]):
     """One person line. `id` is read-only so it is not a column; a saved person keeps their
     identity across an edit because the line sends it back and `to_internal_value` keeps it."""
 

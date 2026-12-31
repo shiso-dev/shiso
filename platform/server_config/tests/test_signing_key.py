@@ -116,6 +116,9 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
     planned = [f"{m.app_label}.{m.name}" for m, _ in executor.migration_plan(now)]
     assert planned == [
         "vault.0002_name_inside_ciphertext",
+        "vault.0003_longer_names",
+        "mail_server.0003_password_reserved_name",
+        "monitoring.0013_secrets_reserved_names",
         "server_config.0003_signing_key_name",
         "server_config.0004_last_number_of_a_server",
     ]

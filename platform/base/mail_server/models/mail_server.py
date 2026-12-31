@@ -32,7 +32,7 @@ class MailServer(models.Model):
 
     @property
     def secret_name(self) -> str:
-        return f"mail_server.{self.pk}.password"
+        return f"{vault.RESERVED}base.mail_server.{self.pk}.password"
 
     @property
     def password(self) -> str:

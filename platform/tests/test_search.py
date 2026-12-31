@@ -79,7 +79,9 @@ def test_search_caps_all_six_kinds_and_canonical_routes(world):
             api.get(f"/api/v1/models/operations.operation/{o.pk}").json()["title"],
             STATUS_WORDS[o.state],
         )
-        for o in Operation.objects.all()
+        for o in Operation.objects.filter(
+            pk__in=[r["id"] for r in hits if r["kind"] == "operation"]
+        )
     }
     assert said and said <= shown
     routes = {kind: route for kind, route, _ in KINDS}

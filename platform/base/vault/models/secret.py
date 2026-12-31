@@ -11,7 +11,8 @@ class Secret(models.Model):
     Fernet-encrypted with the vault key and is never in any serializer; code reads a value only
     through `base.vault.services.get`."""
 
-    name = models.CharField(max_length=100, unique=True, validators=[NAME])
+    # room for the longest of SHISO's own: a channel's header, under the reserved start
+    name = models.CharField(max_length=150, unique=True, validators=[NAME])
     description = models.CharField(max_length=200, blank=True)
     ciphertext = models.TextField()
     updated_at = models.DateTimeField(auto_now=True)
