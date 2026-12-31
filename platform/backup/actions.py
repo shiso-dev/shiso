@@ -13,12 +13,12 @@ from backup import answers, texts
 from backup.models import Backup
 from backup.permission_keys import TRIGGER_BACKUP
 from base.accounts.models import User
-from base.tenancy.models import Environment
 from discovery.models import Resource
 from fleet.agents.models import Agent
 from fleet.operations.actions import Action
 from fleet.operations.services import TERMINAL
 from fleet.service_control.planning import NAMES
+from server_config import checks
 
 TAKE = "backup.backup.take"
 # The job ends itself after 6 hours, systemd after 5 minutes more, and it has a minute to stop.
@@ -72,12 +72,7 @@ def checked_service(environment_id: int, database: Resource) -> Resource:
     environments, doubt = service.judged()
     if doubt or environment_id not in environments:
         raise _refuse(texts.UNCERTAIN)
-    clients = (
-        Environment.objects.filter(pk__in=[e for e in environments if e])
-        .values("client")
-        .distinct()
-    )
-    if clients.count() > 1:
+    if checks.serves_two_clients(environments):
         raise _refuse(texts.SHARED)
     unit = service.attributes.get("unit")
     if (

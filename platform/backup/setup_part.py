@@ -24,7 +24,10 @@ def build(
         if type(number) is int
         else None
     )
-    if database is None:
+    # what nobody adopted can be taken away, and never set up
+    if database is None or (
+        arguments["action"] == "allow" and database.state != Resource.State.ADOPTED
+    ):
         raise ValidationError(NO_DATABASE)
     if arguments["action"] == "allow" and not _backed_up_by(environment, runtime, database):
         raise ValidationError(NOT_SERVED)
@@ -41,7 +44,10 @@ def _backed_up_by(environment: Environment, runtime: Resource, database: Resourc
 
 def databases(environment: Environment, runtime: Resource) -> list[dict[str, Any]]:
     found = Resource.objects.filter(
-        kind="database", environment=environment, host_id=runtime.host_id
+        kind="database",
+        state=Resource.State.ADOPTED,
+        environment=environment,
+        host_id=runtime.host_id,
     )
     return [
         {"id": database.pk, "name": database.name}
@@ -56,5 +62,6 @@ PART = Part(
     label="Backups of a database",
     word="backups",
     ready_label="Backups of",
+    typed_removal="sudo shiso-agent job remove backup --name e{environment}-d{database}",
     databases=databases,
 )

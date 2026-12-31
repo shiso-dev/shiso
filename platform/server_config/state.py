@@ -80,11 +80,6 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
         of_service.update(**ticks)
 
 
-def forget_server(host_id: int) -> None:
-    """The yes was taken back, which removes every job of the server."""
-    EnvironmentSetup.objects.filter(host_id=host_id).delete()
-
-
 def _key_is_current(host_id: int) -> bool:
     agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
     keys = (agent and agent.server_keys) or []
@@ -127,14 +122,17 @@ def words(environment: Environment, rows: list[EnvironmentSetup]) -> str:
     return f"{said} · {others} {'other' if others == 1 else 'others'} can be reached"
 
 
-def _blocked(odoo: checks.Odoo) -> str | None:
-    """Why this service can be set up for nothing."""
+def _blocked(odoo: checks.Odoo, *, set_up: bool) -> str | None:
+    """Why nothing can be asked of this service. One that two clients use allows nothing new, and
+    what is set up for it can still be taken away."""
     if odoo.problem:
         return odoo.problem
     if not _key_is_current(odoo.runtime.host_id):
         return NO_PERMISSION
     if (doubt := odoo.runtime.judged()[1]) in planning.DOUBTS:
         return checks.NOT_SURE[doubt]
+    if not set_up and checks.serves_two_clients(odoo.runtime.judged()[0]):
+        return checks.TWO_CLIENTS
     return None
 
 
@@ -150,12 +148,12 @@ def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> st
         return NOT_SEEN
     runtimes = setup.services_of(environment.pk).values()
     if len(runtimes) > 1:
-        reasons = [_blocked(checks.of_runtime(runtime)) for runtime in runtimes]
+        reasons = [_blocked(checks.of_runtime(runtime), set_up=ready) for runtime in runtimes]
         return reasons[0] if all(reasons) else None
     odoo = checks.odoo_of(environment)
     if odoo.problem in (checks.NO_SERVER, checks.NO_SERVICE):
         return NOTHING_TO_SET_UP
-    return _blocked(odoo)
+    return _blocked(odoo, set_up=ready)
 
 
 def _service(
@@ -165,13 +163,16 @@ def _service(
     several: bool,
 ) -> dict[str, Any]:
     """What the dialog can ask of one service."""
-    reason = _blocked(checks.of_runtime(runtime))
+    reason = _blocked(checks.of_runtime(runtime), set_up=bool(rows))
+    two = not reason and checks.serves_two_clients(runtime.judged()[0])
     first = rows[0] if rows else None
     parts = []
     for key, part in setup.PARTS.items():
         if not part.label:
             continue
         alone = checks.SEVERAL if several and part.one_service else ""
+        if two:
+            alone = checks.TWO_CLIENTS
         databases = (
             part.databases(environment, runtime) if part.databases and not (reason or alone) else []
         )
@@ -198,29 +199,38 @@ def _service(
     }
 
 
+def _gone(environment: Environment, rows: list[EnvironmentSetup]) -> list[dict[str, str]]:
+    """What stands for a service that is no more: no order reaches it, only typing on the server."""
+    found = []
+    for row in rows:
+        part = setup.PARTS.get(row.part)
+        if part and part.typed_removal:
+            command = part.typed_removal.format(
+                environment=environment.pk, database=row.database_number
+            )
+            label = f"{part.ready_label} {row.database}"
+            found.append({"label": label, "server": row.host.name, "command": command})
+    return found
+
+
 def choices(environment: Environment) -> dict[str, Any]:
     """What the dialog can ask for, for who manages servers."""
     runtimes = list(setup.services_of(environment.pk).values())
     rows = list(
-        EnvironmentSetup.objects.filter(environment=environment, set_up=True).order_by(
-            "part", "database"
-        )
+        EnvironmentSetup.objects.filter(environment=environment, set_up=True)
+        .select_related("host")
+        .order_by("part", "database")
     )
-    current = {(r.host_id, str(r.attributes.get("unit"))) for r in runtimes}
+    of = {(r.host_id, str(r.attributes.get("unit"))): r for r in runtimes}
     return {
         "services": [
             _service(
                 environment,
                 runtime,
-                # what was set up for a service that is no more can be taken away with any
-                [
-                    row
-                    for row in rows
-                    if (row.host_id, row.unit) == (runtime.host_id, runtime.attributes.get("unit"))
-                    or (row.host_id, row.unit) not in current
-                ],
+                [row for row in rows if of.get((row.host_id, row.unit)) == runtime],
                 len(runtimes) > 1,
             )
             for runtime in runtimes
-        ]
+        ],
+        "gone": _gone(environment, [row for row in rows if (row.host_id, row.unit) not in of]),
     }

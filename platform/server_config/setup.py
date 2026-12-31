@@ -82,6 +82,8 @@ class Part:
     # the databases to choose from, where the part is for one
     databases: Callable[[Environment, Resource], list[dict[str, Any]]] | None = None
     one_service: bool = False  # only for an environment with exactly one Odoo service
+    # what takes one away when its service is gone: typed, with {environment} and {database}
+    typed_removal: str = ""
 
 
 PARTS: dict[str, Part] = {
@@ -220,19 +222,22 @@ def _chosen(environment: Environment, part: Part, service: int | None) -> checks
 
 
 def _odoo(
-    environment_id: int, host_id: int, viewer: User, part: Part, service: int | None
+    environment_id: int, host_id: int, viewer: User, part: Part, arguments: dict[str, Any]
 ) -> tuple[Environment, Resource]:
     seen = visible_environments(AuthorityContext.for_user(viewer))
     environment = seen.filter(pk=environment_id).first()
     if environment is None:
         raise ValidationError(UNKNOWN_ENVIRONMENT)
-    odoo = _chosen(environment, part, service)
+    odoo = _chosen(environment, part, arguments.get("service"))
     if odoo.problem:
         raise ValidationError(odoo.problem)
     if odoo.runtime.host_id != host_id:
         raise ValidationError(OTHER_SERVER)
     if (doubt := odoo.runtime.judged()[1]) in planning.DOUBTS:
         raise ValidationError(checks.NOT_SURE[doubt])
+    allows = arguments["action"] == "allow"
+    if allows and checks.serves_two_clients(odoo.runtime.judged()[0]):
+        raise ValidationError(checks.TWO_CLIENTS)
     return environment, odoo.runtime
 
 
@@ -271,9 +276,7 @@ def _order(look: dict[str, Any], environment: Environment, host_id: int) -> dict
 def plan_look(targets: Targets, arguments: dict[str, Any], viewer: User) -> list[dict[str, Any]]:
     host_id = targets[0]["id"]
     part = arguments["part"]
-    environment, runtime = _odoo(
-        arguments["environment"], host_id, viewer, PARTS[part], arguments.get("service")
-    )
+    environment, runtime = _odoo(arguments["environment"], host_id, viewer, PARTS[part], arguments)
     member, databases = PARTS[part].build(environment, runtime, arguments)
     setup = {
         **{k: arguments[k] for k in ("action", "part", "control", "logs")},
@@ -351,9 +354,12 @@ def plan_apply(targets: Targets, arguments: dict[str, Any], viewer: User) -> lis
 
 def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
     """The signed order, for the job that the set-up's task starts (`Action.secrets`): signed now,
-    from the approved plan, and only while planning again still gives that plan. {} otherwise."""
+    from the approved plan, only while planning again still gives that plan and who asked still
+    holds the right. {} otherwise."""
     approval = approvals.current_valid_approval(operation)
-    if approval is None:
+    if approval is None or not services.holds_capability(
+        operation.principal, MANAGE_SERVERS, APPLY, operation.targets
+    ):
         return {}
     content = approval.plan_revision.content
     try:
@@ -408,6 +414,18 @@ def keep_apply(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
     return {"result": result, **({"reason": ENDS[result]} if result in ENDS else {})}
 
 
+def _allowed(tick: bool) -> str:
+    return "allowed" if tick else "not allowed"
+
+
+def _ticks_words(order: dict[str, Any]) -> str:
+    return f"start and stop {_allowed(order['control'])}, logs {_allowed(order['logs'])}"
+
+
+def _what(about: dict[str, Any]) -> str:
+    return " ".join([about["part"], *about["databases"]])
+
+
 def _tell(operation: Operation) -> None:
     """The audit line and the message on the environment, which its people read: this environment's
     databases and nothing of the server's words."""
@@ -429,14 +447,15 @@ def _tell(operation: Operation) -> None:
             "databases": ", ".join(about["databases"]),
             "operation": str(operation.pk),
             "approved_by": approver.get_username() if approver else "",
+            "control": _allowed(order["control"]),
+            "logs": _allowed(order["logs"]),
         },
     )
     if ticks:
-        control, logs = ("allowed" if order[k] else "not allowed" for k in ("control", "logs"))
-        said = f"Changed on the server: start and stop {control}, logs {logs}."
+        said = f"Changed on the server: {_ticks_words(order)}."
     else:
-        what = " ".join([about["part"], *about["databases"]])
-        said = f"{'Removed from' if removed else 'Set up on'} the server: {what}."
+        did = "Removed from" if removed else "Set up on"
+        said = f"{did} the server: {_what(about)}; {_ticks_words(order)}."
     if len(services_of(environment.pk)) > 1:
         said = f"{said[:-1]} ({order['unit']})."
     Message.objects.create(
@@ -460,16 +479,25 @@ def _action(title: str, **how: Any) -> Action:
     )
 
 
-def _rows(effects: list[dict[str, Any]], words: str) -> list[dict[str, Any]]:
-    return [
-        {
-            "what": words,
-            "file": "",
-            "before": "",
-            "after": " ".join([e["about"]["part"], *e["about"]["databases"]]),
-        }
-        for e in effects
-    ]
+def _planned(about: dict[str, Any]) -> str:
+    """ "Backups of acme_prod"; nothing for the ticks alone, which the row's first words name."""
+    return " ".join(filter(None, [PARTS[about["part"]].ready_label, *about["databases"]]))
+
+
+def _row(what: str, after: str) -> dict[str, Any]:
+    return {"what": what, "file": "", "before": "", "after": after}
+
+
+def _apply_row(step: dict[str, Any]) -> dict[str, Any]:
+    order, about = step["order"], step["about"]
+    if about["part"] == "service":
+        what = "Change the ticks on the server"
+    elif order["action"] == "remove":
+        what = "Take away from the server"
+    else:
+        what = "Set up on the server"
+    words = [_planned(about), order["unit"], _ticks_words(order)]
+    return _row(what, " · ".join(filter(None, words)))
 
 
 ACTIONS = {
@@ -479,7 +507,9 @@ ACTIONS = {
         plan=plan_look,
         requires_approval=False,
         keep_result=keep_look,
-        rows=lambda effects, viewer: _rows(effects, "Look at the server; nothing changes"),
+        rows=lambda effects, viewer: [
+            _row("Look at the server; nothing changes", _planned(e["about"])) for e in effects
+        ],
     ),
     APPLY: _action(
         "Set up server",
@@ -490,6 +520,6 @@ ACTIONS = {
         keep_result=keep_apply,
         secrets=order_values,
         final_reasons=FINAL,
-        rows=lambda effects, viewer: _rows(effects, "Set up on the server"),
+        rows=lambda effects, viewer: [_apply_row(e) for e in effects],
     ),
 }

@@ -29,6 +29,7 @@ DATABASE = re.compile(r"[A-Za-z0-9_.-]{1,63}")
 GENERAL = "The server refused. An administrator can read why under the environment's readiness."
 UNREADABLE = "The server's answer cannot be read. Check again."
 BUSY = "Another job works on this environment now. Check again when it has ended."
+TWO_CLIENTS = "This Odoo service serves more than one client, so nothing can be set up for it."
 NO_SERVER = "SHISO knows no server of this environment."
 NO_SERVICE = "This environment has no adopted Odoo service."
 NO_AGENT = "The server of this environment has no agent."
@@ -398,3 +399,9 @@ def _shared(
         pairs = zip(answer["shared"], answer["shared_text"], strict=True)
         said = [text if _printable(entry) else HIDDEN for entry, text in pairs]
     return [*said, UNPLACED] if unassigned else said
+
+
+def serves_two_clients(environment_ids: set[int | None]) -> bool:
+    """Whether what a service serves (`Resource.judged`) belongs to more than one client."""
+    served = Environment.objects.filter(pk__in=[e for e in environment_ids if e])
+    return served.values("client").distinct().count() > 1

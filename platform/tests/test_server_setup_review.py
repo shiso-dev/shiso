@@ -141,5 +141,5 @@ def test_the_plan_says_what_the_order_does(world: Any) -> None:
     took = rows(action="remove", control=True)
     assert took["what"] == "Take away from the server"
     assert took["after"] == (
-        f"backup acme_prod · {FIRST} · start and stop allowed, logs not allowed"
+        f"Backups of acme_prod · {FIRST} · start and stop allowed, logs not allowed"
     )

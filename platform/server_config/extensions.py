@@ -2,9 +2,11 @@
 agent reports, held against SHISO's own key. It is for people to read only."""
 
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Any
 
 from cryptography.fernet import InvalidToken
+from django.utils import timezone
 from rest_framework.request import Request
 
 from base.accounts.authority import AuthorityContext
@@ -20,6 +22,8 @@ from server_config.models import EnvironmentSetup
 ALLOW_REFUSED = "You do not have permission to allow operations on a server."
 NO_KEY = "SHISO cannot read its signing key, so no server can be given it."
 ALLOW_COMMAND = "sudo shiso-agent job allow server --approval-key {}"
+BY_AGENT = "Reported by the agent."
+TOLD_AT_MOST_EVERY = timedelta(hours=1)
 
 
 def _check_allow(ctx: AuthorityContext, host: Any) -> str | None:
@@ -53,11 +57,9 @@ class AgentServerYes(Extends):
             return ""  # SHISO can sign nothing: no key of a server is current
 
     def on_server_keys(self, before: list[str] | None) -> None:
-        """One audit line and one message on the server for each change the agent reports."""
+        """One audit line for each change the agent reports, and at most one message an hour."""
         super().on_server_keys(before)  # type: ignore[misc]
         keys = self.server_keys  # type: ignore[attr-defined]
-        if before and not keys:
-            state.forget_server(self.host_id)  # type: ignore[attr-defined]
         if keys and not before:
             event, said = "server_allowed", "Operations allowed on this server."
         elif before and not keys:
@@ -73,11 +75,19 @@ class AgentServerYes(Extends):
             host,
             detail={"agent_id": str(self.pk), "public_keys": ", ".join(keys)},
         )
+        told = Message.objects.filter(
+            model=host._meta.label_lower,
+            record_id=str(host.pk),
+            body__endswith=BY_AGENT,
+            created_at__gt=timezone.now() - TOLD_AT_MOST_EVERY,
+        )
+        if told.exists():  # a held agent cannot fill the chatter; the audit has every change
+            return
         Message.objects.create(
             model=host._meta.label_lower,
             record_id=str(host.pk),
             kind=Message.Kind.TRACKING,
-            body=f"{said} Reported by the agent.",
+            body=f"{said} {BY_AGENT}",
         )
 
 

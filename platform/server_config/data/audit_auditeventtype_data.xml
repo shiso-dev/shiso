@@ -6,11 +6,11 @@
     </record>
     <record id="audit_auditeventtype_server_config_environment_set_up" model="audit.AuditEventType">
       <field name="action">server_config.environment_set_up</field>
-      <field name="detail_keys" eval="['approved_by', 'databases', 'operation', 'part', 'service']"/>
+      <field name="detail_keys" eval="['approved_by', 'control', 'databases', 'logs', 'operation', 'part', 'service']"/>
     </record>
     <record id="audit_auditeventtype_server_config_environment_removed" model="audit.AuditEventType">
       <field name="action">server_config.environment_removed</field>
-      <field name="detail_keys" eval="['approved_by', 'databases', 'operation', 'part', 'service']"/>
+      <field name="detail_keys" eval="['approved_by', 'control', 'databases', 'logs', 'operation', 'part', 'service']"/>
     </record>
     <record id="audit_auditeventtype_server_config_server_allowed" model="audit.AuditEventType">
       <field name="action">server_config.server_allowed</field>
