@@ -121,7 +121,8 @@ def test_a_token_is_nowhere_after_it_was_shown(admin, owner):
     sa = create(admin, owner)
     api = api_as(admin)
     raw = api.post(TOKENS, {"service_account": sa["id"]}, format="json").json()["token"]
-    secret = raw.rsplit("_", 1)[1]
+    secret = raw.split("_", 2)[2]  # it can hold an underscore itself
+    assert len(secret) > 40
     for path in (tokens_of(sa["id"]), ACCOUNTS, f"{ACCOUNTS}{sa['id']}", thread(sa["id"])):
         response = api.get(path)
         assert response.status_code == 200, (path, response.content)

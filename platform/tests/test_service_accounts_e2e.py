@@ -120,6 +120,9 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     expect(page.get_by_role("button", name="Undo")).to_have_count(0)
     expect(page.get_by_role("button", name="Issue token")).to_have_count(0)
     expect(tokens).to_contain_text("Account inactive")  # without a reload
+    # a closed window takes its step out of the browser's history; a goto before that is aborted
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    settled(page)
     account.refresh_from_db()
     assert not account.is_active
     page.goto(f"{live_server.url}/service-accounts")
@@ -144,7 +147,10 @@ def test_access_is_given_on_the_record_and_never_beyond_the_owner(page, live_ser
     choose(dialog, "Client", "Owned")
     give = dialog.get_by_role("button", name="Grant access", exact=True)
     give.click()
-    expect(dialog).to_contain_text("only be given access where its owner has access")
+    refused = page.get_by_role("dialog", name="Could not do that")
+    expect(refused).to_contain_text("only be given access where its owner has access")
+    refused.get_by_role("button", name="Close", exact=True).last.click()
+    expect(refused).to_have_count(0)
     accounts.create_grant(admin, owner, Role.objects.get(key="developer"), client)
     give.click()
     expect(dialog).to_have_count(0)
