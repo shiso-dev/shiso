@@ -10,6 +10,7 @@ import pytest
 
 from base.accounts.models import User
 from base.audit.models import AuditEvent
+from base.tracking import track
 
 from .invitations_grants_helpers import api_as, make_admin, make_user
 from .model_urls import TOKENS, tokens_of
@@ -93,6 +94,7 @@ def test_the_owner_field_offers_people_sorted_by_the_name_that_is_shown(admin, o
     last = make_user("zz-first")
     last.first_name = "Aaron"
     last.save()
+    track(last, None)
     rows = api_as(admin).get("/api/v1/models/accounts.user/?ordering=name")
     assert rows.status_code == 200, rows.content
     shown = [row["display_name"] for row in rows.json()["results"]]

@@ -102,11 +102,13 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     confirm = page.get_by_role("dialog", name="Deactivate svc-ci-bot?")
     expect(confirm).to_contain_text("Its tokens stop working straight away.")
     press(page, confirm.get_by_role("button", name="Deactivate", exact=True), keyboard)
-    expect(page.get_by_text("svc-ci-bot was deactivated.")).to_be_visible()
+    said = page.get_by_role("list", name="Notifications")  # the status region says it too
+    expect(said.get_by_text("svc-ci-bot was deactivated.")).to_be_visible()
     expect(page.get_by_role("button", name="Undo")).to_have_count(0)
     expect(page.get_by_role("button", name="Issue token")).to_have_count(0)
     account.refresh_from_db()
     assert not account.is_active
     page.goto(f"{live_server.url}/service-accounts")
     settled(page)
-    expect(page.get_by_text("Inactive", exact=True)).to_be_visible()
+    row = page.get_by_role("row").filter(has_text="svc-ci-bot")
+    expect(row).to_contain_text("Inactive")

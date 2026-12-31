@@ -8,6 +8,7 @@ from typing import Any
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,12 +29,27 @@ from base.audit.models import AuditEvent
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
-    """Service-level ValidationError becomes a 400 instead of a 500."""
+    """Service-level ValidationError becomes a 400 instead of a 500, and a missing value is asked
+    for in a person's words."""
     if isinstance(exc, DjangoValidationError):
         exc = serializers.ValidationError(
             exc.message_dict if hasattr(exc, "error_dict") else exc.messages
         )
+    if isinstance(exc, serializers.ValidationError):
+        exc.detail = _say_required(exc.detail)
     return drf_exception_handler(exc, context)
+
+
+def _say_required(detail: Any) -> Any:
+    """DRF's "may not be null" is a programmer's sentence: to a person the field is required. A
+    field's own words ("Choose a client.") stay."""
+    if isinstance(detail, dict):
+        return {name: _say_required(value) for name, value in detail.items()}
+    if isinstance(detail, list):
+        return [_say_required(value) for value in detail]
+    if detail == serializers.Field.default_error_messages["null"]:
+        return ErrorDetail(str(serializers.Field.default_error_messages["required"]), "required")
+    return detail
 
 
 class IsAdministrator(BasePermission):

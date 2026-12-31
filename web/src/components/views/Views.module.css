@@ -2508,6 +2508,13 @@ span + .frame:has(> .lineTable) {
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
 }
+/* A list to choose from keeps its caret at the end: the mark stands before it. */
+.fieldControl:has([data-picker]) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] [data-picker] input {
+  padding-inline-end: var(--space-12);
+}
 /* Fields sit in Odoo-style groups on the one column grid (decision 0137): a label column and a field
    column. A field fills the field column of its group and never goes past it, on a record form,
    a dialog and a settings page alike. */
