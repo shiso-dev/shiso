@@ -73,6 +73,7 @@ def ui_world():
     users = {"administrator": admin}
     for role in ("developer", "functional_consultant"):
         user = User.objects.create(username=f"u4a-{role}")
+        add_totp(user)
         Grant.objects.create(user=user, role=Role.objects.get(key=role), client=client)
         users[role] = user
     operations = [
