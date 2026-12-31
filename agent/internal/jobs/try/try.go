@@ -153,6 +153,9 @@ func answer(ctx context.Context, pid, port int, ended <-chan struct{}) string {
 		case <-ctx.Done():
 			return "time_limit"
 		case <-ended:
+			if ctx.Err() != nil { // the time limit is what ended it
+				return "time_limit"
+			}
 			return "odoo_stopped"
 		case <-time.After(100 * time.Millisecond):
 		}
