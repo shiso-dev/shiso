@@ -172,6 +172,8 @@ class Form(Group):
 @dataclass(frozen=True, kw_only=True)
 class Filter(Node):
     domain: list[Any]
+    # The filters between two `<separator/>`: those of one group mean "or" (as in Odoo).
+    group: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)

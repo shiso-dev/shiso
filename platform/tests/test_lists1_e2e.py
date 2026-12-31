@@ -396,7 +396,7 @@ TAGGED = {
     0: "",
     1: "search=acme&search_field=client__name",
     2: TERMS,
-    5: f"{TERMS}&filter=production,staging&group_by=client",
+    5: f"{TERMS}&filter=production,not_checked&group_by=client",
 }
 
 

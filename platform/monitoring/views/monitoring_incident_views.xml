@@ -94,6 +94,7 @@
         <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
         <filter name="acknowledged" string="Acknowledged" domain="[('state', '=', 'acknowledged')]"/>
         <filter name="recovered" string="Recovered" domain="[('state', '=', 'recovered')]"/>
+        <separator/>
         <filter name="critical" string="Critical" domain="[('severity', '=', 'critical')]"/>
         <filter name="warning" string="Warning" domain="[('severity', '=', 'warning')]"/>
       </search>
