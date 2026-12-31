@@ -523,15 +523,9 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 	slices.Sort(u.Closed)
 	u.Closed = slices.Compact(u.Closed)
 	for _, folder := range code {
-		if err := checkPath("--code", folder); err != nil {
-			return who, err
-		}
-		real, err := s.real(folder)
+		real, err := s.codeAt(*u, who, folder, confs)
 		if err != nil {
-			return who, fmt.Errorf("--code: %w", err)
-		}
-		if err := s.checkCode(*u, real, confs); err != nil {
-			return who, fmt.Errorf("--code %s: %w", folder, err)
+			return who, err
 		}
 		source, err := restoretest.SourceIn(s.at(mountTable), real)
 		if err != nil {
@@ -539,9 +533,6 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 		}
 		if err := errors.Join(checkPath("--code", real), checkPath("the place of --code on its disk", source)); err != nil {
 			return who, err
-		}
-		if err := s.mayEnter(who, real); err != nil {
-			return who, fmt.Errorf("the user %s cannot reach %s, and the test gets no more than its Odoo has: %w", who.name, real, err)
 		}
 		if !slices.Contains(u.folders(), real) {
 			u.Code = append(u.Code, [2]string{real, source})
@@ -551,6 +542,32 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 		return who, errors.New("--code FOLDER is missing: once for each folder with code of this Odoo, its Python included")
 	}
 	return who, nil
+}
+
+// codeAt is where a folder of code really is. The name is judged before the disk is looked at, and one answer covers
+// all that Odoo's user cannot reach: the setup runs as root, and says nothing of what only root sees.
+func (s server) codeAt(u restoreUnit, who accountOf, folder string, confs []string) (string, error) {
+	if err := checkPath("--code", folder); err != nil {
+		return "", err
+	}
+	judged := func(rules func(restoreUnit, string, []string) error, path string) error {
+		if err := rules(u, path, confs); err != nil {
+			return fmt.Errorf("--code %s: %w", folder, err)
+		}
+		return nil
+	}
+	if err := judged(s.codeName, folder); err != nil {
+		return "", err
+	}
+	unreachable := fmt.Errorf("--code %s: it is not there, is no folder, or the user %s cannot reach it: the test gets no more than its Odoo has", folder, who.name)
+	if s.mayEnter(who, folder) != nil {
+		return "", unreachable
+	}
+	real, err := s.real(folder)
+	if err != nil {
+		return "", unreachable
+	}
+	return real, judged(s.checkCode, real)
 }
 
 // otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they stay closed too.
@@ -629,6 +646,11 @@ func (s server) checkCode(u restoreUnit, path string, confs []string) error {
 	if info, err := os.Stat(s.at(path)); err != nil || !info.IsDir() {
 		return errors.New("not a folder")
 	}
+	return s.codeName(u, path, confs)
+}
+
+// codeName is what a folder's name says against it, without a look at the folder.
+func (s server) codeName(u restoreUnit, path string, confs []string) error {
 	if strings.Count(path, "/") < 2 {
 		return errors.New("a folder of the first level holds more than code: name the folders in it")
 	}
