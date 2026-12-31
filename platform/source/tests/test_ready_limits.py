@@ -34,12 +34,12 @@ AT = [
     number.MOST_LINK_BYTES, LARGEST_LIST,
 ]  # fmt: skip
 OVER = [
-    (0, "It holds 100,001 files, more than the 100,000 that SHISO can deploy."),
+    (0, "It holds 150,001 files, more than the 150,000 that SHISO can deploy."),
     (1, "Its files take 5,121 MB on a disk, more than the 5,120 MB that a server takes."),
     (2, "The names of its files take 65 MB, more than the 64 MB that SHISO can deploy."),
     (3, "It holds 10,001 links, more than the 10,000 that a server takes."),
     (4, "The paths and targets of its links take 9 MB, more than the 8 MB that a server takes."),
-    (5, "The names of its files take 17 MB, more than the 16 MB that SHISO can deploy."),
+    (5, "The names of its files take 25 MB, more than the 24 MB that SHISO can deploy."),
 ]
 
 
@@ -76,7 +76,7 @@ def test_the_limits_count_over_the_whole_commit(world: Any, holds: Any) -> None:
     working(world.a1, address="https://git.example.com/oca/web.git", use="submodule")
     half = used(0, number.MOST_FILES // 2 + 1)
     state, texts = read(world, holds, one=with_sub(used=half), sub=contents(used=half))
-    assert (state, texts) == ("problems", [OVER[0][1].replace("100,001", "100,002")])
+    assert (state, texts) == ("problems", [OVER[0][1].replace("150,001", "150,002")])
 
 
 @pytest.mark.django_db

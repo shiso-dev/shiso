@@ -32,7 +32,7 @@ from source.git_service.tree import LONGEST_LINK, SUBMODULE
 TYPES = {"100644": "file", "100755": "program", "120000": "link"}
 # What one commit may ask for, submodules included: so that its lists stay below 100 MB of memory in
 # the process they are in, and the service calculates one number at a time.
-MOST_FILES = 100_000
+MOST_FILES = 150_000
 MOST_PARTS = 64  # folders of a path
 LARGEST_TARGETS = 4 * 1024**2  # bytes of all links' targets that a comparison follows
 LARGEST_LISTS = 32 * 1024**2  # bytes of the lists of one commit, submodules included

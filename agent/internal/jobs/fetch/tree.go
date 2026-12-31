@@ -27,7 +27,8 @@ const (
 
 	// What a commit may have many of. The names and link targets lie in memory, and each entry is a file on the disk.
 	mostSubmodules = 200      // of one repository, as SHISO reads them
-	maxListed      = 64 << 20 // bytes of the lists of all repositories of a version: more than half a million files
+	mostFiles      = 150_000  // files, programs and links of a version, as SHISO numbers them
+	maxListed      = 64 << 20 // bytes of the lists of all repositories of a version
 	entryBytes     = 64       // what an entry takes in a list beside its name
 	mostLinks      = 10_000   // of a version
 	maxKept        = 8 << 20  // bytes of the paths and targets of all links of a version
@@ -50,15 +51,19 @@ const (
 type room struct {
 	left                int64
 	listed, links, kept int
+	files               int
 }
 
 func (r *room) take(e entry, last string) error {
 	r.listed += len(e.path) + entryBytes
+	if e.mode != modeModule {
+		r.files++
+	}
 	if e.mode == modeLink {
 		r.links, r.kept = r.links+1, r.kept+len(e.path)+int(min(e.size, maxPath))
 	}
 	switch {
-	case r.listed > maxListed:
+	case r.listed > maxListed, r.files > mostFiles:
 		return fail(tooManyFiles)
 	case r.links > mostLinks:
 		return fail(tooManyLinks)

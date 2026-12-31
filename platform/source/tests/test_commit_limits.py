@@ -146,12 +146,12 @@ def test_modules_in_modules_at_any_depth_take_little_memory(measure: Any) -> Non
     assert found["peak"] < 100 and found["cpu"] < 10
 
 
-@pytest.mark.parametrize(("count", "reason"), [(215_000, ""), (240_000, "contents")])
+@pytest.mark.parametrize(("count", "reason"), [(320_000, ""), (360_000, "contents")])
 def test_the_largest_list_of_files_has_a_known_cost(measure: Any, count: int, reason: str) -> None:
-    """Just below 16 MB of list, and just above."""
+    """Just below 24 MB of list, and just above."""
     found = measure([("100644", f"m/{one // 500}/{one:06d}", b"") for one in range(count)])
     assert found["reason"] == reason
-    assert found["peak"] < 150 and found["cpu"] < 30
+    assert found["peak"] < 175 and found["cpu"] < 30
 
 
 @pytest.mark.parametrize(

@@ -102,7 +102,8 @@ def test_the_largest_comparison_takes_less_than_100_mb() -> None:
 
     tracemalloc.start()
     try:
-        assert len(changes.compare(Both([]), call(["m1"]))["changed"]["m1"]) == 2000
+        asked = call(["m1"], seconds=600)  # measured for memory; tracemalloc slows it
+        assert len(changes.compare(Both([]), asked)["changed"]["m1"]) == number.MOST_FILES // 50
     finally:
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()

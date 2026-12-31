@@ -71,7 +71,8 @@ REASONS: dict[str, str] = {
     "size": "The repository {repository} is larger than the limit in the settings.",
     "version_size": "The files of this commit take more than 5 GB.",
     "too_many_files": (
-        "The lists of the commit's files take more than 64 MB, the most a server reads."
+        "The commit has more than 150,000 files, or their lists take more than 64 MB, the most "
+        "a server reads."
     ),
     "too_many_links": "The commit has more than 10,000 links, the most a server takes.",
     "links_too_long": (
