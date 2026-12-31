@@ -26,7 +26,8 @@ if [ -z "$bin" ]; then
   work=$(mktemp -d)
   bin=$work
   (cd agent && export CGO_ENABLED=0 && go build -o "$bin/shiso-agent" ./cmd/shiso-agent &&
-    go build -o "$bin/shiso-agent-helper" ./cmd/shiso-agent-helper && go test -c -tags realhost -o "$bin/host.test" ./internal/jobs)
+    go build -o "$bin/shiso-agent-helper" ./cmd/shiso-agent-helper && go test -c -tags realhost -o "$bin/host.test" ./internal/jobs &&
+    go test -c -tags realhost -o "$bin/place.test" ./internal/jobs/place)
 fi
 
 docker build -q --build-arg "BASE_IMAGE=$base" -t "$name-base" deploy/dev/hosts >/dev/null
@@ -41,7 +42,7 @@ for try in 1 2 3 4; do
   [ "$try" != 4 ] || { echo "FAIL  systemd in the container cannot limit memory"; exit 1; }
   docker restart "$name" >/dev/null
 done
-for f in shiso-agent shiso-agent-helper host.test old-helper; do
+for f in shiso-agent shiso-agent-helper host.test place.test old-helper; do
   [ ! -e "$bin/$f" ] || docker cp "$bin/$f" "$name:/usr/local/bin/$f" >/dev/null
 done
 docker cp platform/fleet/agents/scripts/install.sh "$name:/root/install.sh" >/dev/null
@@ -100,3 +101,5 @@ systemd-run -q --unit=listen-tcp socat TCP-LISTEN:8099,fork,reuseaddr /dev/null
 systemd-run -q --unit=listen-docker socat UNIX-LISTEN:/run/docker.sock,mode=666,fork /dev/null
 SETUP
 docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run "${BACKUP_UNIT_RUN:-^Test(Host|Server)[0-9]}" -test.timeout 12m
+# A mount needs root and a host of its own.
+docker exec "$name" /usr/local/bin/place.test -test.v -test.run '^TestAMountInside' -test.timeout 2m

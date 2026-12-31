@@ -68,6 +68,7 @@ func newRig(t *testing.T) *rig {
 	g.job = Job{Environment: 41, Request: open("request"), Records: open("records"), Folder: open("env"), Store: open("store"), UID: os.Getuid()}
 	g.write("records/state.json", deploy.NoState().Text())
 	g.write("records/lock", "")
+	g.write("records/inuse.json", inUse(nil))
 	return g
 }
 
