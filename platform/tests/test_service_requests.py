@@ -236,7 +236,7 @@ def test_a_server_with_two_clients_plans_only_the_askers_service(team):
     assert state(operation) == S.WAITING_FOR_APPROVAL
 
 
-def test_a_service_account_does_it_or_is_refused_but_never_asks(team):
+def test_a_service_account_controls_no_service_and_asks_for_none(team):
     admin = make_admin()
     owner = team.person("owner", "developer")
     _, raw, _ = make_sa(admin, owner, team.world.a)  # developer grants
@@ -247,7 +247,7 @@ def test_a_service_account_does_it_or_is_refused_but_never_asks(team):
     for env in ("stg", "prod"):
         payload = body | {"targets": [env_target(team.envs[env])]}
         got[env] = api.post(URL, payload, format="json", HTTP_IDEMPOTENCY_KEY=env).status_code
-    assert got == {"stg": 202, "prod": 403}
+    assert got == {"stg": 403, "prod": 403}
     team.request(team.person("fc", "consultant"))  # a person can
     assert service_operations().count() == 1
 
