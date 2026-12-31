@@ -583,7 +583,7 @@ def model_viewset(
             list=extend_schema(
                 parameters=[
                     OpenApiParameter(name, int)
-                    for name in (*api.filter_params, *api.filter_records)
+                    for name in {**api.filter_params, **api.filter_records}
                 ],
                 responses=grouped_response(api.list_serializer, api.label),
             )
