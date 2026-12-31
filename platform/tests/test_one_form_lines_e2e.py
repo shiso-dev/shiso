@@ -28,9 +28,9 @@ LINES_JS = r"""() => {
   const px = v => Math.round(v), box = e => e.getBoundingClientRect();
   const words = label => {
     for (let n = label.nextSibling; n; n = n.nextSibling) {
-      if (n.nodeType === 3 && n.textContent) { const r = document.createRange(); r.selectNodeContents(n); return px(box(r).left); }
+      if (n.nodeType === 3 && n.textContent) { const r = document.createRange(); r.selectNodeContents(n); return [px(box(r).left), getComputedStyle(label.parentElement).fontSize]; }
       const input = n.nodeType === 1 && (n.matches('input') ? n : n.querySelector('input'));
-      if (input) { if (!input.value) return null; const s = getComputedStyle(input); return px(box(input).left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth)); }
+      if (input) { if (!input.value) return null; const s = getComputedStyle(input); return [px(box(input).left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth)), s.fontSize]; }
     }
     return null;
   };

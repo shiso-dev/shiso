@@ -126,6 +126,8 @@
     min-block-size: var(--control-height);
     padding-block: 0;
     overflow-wrap: anywhere;
+    /* a value reads in the size it is typed in, as in the rows of the form */
+    font-size: var(--text-input);
   }
   .stacked[data-lines] tbody td > :global(.phone-label) {
     flex: none;
