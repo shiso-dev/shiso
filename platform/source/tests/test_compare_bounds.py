@@ -203,7 +203,7 @@ def test_the_lists_of_submodules_that_are_kept_stay_within_100_mb() -> None:
                 gitlinks = [[f"s{n}", commit] for n in range(count)]
             else:
                 rows = [
-                    [f"d{repository}/{side}{n:06}" + "x" * 300, "file", f"{side}{n:063}"]
+                    [f"d{repository}/{side}{n:06}{'x' * 150}/{'x' * 149}", "file", f"{side}{n:063}"]
                     for n in range(rows_each)
                 ]
             answer = {"files": rows, "submodules": gitlinks, "size": 1, "used": [0, 0, 0]}
