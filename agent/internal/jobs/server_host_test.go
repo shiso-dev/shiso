@@ -255,7 +255,6 @@ func TestServer1TheReadingFindsEveryLogin(t *testing.T) {
 	}
 }
 
-// Odoo's user can put anything in the place of its settings: both commands say no, and soon.
 // inTime is `command` with an end: a FIFO that is waited on must not hang the whole run. Nobody types
 // these two, so they are the functions, in this process.
 func inTime(t *testing.T, args []string) (out string, err error) {
@@ -273,6 +272,7 @@ func inTime(t *testing.T, args []string) (out string, err error) {
 	return out, err
 }
 
+// Odoo's user can put anything in the place of its settings: both commands say no, and soon.
 func TestServer1SettingsThatAreNoSmallFile(t *testing.T) {
 	const settings = "/etc/odoo/odoo.conf"
 	sh(t, "mv "+settings+" /etc/odoo/kept")
