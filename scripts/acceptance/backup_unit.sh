@@ -72,8 +72,11 @@ fi
 { echo '[options]'; echo 'admin_passwd = not-a-real-secret'; [ -z "$DATA_DIR" ] || echo "data_dir = $DATA_DIR"; } >/etc/odoo/odoo.conf
 printf '#!/bin/bash\nsleep infinity &\nwait\n' >/usr/local/bin/odoo-bin
 chmod 0755 /usr/local/bin/odoo-bin
+# Setting up deploys takes a start line that begins with a Python: here a shell under that name.
+mkdir -p /usr/local/lib/standin
+ln -sf /bin/bash /usr/local/lib/standin/python3
 for s in "odoo-17 odoo" "odoo-root root"; do
-  printf '[Service]\nUser=%s\nExecStart=/bin/bash /usr/local/bin/odoo-bin -c /etc/odoo/odoo.conf\n' "${s#* }" >"/etc/systemd/system/${s% *}.service"
+  printf '[Service]\nUser=%s\nExecStart=/usr/local/lib/standin/python3 /usr/local/bin/odoo-bin -c /etc/odoo/odoo.conf\n' "${s#* }" >"/etc/systemd/system/${s% *}.service"
 done
 systemctl daemon-reload
 systemctl start odoo-17 odoo-root shiso-agent-helper postgresql

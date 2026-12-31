@@ -5,6 +5,7 @@ full walk (decision 0130)."""
 
 import itertools
 import json
+import os
 import re
 from typing import Any, cast
 
@@ -418,7 +419,8 @@ def walk_the_inventory_by_role(page: Any, live_server: Any, ui_world: Any, role:
             label = f"{surface.name} [{surface.mode} {role} {scheme}]"
             ui_gates(page, label, surface.route, width, failures)
             failures += [f"{label} at {width}: {line}" for line in r2a_failures(page)]
-            shot(page, f"{role}-{surface.name}-{surface.mode}-{scheme}-{width}")
+            if not os.environ.get("CI"):  # a person looks at these; CI does not upload them
+                shot(page, f"{role}-{surface.name}-{surface.mode}-{scheme}-{width}")
     WALK.mkdir(parents=True, exist_ok=True)
     (WALK / f"outcomes-{role}.json").write_text(json.dumps(outcomes, indent=2))
     walked = [key for key, status in outcomes.items() if status.startswith("ok")]

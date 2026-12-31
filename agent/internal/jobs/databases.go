@@ -12,7 +12,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
+	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +30,41 @@ type reach struct {
 	User        string    `json:"user"`
 	Findings    []finding `json:"findings"`
 	Since       string    `json:"since"`
+	// Of a database server elsewhere, as its name had them at this yes: the facts job reaches these and no other.
+	Addresses []string `json:"addresses,omitempty"`
+}
+
+// addressesOf are the addresses of the database server of the list, nil for one on this server. The setup job has no
+// name server, so they are taken at the yes, which an administrator gives in a shell.
+func (s server) addressesOf(ctx context.Context, l List) ([]string, error) {
+	if filepath.IsAbs(l.Socket) || !serverName.MatchString(l.Socket) { // the second is refused elsewhere
+		return nil, nil
+	}
+	var found []netip.Addr
+	if a, err := netip.ParseAddr(l.Socket); err == nil {
+		found = []netip.Addr{a}
+	} else {
+		lookup := s.lookup
+		if lookup == nil {
+			lookup = func(ctx context.Context, name string) ([]netip.Addr, error) {
+				return net.DefaultResolver.LookupNetIP(ctx, "ip", name)
+			}
+		}
+		ctx, cancel := context.WithTimeout(ctx, readLimit)
+		defer cancel()
+		found, _ = lookup(ctx, l.Socket) // no answer and an empty one are the same here
+	}
+	var all []string
+	for _, a := range found {
+		if a.Zone() == "" { // systemd takes no zone
+			all = append(all, a.Unmap().String())
+		}
+	}
+	if len(all) == 0 {
+		return nil, fmt.Errorf("the address of the database server %s cannot be found: look at db_host in odoo.conf and at the name server, and run the command again", l.Socket)
+	}
+	slices.Sort(all)
+	return slices.Compact(all), nil
 }
 
 func reachPath(environment int64) string {
@@ -56,6 +94,12 @@ func (r reach) covers(f finding) bool {
 		slices.ContainsFunc(r.Findings, func(o finding) bool { return o.Superuser && o.Server == f.Server })
 }
 
+// plainAddress: written as this program writes it, for it goes into a unit that root writes.
+func plainAddress(text string) bool {
+	a, err := netip.ParseAddr(text)
+	return err == nil && a.Zone() == "" && a.String() == text
+}
+
 // readReach answers only for a file that nobody but root can have written, and that is exactly what the command writes.
 func (s server) readReach(environment int64) (reach, error) {
 	raw, err := s.readOwn(reachPath(environment))
@@ -63,7 +107,8 @@ func (s server) readReach(environment int64) (reach, error) {
 		return reach{}, err
 	}
 	var r reach
-	if json.Unmarshal(raw, &r) != nil || !bytes.Equal([]byte(r.text()), raw) || r.Version != 1 || r.Environment != environment {
+	if json.Unmarshal(raw, &r) != nil || !bytes.Equal([]byte(r.text()), raw) || r.Version != 1 || r.Environment != environment ||
+		slices.ContainsFunc(r.Addresses, func(a string) bool { return !plainAddress(a) }) {
 		return reach{}, fmt.Errorf("%s is not an exception that this version of the agent wrote: take it away with: sudo shiso-agent job remove databases --environment %d", reachPath(environment), environment)
 	}
 	return r, nil
@@ -104,15 +149,19 @@ func (s server) databasesCommand(ctx context.Context, verb string, args []string
 	if err != nil {
 		return err
 	}
-	if len(found) == 0 {
-		_, err := fmt.Fprintf(out, "Nothing is in the way of environment %d that is not allowed already: nothing changes.\n", id)
+	addresses, err := s.addressesOf(ctx, now)
+	if err != nil {
 		return err
+	}
+	if len(found) == 0 {
+		return s.readdress(id, now.Socket, addresses, before, in, out)
 	}
 	if at := slices.IndexFunc(found, func(r reached) bool { return r.beyond.unnamed() }); at >= 0 {
 		return fmt.Errorf("no yes can be given: %s. Close some of them first", found[at].text)
 	}
-	e := reach{Version: 1, Environment: id, Service: now.Service, User: now.User, Findings: findings(found), Since: s.now().UTC().Format(time.RFC3339)}
+	e := reach{Version: 1, Environment: id, Service: now.Service, User: now.User, Findings: findings(found), Since: s.now().UTC().Format(time.RFC3339), Addresses: addresses}
 	e.print(out, found)
+	e.printAddresses(out, now.Socket)
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -126,14 +175,51 @@ func (s server) databasesCommand(ctx context.Context, verb string, args []string
 	if again.User != e.User || len(found) == 0 || !slices.Equal(findings(found), e.Findings) {
 		return errors.New("something changed while you were asked, and nothing was written. Run the command again")
 	}
+	return s.writeReach(e, out)
+}
+
+func (s server) writeReach(e reach, out io.Writer) error {
 	if err := s.ownFolder(listDir, strconv.Itoa(s.uid), strconv.Itoa(s.gid), 0o755); err != nil {
 		return err
 	}
-	if err := replaceFile(s.at(reachPath(id)), e.text()); err != nil {
+	if err := replaceFile(s.at(reachPath(e.Environment)), e.text()); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "\nAllowed. To take it back: %s\n", takeBack(id))
+	_, err := fmt.Fprintf(out, "\nAllowed. To take it back: %s\n", takeBack(e.Environment))
 	return err
+}
+
+func (r reach) printAddresses(out io.Writer, database string) {
+	if len(r.Addresses) > 0 {
+		fmt.Fprintf(out, "The job that reads Odoo's facts may then reach %s at %s only.\n", database, strings.Join(r.Addresses, ", "))
+	}
+}
+
+// readdress is a yes to what was allowed before: only where the database server has other addresses now is there
+// something to say yes to.
+func (s server) readdress(environment int64, database string, addresses []string, before seen, in io.Reader, out io.Writer) error {
+	e, err := s.readReach(environment)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && (len(addresses) == 0 || slices.Equal(e.Addresses, addresses)) {
+		_, err = fmt.Fprintf(out, "Nothing is in the way of environment %d that is not allowed already: nothing changes.\n", environment)
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	was := "none"
+	if len(e.Addresses) > 0 {
+		was = strings.Join(e.Addresses, ", ")
+	}
+	fmt.Fprintf(out, "The database server %s is at %s, before %s. What you allowed stays as it was. After your yes, set environment %d up again in SHISO.\n",
+		database, strings.Join(addresses, ", "), was, environment)
+	e.Addresses, e.Since = addresses, s.now().UTC().Format(time.RFC3339)
+	e.printAddresses(out, database)
+	whole, err := s.agreed(before, in, out)
+	if err != nil {
+		return err
+	}
+	defer whole.Close()
+	return s.writeReach(e, out)
 }
 
 // listFor is what a look at an environment starts from: its list, or before the first setup the named service.

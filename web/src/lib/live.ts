@@ -2,6 +2,7 @@ import type { QueryFunctionContext } from "@tanstack/react-query";
 import { readJSON } from "../api/client";
 import { modelRoute } from "../api/model-path";
 import { refetching } from "./background";
+import { GROUPS_AT_FULL_PACE, POLL_MANY_GROUPS_MS } from "./limits";
 import { pollInterval, UNDER_WAY } from "./services";
 import type { GroupPage, ListPage, RecordData } from "./view-types";
 
@@ -18,9 +19,13 @@ export function rowsInterval(endpoint: string, page?: ListPage) {
   return false;
 }
 
-/** The same pace for the group heads, while one of the operations they count can still change. */
-export const groupsInterval = (page?: GroupPage) =>
-  pollInterval("operation", page?.under_way ? "running" : "");
+/** The same pace for the group heads, while one of the operations they count can still change;
+ * slower with many groups open, whose rows are read with them. */
+export function groupsInterval(page?: GroupPage) {
+  const pace = pollInterval("operation", page?.under_way ? "running" : "");
+  const many = (page?.opened ?? 0) > GROUPS_AT_FULL_PACE;
+  return pace && many ? POLL_MANY_GROUPS_MS : pace;
+}
 
 /** The group heads of a list. Those of operations also say whether one of them is under way, and
  * the rows under them are read again with them: head, pager and rows say the same. */
@@ -47,9 +52,14 @@ export async function readGroups(
     background,
   );
   const page = await read();
+  const rows = { queryKey: ["list", endpoint] };
+  const opened = context.client
+    .getQueryCache()
+    .findAll({ ...rows, type: "active" }).length;
+  // one read of a group at a time: a slow one is left to finish, not started anew
   if (background)
-    void context.client.invalidateQueries({ queryKey: ["list", endpoint] });
-  return { ...page, under_way: count > 0 };
+    void context.client.invalidateQueries(rows, { cancelRefetch: false });
+  return { ...page, under_way: count > 0, opened };
 }
 
 /** The pace of a record's page: an operation follows its own state, another record the work on it

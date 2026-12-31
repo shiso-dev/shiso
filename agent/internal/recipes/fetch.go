@@ -55,7 +55,7 @@ func StartFetch(ctx context.Context, h JobHost, unit, folder string, r fetch.Req
 			return nil, errors.New("SHISO gave other keys than the request needs")
 		}
 	}
-	if err := leave(folder, r); err != nil {
+	if err := leave(filepath.Join(folder, fetch.RequestFile), r.Text(), 0o644); err != nil {
 		return nil, err
 	}
 
@@ -136,10 +136,10 @@ func StartFetch(ctx context.Context, h JobHost, unit, folder string, r fetch.Req
 	}
 }
 
-// leave writes the request for the job, which is another user: the folder lets in only the agent and the job's group.
-func leave(folder string, r fetch.Request) error {
-	path := filepath.Join(folder, fetch.RequestFile)
-	return errors.Join(os.WriteFile(path+".new", []byte(r.Text()), 0o644), os.Chmod(path+".new", 0o644), os.Rename(path+".new", path))
+// leave writes a request whole, with this mode whatever the agent's mask is. A job that is another user than the agent
+// reads it with 0644: its folder lets in only the agent and the job's group.
+func leave(path, text string, mode os.FileMode) error {
+	return errors.Join(os.WriteFile(path+".new", []byte(text), mode), os.Chmod(path+".new", mode), os.Rename(path+".new", path))
 }
 
 // FetchStatus says how one run is doing, from its output after the cursor. Only the job's own last line is a result, as

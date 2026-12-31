@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
-import { WriteError } from "../../api/client";
+import { ApiError, WriteError } from "../../api/client";
 import { dialogInfo, reportError, routeError } from "../../lib/error-routing";
 import { formErrors } from "../../lib/form-errors";
 import { useServices } from "../../lib/services";
@@ -79,6 +79,10 @@ function useSend(
 ) {
   const { data, queryClient } = useServices();
   const busy = useRef(false);
+  const reread = () =>
+    queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== "views",
+    });
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
   const [codeProblem, setCodeProblem] = useState("");
@@ -92,9 +96,7 @@ function useSend(
     try {
       const answer: unknown = await data.write(path, "POST", body);
       notify(typeof success === "string" ? success : success(answer));
-      await queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== "views",
-      });
+      await reread();
       done();
     } catch (failure) {
       if (stays && routeError(failure, { fields: true }) === "message")
@@ -110,6 +112,11 @@ function useSend(
         const { code, ...others } = byField;
         setCodeProblem((code ?? []).join(" "));
         setProblem([...alert, ...Object.values(others).flat()].join(" "));
+      }
+      // too late: what the window asked about is not so any more
+      if (!stays && failure instanceof ApiError && failure.status === 409) {
+        done();
+        await reread();
       }
     } finally {
       busy.current = false;

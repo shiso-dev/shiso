@@ -62,6 +62,8 @@ it("shows a token secret once: it is gone from the page after Done", async () =>
   })) as HTMLInputElement;
   expect(field.value).toBe(SECRET);
   await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeTruthy(); // only Done and the cross close it
+  await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(container.ownerDocument.body.innerHTML).not.toContain(SECRET);
 });

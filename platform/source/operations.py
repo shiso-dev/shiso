@@ -139,9 +139,14 @@ ACTION = Action(
     workflow="SourceVerifyWorkflow",
     capability=MANAGE_SOURCE,
     subjects=_subjects,
+    uncancellable="A repository check cannot be cancelled.",
 )
 FETCH_ACTION = replace(
-    ACTION, title="Fetch repository", plan=_plan_fetch, workflow="SourceFetchWorkflow"
+    ACTION,
+    title="Fetch repository",
+    plan=_plan_fetch,
+    workflow="SourceFetchWorkflow",
+    uncancellable="A repository fetch cannot be cancelled.",
 )
 
 

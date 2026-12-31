@@ -124,10 +124,23 @@
 .composer .problem {
   color: var(--status-danger-text);
 }
+/* The list of names stands at the text box; `list-place.ts` says where. react-aria writes its own
+   place on the element, hence `!important`. Under the header and the title rows. */
+.names {
+  display: flex;
+  flex-direction: column;
+  position: fixed !important;
+  z-index: var(--layer-raised) !important;
+  inset: var(--names-top, auto) auto var(--names-bottom, auto)
+    var(--names-left, auto) !important;
+  max-block-size: var(--names-room) !important;
+}
 .people {
+  min-block-size: 0;
   max-block-size: 16rem;
   min-inline-size: 14rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .people li {
   display: flex;

@@ -6,8 +6,8 @@ from temporalio.common import RetryPolicy
 
 from base.runner.names import NON_RETRYABLE
 
-# `finish` is an operation's last word: without it nobody can end the operation, so it is tried
-# until the database is back. An error that cannot heal still ends it.
+# For what nobody says a second time: `finish`, without which nobody can end an operation, and the
+# reading of an approval. Tried until the database is back; an error that cannot heal still ends it.
 FINISH_RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
     backoff_coefficient=2.0,

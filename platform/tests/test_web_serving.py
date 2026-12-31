@@ -25,14 +25,15 @@ def test_anonymous_deep_link_requires_sign_in(client):
     assert response["Location"] == "/accounts/login/?next=/environments"
 
 
-def test_shell_has_escaped_start_data_authority_csrf_and_no_cache(signed_in):
+def test_shell_has_escaped_start_data_authority_csrf_and_is_not_stored(signed_in):
     client, user = signed_in
     user.first_name = '</script><script>alert("x")</script>&'
     user.save()
     track(user, None)
     response = client.get("/environments/12")
     assert response.status_code == 200
-    assert response["Cache-Control"] == "no-cache"
+    # Back after signing out must not bring the page back from memory
+    assert response["Cache-Control"] == "no-store"
     html = response.content.decode()
     match = re.search(r'<script id="start-data" type="application/json">(.*?)</script>', html)
     assert match

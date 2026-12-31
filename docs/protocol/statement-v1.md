@@ -2,7 +2,7 @@
 
 SHISO signs an order for one environment, or for a service of a whole server; a job on the server checks it there, **without asking SHISO**, and takes everything it does from the order. The agent only carries it: a taken-over agent can hold an order back, but cannot change it, use it twice or use it later.
 
-Nothing acts on an order yet. This version defines the format, the signer (`platform/server_config/services.py`) and the verifier (Go package `agent/internal/statement`).
+SHISO sends no orders yet. This version defines the format, the signer (`platform/server_config/services.py`) and the verifier (Go package `agent/internal/statement`). The agent acts on `setup` orders (`agent/internal/jobs/setup.go`).
 
 | File | What |
 |---|---|
@@ -45,7 +45,7 @@ The member named like the kind holds the rest, and the other one is not there. `
 
 `packages`, `modules` and `databases` are in ascending order, none twice.
 
-`setup` lets the server work for one part of an environment, or takes that away. It is always signed with `person_with_code`, for staging and development too. **Nothing acts on it yet.**
+`setup` lets the server work for one part of an environment, or takes that away. It is always signed with `person_with_code`, for staging and development too. **The agent acts on it; SHISO does not send one yet.**
 
 | Field | Meaning |
 |---|---|
