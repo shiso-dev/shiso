@@ -6,6 +6,7 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from base.audit.models import AuditEvent
+from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import api_as
 from discovery.models import Resource
 from fleet.agents.models import Agent
@@ -36,7 +37,14 @@ def service(name: str) -> Resource:
 
 
 def second_service(world: Any) -> None:
-    """The other Odoo of the server now serves a database of this environment."""
+    """The other Odoo of the server now serves a database of this environment. Its other databases
+    are in a second environment of the same client: one client, so it may be set up."""
+    also = Environment.objects.create(
+        project=world.env.project, client=world.env.client, name="e-a-second", kind="staging"
+    )
+    Resource.objects.filter(kind="database", name__in=("acme_main", "acme_staging")).update(
+        environment=also
+    )
     Resource.objects.filter(kind="database", name=OTHER_DATABASE).update(environment=world.env)
     Agent.objects.filter(pk=world.agent.pk).update(server_keys=[server_config.public_key()])
 
@@ -117,6 +125,14 @@ def test_a_service_added_later_changes_nothing_silently(world: Any) -> None:
     given = choices(world, "change_server_setup")
     assert [r["part"] for r in given[FIRST]["ready"]] == ["backup"]
     assert given[OTHER_SERVICE]["ready"] == []
+
+
+def test_a_service_that_two_clients_share_is_refused(world: Any) -> None:
+    Resource.objects.filter(kind="database", name=OTHER_DATABASE).update(environment=world.env)
+    Agent.objects.filter(pk=world.agent.pk).update(server_keys=[server_config.public_key()])
+    database = Resource.objects.get(kind="database", name=OTHER_DATABASE).pk
+    said = refused(world, service=service(OTHER_SERVICE).pk, database=database)
+    assert said == checks.TWO_CLIENTS
 
 
 def test_the_ticks_of_one_service_leave_the_others(world: Any) -> None:
