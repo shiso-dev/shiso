@@ -681,7 +681,7 @@ A service the helper does not have as adopted on this host (its `allow_units` or
 
 ### E.8 `core.backup.start`, `core.backup.status`, `core.backup.cancel` (`type_version` 1)
 
-A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`, which the server's administrator installs and allows with `shiso-agent job allow backup`. SHISO can start that unit and nothing more: the database, the files and the folder are written in the unit. No task waits for the backup.
+A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`, which a setup of the environment installs and allows (a signed order, after the administrator's yes for the server). SHISO can start that unit and nothing more: the database, the files and the folder are written in the unit. No task waits for the backup.
 
 | Type | `args` | Mutation | Result |
 |---|---|---|---|

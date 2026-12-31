@@ -10,12 +10,12 @@ State of this version: the server takes a setup from SHISO, and SHISO can ask it
 sudo shiso-agent job allow server --approval-key '<the key of your SHISO>'
 ```
 
-This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy, and every setup from SHISO, is refused. Backups that you allowed with their own command need no such yes.
+This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy, and every setup from SHISO, of backups too, is refused.
 
 | Option | Meaning |
 |---|---|
 | `--approval-key` | The key whose signature an order must have. Two while SHISO changes from one key to another |
-| `--backup-folder` | Where the backups that SHISO sets up will lie, `/var/backups/shiso` without it. Backups that you allowed with `job allow backup` keep their own folder |
+| `--backup-folder` | Where the backups that SHISO sets up will lie, `/var/backups/shiso` without it. |
 | `--postgres-user` | The user as which PostgreSQL runs here, `postgres` without it |
 
 Run it again to change one of them; what you do not name stays. When a key goes, nothing that it signed counts any more, for no environment. The yes is in `/etc/shiso-agent/server.json`. If that file is damaged, was changed by hand or belongs to somebody else, no order counts.
@@ -46,7 +46,7 @@ After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-a
 
 ## Start and stop, and logs
 
-Two ticks in the setup of an environment, one for starting, stopping and restarting its Odoo service and one for reading its log. SHISO writes them into `allow_units` and `allow_log_units` of `/etc/shiso-agent/helper.toml`, only for a service that is an Odoo with a database on this server, does not run as root and belongs to no other environment. Which lines it wrote stands in `/etc/shiso-agent/lines.json`. Taking a tick away, or `sudo shiso-agent job remove server`, removes those lines and leaves the ones you wrote yourself. A service that is ticked can be started and stopped by whoever takes over the program `shiso-agent` on this server, without an order and without a code.
+Two ticks in the setup of an environment, one for starting, stopping and restarting its Odoo service and one for reading its log. Once something is set up, the choice "Change the ticks" changes only them. The log can hold names and email addresses of customers. SHISO writes them into `allow_units` and `allow_log_units` of `/etc/shiso-agent/helper.toml`, only for a service that is an Odoo with a database on this server, does not run as root and belongs to no other environment. Which lines it wrote stands in `/etc/shiso-agent/lines.json`. Taking a tick away, or `sudo shiso-agent job remove server`, removes those lines and leaves the ones you wrote yourself. A service that is ticked can be started and stopped by whoever takes over the program `shiso-agent` on this server, without an order and without a code.
 
 ## When a deploy is refused
 

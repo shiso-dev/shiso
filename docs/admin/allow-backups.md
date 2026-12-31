@@ -1,35 +1,22 @@
 # Let SHISO back up an Odoo of your server
 
-For the administrator of the server on which Odoo runs. SHISO can start a backup only after you ran this command, and it cannot run or change the command itself.
+For the administrator of the server on which Odoo runs, and for who sets it up in SHISO. SHISO can start a backup only after your yes on the server and a setup that somebody read and approved.
 
 State of this version: a backup stays on the server where it was made. If you lose that server, you lose the backup too. Odoo as a service of systemd is supported, Docker is not yet.
 
 ## What you need
 
-- The agent of SHISO on this server, and root rights.
+- The agent of SHISO on this server, and your yes for the whole server: [first, once for each server](allow-deploys.md#first-once-for-each-server).
 - Free space for all files of Odoo and its database, once more. During a backup 10% of the disk stays free.
 - The package `postgresql-client` of the version of your PostgreSQL.
 
-## The command
+## Set up the backups of a database
 
-The first backup fails on a server that does not allow it yet, and SHISO then shows the line to type, in the field `command` of that backup. It is complete, with the names of your server. One line is for one database.
+On the page of the environment, press **Set up on server**, or later **Server setup…** in its gear menu. Choose the database and press **Check**. The server looks and changes nothing. Read its text, then press **Set up** and approve. The server does exactly what the text says, and nothing when it would differ by then. One setup is for one database, and the environment needs exactly one adopted Odoo service.
 
-```sh
-sudo shiso-agent job allow backup --name e41-d7 --environment 41 --unit odoo-17.service \
-  --database acme --folder /var/backups/shiso/e41-d7
-```
+The job runs as the user of this Odoo, never as root, and backs up this one database. The backups go to a folder of its own under `/var/backups/shiso`, or under the folder that you named with `--backup-folder`.
 
-| Option | Meaning |
-|---|---|
-| `--name` | The name of the job. Keep it as SHISO shows it: SHISO starts the job by this name |
-| `--environment` | SHISO's number of the environment |
-| `--unit` | The Odoo service. The backup runs as its user, never as root |
-| `--database` | The one database that this job backs up |
-| `--folder` | Where the backups go. You may choose another folder outside the files of Odoo. Only root may be able to write in the folders above it |
-
-The command prints what it is going to do, asks, and changes nothing before the answer `yes`. When the user of Odoo cannot log in to PostgreSQL without a password, it also prints the lines to add there.
-
-Then ask for the backup again.
+When the user of Odoo cannot log in to PostgreSQL without a password, the text also holds the lines to add there. `sudo shiso-agent job last` shows the last text on the server, with the lines ready to paste.
 
 ## Ask for a backup
 
@@ -66,4 +53,4 @@ Attention also says when databases have the same Odoo ID, as after a copy, whate
 
 ## See it and take it back
 
-`sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove backup --name e41-d7` takes it back; the backups stay in their folder.
+`sudo shiso-agent job list` shows what is set up. `sudo shiso-agent job remove backup --name e41-d7` takes it back on the server; the backups stay in their folder. In SHISO, the same window offers **Take away**.
