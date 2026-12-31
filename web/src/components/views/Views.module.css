@@ -3115,7 +3115,7 @@ textarea.secret {
 
 @media (max-width: 45rem) {
   textarea.secret {
-    block-size: 5lh;
+    block-size: 3lh;
   }
 }
 
