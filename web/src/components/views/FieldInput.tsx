@@ -270,8 +270,19 @@ export function LabelUnit({
 }
 
 /** A group of label and field pairs on the page grid: the one place that draws them. */
-export function FieldGroup({ children }: { children: ReactNode }) {
-  return <dl className={styles.kv}>{children}</dl>;
+/** `fixed`: one width for the labels, where rows come and go and the values must not move. */
+export function FieldGroup({
+  children,
+  fixed,
+}: {
+  children: ReactNode;
+  fixed?: boolean;
+}) {
+  return (
+    <dl className={fixed ? `${styles.kv} ${styles.kvFixed}` : styles.kv}>
+      {children}
+    </dl>
+  );
 }
 
 /** One pair: the label cell and the field cell. `field` wraps the control in the engine's field

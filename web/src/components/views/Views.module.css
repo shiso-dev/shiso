@@ -1578,6 +1578,10 @@ section + section > .detailTitle {
   /* a taller neighbour in the groups grid must not stretch these rows */
   align-content: start;
 }
+/* before the phone's rule for .kv, which has the same weight and so still wins there */
+.kvFixed {
+  grid-template-columns: var(--label-max) minmax(0, 1fr);
+}
 /* Every field label: weight 500 in the text colour, optional ones too (owner, 9 November; this
    overrides the mock's muted optional labels). */
 .kv dt,

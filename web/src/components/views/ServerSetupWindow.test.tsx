@@ -31,6 +31,7 @@ const service = {
     {
       key: "backup",
       label: "Backups of a database",
+      ready_label: "Backups of",
       reason: "",
       databases: [{ id: 3, name: "acme" }],
     },
@@ -137,7 +138,7 @@ it("names the server in a row of its own, and one choice is plain text", async (
   open();
   expect(await screen.findByText("db-1")).toBeTruthy();
   expect(screen.getByText("odoo.service")).toBeTruthy();
-  expect(screen.getByText("Backups of a database: acme")).toBeTruthy();
+  expect(screen.getByText("Backups of acme")).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
 });
 
@@ -163,7 +164,7 @@ it("offers what is ready again where the set-up is outdated", async () => {
     choices: { outdated: true },
   });
   await screen.findByRole("combobox");
-  expect(options()[0]).toBe("Backups of a database: acme");
+  expect(options()[0]).toBe("Backups of acme");
 });
 
 it("gives its notices the window's width, outside the label column", async () => {
@@ -197,7 +198,7 @@ it("shows what was asked as the same rows, not editable", async () => {
   open({ look: { state: "running" } });
   await press("Check");
   expect(await screen.findByText(/The server is looking/)).toBeTruthy();
-  expect(screen.getByText("Backups of a database: acme")).toBeTruthy();
+  expect(screen.getByText("Backups of acme")).toBeTruthy();
   expect(screen.getByText("db-1")).toBeTruthy();
   const tick = screen.getByRole("checkbox", { name: "Start and stop" });
   expect((tick as HTMLInputElement).disabled).toBe(true);
@@ -313,4 +314,49 @@ it("asks every two seconds again for a check made long after the first", async (
   await act(() => vi.advanceTimersByTimeAsync(4500));
   expect(reads.filter((id) => id === "L2").length).toBeGreaterThan(2);
   vi.useRealTimers();
+});
+
+it("keeps a sentence at the top while the server looks and after", async () => {
+  open({ look: { state: "running" } });
+  await press("Check");
+  const looking = await screen.findByText(
+    "The server is looking. Nothing changes.",
+  );
+  expect(looking.nextElementSibling?.tagName).toBe("DL");
+});
+
+it("stands the same place after the server's answer", async () => {
+  open();
+  await press("Check");
+  const after = await screen.findByText(
+    "The server has looked. Nothing has changed.",
+  );
+  expect(after.nextElementSibling?.tagName).toBe("DL");
+});
+
+it.each(["it runs as root", ""])(
+  "says that the server refused a check, with the reason %s",
+  async (reason) => {
+    open({ said: { result: "refused", lines: [], reason } });
+    await press("Check");
+    const line = await screen.findByText("The server refused.");
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(screen.queryAllByRole("figure")).toHaveLength(reason ? 1 : 0);
+  },
+);
+
+it("says both losses again at the end", async () => {
+  open({
+    services: [{ ...service, control: true, ready: [done] }],
+    said: { result: "ready" },
+  });
+  await screen.findByRole("combobox");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+  await press("Check");
+  await press("Take away");
+  expect(await screen.findByText("Done.")).toBeTruthy();
+  expect(
+    screen.getByText(/SHISO can no longer back up/).nextElementSibling
+      ?.textContent,
+  ).toBe("SHISO can no longer start, stop or read the log of this service.");
 });

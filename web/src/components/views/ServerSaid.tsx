@@ -35,6 +35,15 @@ export function useServerWords(operation: string, state: string) {
   });
 }
 
+/** SHISO's own line above the box, wherever the server said no. */
+export function Refused() {
+  return (
+    <p role="alert" className={styles.notice}>
+      The server refused.
+    </p>
+  );
+}
+
 /** Root's text in its own box: plain, fixed width, no link and nothing to copy, since it comes
  * through the agent. `onRead` says that the lines are on the screen. */
 export default function ServerSaid({

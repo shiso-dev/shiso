@@ -27,6 +27,7 @@ function open(given: Record<string, unknown> = {}) {
       {
         key: "backup",
         label: "Backups of a database",
+        ready_label: "Backups of",
         reason: "",
         databases: [{ id: 3, name: "acme" }],
       },
@@ -147,4 +148,12 @@ it("keeps the ticks when something else stays set up", async () => {
   await box("Logs");
   choose("Take away: Backups of acme");
   expect((await box("Start and stop")).checked).toBe(true);
+});
+
+it("says both losses one after the other, before and after", async () => {
+  open({ ready: [backup], logs: true });
+  await box("Logs");
+  choose("Take away: Backups of acme");
+  const first = screen.getByText(/SHISO can then no longer back up/);
+  expect(first.nextElementSibling?.textContent).toBe(LAST);
 });
