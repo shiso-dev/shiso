@@ -92,7 +92,7 @@ def test_the_permission_gives_the_line_without_being_an_administrator(world: Wor
     other = developer(world, discover_hosts="all")
     PersonCapability.objects.create(user=other, capability="manage_servers", level="all")
     given = api_as(other).post(host_url(world, "allow_operations"))
-    assert given.status_code == 200 and given.json()["key"] == server_config.public_key()
+    assert given.status_code == 200 and server_config.public_key() in given.json()["command"]
 
 
 def test_without_a_key_there_is_a_sentence_and_no_line(world: World) -> None:

@@ -30,6 +30,12 @@ OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "another server"
 OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
 
 
+def kept_under(order: dict[str, Any]) -> tuple[str, int]:
+    """What a set-up record is for: the part, and the database's number where it has one."""
+    part = order["part"]
+    return part, (order.get(part) or {}).get("database_number", 0)
+
+
 def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     """`step` is the look's or the set-up's planned step, `answer` what `read_answer` gave."""
     order = step.get("order") or step["args"]["setup"]
@@ -40,8 +46,7 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     rows = EnvironmentSetup.objects.filter(environment=environment_id)
     # the two ticks belong to one service: the others keep theirs
     of_service = rows.filter(host_id=step["host_id"], unit=order.get("unit", ""))
-    part = order["part"]
-    number = (order.get(part) or {}).get("database_number", 0)
+    part, number = kept_under(order)
     if did and removes and part != "service":
         rows.filter(part=part, database_number=number).delete()
         of_service.update(control=order["control"], logs=order["logs"])  # of what stays
@@ -259,4 +264,6 @@ def choices(environment: Environment) -> dict[str, Any]:
             for runtime in runtimes
         ],
         "gone": _gone(environment, [row for row in rows if (row.host_id, row.unit) not in of]),
+        # the window then offers what is ready once more
+        "outdated": bool(_outdated(environment, rows, runtimes)),
     }

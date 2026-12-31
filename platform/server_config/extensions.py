@@ -24,7 +24,10 @@ from server_config import services, setup, state
 from server_config.models import EnvironmentSetup
 
 ALLOW_REFUSED = "You do not have permission to allow operations on a server."
-NO_KEY = "SHISO cannot read its signing key, so no server can be given it."
+NO_KEY = (
+    "SHISO cannot read its signing key, so no server can be given it. "
+    "Whoever runs SHISO itself can repair this."
+)
 ALLOW_COMMAND = "sudo shiso-agent job allow server --approval-key {}"
 BY_AGENT = "Reported by the agent."
 TOLD_AT_MOST_EVERY = timedelta(hours=1)
@@ -39,7 +42,7 @@ def _run_allow(request: Request, host: Any, data: dict[str, Any]) -> dict[str, A
     key = AgentServerYes.approval_key()
     if not key:
         raise Conflict(NO_KEY)
-    return {"command": ALLOW_COMMAND.format(key), "key": key}
+    return {"command": ALLOW_COMMAND.format(key)}
 
 
 class HostYes(Extends):
@@ -123,9 +126,9 @@ class EnvironmentServerSetup(Extends):
 
     @computed(schema={"type": "string", "nullable": True}, detail_only=True)
     def server_setup_operation(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
-        """The set-up that waits for approval, for who may see it."""
-        waiting = _waiting(records, request)
-        return {env.pk: waiting.get(env.pk) for env in records}
+        """The set-up that waits for approval, or what the server refused, for who may see it."""
+        found = {**_refused(records, request), **_waiting(records, request)}
+        return {env.pk: found.get(env.pk) for env in records}
 
 
 def _waiting(environments: Sequence[Any], request: Request) -> dict[int, str]:
@@ -139,6 +142,33 @@ def _waiting(environments: Sequence[Any], request: Request) -> dict[int, str]:
     return {environment: str(operation) for environment, operation in rows}
 
 
+def _refused(environments: Sequence[Any], request: Request) -> dict[int, str]:
+    """Where the field says "Refused": the newest check or set-up of what the server refused."""
+    rows = list(EnvironmentSetup.objects.filter(environment__in=environments))
+    ready = {row.environment_id for row in rows if row.set_up}
+    refused = {
+        (row.environment_id, row.part, row.database_number)
+        for row in rows
+        if row.refused and row.environment_id not in ready
+    }
+    if not refused:
+        return {}
+    finished = operations.visible_operations(authority_of(request)).filter(
+        action_type__in=(setup.LOOK, setup.APPLY),
+        state__in=(Operation.State.SUCCEEDED, Operation.State.FAILED),
+    )
+    named = {f"{record_filters.NAMED}__in": [environment for environment, _, _ in refused]}
+    plans = PlanRevision.objects.filter(operation__in=finished, **named)
+    found = {}
+    for environment, step, operation in plans.order_by("operation__created_at").values_list(
+        record_filters.NAMED, "content__effects__0", "operation_id"
+    ):
+        order = step.get("order") or step["args"]["setup"]
+        if (environment, *state.kept_under(order)) in refused:
+            found[environment] = str(operation)
+    return found
+
+
 class SetupAnswer(Extends):
     _inherit = "operations.Operation"
 
@@ -148,9 +178,7 @@ class SetupAnswer(Extends):
         asks for the server's words, which leave by their own address only."""
         found: dict[Any, Any] = {record.pk: None for record in records}
         failed = [
-            r
-            for r in records
-            if r.action_type == setup.APPLY and r.state == Operation.State.FAILED
+            r for r in records if r.action_type == setup.APPLY and r.state == Operation.State.FAILED
         ]
         if failed and setup.manages_servers(authority_of(request)):
             names = dict(

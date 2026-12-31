@@ -60,7 +60,7 @@ CHOOSE_SERVICE = "Choose the Odoo service."
 UNKNOWN_SERVICE = "This is no Odoo service of this environment."
 NOT_CHECKED = "Check the server first."
 NOT_READY = "The last check did not come to a text to approve."
-NEWER = "A newer check of this environment exists. Approve what that one shows."
+NEWER = "Somebody checked this again. Check again to see the current state."
 MOVED = "The environment or its Odoo changed since the check. Check again."
 
 

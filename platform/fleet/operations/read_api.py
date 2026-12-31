@@ -28,7 +28,9 @@ from base.audit.redaction import (
     scrub_document,
     scrub_error_text,
 )
+from base.tenancy.models import Environment
 from base.view_engine.looks import look
+from discovery.workspace import environment_title
 from fleet import permission_keys
 from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
@@ -79,17 +81,17 @@ class OperationSerializer(ActionSerializer[Operation]):
         rows = (
             visible_environments(authority_of(self.context["request"]))
             .filter(pk__in=of.values())
-            .values_list("pk", "name", "kind", "project_id", "project__name")
+            .select_related("project")
         )
         seen = {
-            pk: {
+            env.pk: {
                 "type": "environment",
-                "id": pk,
-                "name": f"{project_name} / {name}",
-                "production": kind == "production",
-                "project": project,
+                "id": env.pk,
+                "name": environment_title(env),
+                "production": env.kind == Environment.Kind.PRODUCTION,
+                "project": env.project_id,
             }
-            for pk, name, kind, project, project_name in rows
+            for env in rows
         }
         return {operation: seen[pk] for operation, pk in of.items() if pk in seen}
 

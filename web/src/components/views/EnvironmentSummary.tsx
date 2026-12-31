@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Look } from "../../lib/view-types";
 import { RecordLink } from "./RecordLink";
 import { fields, object, Status, text, type FieldProps } from "./Fields";
@@ -50,12 +51,14 @@ function EnvironmentSummary({ value }: FieldProps) {
             {databases.map((item, index) => {
               const database = object(item);
               return (
-                <span key={text(database.id)}>
-                  {index > 0 && ", "}
-                  <ResourceLink resource={database}>
-                    {text(database.name)}
-                  </ResourceLink>
-                </span>
+                <Fragment key={text(database.id)}>
+                  <span>
+                    <ResourceLink resource={database}>
+                      {text(database.name)}
+                    </ResourceLink>
+                    {index < databases.length - 1 && ","}
+                  </span>{" "}
+                </Fragment>
               );
             })}
           </dd>

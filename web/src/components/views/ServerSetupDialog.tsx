@@ -184,7 +184,7 @@ export default function ServerSetupDialog({
 }) {
   const { data, queryClient, startData } = useServices();
   const choices = useAskedOnce(() =>
-    writeJSON<{ services: Service[]; gone?: Gone[] }>(
+    writeJSON<{ services: Service[]; gone?: Gone[]; outdated?: boolean }>(
       recordPath(endpoint, record.id, verb),
       "POST",
       startData.csrf_token,
@@ -207,11 +207,13 @@ export default function ServerSetupDialog({
   const given = several
     ? services!.find((one) => one.id === picked)
     : services?.[0];
-  const outdated = String(record.server_setup ?? "").startsWith("Outdated");
+  const outdated = choices.data?.outdated ?? false;
   const options = given && !given.reason ? choicesOf(given, outdated) : [];
   const unavailable = given?.parts.filter((part) => part.reason) ?? [];
   const ticks =
     ticked ?? (options.length ? ticksFor(given!, options[chosen]) : null);
+  const last =
+    options[chosen]?.action === "remove" && given!.ready.length === 1;
 
   const looked = useOperation(look);
   const lookState = looked.data?.state ?? "queued";
@@ -372,11 +374,6 @@ export default function ServerSetupDialog({
                   <span>{given.server}</span>
                 </FieldRow>
               )}
-              {given?.reason && (
-                <p role="alert" className={styles.notice}>
-                  {given.reason}
-                </p>
-              )}
               {given && !given.reason && (
                 <FieldRow
                   label="What to do"
@@ -416,14 +413,20 @@ export default function ServerSetupDialog({
                   )}
                 </FieldRow>
               )}
-              {ticks && <TickRows ticks={ticks} change={setTicked} />}
-              {choices.data!.gone?.map((one) => (
-                <p key={one.command} className={styles.notice}>
-                  {one.label}: the Odoo service it was set up for is gone. To
-                  take it away, type on {one.server}: <code>{one.command}</code>
-                </p>
-              ))}
+              {ticks && !last && <TickRows ticks={ticks} change={setTicked} />}
             </FieldGroup>
+            {last && <p>{TICKS_GO}</p>}
+            {given?.reason && (
+              <p role="alert" className={styles.notice}>
+                {given.reason}
+              </p>
+            )}
+            {choices.data!.gone?.map((one) => (
+              <p key={one.command} className={styles.notice}>
+                {one.label}: the Odoo service it was set up for is gone. To take
+                it away, type on {one.server}: <code>{one.command}</code>
+              </p>
+            ))}
           </>
         ) : apply ? (
           <Ending
@@ -522,20 +525,27 @@ function TickRows({
   ));
 }
 
+const TICKS_GO =
+  "SHISO may then no longer start, stop or read the log of this service.";
+
 function AskedRows({ asked }: { asked: Asked }) {
+  const goes = asked.action === "remove" && !asked.control && !asked.logs;
   return (
-    <FieldGroup>
-      <FieldRow label="Odoo service" field={false}>
-        <span>{asked.unit}</span>
-      </FieldRow>
-      <FieldRow label="Server" field={false}>
-        <span>{asked.server}</span>
-      </FieldRow>
-      <FieldRow label="What to do" field={false}>
-        <span>{asked.label}</span>
-      </FieldRow>
-      <TickRows ticks={asked} />
-    </FieldGroup>
+    <>
+      <FieldGroup>
+        <FieldRow label="Odoo service" field={false}>
+          <span>{asked.unit}</span>
+        </FieldRow>
+        <FieldRow label="Server" field={false}>
+          <span>{asked.server}</span>
+        </FieldRow>
+        <FieldRow label="What to do" field={false}>
+          <span>{asked.label}</span>
+        </FieldRow>
+        {!goes && <TickRows ticks={asked} />}
+      </FieldGroup>
+      {goes && <p>{TICKS_GO}</p>}
+    </>
   );
 }
 
