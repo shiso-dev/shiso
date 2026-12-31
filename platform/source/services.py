@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from base.audit import services as audit
+from base.configuration import declarations
 from base.configuration.values import settings_value
 from base.tracking import track
 from base.vault import services as vault
@@ -222,6 +223,26 @@ def _shown_or_none(repository: Repository, ip: str) -> str:
         return _shown(repository, ip)
     except GitServiceError:
         return ""
+
+
+def raise_limit(key: str) -> str:
+    """What to do about a limit of the settings, for a person who may not open their pages."""
+    return f"ask an administrator to raise {declarations.installed()[key].label} in Settings."
+
+
+def limit_reached(repository: Repository) -> str | None:
+    """For a state that a limit of the settings caused: the value in force, and what to do."""
+    if repository.state == "size":
+        key = "source.largest_repository_gb"
+        most = int(settings_value(key, repository.project))
+        return f"The maximum is {most:,} GB. Make the repository smaller, or {raise_limit(key)}"
+    if repository.state == "branches":
+        key = "source.most_branches"
+        return (
+            f"The maximum is {int(settings_value(key)):,} branches. Delete branches at the Git "
+            f"host, or {raise_limit(key)}"
+        )
+    return None
 
 
 def too_many_branches(listed: Branches) -> bool:

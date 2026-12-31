@@ -2,19 +2,19 @@ import { reportError } from "./error-routing";
 import { useNavigate } from "@tanstack/react-router";
 import type { HistoryState } from "@tanstack/history";
 import { useServices } from "./services";
+import { addressOf } from "./navigation";
 
 export function useOpenAction() {
   const navigate = useNavigate();
   const services = useServices();
   return (route: string, state: Partial<HistoryState> = {}) => {
     if (!route.startsWith("/") || route.startsWith("//")) return;
-    const [path, search = ""] = route.split("?");
+    const address = addressOf(route);
     void navigate({
-      to: path,
-      search: () => Object.fromEntries(new URLSearchParams(search)),
+      ...address,
       state: { navigationKind: "menu", pointer: false, ...state },
     });
-    const match = /^\/(projects|hosts)\/(\d+)$/.exec(path);
+    const match = /^\/(projects|hosts)\/(\d+)$/.exec(address.to);
     if (match)
       void services.data
         .write("/api/v1/navigation-entries", "POST", {

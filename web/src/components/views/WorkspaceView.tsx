@@ -185,8 +185,7 @@ export default function WorkspaceView({
         recordTrail: undefined,
         navigationKind: "context",
       },
-      // the router leaves the page where it is when the address names a tab
-    }).then(() => window.scrollTo(0, 0));
+    });
   }
   const error = parent.error ?? children.error ?? childMetadata.error;
   if (!parent.data && refused(parent.error)) return <NotFound />;

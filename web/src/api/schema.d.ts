@@ -5407,7 +5407,10 @@ export interface components {
             readonly left_out: number;
             readonly verifying: boolean;
             readonly fetching: boolean;
-            /** @description Until the key was tried, for whoever can go on from here. */
+            /**
+             * @description Until the key was tried, for whoever can go on from here; after a limit of the
+             *     settings, what to do about it.
+             */
             readonly next_step: string | null;
             readonly actions: {
                 [key: string]: {
@@ -5458,9 +5461,9 @@ export interface components {
          *     * `sha256` - Uses SHA-256 numbers, which SHISO does not support
          *     * `busy` - Git was still busy with this repository; verify it again
          *     * `number` - More repositories than SHISO can keep apart (45,533)
-         *     * `size` - Larger than the limit in the settings
+         *     * `size` - Too large to fetch
          *     * `answer` - Has more branches than SHISO can read
-         *     * `branches` - More branches than the limit in the settings
+         *     * `branches` - Too many branches
          *     * `failed` - Git could not read it
          *     * `service` - SHISO's Git service does not answer
          * @enum {string}
@@ -5998,7 +6001,6 @@ export interface components {
             };
             readonly default: string;
             readonly default_text: string;
-            /** @description What the input of `value` differs in by the setting's type; the value stays text. */
             readonly value_input: {
                 [key: string]: unknown;
             };
@@ -11998,12 +12000,33 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;
                             id: string;
                             name: string;
                             settings: string[];
+                            values: {
+                                [key: string]: string;
+                            };
                         }[];
                     } & {
                         [key: string]: string | null;
@@ -12047,12 +12070,33 @@ export interface operations {
                                 } | null;
                             };
                         };
+                        form: {
+                            heading: string;
+                            fields: {
+                                name: string;
+                                label: string;
+                                help: string;
+                                default: string;
+                                default_text: string;
+                                warning: string;
+                                warning_level: string;
+                                other_warning: string;
+                                value_input: {
+                                    [key: string]: unknown;
+                                };
+                                minimum: number | null;
+                                maximum: number | null;
+                            }[];
+                        }[];
                         different_for: {
                             model: string;
                             level: string;
                             id: string;
                             name: string;
                             settings: string[];
+                            values: {
+                                [key: string]: string;
+                            };
                         }[];
                     } & {
                         [key: string]: string | null;

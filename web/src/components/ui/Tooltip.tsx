@@ -377,7 +377,7 @@ export function HelpTip({
         aria-label={`Help: ${label}`}
         onPress={(event) => {
           // the trigger closes its tooltip when a press starts, so a click opens it here
-          if (event.pointerType === "mouse") show(true);
+          if (["mouse", "keyboard"].includes(event.pointerType)) show(true);
           if (event.pointerType === "touch") show(!pressedOpen.current);
           pressedOpen.current = false;
         }}

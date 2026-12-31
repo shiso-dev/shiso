@@ -10,6 +10,7 @@
         "security/deploy_deployment_security.xml",
         "data/audit_auditeventtype_data.xml",
         "data/configuration_setting_data.xml",
+        "views/deploy_menus.xml",
     ],
     "contract": 1,
 }

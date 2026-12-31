@@ -5,24 +5,26 @@
   <data noupdate="0">
     <record id="configuration_setting_enterprise_notice_days" model="configuration.Setting">
       <field name="key">backup.enterprise_notice_days</field>
-      <field name="label">Days before Odoo Enterprise ends</field>
-      <field name="help">So many days before the Odoo Enterprise subscription of a database ends, Attention starts to say so. SHISO reads the end from the backups it made of that database.</field>
+      <field name="label">Warn before Odoo Enterprise ends (days)</field>
+      <field name="help">So many days before the Odoo Enterprise subscription of a database ends, Attention starts to say so. SHISO reads the end from the backups it made of that database. Suggested: 7 to 90.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">7</field>
       <field name="maximum">90</field>
       <field name="ceiling">3650</field>
       <field name="section">backups</field>
-      <field name="heading">Odoo Enterprise</field>
+      <field name="heading">Subscription</field>
+      <field name="sequence">20</field>
       <field name="levels" eval="['client']"/>
     </record>
     <record id="configuration_setting_backup_upload_limit" model="configuration.Setting">
       <field name="key">backup.upload_limit</field>
-      <field name="label">Upload speed of backups (KB/s)</field>
-      <field name="help">The most a finished backup takes of its server's line while it is sent to storage. 0 means no limit. Lower leaves more for Odoo and the send takes longer. A change counts from the next send.</field>
+      <field name="label">Maximum upload speed of backups (KB/s)</field>
+      <field name="help">The most a finished backup takes of its server's line while it is sent to storage. 0 means no limit. Lower leaves more for Odoo and the send takes longer. A change counts from the next send. Suggested: 0 to 100,000.</field>
       <field name="type">int</field>
       <field name="default">0</field>
       <field name="floor">0</field>
+      <field name="zero_word">No limit</field>
       <field name="minimum">0</field>
       <field name="maximum">100000</field>
       <field name="ceiling">1000000</field>

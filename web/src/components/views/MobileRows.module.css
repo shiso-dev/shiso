@@ -39,6 +39,9 @@
     border-block-end: 1px solid var(--border);
     padding: var(--space-3);
   }
+  .stacked tbody tr:last-child {
+    border-block-end: 0;
+  }
   .stacked tbody td {
     display: block;
     inline-size: 100% !important;
