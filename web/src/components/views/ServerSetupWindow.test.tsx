@@ -172,6 +172,21 @@ it("gives its notices the window's width, outside the label column", async () =>
   expect(screen.getByText(command).closest("dl")).toBeNull();
 });
 
+it("says that a set-up waits for approval, with a way to it", async () => {
+  open({ choices: { waiting: "W" } });
+  expect(await screen.findByText(/A set-up waits for approval/)).toBeTruthy();
+  const link = screen.getByRole("link", { name: "Open it" });
+  expect(link.getAttribute("href")).toBe("/operations/W");
+});
+
+it("says in full what is taken away, under the closed list", async () => {
+  open({ services: [{ ...service, ready: [done] }] });
+  const list = await screen.findByRole("combobox");
+  fireEvent.change(list, { target: { value: "1" } });
+  const said = screen.getAllByText("Take away: Backups of acme");
+  expect(said.filter((one) => one.tagName !== "OPTION")).toHaveLength(1);
+});
+
 it("shows what was asked as the same rows, not editable", async () => {
   open({ look: { state: "running" } });
   await press("Check");

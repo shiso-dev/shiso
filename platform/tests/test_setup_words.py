@@ -146,3 +146,10 @@ def test_the_page_of_a_server_says_what_to_do_about_an_old_key(allowed: World) -
     assert page["agent_permissions"] == (
         "Has an old key of SHISO. Choose Allow operations… in the gear menu."
     )
+
+
+def test_the_window_is_told_that_a_setup_waits(allowed: World) -> None:
+    api = api_as(allowed.admin)
+    assert api.post(url(allowed, "set_up_server")).json()["waiting"] is None
+    operation = create(allowed, setup.APPLY, {"look": str(looked(allowed).pk)})
+    assert api.post(url(allowed, "set_up_server")).json()["waiting"] == str(operation.pk)

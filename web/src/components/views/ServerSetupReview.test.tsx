@@ -122,6 +122,23 @@ it("says where the lines are when the server has some", async () => {
   expect(await screen.findByText("sudo shiso-agent job last")).toBeTruthy();
 });
 
+it("says that command once, and what it does", async () => {
+  const reason =
+    "The folder is taken. The lines for this stand on the server: sudo shiso-agent job last";
+  open({ result: "refused", reason });
+  await press("Check");
+  const command = await screen.findByText("sudo shiso-agent job last");
+  expect(document.body.textContent!.split("shiso-agent job last")).toHaveLength(
+    2,
+  );
+  expect(command.closest("p")!.textContent).toBe(
+    "Type sudo shiso-agent job last on db-1: it shows the lines that repair this. Then check again.",
+  );
+  expect(document.querySelector("pre")!.textContent).toBe(
+    "The folder is taken.",
+  );
+});
+
 it("says what to type for a service that is gone", async () => {
   const command = "sudo shiso-agent job remove backup --name e5-d41";
   open(

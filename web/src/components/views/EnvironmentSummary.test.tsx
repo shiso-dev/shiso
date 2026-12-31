@@ -84,3 +84,8 @@ it("keeps the comma behind a name, so that no line begins with one", () => {
   const names = [...document.querySelectorAll("dd span")];
   expect(names.map((one) => one.textContent)).toEqual(["acme,", "beta"]);
 });
+it("says nothing of operations where there is none to open", () => {
+  show({ version: "18.0", id: 1, name: "odoo-main" });
+  expect(screen.queryByText("Latest operation")).toBeNull();
+  expect(screen.queryByText("No operations yet")).toBeNull();
+});
