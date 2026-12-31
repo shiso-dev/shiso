@@ -232,6 +232,8 @@ def rows_seen(api: Any, url: str, names: dict[str, str]) -> Any:
 
     def seen(response: Any) -> list[str]:
         data = response.json()
+        if isinstance(data, list):  # a list without pages
+            data = {"results": data}
         results = list(data["results"])
         while data.get("next"):
             data = api.get(data["next"]).json()
@@ -424,8 +426,8 @@ def screen_probes(take: Taken, world: Any, who: dict[str, Any], found: Any) -> N
                 return {
                     "create": bool(data["create"]["allowed"]),
                     "parts": sorted(set(view_parts([data["list"], data["form"]]))),
-                    "shared filters": data["list"].get("shared_filters"),
-                    "bulk": "bulk" in data["list"],
+                    "shared filters": (data["list"] or {}).get("shared_filters"),
+                    "bulk": "bulk" in (data["list"] or {}),
                 }
 
             take.call(f"screen {model} | - | detail", api, "get", f"/api/v1/views/{model}",

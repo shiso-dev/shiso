@@ -319,11 +319,10 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
     rows("mail_server.MailServer",
          active=make("mail_server.MailServer", name="one", **server),
          archived=make(
-             "mail_server.MailServer", name="two", is_archived=True, **server))  # fmt: skip
-    for module in model("modules.Module").objects.order_by("name"):
-        if module.name in ("base", "monitoring"):
-            put("modules.Module", module.name, module)
-    rows("vault.Secret", one=make("vault.Secret", name="one", ciphertext=b"x"))
+             "mail_server.MailServer", name="two", active=False, **server))  # fmt: skip
+    for module in model("modules.Module").objects.order_by("name")[:2]:
+        put("modules.Module", module.name, module)
+    rows("vault.Secret", one=make("vault.Secret", name="one", ciphertext="x"))
     remote = {"kind": "s3", "endpoint": "https://127.0.0.1:1", "bucket": "bucket",
               "access_key_id": "key"}  # fmt: skip
     rows("backup_storage.Destination", **{
@@ -355,13 +354,14 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
          accepted=make("discovery.DriftProposal", resource=resources["odoo A1-stg"], scan=scan,
                        changes={}, state="accepted"))  # fmt: skip
     for state in Host.State.values if hasattr(Host, "State") else ():
-        put("agents.Host", state, Host.objects.create(name=f"h-{state}", created_by=admin,
-                                                      state=state))  # fmt: skip
+        when = {"revoked_at": now} if state == "revoked" else {}
+        made = Host.objects.create(name=f"h-{state}", created_by=admin, state=state, **when)
+        put("agents.Host", state, made)
     rows("agents.Host", h1=host)
 
     # operations in every state an action looks at
     def op(key: str, state: str, principal: User, env: Any, kind: str) -> Any:
-        made = operation(f"{kind}-{key}-{principal.pk}", principal,
+        made = operation(f"{kind}-{key}-{env.pk}-{principal.pk}", principal,
                          {"target_environment": env, "client": env.client})  # fmt: skip
         Operation.objects.filter(pk=made.pk).update(
             state=state, action_type=kind, targets=[{"type": "environment", "id": env.pk}]
@@ -394,7 +394,8 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
         put("backup.Backup", name, make(
             "backup.Backup", environment=env, environment_name=env.name,
             project_name=env.project.name, client_name=env.client.name, database_name="db",
-            step_id=f"step-{name}", type="manual", state="usable",
+            step_id=f"step-{name}", type="manual", state="usable", complete=True, name=f"b-{name}",
+            manifest_sha256="0" * 64, started_at=now, data_as_of=now, received_at=now,
         ))  # fmt: skip
     for name, project in (("A1", a1), ("B1", b1)):
         repo = make("source.Repository", project=project, address=f"https://x.test/{name}.git",
@@ -448,7 +449,7 @@ def records(world: Any, who: dict[str, User]) -> dict[str, dict[str, Any]]:
         message_kind="opened",
     )})  # fmt: skip
     message = Message.objects.create(
-        model="tenancy.client", record_id=str(a.pk), author=admin, kind="comment", body="note"
+        model="tenancy.client", record_id=str(a.pk), author=admin, kind="message", body="note"
     )
     notes = {
         name: Notification.objects.create(message=message, person=user, channel="bell")
