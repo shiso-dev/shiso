@@ -136,7 +136,9 @@ def test_the_plan_says_what_the_order_does(world: Any) -> None:
         looking = looked(world, **changes)
         apply = create(world, setup.APPLY, {"look": str(looking.pk)})
         effects = apply.plan_revisions.get().content["effects"]
-        return setup.ACTIONS[setup.APPLY].rows(effects, world.admin)[0]
+        worded = setup.ACTIONS[setup.APPLY].rows
+        assert worded
+        return worded(effects, world.admin)[0]
 
     took = rows(action="remove", control=True)
     assert took["what"] == "Take away from the server"
