@@ -121,7 +121,7 @@ def test_a_limit_that_cannot_be_set_does_not_leave_restic_running(
     def refused(*_: Any) -> None:
         raise ValueError("not allowed to raise maximum limit")
 
-    monkeypatch.setattr(program.resource, "prlimit", refused)
+    monkeypatch.setattr("resource.prlimit", refused)
     restic.holds(sent.store, sent.env, sleep=8)
     start = time.monotonic()
     with pytest.raises(CommandError):
