@@ -885,10 +885,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		return []reached{{what: "unknown", text: "the database server or its port is not the one that the administrator said yes to, so it was not asked"}}, nil
 	}
 	pg, asking := s.databasesOf(ctx, set, who)
-	// A copy belongs to the role like the database itself. The names that copies.json holds are ours, and no others;
-	// a record that cannot be believed holds none.
-	copies, _, _ := s.readCopies(*l)
-	pg.databases = slices.DeleteFunc(pg.databases, func(d databaseOf) bool { return copies.Holds(d.name) })
+	pg.databases = s.withoutCopies(*l, pg.databases)
 	all := pg.databases
 	l.Databases = slices.Clone(set.Databases)
 	if asking != nil {

@@ -29,6 +29,8 @@ def main():
     job = json.load(sys.stdin)
     # As when Python starts the service's script.
     sys.path[0] = os.path.dirname(os.path.realpath(job["odoo"]))
+    import odoo.addons  # noqa: F401 -- Odoo is loaded in the order of facts.py
+    import odoo.release  # noqa: F401
     from odoo.tools.config import config
 
     parse = getattr(config, "_parse_config", None) or config.parse_config
@@ -126,6 +128,14 @@ def end_leftovers(cursor, program):
     wait_until_gone(cursor, "SELECT pid" + mine, program)
 
 
+def in_use(said, name, others):
+    for program, role, address in others:
+        said.append(
+            f"{name!r} is in use by the program {program!r}, role {role!r},"
+            f" address {address or 'not shown'}"
+        )
+
+
 def copy(cursor, order, said):
     there = databases(cursor)
     for i, d in enumerate(order):
@@ -155,11 +165,7 @@ def copy_one(cursor, i, name, copied, owner, said):
         name,
     )
     if others:
-        for program, role, address in others:
-            said.append(
-                f"{name!r} is in use by the program {program!r}, role {role!r},"
-                f" address {address or 'not shown'}"
-            )
+        in_use(said, name, others)
         raise Stop("database_in_use", i)
     strategy = " STRATEGY FILE_COPY" if cursor.connection.server_version >= 150000 else ""
     try:
@@ -252,18 +258,29 @@ def set_one(cursor, copied, role, key, value):
 
 def put_back(cursor, order, said):
     """What is there decides what is done next. The names say how far it came, so
-    nothing is put back twice."""
+    nothing is put back twice. Every database is exchanged before any old one is
+    dropped: after a cut, an old one still says that its database was exchanged."""
     import psycopg2
 
+    exchanged = []
     for i, d in enumerate(order):
         try:
-            put_one_back(cursor, i, d["name"], d["copy"], d["old"])
+            if exchange(cursor, i, d["name"], d["copy"], d["old"], said):
+                exchanged.append((i, d))
+        except psycopg2.Error as error:
+            said.append(reason(error))
+            raise Stop(word_for(error, "database_unclear"), i) from None
+    for i, d in exchanged:
+        try:
+            statement(cursor, "DROP DATABASE {}", d["old"])
         except psycopg2.Error as error:
             said.append(reason(error))
             raise Stop(word_for(error, "database_unclear"), i) from None
 
 
-def put_one_back(cursor, i, name, copied, old):
+def exchange(cursor, i, name, copied, old, said):
+    """Puts the copy in the place of the database and opens it. True when an old one
+    is left to drop."""
     there = databases(cursor)
     has = (name in there, copied in there, old in there)
     # A copy of ours is closed and whole: any other database of that name is not one.
@@ -274,23 +291,39 @@ def put_one_back(cursor, i, name, copied, old):
     if has == (True, True, False) and whole:
         # Closed first, so that nobody comes back; an old database is never open.
         statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS false", name)
-        to_it = (
-            " FROM pg_catalog.pg_stat_activity WHERE datname = %s"
-            " AND usename IS NOT NULL AND pid <> pg_catalog.pg_backend_pid()"
-        )
-        rows(cursor, "SELECT pg_catalog.pg_terminate_backend(pid)" + to_it, name)
-        wait_until_gone(cursor, "SELECT pid" + to_it, name)
+        end_connections(cursor, i, name, said)
         statement(cursor, "ALTER DATABASE {} RENAME TO {}", name, old)
         has = (False, True, True)
     if has == (False, True, True) and whole:
         statement(cursor, "ALTER DATABASE {} RENAME TO {}", copied, name)
         has = (True, False, True)
-    if has in ((True, False, True), (True, False, False)):
-        if has[2]:
-            statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS true", name)
-            statement(cursor, "DROP DATABASE {}", old)
-        return
+    if has == (True, False, True):
+        statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS true", name)
+        return True
+    if has == (True, False, False):
+        return False
     raise Stop("database_unclear", i)
+
+
+def end_connections(cursor, i, name, said):
+    import psycopg2
+
+    to_it = (
+        " FROM pg_catalog.pg_stat_activity WHERE datname = %s"
+        " AND usename IS NOT NULL AND pid <> pg_catalog.pg_backend_pid()"
+    )
+    try:
+        rows(cursor, "SELECT pg_catalog.pg_terminate_backend(pid)" + to_it, name)
+        wait_until_gone(cursor, "SELECT pid" + to_it, name)
+    except (psycopg2.errors.InsufficientPrivilege, Stop):
+        # A superuser's, or a role's that ours is no member of, or one that stays.
+        others = rows(
+            cursor,
+            "SELECT application_name, usename, pg_catalog.host(client_addr)" + to_it,
+            name,
+        )
+        in_use(said, name, others)
+        raise Stop("database_in_use", i) from None
 
 
 def drop(cursor, order, said):

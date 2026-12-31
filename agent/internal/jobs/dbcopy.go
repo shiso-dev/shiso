@@ -61,6 +61,14 @@ func (s server) readCopies(l List) (c deploy.Copies, found bool, err error) {
 	return c, err == nil, err
 }
 
+// withoutCopies leaves out, of the databases of the list's own PostgreSQL, those that copies.json names: a copy
+// belongs to the role like the database itself. Those names are ours, and no others; a record that cannot be
+// believed holds none.
+func (s server) withoutCopies(l List, all []databaseOf) []databaseOf {
+	copies, _, _ := s.readCopies(l)
+	return slices.DeleteFunc(all, func(d databaseOf) bool { return copies.Holds(d.name) })
+}
+
 // records are the files of the environment that only root writes. The lock of the environment is the caller's.
 func (s server) records(l List) (*deploy.Environment, error) {
 	root, err := os.OpenRoot(s.at(l.stateFolder()))
