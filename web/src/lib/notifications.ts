@@ -34,7 +34,7 @@ export function notifyStatus(message: string) {
 }
 const ACTED_MS = 5000;
 export function notify(message: string, kind: Kind = "success") {
-  if (!message) return;
+  if (!message) return 0;
   lastAt = Date.now();
   const item = { id: ++serial, message, kind };
   state = {
@@ -43,6 +43,7 @@ export function notify(message: string, kind: Kind = "success") {
     [kind === "error" ? "error" : "polite"]: { id: item.id, message },
   };
   emit();
+  return item.id;
 }
 export function announce(message: string) {
   state = { ...state, polite: { id: ++serial, message } };

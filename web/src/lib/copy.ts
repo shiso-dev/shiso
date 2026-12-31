@@ -1,25 +1,35 @@
-import { notify } from "./notifications";
+import { dismiss, notify } from "./notifications";
+
+/** Ends the one message about a refused copy. */
+let unsay = () => {};
 
 /** Copy `value`. Where the browser will not (plain http has no clipboard, and one may refuse), the
- * `shown` value is selected for Ctrl C and one line says so; `many` for a plural `what`. */
+ * `shown` value is selected for Ctrl C and one line says so, for as long as that is true: until the
+ * next attempt, or the value or its selection has gone. `many` for a plural `what`. */
 export async function copyText(
   value: string,
   shown: Element | null | (() => Element | null),
   what: string,
   many = false,
 ): Promise<boolean> {
+  unsay();
   try {
     await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    const selected = select(typeof shown === "function" ? shown() : shown);
+    const element = typeof shown === "function" ? shown() : shown;
+    const selected = select(element);
     const [is, it] = many ? ["are", "them"] : ["is", "it"];
-    notify(
+    unsay(); // a second press while the first was still being refused
+    const said = notify(
       selected
         ? `Could not copy. The ${what} ${is} selected, copy ${it} from there.`
         : `Could not copy. Select the ${what} and copy ${it}.`,
       "error",
     );
+    unsay = element
+      ? whileSelected(element, () => dismiss(said))
+      : () => dismiss(said);
     return false;
   }
 }
@@ -31,4 +41,44 @@ function select(shown: Element | null) {
     shown.select();
   } else if (shown) window.getSelection()?.selectAllChildren(shown);
   return Boolean(shown);
+}
+
+/** Calls `gone` once `element` is no longer on screen or no longer selected. */
+function whileSelected(element: Element, gone: () => void) {
+  const selected = () => {
+    if (!element.isConnected || element.closest("[hidden]")) return false;
+    if (element instanceof HTMLInputElement)
+      return (
+        element === document.activeElement &&
+        element.selectionStart !== element.selectionEnd
+      );
+    const selection = window.getSelection();
+    return Boolean(
+      selection &&
+      !selection.isCollapsed &&
+      element.contains(selection.anchorNode),
+    );
+  };
+  const check = () => {
+    if (selected()) return;
+    stop();
+    gone();
+  };
+  const watcher = new MutationObserver(check);
+  watcher.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["hidden"],
+  });
+  document.addEventListener("selectionchange", check);
+  document.addEventListener("focusin", check);
+  const stop = () => {
+    watcher.disconnect();
+    document.removeEventListener("selectionchange", check);
+    document.removeEventListener("focusin", check);
+  };
+  return () => {
+    stop();
+    gone();
+  };
 }
