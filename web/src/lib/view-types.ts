@@ -12,7 +12,19 @@ export interface Look {
   tone: string;
   icon: string;
 }
+/** What the page in Settings says of a setting, on a field of a record's own value. */
+export interface ValueInfo {
+  default: string;
+  default_text: string;
+  minimum: number | null;
+  maximum: number | null;
+  warning: string;
+  zero_word?: string;
+  /** A record above this one may hold the value that is inherited. */
+  above?: boolean;
+}
 export interface ViewNode {
+  setting?: ValueInfo;
   /** A list's plural noun, where its label does not make "No <label> yet." */
   items?: string;
   /** The whole sentence of an empty list, where "No <items> yet." reads badly. */

@@ -65,7 +65,9 @@ export function useFocusProblems(
     const invalid = root.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
+    const refused = Object.keys(form.errors.fields)[0];
     if (invalid) invalid.focus();
+    else if (refused && form.reveal?.current?.(refused)) return;
     else if (form.errors.alert.length)
       root.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
     else if (
@@ -90,7 +92,7 @@ export function useFocusProblems(
     }
     // Only a new set of messages (or the first draw) moves focus: `alert` is new with each save,
     // and stays when a changed field loses its own error.
-  }, [form.errors.alert, root, focusFirst]);
+  }, [form.errors.alert, root, focusFirst]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** The messages of a refused save, each linking to its field. */
@@ -125,7 +127,9 @@ export function ErrorSummary({
                 href={`#${target}`}
                 onClick={(event) => {
                   event.preventDefault();
-                  document.getElementById(target)?.focus();
+                  const box = document.getElementById(target);
+                  if (box) box.focus();
+                  else form.reveal?.current?.(name);
                 }}
               >
                 {node?.label}: {messages.join(" ")}

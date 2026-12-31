@@ -1,11 +1,18 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { Fragment, Suspense, useState } from "react";
+import {
+  Fragment,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { KeptHeight } from "./KeptHeight";
 import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
-import type { RecordForm } from "../../lib/use-record-form";
+import { formInputs, type RecordForm } from "../../lib/use-record-form";
 import type {
   InputSchema,
   RecordData,
@@ -26,6 +33,7 @@ import {
 import { HelpTip } from "../ui/Tooltip";
 import { SmartButton } from "./SmartButton";
 import { ProgressTracker } from "./ProgressTracker";
+import { holdsSettings, OwnValue, settingsIntro } from "./OwnValue";
 import { useRecordFrameHost } from "../PageFrame";
 import { recordName } from "../../lib/record-name";
 import "./EnvironmentSummary";
@@ -53,6 +61,9 @@ function present(
   // While editing, a condition reads what the form holds now, not only what was saved.
   const now = form ? { ...record, ...form.values } : record;
   if (node.visible && !evaluateDomain(node.visible, now)) return false;
+  // the tab stands on New too, where it says why it has no fields
+  if (node.type === "tab" && holdsSettings(node)) return true;
+  if (node.setting) return record.id !== "new";
   if (node.children)
     return node.children.some((child) => present(child, record, form));
   if (!node.field || node.input) return true;
@@ -80,12 +91,41 @@ function namesItself(group: ViewNode, record: RecordData, form?: RecordForm) {
   const shown = group.children?.filter((child) => present(child, record, form));
   return shown?.length === 1 && CAPTIONED.has(shown[0].widget ?? "");
 }
+/** The groups of a form, one beside the other: above the tabs, and inside one. */
+function Columns({
+  groups,
+  children,
+}: {
+  groups: ViewNode[];
+  children: (group: ViewNode) => ReactNode;
+}) {
+  return (
+    <section className={styles.groups} data-grid="form">
+      {[0, 1].map(
+        (side) =>
+          groups.some((_, index) => index % 2 === side) && (
+            <div key={side} className={styles.column}>
+              {groups.map(
+                (group, index) =>
+                  index % 2 === side && (
+                    <div key={group.key} style={{ order: index }}>
+                      {children(group)}
+                    </div>
+                  ),
+              )}
+            </div>
+          ),
+      )}
+    </section>
+  );
+}
 function GroupFields({
   node,
   record,
   form,
   creating = false,
   addLine,
+  kind = "",
 }: {
   node: ViewNode;
   record: RecordData;
@@ -93,6 +133,8 @@ function GroupFields({
   creating?: boolean;
   /** Starts Edit with a new line in the table of a field. */
   addLine: (field: string) => void;
+  /** What the record is, in the words of its form ("Client"). */
+  kind?: string;
 }) {
   const children = (
     node.children?.filter((child) => present(child, record, form)) ?? []
@@ -109,7 +151,9 @@ function GroupFields({
       : child,
   );
   const value = (child: ViewNode) =>
-    form && child.input ? (
+    child.setting ? (
+      <OwnValue node={child} record={record} form={form} />
+    ) : form && child.input ? (
       <FieldInput node={child} form={form} record={record} />
     ) : (
       <FieldValue
@@ -138,10 +182,44 @@ function GroupFields({
     children[0].type === "field"
   )
     return value(children[0]);
-  const blocks = children.filter((child) => child.block);
-  const facts = children.filter((child) => !child.block);
+  const groups = children.filter((child) => child.type === "group");
+  const fields = children.filter((child) => child.type !== "group");
+  const blocks = fields.filter((child) => child.block);
+  const facts = fields.filter((child) => !child.block);
+  const inner = (group: ViewNode) => (
+    <GroupFields
+      addLine={addLine}
+      node={group}
+      record={record}
+      form={form}
+      creating={creating}
+    />
+  );
+  const titled = (group: ViewNode, Heading: "h2" | "h3") => (
+    <>
+      {group.label && (
+        <Heading>
+          <LabelUnit label={group.label} reading />
+        </Heading>
+      )}
+      {inner(group)}
+    </>
+  );
   return (
     <>
+      {node.type === "tab" && holdsSettings(node) && (
+        <p className={styles.muted}>
+          {settingsIntro(node, record.id === "new" ? kind.toLowerCase() : "")}
+        </p>
+      )}
+      {groups.length > 0 &&
+        (node.type === "tab" ? (
+          <Columns groups={groups}>{(group) => titled(group, "h2")}</Columns>
+        ) : (
+          groups.map((group) => (
+            <Fragment key={group.key}>{titled(group, "h3")}</Fragment>
+          ))
+        ))}
       {blocks.map((child) => {
         const Widget = view_widgets.get(child.widget ?? "");
         return Widget ? (
@@ -315,6 +393,37 @@ export function FormView({
   ].find((key) => tabs.some((tab) => tab.key === key));
   if (selected && (selected !== opened.tab || record.id !== opened.id))
     setOpened({ id: record.id, tab: selected });
+  function openTab(key: string) {
+    void navigate({
+      to: location.pathname,
+      // keep the query: in a workspace it names the chosen child
+      search: true,
+      hash: `tab=${key}`,
+      replace: true,
+      state: (previous) => ({ ...previous, navigationKind: "context" }),
+    });
+  }
+  // A refusal at a field of a closed tab opens that tab and puts the cursor in the field.
+  const wanted = useRef("");
+  useEffect(() => {
+    if (!form?.reveal) return; // a form drawn to be looked at has none
+    form.reveal.current = (name) => {
+      const tab = tabs.find((each) =>
+        formInputs(each).some((input) => input.field === name),
+      );
+      if (!tab) return false;
+      wanted.current = `${form.prefix}-${name}`;
+      openTab(tab.key);
+      return true;
+    };
+  });
+  useEffect(() => {
+    const box = wanted.current && document.getElementById(wanted.current);
+    if (!box) return;
+    wanted.current = "";
+    box.focus();
+    box.scrollIntoView?.({ block: "center" });
+  });
   // By role and declaration, never by state: the row keeps its height between records and on Edit.
   const bare =
     !(form || creating) &&
@@ -464,51 +573,39 @@ export function FormView({
           )}
         </section>
         {groups.length > 0 && (
-          <section className={styles.groups} data-grid="form">
-            {[0, 1].map(
-              (side) =>
-                groups.some((_, index) => index % 2 === side) && (
-                  <div key={side} className={styles.column}>
-                    {groups.map(
-                      (group, index) =>
-                        index % 2 === side && (
-                          <div key={group.key} style={{ order: index }}>
-                            {group.label &&
-                              group.label !== node.label &&
-                              groups.length > 1 &&
-                              !namesItself(group, record, form) && (
-                                <h2>
-                                  <LabelUnit
-                                    label={group.label}
-                                    reading
-                                    // a block has no label of its own: its help stands here
-                                    help={
-                                      group.children?.find((one) => one.block)
-                                        ?.help
-                                    }
-                                  />
-                                </h2>
-                              )}
-                            <GroupFields
-                              addLine={addLine}
-                              node={group}
-                              record={record}
-                              form={form}
-                              creating={creating}
-                            />
-                          </div>
-                        ),
-                    )}
-                  </div>
-                ),
+          <Columns groups={groups}>
+            {(group) => (
+              <>
+                {group.label &&
+                  group.label !== node.label &&
+                  groups.length > 1 &&
+                  !namesItself(group, record, form) && (
+                    <h2>
+                      <LabelUnit
+                        label={group.label}
+                        reading
+                        // a block has no label of its own: its help stands here
+                        help={group.children?.find((one) => one.block)?.help}
+                      />
+                    </h2>
+                  )}
+                <GroupFields
+                  addLine={addLine}
+                  node={group}
+                  record={record}
+                  form={form}
+                  creating={creating}
+                />
+              </>
             )}
-          </section>
+          </Columns>
         )}
         {tabs.length === 1 && !lone && (
           <section>
             <GroupFields
               addLine={addLine}
               node={tabs[0]}
+              kind={node.label}
               record={record}
               form={form}
               creating={creating}
@@ -519,19 +616,7 @@ export function FormView({
           <KeptHeight>
             <Tabs
               selectedKey={selected!}
-              onSelectionChange={(key) => {
-                void navigate({
-                  to: location.pathname,
-                  // keep the query: in a workspace it names the chosen child
-                  search: true,
-                  hash: `tab=${key}`,
-                  replace: true,
-                  state: (previous) => ({
-                    ...previous,
-                    navigationKind: "context",
-                  }),
-                });
-              }}
+              onSelectionChange={(key) => openTab(String(key))}
             >
               <TabList
                 aria-label={`${node.label} sections`}
@@ -548,6 +633,7 @@ export function FormView({
                   <GroupFields
                     addLine={addLine}
                     node={tab}
+                    kind={node.label}
                     record={record}
                     form={form}
                     creating={creating}

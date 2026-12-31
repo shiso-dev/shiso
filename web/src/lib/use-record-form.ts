@@ -82,13 +82,18 @@ export function useRecordForm({
   defaults?: Record<string, unknown>;
 }) {
   const { queryClient, startData } = useServices();
-  const nodes = formInputs(metadata.form);
+  // a record that is not saved has no own values of settings, so it neither shows nor sends one
+  const nodes = formInputs(metadata.form).filter(
+    (node) => record || !node.setting,
+  );
   /** What the form's inputs hold of a record, or of a new one. */
   function valuesOf(of?: RecordData): Record<string, unknown> {
     return Object.fromEntries(
       nodes.map((node) => {
         const value =
           of?.[node.field!] ??
+          // an empty own value is empty, never an unticked box
+          (node.setting ? "" : undefined) ??
           defaults[node.field!] ??
           (of ? undefined : node.input?.default) ??
           (node.input?.type === "checkbox"
@@ -131,6 +136,8 @@ export function useRecordForm({
   /** The save that is on its way: whoever asks for another gets this one. */
   const running = useRef<Promise<RecordData | null>>(null);
   const prefix = useId();
+  /** The page's way to bring a field into view that is not drawn, as in a closed tab. */
+  const reveal = useRef<((field: string) => boolean) | null>(null);
   // words a record field has not taken are a change too: they are not left behind silently
   const words = useSyncExternalStore(watchWords, () => holdsWords(prefix));
   /** Of what would be sent, the fields the person changed: compared as sent, so a moment by the
@@ -289,6 +296,7 @@ export function useRecordForm({
     dirty,
     allowed: Boolean(allowed),
     prefix,
+    reveal,
     busy,
     waiting,
     reported,
