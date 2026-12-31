@@ -39,10 +39,12 @@ function setup({
   sessions = [session(3, "Chrome on Windows", true), session(4, "Firefox")],
   browsers = [browser(7, "Chrome on Windows", true), browser(8, "Safari")],
   answer,
+  on = true,
 }: {
   sessions?: ReturnType<typeof session>[];
   browsers?: ReturnType<typeof browser>[];
   answer?: () => Response;
+  on?: boolean;
 } = {}) {
   vi.stubGlobal(
     "fetch",
@@ -52,7 +54,7 @@ function setup({
       return Response.json({
         days: 30,
         browsers,
-        two_step_on: true,
+        two_step_on: on,
         two_step_required: false,
       });
     }),
@@ -103,6 +105,22 @@ it("explains at Sessions what signing out leaves", async () => {
   setup();
   await table("Sessions list");
   expect(screen.getByRole("button", { name: "Help: Sessions" })).toBeTruthy();
+});
+
+it("says nothing of a code where two-step sign-in is off", async () => {
+  setup({ on: false });
+  await table("Sessions list");
+  await screen.findByText("Your authenticator app is off.");
+  expect(screen.queryByRole("button", { name: "Help: Sessions" })).toBeNull();
+});
+
+it("lets a long address break after a colon", async () => {
+  const ip = "2001:db8:85a3:1234:5678:8a2e:370:7334";
+  setup({ sessions: [{ ...session(3, "Chrome", true), ip }] });
+  await table("Sessions list");
+  const cell = screen.getByText("Chrome").closest("tr")!.cells[1];
+  expect(cell.textContent).toBe(`IP address${ip}`);
+  expect(cell.querySelectorAll("wbr")).toHaveLength(7);
 });
 
 it("says in one sentence that no browser is trusted", async () => {

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
@@ -8,6 +9,7 @@ import layout from "../views/MobileRows.module.css";
 import { failedBefore, RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
 import { BusyButton, HereBadge } from "./RowParts";
+import { browsersQuery } from "./TwoStep";
 
 interface OwnSession {
   id: number;
@@ -46,6 +48,7 @@ export default function OwnSessions() {
   }
   // The loader asked: a failure is shown, not asked for again on arrival (0175).
   const sessions = useQuery({ ...sessionsQuery, retryOnMount: false });
+  const facts = useQuery({ ...browsersQuery, retryOnMount: false });
   // nothing until the first answer: the loader has it before the page is drawn
   if (!sessions.data && !sessions.error && !failedBefore(sessions)) return null;
   const rows = sessions.data?.sessions ?? [];
@@ -54,7 +57,10 @@ export default function OwnSessions() {
       <section aria-labelledby="own-sessions">
         <div className={`${styles.helped} ${styles.headingWithHelp}`}>
           <h2 id="own-sessions">Sessions</h2>
-          <HelpTip text={HELP} label="Sessions" placement="top" />
+          {/* without two-step sign-in there is no code to skip */}
+          {facts.data?.two_step_on && (
+            <HelpTip text={HELP} label="Sessions" placement="top" />
+          )}
         </div>
         {/* also above older rows: a list that could not be read again is not the current one */}
         {(!sessions.data || sessions.error) && (
@@ -100,7 +106,17 @@ export default function OwnSessions() {
                     </td>
                     <td className={styles.longValue}>
                       <span className="phone-label">IP address</span>
-                      {row.ip}
+                      {/* a long address breaks after a colon, not inside a group */}
+                      {row.ip.split(":").map((group, index) => (
+                        <Fragment key={index}>
+                          {index > 0 && (
+                            <>
+                              :<wbr />
+                            </>
+                          )}
+                          {group}
+                        </Fragment>
+                      ))}
                     </td>
                     <td>
                       <span className="phone-label">Signed in</span>
