@@ -7,6 +7,7 @@ fails inside a savepoint, and then reads the winner's row, so exactly one operat
 
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -34,6 +35,7 @@ from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
+UNSTORABLE = re.compile("[\x00\ud800-\udfff]")  # PostgreSQL takes no text with one of these
 
 
 class IdempotencyConflict(Exception):
@@ -146,8 +148,8 @@ def _extras(action_type: str, reason: Any, as_request: Any) -> dict[str, Any]:
         return found
     if not ACTIONS[action_type].can_be_requested:
         raise ValidationError({"reason": ["This action takes no reason."]})
-    if not isinstance(reason, str) or len(reason) > REASON_LENGTH or "\x00" in reason:
-        raise ValidationError({"reason": [f"At most {REASON_LENGTH} characters."]})
+    if not isinstance(reason, str) or len(reason) > REASON_LENGTH or UNSTORABLE.search(reason):
+        raise ValidationError({"reason": [f"Write at most {REASON_LENGTH} characters of text."]})
     return {**found, "reason": reason}
 
 

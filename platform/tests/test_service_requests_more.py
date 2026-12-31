@@ -5,8 +5,11 @@ and that a planned stop holds back nothing but the alarms of the process."""
 from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 
 from base.accounts.models import PersonCapability
+from base.configuration import values
+from base.configuration.models import Setting
 from base.tenancy.models import Environment
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
@@ -14,7 +17,7 @@ from discovery.models import Resource
 from fleet.operations import approvals, services
 from fleet.operations.models import Operation
 from monitoring import planned_stops
-from monitoring.tests.alerts_helpers import evaluate_at, incidents, minute
+from monitoring.tests.alerts_helpers import evaluate_at, incidents, minute, put_platform
 from monitoring.tests.test_planned_stops import BAD, Odoo
 from tests.test_service_control_ends import nothing_starts
 from tests.test_service_requests import RUNS, Team, outcome, page, state
@@ -122,3 +125,30 @@ def test_a_failed_operation_alarms_also_while_stopped_on_purpose(world):
     odoo.samples(1, 3, BAD)
     assert odoo.alarms() == []
     assert incidents("operation_failed", environment=odoo.env).exists()
+
+
+def test_the_database_size_alarms_also_while_stopped_on_purpose(world):
+    odoo = Odoo(world)
+    Setting.objects.filter(key="monitoring.database_size_limit_mb").update(value="1")
+    values.forget()
+    odoo.did("stop", 0)
+    put_platform(0, 5_000_000)
+    for i in range(1, 4):
+        odoo.samples(i, i, BAD)
+    assert odoo.alarms() == []
+    assert incidents("database_size_high").exists()
+
+
+@pytest.mark.parametrize("status, alarms", [(200, ["endpoint_failing"]), (503, [])])
+def test_a_probe_without_a_process_state_is_seen_running_by_its_answer(world, status, alarms):
+    odoo = Odoo(world)
+    odoo.did("stop", 0)
+    odoo.samples(1, 3, {"http_status": status})  # started on the server by hand, or not
+    odoo.samples(4, 7, {"http_status": 503})
+    assert odoo.alarms() == alarms
+
+
+def test_a_reason_that_cannot_be_stored_is_refused():
+    for text in ("a\x00b", "\ud800"):
+        with pytest.raises(ValidationError):
+            services._extras("core.service.restart", text, None)

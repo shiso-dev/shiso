@@ -18,7 +18,7 @@ from base.tests.operations_helpers import client_target, env_target
 from base.tests.outbox_helpers import admin_and_client, committed, dispatch_once, workflow_ids
 from base.tests.workflow_helpers import outcome, rejections, start_worker, wait_phase, wait_until
 from fleet.agents import steps
-from fleet.operations import approvals, services
+from fleet.operations import actions, approvals, services
 from fleet.operations.models import Approval, Operation, OutboxEvent
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.approvals_helpers import approve, state
@@ -354,7 +354,7 @@ def test_the_requester_approves_again_after_the_start_without_approval_was_refus
     admin = make_admin()
     op = verb_op(admin, "restart", [env_target(world.envs["A1-stg"])])
     monkeypatch.setattr(approvals, "check_fresh_code", lambda *_: None)
-    for module in (approvals, activities):  # its environment became production
+    for module in (approvals, actions):  # its environment became production
         monkeypatch.setattr(module, "needs_approval", lambda *_: True)
     own = approvals.approve_operation(admin, op, 1)
     delivered()

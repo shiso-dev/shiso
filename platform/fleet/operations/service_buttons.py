@@ -18,7 +18,7 @@ from base.view_engine.model_api import ModelAction
 from fleet.agents.models import Host
 from fleet.agents.services import host_status
 from fleet.operations import approvals, record_filters, services
-from fleet.operations.actions import ACTIONS, Targets, needs_approval, production_class
+from fleet.operations.actions import ACTIONS, Targets, needs_approval
 from fleet.operations.models import Operation
 from fleet.permission_keys import DISCOVER_HOSTS
 from fleet.service_control import planning
@@ -132,8 +132,21 @@ def _consequence(verb: str, services_count: int, *, waits: bool, code: bool) -> 
     return f"{what} {VERBS[verb]} {when}."
 
 
+def _serves_production(runtime: Any) -> bool:
+    """Also when nobody can tell whom the service serves."""
+    environments = runtime.certain_environments()
+    production = Environment.objects.filter(pk__in=environments, kind=Environment.Kind.PRODUCTION)
+    return None in environments or production.exists()
+
+
 def answer(
-    request: Request, verb: str, targets: Targets, arguments: dict[str, str], ask: bool
+    request: Request,
+    verb: str,
+    targets: Targets,
+    arguments: dict[str, str],
+    *,
+    ask: bool,
+    production: bool,
 ) -> dict[str, Any]:
     """What the window needs before the operation is made."""
     person: User = request.user  # type: ignore[assignment]
@@ -158,7 +171,7 @@ def answer(
             }
             for e in effects
         ],
-        "production": production_class(kind, targets, effects),
+        "production": production,
         "code": code,
         "answered_by": answered_by,
         "consequence": _consequence(verb, len(effects), waits=waits, code=code),
@@ -170,7 +183,9 @@ def environment_button(verb: str, ask: bool) -> ModelAction:
         return check_environment(ctx, environment, verb, ask)
 
     def run(request: Request, environment: Any, data: dict[str, Any]) -> dict[str, Any]:
-        return answer(request, verb, _environment_targets(environment), {}, ask)
+        targets = _environment_targets(environment)
+        production = environment.kind == Environment.Kind.PRODUCTION
+        return answer(request, verb, targets, {}, ask=ask, production=production)
 
     key = f"request_{verb}" if ask else verb
     return ModelAction(key=key, check=check, run=run, operation="read", shows_reason=True)
@@ -182,6 +197,7 @@ def service_button(verb: str) -> ModelAction:
 
     def run(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
         targets = [{"type": "host", "id": resource.host_id}]
-        return answer(request, verb, targets, _named(resource), False)
+        production = _serves_production(resource)
+        return answer(request, verb, targets, _named(resource), ask=False, production=production)
 
     return ModelAction(key=verb, check=check, run=run, operation="read", shows_reason=True)

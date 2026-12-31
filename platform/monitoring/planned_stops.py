@@ -10,12 +10,13 @@ from base.tenancy.models import Environment
 from fleet.operations import record_filters
 from fleet.operations.models import Operation
 from fleet.service_control import planning
-from monitoring import catalogue
+from monitoring import catalogue, health
 from monitoring.ingest import environment_uuid
 from monitoring.models.metric import SubjectKind
 from monitoring.models.probe_slot import ProbeSlot
 
 STOP = "core.service.stop"
+HTTP_ERROR = 400
 SERVICE_ACTIONS = ("core.service.restart", "core.service.start", STOP)
 # shortcut: a good sample older than this is not seen; an Odoo that ran again and went down has
 # its incident, which is judged on, long before.
@@ -45,7 +46,8 @@ def _stopped_at(environment_id: int) -> datetime | None:
 
 
 def _seen_running(environment_id: int, since: datetime, until: datetime) -> bool:
-    """A sample that the agent took after `since` says that the process runs."""
+    """A sample that the agent took after `since` says that the Odoo runs: its process does, or,
+    for a probe that only asks over HTTP, it answers without an error."""
     slots = list(
         ProbeSlot.objects.filter(environment_id=environment_id).values_list("slot", flat=True)
     )
@@ -60,10 +62,16 @@ def _seen_running(environment_id: int, since: datetime, until: datetime) -> bool
         )  # fmt: skip
         rows = cursor.fetchall()
     for layout, v in rows:
-        position = catalogue.positions(SubjectKind.ENVIRONMENT, layout)["probe.state"]
+        positions = catalogue.positions(SubjectKind.ENVIRONMENT, layout)
         width = catalogue.width(SubjectKind.ENVIRONMENT, layout)
-        if any(catalogue.at(v, slot * width + position) == 1 for slot in slots):
-            return True
+        for slot in slots:
+            state, status = (
+                catalogue.at(v, slot * width + positions[key])
+                for key in ("probe.state", "probe.http_status")
+            )
+            answers = status is not None and health.HTTP_ANSWERED <= status < HTTP_ERROR
+            if state == 1 or (state is None and answers):
+                return True
     return False
 
 
