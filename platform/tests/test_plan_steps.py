@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from backup.tests.backup_helpers import begin, odoo, take
+from base.accounts import action_reasons as reasons
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import make_admin
@@ -181,3 +182,14 @@ def test_every_action_with_steps_has_them_accepted(world):
     accepted.add(operation.action_type)
 
     assert accepted == set(ACTIONS) - WITHOUT_STEPS  # a new action is proved here too
+
+
+def test_a_kind_that_shiso_no_longer_knows_is_refused_not_a_crash():
+    """The module of the operation was removed: its plan cannot be made anew."""
+    operation, _ = marker()
+    Operation.objects.filter(pk=operation.pk).update(
+        action_type="gone.module.action", state=S.WAITING_FOR_APPROVAL
+    )
+    operation.refresh_from_db()
+    with pytest.raises(approvals.OperationConflict, match=reasons.REVISE_STATE):
+        approvals.revise_plan(operation.principal, operation, {})
