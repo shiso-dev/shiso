@@ -413,7 +413,7 @@ class OperationDetailSerializer(OperationSerializer):
             or sanitized.granted_client_ids
             or sanitized.granted_project_ids
         ):
-            fields -= {"steps"}
+            fields -= {"steps", "waits_for_turn"}
         return fields
 
     def to_representation(self, instance: Operation) -> dict[str, Any]:
@@ -429,6 +429,7 @@ class OperationDetailSerializer(OperationSerializer):
             data.pop("also_affects_production", None)
         if level == "own":
             data.pop("steps", None)
+            data.pop("waits_for_turn", None)
         return data
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
