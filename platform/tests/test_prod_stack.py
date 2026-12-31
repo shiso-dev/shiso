@@ -5,6 +5,7 @@ scripts/acceptance/prod_stack.sh (the CI job `stack`)."""
 import asyncio
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -15,8 +16,10 @@ import yaml
 from cryptography.fernet import Fernet
 from django.db import InterfaceError, OperationalError
 
+from base import scheduling
 from base.runner import prune_worker, worker
 from fleet.operations import dispatch
+from source import git_client
 from workflows.tests.worker_fakes import FakeClient, FakeWorker
 
 REPO = Path(__file__).resolve().parents[2]
@@ -285,6 +288,7 @@ def test_a_changed_temporal_password_is_set_again():
 SECRET_NAMES = (
     "SHISO_DB_PASSWORD",
     "SHISO_SECRET_KEY",
+    "SHISO_SECRET_KEY_FALLBACKS",  # old session keys
     "SHISO_VAULT_KEYS",
     "SHISO_MFA_ENCRYPTION_KEY",
     "SHISO_IDEMPOTENCY_KEYS",
@@ -376,6 +380,40 @@ def test_the_dispatcher_outlives_an_outage_of_postgresql(error, monkeypatch):
     dispatcher.stop.clear()
     with pytest.raises(error):  # `--once` says that it could not deliver
         dispatcher.run(once=True)
+
+
+def stack_script(name: str) -> str:
+    """A Python file that the stack check writes and runs in a container."""
+    check_script = (REPO / "scripts/acceptance/prod_stack.sh").read_text("utf-8")
+    pattern = rf"""cat >"\$WORK/{name}" <<'PY'\n(.*?)\nPY\n"""
+    [body] = re.findall(pattern, check_script, re.S)
+    return str(body)
+
+
+def test_the_stack_check_sets_off_a_schedule_that_a_job_has():
+    [job_id] = re.findall(r'schedule_id\("([^"]+)"\)', stack_script("trigger.py"))
+    assert job_id in {job.id for job in scheduling.declared()}
+
+
+def test_the_stack_check_reads_the_answer_of_a_fetch(monkeypatch, capsys):
+    found = git_client.Fetched({"master": "0" * 40}, 1, {})
+    monkeypatch.setattr(git_client, "fetch", lambda *_: found)
+    address = [(None, None, None, None, ("192.0.2.7", 443))]
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: address)
+    exec(compile(stack_script("fetch.py"), "fetch.py", "exec"), {})
+    assert capsys.readouterr().out.strip() == "fetched master"
+
+
+def test_a_failed_check_of_the_stack_says_why(tmp_path):
+    """Each try on GitHub takes half an hour: PASS or FAIL alone is too little for it."""
+    check_script = (REPO / "scripts/acceptance/prod_stack.sh").read_text("utf-8")
+    helpers = re.findall(r"^(?:check|wait_for)\(\) \{.*?^\}\n", check_script, re.S | re.M)
+    failing = """check "x" wait_for 1 sh -c 'echo the-reason >&2; false'"""
+    script = f". scripts/acceptance/lib.sh\nWORK=$1\n{''.join(helpers)}{failing}\n"
+    done = subprocess.run(
+        ["bash", "-c", script, "bash", str(tmp_path)], cwd=REPO, capture_output=True, text=True
+    )
+    assert "FAIL  x" in done.stdout and "the-reason" in done.stdout, done.stdout + done.stderr
 
 
 def check(command: str, **env: str) -> subprocess.CompletedProcess[str]:
