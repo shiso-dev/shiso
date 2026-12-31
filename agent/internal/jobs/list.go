@@ -130,6 +130,14 @@ func hostKeyOf(line string) (host, fingerprint string, err error) {
 	return f[0], f[1] + " SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:]), nil
 }
 
+// namedServer: a socket folder or a name of a server, and nothing that reads as more than that.
+func namedServer(socket string) bool {
+	if filepath.IsAbs(socket) {
+		return checkPath("the socket folder", socket) == nil
+	}
+	return serverName.MatchString(socket)
+}
+
 // check looks at every value, wherever it came from, before it is written and after it is read.
 func (l List) check() error {
 	if err := l.checkArguments(); err != nil {
@@ -138,15 +146,16 @@ func (l List) check() error {
 	if err := checkConf(l.Conf); err != nil {
 		return err
 	}
-	if !filepath.IsAbs(l.Socket) && !serverName.MatchString(l.Socket) || filepath.IsAbs(l.Socket) && checkPath("the socket folder", l.Socket) != nil {
-		return fmt.Errorf("the database server %q is not a name that can be used here", short(l.Socket))
+	if !namedServer(l.Socket) {
+		return errors.New("the database server is not a name that can be used here")
 	}
 	if len(l.Databases) == 0 {
 		return errors.New("no database")
 	}
 	for _, d := range l.Databases {
 		if !database.MatchString(d) || strings.Contains(d, "..") {
-			return fmt.Errorf("the database %q does not have a name that Odoo accepts", d)
+			called, line := calledLike(d)
+			return withLines{fmt.Errorf("the database %s does not have a name that Odoo accepts", called), line}
 		}
 	}
 	for _, name := range []string{l.User, l.Role} {

@@ -407,7 +407,10 @@ func (s server) unitLines(p properties, but string) (lines []unitLine, err error
 		}
 		text, _, err := s.readSmall(f, 0)
 		if err != nil {
-			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", f, p.one("Id"), err)
+			if shownFile(f) != f { // the error names it too
+				err = errors.New("it cannot be opened, or is too large")
+			}
+			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", shownFile(f), p.one("Id"), err)
 		}
 		for _, line := range strings.Split(string(text), "\n") {
 			if line = strings.TrimSpace(line); line != "" && line[0] != '#' && line[0] != ';' {
@@ -682,9 +685,12 @@ type databaseOf struct {
 // databasesOf are the databases of the PostgreSQL server and what the role can do with them. It asks as the user
 // the server runs as, who sees all of them anyway; never as Odoo's user, and never with a password of Odoo's.
 func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountOf) (pg cluster, err error) {
-	place := short(set.Socket)
+	place := set.Socket
+	if !namedServer(place) {
+		place = "of db_host"
+	}
 	if !filepath.IsAbs(set.Socket) {
-		return pg, fmt.Errorf("the database server %q is not this server, so it cannot be asked", place)
+		return pg, fmt.Errorf("the database server %s is not this server, so it cannot be asked", place)
 	}
 	// The place comes from Odoo's settings. Whoever can replace the folder or the socket can answer in the
 	// server's name.
@@ -788,8 +794,8 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 		return nil, err
 	}
 	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	if l.Conf = configPath(argv); l.Conf == "" {
-		return nil, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	if l.Conf, err = namedConf(unit, argv); err != nil {
+		return nil, err
 	}
 	conf, err := s.readConf(l.Conf)
 	if err != nil {
@@ -811,7 +817,7 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	moved := l.Socket != "" && (l.Socket != set.Socket || l.Port != set.Port)
 	l.User, l.Role, l.Socket, l.Port = who.name, set.Role, set.Socket, set.Port
 	if !account.MatchString(l.Role) { // it goes into a question to PostgreSQL
-		return nil, fmt.Errorf("the database role %q is not a name that can be used here", l.Role)
+		return nil, fmt.Errorf("db_user of %s is not a name that can be used here", unit)
 	}
 	asking, stop := context.WithTimeout(ctx, s.limit/2) // for all questions to PostgreSQL together
 	defer stop()
@@ -872,7 +878,8 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 	l.Databases = slices.Compact(l.Databases)
 	for _, name := range l.Databases {
 		if !slices.ContainsFunc(all, func(d databaseOf) bool { return d.name == name }) {
-			return nil, fmt.Errorf("the database %q, which %s names, is not there", name, l.Conf)
+			called, line := calledLike(name) // db_name is a client's
+			return nil, withLines{fmt.Errorf("the database %s, which %s names, is not there", called, l.Conf), line}
 		}
 	}
 	own, err := s.ownDatabases(ctx, pg, set, *l)

@@ -214,7 +214,11 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 	}
 	found = append(found, s.stillListening(gone, twice)...)
 	if !listed {
-		unclear(l.database(), "", "no-socket", fmt.Sprintf("the socket of the PostgreSQL at %s is not among those that listen, so nobody can say who else may log in there", s.serverOf(l.database())))
+		at := s.serverOf(l.database())
+		if !namedServer(l.Socket) { // db_host is a client's
+			at = "that db_host names"
+		}
+		unclear(l.database(), "", "no-socket", fmt.Sprintf("the socket of the PostgreSQL at %s is not among those that listen, so nobody can say who else may log in there", at))
 	}
 	return found
 }

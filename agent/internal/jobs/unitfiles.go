@@ -38,7 +38,7 @@ func (s server) walk(path string, each func(at string, info os.FileInfo) error) 
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
 			if links++; links > 40 {
-				return fmt.Errorf("%s goes through too many links", path)
+				return fmt.Errorf("%s goes through too many links", shownFile(path))
 			}
 			target, err := os.Readlink(s.at(at))
 			if err != nil {
@@ -67,10 +67,14 @@ func (s server) rootsAlone(path string) error {
 		if at == devNull || int(info.Sys().(*syscall.Stat_t).Uid) == s.uid && (info.Mode()&fs.ModeSymlink != 0 || info.Mode().Perm()&0o022 == 0) {
 			return nil
 		}
-		return fmt.Errorf("somebody other than root can change %s, and systemd does as root what it says. Give %s to root alone (or the folder that it is in), run systemctl daemon-reload, and look again", path, at)
+		return fmt.Errorf("somebody other than root can change %s, and systemd does as root what it says. Give %s to root alone (or the folder that it is in), run systemctl daemon-reload, and look again", shownFile(path), shownFile(at))
 	})
-	if errors.Is(err, fs.ErrNotExist) {
+	var unseen *fs.PathError
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil // all that is there is root's
+	case errors.As(err, &unseen): // it names the file that it could not look at
+		return fmt.Errorf("%s cannot be looked at", shownFile(path))
 	}
 	return err
 }
@@ -315,7 +319,7 @@ func (s server) writesNoUnit(ctx context.Context, places []string, who accountOf
 			return nil
 		})
 		if errors.Is(err, errCanWrite) {
-			return fmt.Errorf("the user %s can change %s, which systemd reads as root: give it to root alone, and look again", who.name, path)
+			return fmt.Errorf("the user %s can change %s, which systemd reads as root: give it to root alone, and look again", who.name, shownFile(path))
 		}
 		return nil // what is not there, or leads nowhere, is no unit
 	}

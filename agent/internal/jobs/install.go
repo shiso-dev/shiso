@@ -277,8 +277,8 @@ func (s server) odooService(ctx context.Context, unit string) (p properties, who
 		return nil, who, "", set, err
 	}
 	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	if path = configPath(argv); path == "" {
-		return nil, who, "", set, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	if path, err = namedConf(unit, argv); err != nil {
+		return nil, who, "", set, err
 	}
 	conf, _, err := s.readSmall(path, 0)
 	if err != nil {
@@ -290,6 +290,15 @@ func (s server) odooService(ctx context.Context, unit string) (p properties, who
 	}
 	set, err = settings(argv, conf, who.name, s.dataDefault(who))
 	return p, who, path, set, err
+}
+
+// namedConf is the odoo.conf that the command line names. The process chose it: it goes on only as a plain path.
+func namedConf(unit string, argv []string) (string, error) {
+	path := configPath(argv)
+	if path == "" {
+		return "", fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
+	}
+	return path, checkPath("the odoo.conf in the command of "+unit, path)
 }
 
 // dataDefault is where an Odoo of this user keeps its files when nothing names a folder.
@@ -324,6 +333,10 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 	}
 	u.Conf = conf
 	u.User, u.Role, u.Socket, u.Port = who.name, set.Role, set.Socket, set.Port
+	// Both are a client's, and go into the reasons below.
+	if err := errors.Join(checkPath("db_host of "+u.Service, set.Socket), checkPath("data_dir of "+u.Service, filepath.Clean(set.DataDir))); err != nil {
+		return who, err
+	}
 	if info, err := os.Lstat(s.at(set.Socket)); err != nil || !info.IsDir() || s.filesRoot(set.Socket) != set.Socket {
 		return who, fmt.Errorf("the socket folder %s is not there, is a link, or somebody other than root can replace it: Odoo's db_host must name the server's own folder, such as /run/postgresql", set.Socket)
 	}
@@ -339,6 +352,9 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 		return who, fmt.Errorf("the filestore of %s: %w", u.Service, err)
 	}
 	store = s.realFolder(store)
+	if err := checkPath("the filestore of "+u.Service, store); err != nil {
+		return who, err
+	}
 	if info, err := os.Lstat(s.at(filepath.Join(store, u.Database))); err != nil || !info.IsDir() {
 		return who, fmt.Errorf("%s has no folder for the database %q (a link is not one)", store, u.Database)
 	}
@@ -364,7 +380,7 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 // not only odoo.conf, which deployed code can write. noLogin: nothing shows that the job can log in as that role.
 func (s server) databaseOfOdoo(ctx context.Context, u backupUnit, set odooSettings, who accountOf) (noLogin bool, err error) {
 	if !account.MatchString(set.Role) { // it goes into a question to PostgreSQL
-		return false, fmt.Errorf("the database role %q is not a name that can be used here", set.Role)
+		return false, fmt.Errorf("db_user of %s is not a name that can be used here", u.Service)
 	}
 	asking, stop := context.WithTimeout(ctx, s.limit/2)
 	defer stop()

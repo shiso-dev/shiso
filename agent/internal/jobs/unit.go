@@ -61,9 +61,18 @@ var (
 // read as more than a name.
 func checkPath(what, p string) error {
 	if !plainPath.MatchString(p) || filepath.Clean(p) != p {
-		return fmt.Errorf("%s %q must be a full path of letters, digits and _ . + @ = - only", what, p)
+		// Without the value: a client wrote many of these, and the reason goes to SHISO.
+		return fmt.Errorf("%s must be a full path of letters, digits and _ . + @ = - only", what)
 	}
 	return nil
+}
+
+// shownFile is a path in a reason. Whoever owns a folder chooses the names in it: an odd one is not repeated.
+func shownFile(path string) string {
+	if checkPath("a file", path) != nil {
+		return "a file with an odd name"
+	}
+	return path
 }
 
 // check looks at every value once more before it gets into the unit, wherever it came from.

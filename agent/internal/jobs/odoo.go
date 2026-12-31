@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -50,7 +51,7 @@ func configPath(argv []string) string {
 func settings(argv []string, conf []byte, user, defaultData string) (odooSettings, error) {
 	s, err := readSettings(argv, conf, user, defaultData)
 	if err == nil && !filepath.IsAbs(s.Socket) {
-		return s, fmt.Errorf("the database is on %q: only a PostgreSQL on this server can be backed up by this job", s.Socket)
+		return s, errors.New("db_host names another server: only a PostgreSQL on this server can be backed up by this job")
 	}
 	return s, err
 }
@@ -108,7 +109,7 @@ func readSettings(argv []string, conf []byte, user, defaultData string) (odooSet
 	if p := get("db_port", "", "--db_port"); p != "" {
 		n, err := strconv.Atoi(p)
 		if err != nil {
-			return s, fmt.Errorf("db_port %q is not a number", short(p))
+			return s, errors.New("db_port is not a number")
 		}
 		s.Port = n
 	}
