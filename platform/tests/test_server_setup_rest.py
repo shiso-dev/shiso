@@ -59,8 +59,12 @@ def test_changing_the_ticks_is_told_as_that(world: Any, action: str) -> None:
     approve(world, apply)
     end(apply, *start(apply), {"result": "done"})
     said = "allowed" if control else "not allowed"
-    body = Message.objects.get(kind=Message.Kind.TRACKING, record_id=str(world.env.pk)).body
-    assert body == f"Changed on the server: start and stop {said}, logs not allowed."
+    told = Message.objects.filter(
+        model="tenancy.environment", record_id=str(world.env.pk), body__contains="the server"
+    )
+    assert [m.body for m in told] == [
+        f"Changed on the server: start and stop {said}, logs not allowed."
+    ]
     event = AuditEvent.objects.get(action="server_config.environment_set_up")
     assert event.detail["part"] == "service"
 

@@ -12,7 +12,7 @@ State of this version: a backup stays on the server where it was made. If you lo
 
 ## Set up the backups of a database
 
-On the page of the environment, press **Set up on server**, or later **Server setup…** in its gear menu. Choose the database and press **Check**. The server looks and changes nothing. Read its text, then press **Set up** and approve. The server does exactly what the text says, and nothing when it would differ by then. One setup is for one database, and the environment needs exactly one adopted Odoo service.
+On the page of the environment, press **Set up on server**, or later **Server setup…** in its gear menu. Choose the database and press "Check". The server looks and changes nothing. Read its text, then press **Set up** and approve. The server does exactly what the text says, and nothing when it would differ by then. One setup is for one database, and the environment needs exactly one adopted Odoo service.
 
 The job runs as the user of this Odoo, never as root, and backs up this one database. The backups go to a folder of its own under `/var/backups/shiso`, or under the folder that you named with `--backup-folder`.
 
@@ -53,4 +53,4 @@ Attention also says when databases have the same Odoo ID, as after a copy, whate
 
 ## See it and take it back
 
-`sudo shiso-agent job list` shows what is set up. `sudo shiso-agent job remove backup --name e41-d7` takes it back on the server; the backups stay in their folder. In SHISO, the same window offers **Take away**.
+`sudo shiso-agent job list` shows what is set up. `sudo shiso-agent job remove backup --name e41-d7` takes it back on the server; the backups stay in their folder. In SHISO, the same window offers "Take away".
