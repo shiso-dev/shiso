@@ -1,3 +1,4 @@
+import { Pending } from "../../components/views/KeptHeight";
 import {
   useCallback,
   useEffect,
@@ -360,6 +361,7 @@ function LogsPanel({ value }: FieldProps) {
       {failure && !searchError && (
         <ErrorNotice error={failure.error} retry={failure.retry} />
       )}
+      {!answer && !failure && <Pending />}
       {answer?.state === "setup_needed" && (
         <p role="alert">Setup needed. {answer.setup}</p>
       )}
