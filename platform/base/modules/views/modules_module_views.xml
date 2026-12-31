@@ -67,6 +67,9 @@
     <field name="arch" type="xml">
       <search name="modules.filters">
         <field name="name"/>
+        <field name="summary"/>
+        <field name="version"/>
+        <field name="author"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="installed" string="Installed" domain="[('state', '=', 'installed')]"/>
         <filter name="available" string="Available" domain="[('state', '=', 'available')]"/>

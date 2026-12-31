@@ -108,7 +108,7 @@ def test_the_top_row_stays_when_filters_need_a_second_line(page, live_server, ui
         # the pager ends at its place: how wide it is follows the number of rows it counts
         end = {"pager": "right", "views": "x", "new": "x", "title": "x"}
         if query:  # more chips than one line of the box holds
-            page.locator("div:has(> #list-search) > span").first.evaluate(
+            page.locator("[data-search-box] span:has(> [data-cross])").first.evaluate(
                 "chip => { for (let i = 0; i < 6; i++) chip.after(chip.cloneNode(true)) }"
             )
         return {n: (part[end[n]], part["y"]) for n, part in bar(page).items() if n != "search"}

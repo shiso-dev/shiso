@@ -10,12 +10,15 @@ A secret (a token or an invitation link) exists only in the response that create
 idempotency record keeps it encrypted, and no read serializer has a field for it.
 """
 
+from functools import reduce
+from operator import or_
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Value
+from django.db.models import CharField, Exists, OuterRef, Q, Value
 from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -36,14 +39,19 @@ from base.accounts.api import (
     ServiceAccountSerializer,
     grant_queryset,
 )
+from base.accounts.authority import visible_clients, visible_environments, visible_projects
 from base.accounts.idempotency import idempotent
 from base.accounts.models import AccountToken, ApiToken, Grant, User, hash_token
 from base.accounts.read_api import (
+    NO_ACCESS,
+    STATUS_ROWS,
     PendingInvitationSerializer,
     UserSerializer,
     people,
 )
 from base.accounts.role_settings import RoleSettingsSerializer
+from base.accounts.scoping import authority_of
+from base.view_engine.filters import keys_named
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
 
@@ -126,6 +134,42 @@ def _person_action(key: str, run: Any, **extra: Any) -> ModelAction:
     return ModelAction(key=key, run=run, atomic=False, **extra)
 
 
+def _person_holds(request: Request, word: str) -> Q:
+    return Q(
+        *((f"{name}__icontains", word) for name in ("first_name", "last_name", "username")),
+        _connector=Q.OR,
+    )
+
+
+def _access_holds(request: Request, word: str) -> Q:
+    """The Access column reads "<role>" or "<role> on <name> (<kind>)" for each live grant. A name
+    is matched only where the reader may see the record."""
+    ctx = authority_of(request)
+    live = Grant.objects.filter(
+        Q(expires_at=None) | Q(expires_at__gt=timezone.now()), user=OuterRef("pk")
+    )
+    found = Q(Exists(live.filter(role__name__icontains=word)))
+    for kind, rows in (
+        ("client", visible_clients(ctx)),
+        ("project", visible_projects(ctx)),
+        ("environment", visible_environments(ctx)),
+    ):
+        shown = Concat(
+            "role__name", Value(" on "), f"{kind}__name", Value(f" ({kind})"),
+            output_field=CharField(),
+        )  # fmt: skip
+        named = live.filter(**{f"{kind}__in": rows}).annotate(shown=shown)
+        found |= Q(Exists(named.filter(shown__icontains=word)))
+    if word.casefold() in NO_ACCESS.casefold():
+        found |= Q(~Exists(live))
+    return found
+
+
+def _status_holds(request: Request, word: str) -> Q:
+    words = keys_named(word, {key: key for key in STATUS_ROWS})
+    return reduce(or_, (STATUS_ROWS[key] for key in words), Q(pk__in=[]))
+
+
 USER_API = ModelAPI(
     model="accounts.User",
     prepare=lambda rows, ctx, action: people(rows),
@@ -152,9 +196,23 @@ USER_API = ModelAPI(
         "inactive": "inactive",
         "is_archived": "is_archived",
         "two_step_missing": "two_step_missing",
+        "pending_invitation": "pending_invitation",
     },
     ordering_fields=("id", "username", "name"),
-    search_fields=("username", "first_name", "last_name", "email"),
+    search_fields=(
+        "display_name",
+        "username",
+        "first_name",
+        "last_name",
+        "email",
+        "access",
+        "status",
+    ),  # fmt: skip
+    search_words={
+        "display_name": _person_holds,
+        "access": _access_holds,
+        "status": _status_holds,
+    },
 )
 
 
@@ -334,7 +392,11 @@ SERVICE_ACCOUNT_API = ModelAPI(
     ),
     filter_params={"owner": "service_account_owner_id", "is_active": "is_active"},
     ordering_fields=("id", "username", "date_joined"),
-    search_fields=("username", "owner_name"),
+    search_fields=("name", "owner_name", "access"),
+    search_words={
+        "name": lambda request, word: Q(username__icontains=word),
+        "access": _access_holds,
+    },
 )
 
 

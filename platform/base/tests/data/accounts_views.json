@@ -351,6 +351,20 @@
      "_type": "Filter",
      "domain": [
       [
+       "pending_invitation",
+       "=",
+       true
+      ]
+     ],
+     "key": "invited",
+     "label": "Invited",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
        "inactive",
        "=",
        true
@@ -774,8 +788,11 @@
    "label": "People and access",
    "permission": "",
    "search": [
+    "display_name",
     "username",
-    "email"
+    "email",
+    "access",
+    "status"
    ],
    "visible": null
   },

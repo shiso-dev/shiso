@@ -782,7 +782,9 @@
    "label": "Operations",
    "permission": "",
    "search": [
-    "targets"
+    "summary",
+    "targets",
+    "requester"
    ],
    "visible": null
   },
