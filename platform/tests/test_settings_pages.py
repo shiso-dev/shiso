@@ -1,4 +1,4 @@
-"""Settings, Projects: Backups, Code and Deployments have a page that shows and saves all values of the subject.
+"""Settings, Projects: each subject has a page that shows and saves all its values.
 The two sign-out times are changed on Security only. Administrators only, everywhere."""
 
 from typing import Any

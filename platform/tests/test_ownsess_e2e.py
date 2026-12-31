@@ -38,7 +38,8 @@ END_FIREFOX = "Sign out Firefox on Linux"
 
 def person(world: dict[str, Any], role: str) -> User:
     if role in world["users"]:
-        return world["users"][role]
+        known: User = world["users"][role]
+        return known
     user = User.objects.create(username=f"own-{role}")
     add_totp(user)
     Grant.objects.create(
@@ -345,7 +346,7 @@ def test_changing_the_tab_moves_neither_the_strip_nor_the_header(admin, live_ser
     header = admin.locator("header")
     at = (header.bounding_box(), strip(admin).bounding_box())
     for name in ("Security", "General", "Security"):
-        assert jumps(admin, lambda name=name: tab(admin, name).click()) == [], name
+        assert jumps(admin, tab(admin, name).click) == [], name
         assert (header.bounding_box(), strip(admin).bounding_box()) == at, name
 
 
