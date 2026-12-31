@@ -100,7 +100,7 @@ import json, os, django
 django.setup()
 from django.contrib.staticfiles.finders import get_finders
 paths = json.load(open("/opt/shiso/static/staticfiles.json"))["paths"]
-found = [os.path.join(s.prefix or "", p) for f in get_finders() for p, s in f.list([])]
+found = [os.path.join(getattr(s, "prefix", None) or "", p) for f in get_finders() for p, s in f.list([])]
 print(len(found) > 0, [n for n in found if n not in paths])')" "True []"
 
 size=$(($(docker image inspect -f '{{.Size}}' "$IMAGE") / 1000000))
