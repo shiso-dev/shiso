@@ -320,3 +320,14 @@ it("a reload with layers open leaves their entries at once", async () => {
   await back();
   expect(window.location.pathname).toBe("/a");
 });
+
+it("a reload keeps the address the page was on, replaced under a layer", async () => {
+  window.history.pushState(
+    { ...window.history.state, __layer: 1 },
+    "",
+    "/b?x=1",
+  );
+  appRouter();
+  await settle();
+  expect([window.location.search, marked()]).toEqual(["?x=1", false]);
+});
