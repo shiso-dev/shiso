@@ -475,7 +475,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
           bash scripts/release/test_release.sh "$version" "$RUNNER_TEMP/release"
-          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release/release-key.pub" "$version"
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release-extra/release-key.pub" "$version"
           docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The same test release on a machine of the other processor type.
@@ -503,7 +503,7 @@ jobs:
         run: |
           # Another version than the commit's, as an upgrade test will ask for.
           bash scripts/release/test_release.sh 1.0.0-alpha.1 "$RUNNER_TEMP/release"
-          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release/release-key.pub" 1.0.0-alpha.1
+          sh deploy/prod/check-release.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/release-extra/release-key.pub" 1.0.0-alpha.1
 
   # Backup destinations with the real rclone and restic and a storage server that knows versions and
   # locks. No database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.

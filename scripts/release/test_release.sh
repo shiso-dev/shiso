@@ -3,8 +3,9 @@
 # run only: SHISO's image (for this machine's processor type), its list of contents, the deploy
 # archive, release.json and its signature.
 #   scripts/release/test_release.sh <version> <folder>
-# The folder gets release.json, release.json.sig, the files it names, the image as an OCI archive
-# and release-key.pub, the public half of the run's key. The image stays loaded as
+# The folder gets release.json, release.json.sig and the files it names. <folder>-extra gets the
+# image as an OCI archive and release-key.pub, the public half of the run's key: neither is named
+# by release.json, so neither is part of the release. The image stays loaded as
 # shiso-release:<version>. Another version than the commit's is written into a copy of it first
 # (scripts/release/prepare.py).
 # Needs Linux, Docker with buildx, git, curl, uv, Go, and Django's settings in the environment
@@ -14,6 +15,8 @@ set -euo pipefail
 VERSION=$1
 mkdir -p "$2"
 OUT=$(cd "$2" && pwd)
+EXTRA=$OUT-extra
+mkdir -p "$EXTRA"
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 
@@ -68,7 +71,7 @@ build() { # build <more arguments of buildx>
 }
 IMAGE=shiso-release:$VERSION
 ARCH=$(docker version --format '{{.Server.Arch}}')
-OCI=$OUT/shiso-$VERSION-$ARCH.oci.tar
+OCI=$EXTRA/shiso-$VERSION-$ARCH.oci.tar
 retry build --attest "type=sbom,generator=$SCANNER" --output "type=oci,dest=$OCI"
 mkdir "$WORK/layout"
 tar -x -C "$WORK/layout" -f "$OCI"
@@ -76,10 +79,10 @@ build --load -t "$IMAGE" # from the builder's cache: the same layers, to run the
 
 "$PY" scripts/release/assemble.py "$VERSION" --repo "$WORK/tree" --out "$OUT" --image "shiso=$WORK/layout"
 "$PY" scripts/sign_release.py sign "$OUT/release.json" --key-file "$KEYS/release.key"
-cp "$KEYS/release.pub" "$OUT/release-key.pub"
+cp "$KEYS/release.pub" "$EXTRA/release-key.pub"
 
 # The private key is in no layer of the image and in no file of the release.
-count() { find "$WORK/layout" "$OUT" -type f -exec zcat -f {} + | grep -a -c -F -f "$1" || true; }
+count() { find "$WORK/layout" "$OUT" "$EXTRA" -type f -exec zcat -f {} + | grep -a -c -F -f "$1" || true; }
 echo 'name = "shiso"' >"$WORK/known" # what the image holds, to show that the search reads inside it
 [ "$(count "$WORK/known")" -gt 0 ] || fail "the search for the signing key read nothing"
 [ "$(count "$KEYS/release.key")" = 0 ] || fail "the signing key is in the image or in the release"
@@ -128,5 +131,5 @@ for try in $(seq 60); do
   sleep 1
 done
 
-sh deploy/prod/check-release.sh "$OUT" "$OUT/release-key.pub"
+sh deploy/prod/check-release.sh "$OUT" "$EXTRA/release-key.pub"
 echo "test release $VERSION for $ARCH in $OUT"
