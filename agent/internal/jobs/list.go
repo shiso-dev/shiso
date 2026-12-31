@@ -263,6 +263,9 @@ var errNoAnswer = errors.New("it does not answer")
 
 // within gives a read an end. Nothing stops one that hangs, so it is left behind for the end of this process.
 func within[T any](limit time.Duration, read func() (T, error)) (T, error) {
+	if limit <= 0 { // no time left: a quick read would answer in time or not by chance
+		return *new(T), errNoAnswer
+	}
 	type answer struct {
 		value T
 		err   error
