@@ -215,7 +215,7 @@ def test_a_row_names_browser_address_and_time_in_the_browsers_zone(admin, live_s
     open_security(admin, live_server)
     table = admin.get_by_role("region", name="Sessions list")
     names = table.get_by_role("columnheader").all_text_contents()
-    assert names[:3] == ["Browser", "Address", "Last seen"]
+    assert names[:4] == ["Browser", "IP address", "Signed in", "Last seen"]
     # newest first: this browser, then Safari, then Firefox
     expect(rows(admin).nth(1)).to_contain_text("Safari on iPhone")
     expect(rows(admin).nth(1)).to_contain_text("203.0.113.9")
@@ -270,7 +270,8 @@ def test_sign_out_shows_that_it_works_says_so_and_moves_nothing_else(admin, live
     admin.wait_for_timeout(500)  # a second request would be on its way by now
     assert len(held) == 1
     held[0].continue_()
-    expect(admin.get_by_text("Firefox on Linux signed out.", exact=True)).to_be_visible()
+    told = admin.get_by_role("list", name="Notifications")
+    expect(told.get_by_text("Firefox on Linux signed out.", exact=True)).to_be_visible()
     expect(rows(admin)).to_have_count(2)
     assert admin.evaluate(STAYING_JS) == before
     assert not UserSession.objects.filter(user_agent=FIREFOX).exists()
@@ -373,7 +374,7 @@ def test_a_phone_stacks_the_rows_with_their_words_and_large_targets(admin, live_
     assert admin.evaluate(fits)
     tab(admin, "Security").click()
     firefox = rows(admin).filter(has_text="Firefox on Linux")
-    for word in ("Browser", "Address", "Last seen"):
+    for word in ("Browser", "IP address", "Signed in", "Last seen"):
         expect(firefox.get_by_text(word, exact=True)).to_be_visible()
     assert admin.evaluate(fits)
     targets = strip(admin).get_by_role("tab").all()

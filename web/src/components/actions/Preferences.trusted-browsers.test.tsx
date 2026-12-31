@@ -97,7 +97,7 @@ it("says how to get a trusted browser when there are none", async () => {
   setup([]);
   expect(
     await screen.findByText(
-      "No trusted browsers. Tick Trust this browser when you enter your code to skip it on this browser.",
+      "No trusted browsers. Tick Trust this browser when you enter your code, and it is not asked for there for 30 days.",
     ),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Forget all" })).toBeNull();
@@ -105,6 +105,8 @@ it("says how to get a trusted browser when there are none", async () => {
 
 it("shows the trusted-browser period from the setting, not a fixed 30 days", async () => {
   setup([], 45);
-  expect(await screen.findByText(/skip the code for 45 days/)).toBeTruthy();
+  expect(
+    await screen.findByText(/not asked for there for 45 days/),
+  ).toBeTruthy();
   expect(screen.queryByText(/30 days/)).toBeNull();
 });
