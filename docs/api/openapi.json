@@ -21549,6 +21549,10 @@
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
                         "readOnly": true
                     },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "is_archived": {
                         "type": "boolean",
                         "readOnly": true
@@ -21654,6 +21658,7 @@
                     "permissions",
                     "status",
                     "two_step",
+                    "two_step_missing",
                     "username"
                 ]
             },
@@ -24754,6 +24759,10 @@
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
                         "readOnly": true
                     },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "is_archived": {
                         "type": "boolean",
                         "readOnly": true
@@ -24829,6 +24838,7 @@
                     "is_service_account",
                     "last_login",
                     "status",
+                    "two_step_missing",
                     "username"
                 ]
             },
