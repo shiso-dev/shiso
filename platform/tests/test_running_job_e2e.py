@@ -1,4 +1,4 @@
-"""A running job shows that it works: its ring moves, nothing else does, and reduced motion stops it."""
+"""A running job shows that it works: only its ring moves, and reduced motion stops that too."""
 
 from datetime import timedelta
 from typing import Any

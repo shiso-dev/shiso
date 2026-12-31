@@ -16,6 +16,9 @@ const OPERATION_STEP: Record<string, number> = {
   Succeeded: 3,
 };
 
+/** The states of an operation in which its job may run, so its step moves. */
+const JOB_RUNS = ["running", "verifying", "canceling"];
+
 export function ProgressTracker({
   value,
   stages,
@@ -61,6 +64,9 @@ export function ProgressTracker({
     "Needs attention",
     "Rejected",
   ].includes(status);
+  // "Running for 2 min" or "Took 3 min", from the server; empty where nobody knows.
+  const time = own === undefined ? "" : text(record?.run_time);
+  const runs = Boolean(time) && JOB_RUNS.includes(text(record?.state));
   return (
     <ol
       className={styles.tracker}
@@ -90,11 +96,16 @@ export function ProgressTracker({
                   ? "info"
                   : "warning"
             : "neutral";
+        const word =
+          waits || (active && (interrupted || status === "Cancelling"))
+            ? status
+            : (looks?.[label]?.label ?? label);
         return (
           <li
             key={label}
             data-state={state}
             data-tone={tone}
+            data-pulse={(index === current && runs) || undefined}
             // a model's last stage is done and still the current one, so a phone keeps its word
             aria-current={active || index === declared ? "step" : undefined}
           >
@@ -124,12 +135,14 @@ export function ProgressTracker({
                 />
               )}
             </span>
-            <span className={styles.trackerLabel}>
-              {waits || (active && (interrupted || status === "Cancelling"))
-                ? status
-                : (looks?.[label]?.label ?? label)}
+            {/* data-word: the style keeps the room the bold word takes */}
+            <span className={styles.trackerLabel} data-word={word}>
+              {word}
             </span>
             <span className={styles.sr}>{state}</span>
+            {index === current && time && (
+              <span className={styles.trackerTime}>{time}</span>
+            )}
           </li>
         );
       })}
