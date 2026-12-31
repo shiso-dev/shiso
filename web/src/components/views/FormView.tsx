@@ -91,8 +91,7 @@ function GroupFields({
   creating?: boolean;
 }) {
   const children = (
-    node.children?.filter((child) => present(child, record, form)) ??
-    []
+    node.children?.filter((child) => present(child, record, form)) ?? []
   ).map((child) =>
     // where the kind differs from record to record, the record says how it is typed in
     form && child.input && child.input_field

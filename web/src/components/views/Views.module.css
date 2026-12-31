@@ -2166,7 +2166,9 @@ section + section > .detailTitle {
   overflow-wrap: anywhere;
   padding-block: var(--wrap-room)
     max(0rem, var(--wrap-room) - var(--line-width));
-  margin-block: calc(-1 * var(--wrap-room));
+  /* at the end also the line under it: the box takes one line of room exactly, as the heading */
+  margin-block: calc(-1 * var(--wrap-room))
+    calc(-1 * max(var(--wrap-room), var(--line-width)));
   inline-size: auto;
   /* one letter is followed by its star as closely as a long name */
   min-inline-size: calc(var(--star-room) + var(--space-1));
