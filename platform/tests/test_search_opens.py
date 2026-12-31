@@ -58,6 +58,9 @@ def opens(api: Any, route: str) -> None:
         reads(api, kind, parent)
         reads(api, "environments" if kind == "projects" else "resources", child)
         return
+    if route == "/security":  # the one settings page with an address of its own
+        assert api.get("/api/v1/settings/security").status_code == 200
+        return
     model, pk = route.lstrip("/").split("/")
     record = reads(api, model, pk)
     if model == "resources":  # no page of its own: its address goes on to where it stands
