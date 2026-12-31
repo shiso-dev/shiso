@@ -151,6 +151,7 @@ it("says it too where the server had nothing left to take away", async () => {
   await takeAway("nothing");
   await press("Check");
   expect(await screen.findByText(new RegExp(GONE))).toBeTruthy();
+  expect(screen.queryByText(/is set up this way/)).toBeNull();
 });
 
 it("says in the window that the server's yes arrived", async () => {

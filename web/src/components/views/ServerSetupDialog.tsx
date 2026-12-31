@@ -599,8 +599,10 @@ function Look({
     );
   return result === "nothing" ? (
     <p role="status">
-      Nothing to change: the server is set up this way.{" "}
-      {backupsGo(asked, "can no longer")}
+      Nothing to change:{" "}
+      {backupsGo(asked, "can no longer")
+        ? `this is no longer set up on the server. ${backupsGo(asked, "can no longer")}`
+        : "the server is set up this way."}
     </p>
   ) : (
     <p role="alert" className={styles.notice}>
