@@ -5,7 +5,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("mail", "0002_posting_and_followers"),
-        ("mail_server", "0003_outgoingmail_attempted_at"),
+        ("mail_server", "0004_outgoingmail_attempted_at"),
     ]
 
     operations = [

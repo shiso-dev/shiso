@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("mail_server", "0002_outgoingmail")]
+    dependencies = [("mail_server", "0003_password_reserved_name")]
 
     operations = [
         migrations.AddField(
