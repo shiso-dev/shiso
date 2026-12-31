@@ -86,7 +86,7 @@ def test_the_help_of_a_field_opens_and_closes_with_the_keyboard(code_page):
     mark = page.get_by_role("button", name=f"Help: {FIRST}")
     mark.focus()
     page.keyboard.press("Enter")
-    text = page.get_by_text("A repository larger than this is not fetched.")
+    text = page.get_by_role("tooltip").get_by_text("A repository larger than this is not fetched.")
     expect(text.first).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.get_by_role("tooltip")).to_have_count(0)
@@ -97,7 +97,7 @@ def test_the_browsers_back_with_changes_asks_and_stay_keeps_them(code_page, live
     page.goto(f"{live_server.url}/security")
     expect(page.get_by_label("Longest sign-in (hours)")).to_be_visible()
     # inside the app, so that Back is the app's own to stop
-    page.get_by_role("link", name="Code", exact=True).click()
+    page.get_by_role("tab", name="Code", exact=True).click()
     box(page, FIRST).fill("7")
     page.go_back()
     question = page.get_by_role("dialog")
