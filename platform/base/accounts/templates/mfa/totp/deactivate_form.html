@@ -2,7 +2,7 @@
 {% block head_title %}{% if form.non_field_errors %}Two-step sign-in is required{% else %}Turn off two-step sign-in{% endif %}{% endblock %}
 {% block content %}
 {% if form.non_field_errors %}<h1>Two-step sign-in is required</h1><p>{% if two_step_for_everyone %}SHISO asks everyone for two-step sign-in{% else %}Your role requires it{% endif %}, so it cannot be turned off.</p>
-<a class="btn btn-secondary" href="{{ came_from }}">Back</a>
+<a class="btn btn-secondary" href="{{ came_from }}">{% if came_from == "/" %}Open SHISO{% else %}Back{% endif %}</a>
 {% else %}<h1>Turn off two-step sign-in</h1><p>Your authenticator app will stop working with SHISO. Some access may be unavailable until you set it up again.</p>
 <form method="post" action="{% url 'mfa_deactivate_totp' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Turn off two-step sign-in</button></form>
 {% include "mfa/_back.html" %}{% endif %}
