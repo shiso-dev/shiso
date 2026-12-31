@@ -131,7 +131,9 @@ def test_a_click_in_an_open_page_opens_there_after_set_up_and_an_ended_session_s
     expect(page.get_by_role("main")).to_be_visible()
     wanted = page.url
 
-    page.get_by_role("link", name="SHISO: All apps", exact=True).click()
+    # A page at rest: a read still on its way would meet the ended session first and leave by
+    # itself (that way out is proven in test_keepit_session_end_e2e), and the click not be asked.
+    page.goto(f"{live_server.url}/home", wait_until="networkidle")
     services.end_sessions(user)  # set up or reset in another browser
     page.get_by_role("navigation", name="Apps").get_by_role("link", name="Projects").click()
     expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible()
