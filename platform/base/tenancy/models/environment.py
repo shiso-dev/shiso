@@ -30,7 +30,9 @@ class Environment(Trackable, Configurable, models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["project", "name"], name="environment_project_name_uniq"
+                fields=["project", "name"],
+                name="environment_project_name_uniq",
+                violation_error_message="This project already has an environment with this name.",
             )
         ]
 
