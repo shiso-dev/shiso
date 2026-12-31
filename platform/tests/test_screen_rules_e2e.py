@@ -9,8 +9,19 @@ from playwright.sync_api import Locator, Page
 
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
+from base.view_engine.registry import declarations
 
-from .screen_rules import STILL_JS, Finding, Known, jumps, lines, measure, moved, places
+from .screen_rules import (
+    STILL_JS,
+    Finding,
+    Known,
+    Place,
+    jumps,
+    lines,
+    measure,
+    moved,
+    places,
+)
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import settled
@@ -24,11 +35,7 @@ WIDTHS = (1280, 1440, 1800)
 
 # Faults on today's pages, each with its reason. The walk fails when one of them is gone, so a
 # repair takes its line away.
-KNOWN = [
-    Known(
-        "same", "monitoring.AlertRecipient:form", "Environment", "empty groups give up their column"
-    ),
-]
+KNOWN: list[Known] = []
 
 
 def app_names(page: Page, live_server: Any) -> list[str]:
@@ -52,7 +59,9 @@ def verdict(faults: dict[Finding, list[str]], known: list[Known]) -> list[str]:
 
 def edit_record(page: Page) -> None:
     page.get_by_role("button", name="Edit", exact=True).click()
-    page.locator("main article :is(input, [role=combobox], button[aria-haspopup])").first.wait_for()
+    page.locator(
+        "main article :is(input, textarea, [role=combobox], button[aria-haspopup])"
+    ).first.wait_for()
     page.evaluate(STILL_JS)
 
 
@@ -63,6 +72,121 @@ def at_every_width(page: Page, apps: list[str]) -> dict[Finding, list[int]]:
         for finding in measure(page, apps):
             seen.setdefault(finding, []).append(width)
     return seen
+
+
+def places_at_every_width(page: Page, widths: tuple[int, ...] = WIDTHS) -> list[list[Place]]:
+    found = []
+    for width in widths:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate(STILL_JS)
+        found.append(places(page))
+    return found
+
+
+def conditional(page: Page, live_server: Any, route: str) -> set[str]:
+    """The names, as `places` gives them, of what the form at `route` shows on a condition."""
+    model = next(d.model for d in declarations().values() if d.route == route).lower()
+    form = page.request.get(f"{live_server.url}/api/v1/views/{model}").json()["form"]
+    found: set[str] = set()
+
+    def walk(node: dict[str, Any], under: bool) -> None:
+        under = under or "visible" in node
+        if under and (label := node.get("label")):
+            found.update((label, f"heading {label}", f"tab {label}"))
+        for child in node.get("children", []):
+            walk(child, under)
+
+    walk(form, False)
+    return found
+
+
+def without(found: list[Place], names: set[str]) -> list[Place]:
+    # the height and the badge of a field go with the field
+    return [
+        p for p in found if p[0].removeprefix("height of ").removeprefix("badge of ") not in names
+    ]
+
+
+def only_saved(page: Page, live_server: Any, route: str) -> set[str]:
+    """The names of what only a saved record collects: the fields nobody fills in and the tabs in
+    which nothing can be entered. New has no row and no tab for them."""
+    model = next(d.model for d in declarations().values() if d.route == route).lower()
+    form = page.request.get(f"{live_server.url}/api/v1/views/{model}").json()["form"]
+    found: set[str] = set()
+
+    def walk(node: dict[str, Any]) -> bool:
+        inputs = [walk(child) for child in node.get("children", [])]
+        entered = any(inputs) or "input" in node
+        if not entered and (label := node.get("label")):
+            found.update((label, f"heading {label}", f"tab {label}"))
+        return entered
+
+    walk(form)
+    return found
+
+
+# A record that is not saved has no line about live work above it and no lines in its tables.
+NOT_ON_NEW = (
+    "height of the page top",
+    "height of the messages card",
+    "table ",
+    "column ",
+    "badge ",
+)
+
+
+def compare_modes(
+    page: Page,
+    live_server: Any,
+    surface: Any,
+    faults: dict[Finding, list[str]],
+    widths: tuple[int, ...] = WIDTHS,
+    healthy: str | None = None,
+) -> None:
+    """A record's form is the same form in reading, editing and New (decisions 0122, 0223).
+    `healthy` is the address of a record without a problem, which New is then compared with: the
+    line under the name of a record with one is content, not part of the form."""
+    reading = places_at_every_width(page, widths)
+    others = {}
+    edit = page.get_by_role("button", name="Edit", exact=True)
+    if edit.count() == 1 and edit.is_enabled():
+        edit_record(page)
+        others["editing"] = places_at_every_width(page, widths)
+        apps = app_names(page, live_server)
+        for (rule, element, text), seen_at in at_every_width(page, apps).items():
+            key = (rule, surface.name.removesuffix("form") + "editing", element)
+            faults.setdefault(key, []).append(f"{text} at {seen_at}")
+    route = surface.route.split("?")[0].rsplit("/", 1)[0]
+    unwell = reading
+    if healthy:
+        page.goto(f"{live_server.url}{healthy}")
+        settled(page)
+        unwell, reading = reading, places_at_every_width(page, widths)
+    page.goto(f"{live_server.url}{route}/new")
+    settled(page)
+    # only a record that may be created has a New page
+    if page.get_by_role("button", name="Discard changes").count():
+        others["New"] = places_at_every_width(page, widths)
+    # what has a condition of its own is judged by it: a kind not chosen yet, a record not saved
+    own = conditional(page, live_server, route) if "New" in others else set()
+    saved = only_saved(page, live_server, route) if "New" in others else set()
+    for mode, there in others.items():
+        compared = reading if mode == "New" else unwell
+        for width, before, now in zip(widths, compared, there, strict=True):
+            if mode == "New":
+                before, now = without(before, own), without(now, own)
+                gone = saved - {p[0] for p in now}
+                if not any(p[0].startswith("tab ") for p in now):
+                    gone |= {"the tab bar"}
+                before = without(before, gone)
+                before = [p for p in before if not p[0].startswith(NOT_ON_NEW)]
+                now = [p for p in now if not p[0].startswith(NOT_ON_NEW)]
+                if before[0] != now[0]:
+                    # a record opened beside a side list is narrower than New, which has none:
+                    # what stands where is not to compare, what stands there is
+                    before, now = ([(p[0], 0.0, 0.0) for p in found] for found in (before, now))
+            for rule, element, text in moved(before, now, mode):
+                faults.setdefault((rule, surface.name, element), []).append(f"{text} at {width}")
 
 
 def test_every_page_keeps_the_rules_of_the_screens(page, live_server, ui_world, found):
@@ -102,16 +226,8 @@ def test_every_page_keeps_the_rules_of_the_screens(page, live_server, ui_world, 
             )
             settled(page)
             look_at(surface.name.removesuffix("list") + "opened")
-        edit = page.get_by_role("button", name="Edit", exact=True)
-        if surface.name.endswith(":form") and edit.count() == 1 and edit.is_enabled():
-            page.set_viewport_size({"width": WIDTHS[0], "height": 900})
-            page.evaluate(STILL_JS)
-            reading = places(page)
-            edit_record(page)
-            now = places(page)
-            look_at(surface.name.removesuffix("form") + "editing")
-            for rule, element, text in moved(reading, now):
-                faults.setdefault((rule, surface.name, element), []).append(text)
+        if surface.name.endswith(":form"):
+            compare_modes(page, live_server, surface, faults)
     lines = verdict(faults, KNOWN)
     assert not lines, (
         f"{len(lines)} faults\n" + "\n".join(lines) + "\nnot walked:\n" + "\n".join(skipped)
@@ -326,9 +442,13 @@ def test_nothing_jumps_when_the_tab_changes(page, live_server, ui_world, found):
 def test_a_moved_label_is_found():
     assert moved([("the sheet", 24, 164)], [("the sheet", 24, 124)])
     reading = [("Client", 16, 100), ("Type", 16, 100)]
-    assert moved(reading, [*reading, ("Added", 16, 100)]) == []
+    # both directions: a field only editing shows, and a tab New is missing
+    assert moved(reading, [*reading, ("Added", 16, 100)]), "a field that appears is not found"
+    assert moved([*reading, ("tab Logs", 90, 80)], reading, "New"), "a missing tab is not found"
+    assert moved(reading, reading) == []
     assert moved(reading, reading[::-1]) and moved(reading, reading[:1])
     assert moved(reading, [("Client", 16, 130), ("Type", 16, 100)])
+    assert moved(reading, [("Client", 16, 101), ("Type", 16, 100)]), "one pixel is not found"
 
 
 def test_a_fault_that_is_gone_fails_the_walk():

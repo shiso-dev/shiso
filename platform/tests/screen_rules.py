@@ -24,7 +24,7 @@ still   A page comes to rest.
 mark    No second picture stands beside the SHISO logo, and none before the name of the app.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from playwright.sync_api import Page
@@ -327,40 +327,88 @@ LINES_JS = r"""({ state }) => {
 KEYBOARD_JS = r"""on => document.querySelectorAll(':is(main, [role=dialog]) button[data-rac]')
   .forEach(e => e.toggleAttribute('data-focus-visible', on))"""
 
-# Where the sheet stands, and each label and its value from the start of the sheet, in reading order.
+# Where the sheet stands, and what stands where on it, from the sheet's start: its title, the first
+# label, each label of the columns with its value, their headings, the tabs and the messages card.
 PLACES_JS = r"""() => {
   const sheet = document.querySelector('main article');
   if (!sheet) return [];
-  const card = sheet.getBoundingClientRect(), start = card.left;
-  const out = [['the sheet', Math.round(start), Math.round(card.top + scrollY)]];
-  for (const dt of sheet.querySelectorAll('dl > dt')) {
-    const dd = dt.nextElementSibling, l = dt.getBoundingClientRect();
-    if (!l.width || dd?.tagName !== 'DD' || dt.closest('[role=tabpanel]')) continue;
-    out.push([dt.textContent.trim().replace(/\s*\*$/, ''), Math.round(l.left - start), Math.round(dd.getBoundingClientRect().left - start)]);
+  const card = sheet.getBoundingClientRect(), start = card.left, px = v => Math.round(v * 10) / 10;
+  const out = [['the sheet', px(start), 0], ['height of the page top', px(card.top + scrollY), 0]];
+  const at = e => e.getBoundingClientRect();
+  const add = (name, e, second, left = px(at(e).left - start)) => { if (at(e).width > 1) out.push([name, left, second]); };
+  const title = sheet.querySelector('[data-title-stack]');
+  // from the card that holds the title: the line about live work stands above it on some records
+  const top = title ? at(title.closest('section').parentElement).top : card.top;
+  const down = e => px(at(e).top - top);
+  // where the words themselves stand, not the box that holds them
+  const words = e => {
+    const text = document.createTreeWalker(e, NodeFilter.SHOW_TEXT).nextNode();
+    if (!text) return e;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return range;
+  };
+  if (title) add('the title', title, down(title));
+  const columns = sheet.querySelector('[data-grid=form]');
+  let first = true;
+  for (const dt of columns?.querySelectorAll('dl > dt') || []) {
+    const dd = dt.nextElementSibling;
+    if (!at(dt).width || dd?.tagName !== 'DD') continue;
+    if (first) add('the first label', dt, down(dt));
+    first = false;
+    const name = dt.textContent.trim().replace(/\s*\*$/, '');
+    add(name, dt, px(at(dd).left - start));
+    out.push([`height of ${name}`, px(at(words(dt)).top - top), px(at(dd).top + at(dd).height / 2 - top)]);
+    const badge = dd.querySelector('[data-tone]');
+    if (badge) out.push([`badge of ${name}`, px(at(badge).left - start), down(badge)]);
+  }
+  for (const head of columns?.querySelectorAll('h2') || []) add('heading ' + head.textContent.trim(), head, down(head));
+  const bar = sheet.querySelector('[role=tablist]');
+  if (bar) { add('the tab bar', bar, px(at(bar).width)); add('height of the tab bar', bar, down(bar)); }
+  // where a tab stands follows from the tabs before it
+  for (const tab of bar?.querySelectorAll('[role=tab]') || [])
+    add('tab ' + tab.textContent.trim(), tab, px(at(tab).width));
+  for (const table of sheet.querySelectorAll('table')) {
+    if (!at(table).width) continue;
+    const name = table.caption?.textContent.trim() || 'a table';
+    const frame = table.parentElement;
+    for (const head of table.querySelectorAll('thead th')) {
+      const word = head.textContent.trim();
+      add(`column ${word} of ${name}`, head, px(at(head).width));
+    }
+    out.push([`table ${name}`, down(table), px(at(table).height)]);
+    out.push([`corners of ${name}`, parseFloat(getComputedStyle(frame).borderTopLeftRadius), 0]);
+  }
+  const messages = sheet.querySelector('[aria-label="Record history"]');
+  if (messages) {
+    add('the messages card', messages, px(at(messages).width));
+    out.push(['height of the messages card', down(messages), 0]);
   }
   return out;
 }"""
-Place = tuple[str, int, int]
+Place = tuple[str, float, float]
 
 
 def places(page: Page) -> list[Place]:
     return [(label, left, value) for label, left, value in page.evaluate(PLACES_JS)]
 
 
-def moved(reading: list[Place], editing: list[Place]) -> list[Finding]:
-    """Edit leaves the sheet and every label where they were while reading, in the same order (decision 0122)."""
+def moved(reading: Sequence[Place], other: Sequence[Place], mode: str = "editing") -> list[Finding]:
+    """Editing and New show what reading shows, nothing more and nothing less, where it was and in
+    the same order (decisions 0122, 0223)."""
     out: list[Finding] = []
-    later = {label: (left, value) for label, left, value in editing}
-    for label, left, value in reading:
+    before = {label: (left, value) for label, left, value in reading}
+    later = {label: (left, value) for label, left, value in other}
+    for label, (left, value) in before.items():
         if label not in later:
-            out.append(("same", label, "is there while reading and gone while editing"))
-        elif max(abs(left - later[label][0]), abs(value - later[label][1])) > 1:
-            out.append(
-                ("same", label, f"{(left, value)} while reading, {later[label]} while editing")
-            )
+            out.append(("same", label, f"is there while reading and gone on {mode}"))
+        # under half a pixel, both draw on the same one
+        elif max(abs(left - later[label][0]), abs(value - later[label][1])) >= 0.5:
+            out.append(("same", label, f"{(left, value)} while reading, {later[label]} on {mode}"))
+    out += [("same", label, f"appears only on {mode}") for label in later if label not in before]
     names = [label for label, _, _ in reading if label in later]
-    if names != [label for label, _, _ in editing if label in set(names)]:
-        out.append(("same", "order of the fields", "differs between reading and editing"))
+    if names != [label for label, _, _ in other if label in before]:
+        out.append(("same", "order of the fields", f"differs between reading and {mode}"))
     return out
 
 

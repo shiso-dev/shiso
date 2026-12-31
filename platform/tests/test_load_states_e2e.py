@@ -195,7 +195,7 @@ def test_search_more_without_a_network_keeps_what_was_typed(page: Page, live_ser
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/projects/new")
     settled(page)
-    name = page.locator("main form input:visible").first
+    name = page.locator("main form :is(input, textarea):visible").first
     name.fill("Typed and not saved")
     page.locator("main [role=combobox]").last.click()
     more = page.get_by_role("option", name=re.compile("Search more"))
@@ -206,7 +206,9 @@ def test_search_more_without_a_network_keeps_what_was_typed(page: Page, live_ser
     expect(name).to_have_value("Typed and not saved")
     back_on_the_same_page(page)
     expect(page.get_by_role("dialog")).to_be_visible(timeout=10000)
-    expect(page.locator("main form input").first).to_have_value("Typed and not saved")
+    expect(page.locator("main form :is(input, textarea)").first).to_have_value(
+        "Typed and not saved"
+    )
 
 
 def test_the_command_menu_without_a_network_leaves_the_app(page: Page, live_server, ui_world):
@@ -280,7 +282,7 @@ def test_a_form_that_opens_late_leaves_the_note_being_written(page: Page, live_s
     expect(page.get_by_role("button", name="Discard")).to_be_visible(timeout=10000)
     page.keyboard.type("and after")
     expect(note).to_have_value("Before and after")
-    expect(page.locator("main form input:visible").first).to_have_value(title)
+    expect(page.locator("main form :is(input, textarea):visible").first).to_have_value(title)
     expect(page.get_by_text("Waiting for the connection…")).to_have_count(0)
 
 
@@ -345,7 +347,7 @@ def test_a_change_saved_without_a_network_is_stored_when_it_is_back(
     page.goto(f"{live_server.url}/projects/{project.pk}")
     settled(page)
     page.get_by_role("button", name="Edit", exact=True).click()
-    name = page.locator("main form input:visible").first
+    name = page.locator("main form :is(input, textarea):visible").first
     name.fill("Saved while away")
     lose_network(page)
     page.keyboard.press("Control+s")
@@ -479,7 +481,7 @@ def test_the_cursor_stays_in_a_note_when_the_form_opens_and_closes(
         page.wait_for_timeout(50)
     page.keyboard.type(" open ")
     expect(note).to_have_value(typed + " open ")
-    expect(page.locator("main form input:visible").first).to_have_value(title)
+    expect(page.locator("main form :is(input, textarea):visible").first).to_have_value(title)
     page.keyboard.press("Control+s")
     expect(discard).to_have_count(0)
     page.keyboard.type("closed")
@@ -494,7 +496,7 @@ def test_a_window_waited_for_does_not_open_over_writing(page: Page, live_server,
     if window == "search more":
         page.goto(f"{live_server.url}/projects/new")
         settled(page)
-        other = page.locator("main form input:visible").first
+        other = page.locator("main form :is(input, textarea):visible").first
         more = page.get_by_role("option", name=re.compile("Search more"))
 
         def reach() -> None:

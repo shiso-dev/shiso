@@ -34,7 +34,7 @@ def client_row(page: Page, live_server, slug: str) -> dict[str, Any]:
 
 
 def people_rows(page: Page):
-    return page.get_by_role("region", name="People table").locator("tbody tr")
+    return page.get_by_role("region", name="People table").locator("tbody tr:not([data-add])")
 
 
 def test_an_administrator_adds_a_client_with_an_address_and_two_people_then_edits_and_removes(

@@ -80,7 +80,7 @@ def test_a_record_action_runs_from_the_menu_and_a_refused_one_is_absent(
     assert any(label.startswith("Edit") for label in labels), labels
     page.get_by_role("combobox", name=SEARCH).fill("Edit")
     page.keyboard.press("Enter")
-    expect(page.get_by_role("button", name="Save changes")).to_have_count(0)
+    expect(page.get_by_role("button", name="Save changes")).to_be_disabled()
     # the form is editable: typing changes it, and Ctrl S is offered in the menu once dirty
     name = page.get_by_label("Name", exact=True).first
     expect(name).to_be_editable()

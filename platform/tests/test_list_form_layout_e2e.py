@@ -223,7 +223,7 @@ def test_titles_notice_and_captions(page, live_server, screens):
                   const nav = crumb.closest('[aria-label=Breadcrumb]').parentElement;
                   const panel = crumb.closest('[data-page-frame]').getBoundingClientRect();
                   const used = crumb.parentElement.getBoundingClientRect().right;
-                  const after = [...document.querySelectorAll('#record-save, #record-pager')]
+                  const after = [...document.querySelectorAll('#record-pager')]
                     .map((e) => e.getBoundingClientRect()).filter((r) => r.width);
                   const limit = after.length ? Math.min(...after.map((r) => r.left)) : panel.right;
                   if (crumb.scrollWidth > crumb.clientWidth && limit - used > 48)

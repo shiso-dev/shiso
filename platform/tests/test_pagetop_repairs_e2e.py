@@ -155,19 +155,19 @@ def test_the_parent_link_is_easy_to_hit_and_the_gear_follows_the_name(
 
 
 @pytest.mark.parametrize("width", [1280, 375])
-def test_gear_save_and_discard_stand_on_one_height(page, live_server, ui_world, width):
+def test_save_and_discard_stand_where_edit_stood(page, live_server, ui_world, width):
     open_page(page, live_server, ui_world, f"/projects/{ui_world['prod'].project_id}", width)
+    was = box(page.get_by_role("button", name="Edit", exact=True))
     page.get_by_role("button", name="Edit", exact=True).click()
     name = page.get_by_role("textbox", name="Name", exact=True)
     name.fill("Acme ERP changed")
     buttons = [
         page.get_by_role("button", name=label, exact=True)
-        for label in ("Record actions", "Save changes", "Discard changes")
+        for label in ("Save changes", "Discard changes")
     ]
-    middles = [middle(box(button)) for button in buttons]
-    assert max(middles) - min(middles) < 1, middles
-    lefts = [box(button)["x"] for button in buttons]
-    assert lefts == sorted(lefts)
+    save, discard = [box(button) for button in buttons]
+    assert abs(save["x"] - was["x"]) < 1 and abs(middle(save) - middle(was)) < 1, (was, save)
+    assert abs(middle(discard) - middle(save)) < 1 and discard["x"] > save["x"], (save, discard)
 
 
 def test_a_record_field_that_finds_nothing_says_so_and_offers_more(page, live_server, ui_world):

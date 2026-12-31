@@ -46,7 +46,9 @@ def test_the_secret_form_does_not_invite_a_saved_login(page: Page, live_server, 
     page.goto(f"{live_server.url}/secrets/new")
     expect(page.locator("input[type=password]")).to_have_attribute("autocomplete", "new-password")
     for name in ("name", "description"):
-        expect(page.locator(f"input[name={name}]")).to_have_attribute("autocomplete", "off")
+        expect(page.locator(f"main :is(input, textarea)[name={name}]")).to_have_attribute(
+            "autocomplete", "off"
+        )
     page.get_by_role("button", name="Save").first.click()
     expect(page.locator("[data-state=error]").first).to_be_visible()
     shot(page, "secret-new-error")
