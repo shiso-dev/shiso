@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 from base.accounts import services as account_services
 from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import make_admin
+from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 from base.view_engine.menu import declared_groups
@@ -356,6 +357,7 @@ def test_sign_in_open_a_list_open_a_record_and_go_back_with_no_mouse(page, live_
     user = gate_world["users"]["functional_consultant"]
     user.set_password(PASSWORD)
     user.save()
+    secret = add_totp(user)
     page.add_init_script(NO_MOUSE)
     page.goto(f"{live_server.url}/accounts/login/")
     axe(page)
@@ -364,7 +366,12 @@ def test_sign_in_open_a_list_open_a_record_and_go_back_with_no_mouse(page, live_
     page.keyboard.press("Tab")
     page.keyboard.type(PASSWORD)
     page.keyboard.press("Enter")
-    expect(page.get_by_role("heading", name="Attention", exact=True)).to_be_visible()
+    with clock():
+        expect(page.locator("[name=code]")).to_be_visible()
+        tab_to(page, "[name=code]")
+        page.keyboard.type(code_at(secret))
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name="Attention", exact=True)).to_be_visible()
     settled(page)
     axe(page)
     # the list: the switcher and the app's tile are reached by Tab and opened with Enter
