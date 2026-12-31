@@ -227,9 +227,17 @@ class Reading:
         # "View projects" decides which grants reach anything, one grant at a time; what a person
         # holds (`ranks`) still counts every grant.
         reaching = [g for g in lines if _reaches(g)]
+        # Add clients and projects counts only on a line that also views projects: without that
+        # its access row would open the lists to somebody who may not view any.
+        counted = {permission_keys.ADD_CLIENTS: reaching}
         ranks = {
             k: max(
-                (order.index(g.levels[k]) for g in lines if g.levels.get(k) in order), default=-1
+                (
+                    order.index(g.levels[k])
+                    for g in counted.get(k, lines)
+                    if g.levels.get(k) in order
+                ),
+                default=-1,
             )
             for k in keys
         }
@@ -245,23 +253,14 @@ def may_add_clients(user: User) -> bool:
     """True if `user` may add clients and projects (decision 120). A service account never may."""
     if user.is_service_account:
         return False
-    if AuthorityContext.for_user(user).is_administrator:
-        return True
-    return _adds(AuthorityContext.for_user(user, permission_keys.ADD_CLIENTS))
+    ctx = AuthorityContext.for_user(user)
+    return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
 
 
 def gives_adding(user: User, grant: Grant) -> bool:
     """True if this one access line of `user` lets them add."""
     reading = Reading([user.pk], services.active_grants(user).filter(pk=grant.pk))
-    return _adds(reading.context(user.pk, permission_keys.ADD_CLIENTS))
-
-
-def _adds(ctx: AuthorityContext) -> bool:
-    """`ctx` is made of the lines that give Add clients and projects: the same lines must also
-    give View projects, or they add nothing."""
-    return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL) and ctx.holds(
-        permission_keys.VIEW_INVENTORY, permission_files.ASSIGNED
-    )
+    return reading.context(user.pk).holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
 
 
 def visible_clients(ctx: AuthorityContext) -> QuerySet[Client]:

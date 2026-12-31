@@ -488,5 +488,6 @@ def test_all_says_how_far_it_reaches(world):
         if c["value"] == "all"
     }
     everywhere = {"discover_hosts", "add_servers"}
-    assert said == {key: EVERYWHERE if key in everywhere else OWN for key in said}
+    own = {"add_clients": "Add them. This gives no right to change or delete any."}
+    assert said == {key: EVERYWHERE if key in everywhere else own.get(key, OWN) for key in said}
     assert everywhere < set(said)

@@ -49,8 +49,8 @@ def _lists(node: Any) -> Any:
 
 ROLE_COLUMNS = (
     ("view_inventory_label", "View projects"),
-    ("add_clients_label", "Add clients and projects"),
     ("manage_source_label", "Manage source"),
+    ("add_clients_label", "Add clients and projects"),
     ("approve_prod_change_label", "Approve production"),
     ("view_logs_label", "View logs"),
     ("add_servers_label", "Add servers"),
