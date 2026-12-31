@@ -22,6 +22,7 @@ from base.tests.invitations_grants_helpers import api_as, make_user
 from base.view_engine import access
 from discovery.models import DriftProposal, Resource
 from discovery.tests.discovery_access_helpers import seed_resource
+from fleet.operations.models import Operation
 from fleet.operations.read_api import OperationSerializer
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident
@@ -80,6 +81,20 @@ def test_a_person_of_one_client_reads_no_name_of_another(every_kind, people, who
     shown = json.dumps(answer(person(people, who, every_kind.a))["results"])
     assert "A1-stg" in shown
     assert "B1-" not in shown
+
+
+def test_the_title_of_an_operation_names_only_what_the_person_may_see(world, people):  # noqa: F811
+    mine, other = world.envs["A1-stg"], world.envs["B1-stg"]
+    made = operation("failed", mine)
+    # the plan names both; only the row of one makes it visible
+    targets = [{"type": "environment", "id": env.pk} for env in (mine, other)]
+    Operation.objects.filter(pk=made.pk).update(targets=targets)
+    for who, seen in (("person of A", ["A1-stg"]), ("administrator", ["A1-stg", "B1-stg"])):
+        rows = answer(people[who])["results"]
+        [shown] = [json.dumps(row) for row in rows if str(made.pk) in json.dumps(row)]
+        assert [name for name in ("A1-stg", "B1-stg") if name in shown] == seen
+        listed = api_as(people[who]).get(f"/api/v1/models/operations.operation/{made.pk}").json()
+        assert listed["title"] in shown
 
 
 # --- the rows the record rules give ---------------------------------------------------------------
