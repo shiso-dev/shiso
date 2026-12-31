@@ -164,9 +164,11 @@ export function OwnValue({
           ) : (
             <>
               <span className={styles.muted}>{words}</span>
-              <span className={styles.sr}>
-                inherited from {source ? "" : "Settings"}
-              </span>
+              {value !== null && (
+                <span className={styles.sr}>
+                  inherited from {source ? "" : "Settings"}
+                </span>
+              )}
               {link}
             </>
           )}
@@ -202,16 +204,15 @@ export function OwnValue({
       }
     : form;
   const noteId = `${inputId(form, node)}-note`;
+  // a selection names its source in the first choice
+  const from = source && !selects ? <>From {link}</> : null;
   const note =
-    value === null ? (
-      UNKNOWN
-    ) : typed !== "" ? (
-      own
-    ) : source ? (
-      <>From {link}</>
-    ) : type === "time" ? (
-      inheritedLine // a time box has no grey text
-    ) : null;
+    value === null
+      ? UNKNOWN
+      : typed !== ""
+        ? own
+        : (from ?? (type === "time" ? inheritedLine : null));
+  const noted = !issue && !form.errors.fields[name] && note;
   return (
     <SettingBox room={room}>
       <FieldInput
@@ -220,18 +221,16 @@ export function OwnValue({
         record={record}
         issue={issue || undefined}
         placeholder={selects ? back : words}
-        describes={noteId}
+        describes={
+          typed === "" && value !== null ? `${noteId} ${noteId}-source` : noteId
+        }
       />
-      <div id={noteId}>
-        {typed === "" && (
-          <span className={styles.sr}>
-            inherited from {source?.name ?? "Settings"}
-          </span>
-        )}
-        {note && !issue && !form.errors.fields[name] && (
-          <FieldHelp>{note}</FieldHelp>
-        )}
-      </div>
+      {typed === "" && value !== null && (
+        <span id={`${noteId}-source`} className={styles.sr}>
+          inherited from {source?.name ?? "Settings"}
+        </span>
+      )}
+      {noted && <FieldHelp id={noteId}>{noted}</FieldHelp>}
     </SettingBox>
   );
 }

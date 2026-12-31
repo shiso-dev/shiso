@@ -198,7 +198,7 @@ function GroupFields({
   const titled = (group: ViewNode, Heading: "h2" | "h3") => (
     <>
       {group.label && (
-        <Heading>
+        <Heading className={Heading === "h3" ? styles.subHeading : undefined}>
           <LabelUnit label={group.label} reading />
         </Heading>
       )}
