@@ -54,7 +54,8 @@ def test_one_who_asks_again_and_again_does_not_pass_who_waits(server, boss):
 
 
 def test_the_order_is_that_of_the_approvals(server, boss):
-    first = running(server, boss)
+    holder = make_operation()  # holds no service that one of the two would need
+    leases.acquire(holder, [turn(server)], timedelta(hours=1))
     asked_earlier, approved_earlier = take(boss, server.b, "k2"), take(boss, server.a, "k3")
     for operation, hours in ((asked_earlier, 1), (approved_earlier, 2)):
         revision = services.latest_revision(operation)
@@ -63,7 +64,7 @@ def test_the_order_is_that_of_the_approvals(server, boss):
             approver=boss, approved_at=timezone.now() - timedelta(hours=hours),
         )  # fmt: skip
         assert ask(operation) == WAIT
-    done(first)
+    leases.release(holder)
     assert ask(asked_earlier) == WAIT
     assert ask(approved_earlier) != WAIT
 

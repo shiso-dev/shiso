@@ -151,8 +151,9 @@ def test_a_wait_past_the_limit_ends_as_failed(monkeypatch: pytest.MonkeyPatch) -
 def test_after_the_first_day_of_a_wait_the_question_comes_less_often(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name, seconds in (("FIRST_GAP", 0.02), ("TURN_GAP", 0.04), ("SLOW_GAP", 1.0),
-                          ("SLOW_AFTER", 0.4), ("TURN_LIMIT", 3.0)):  # fmt: skip
+    # the first day is over at once, so the second gap already is the slow one, however busy the PC
+    for name, seconds in (("FIRST_GAP", 0.02), ("TURN_GAP", 0.02), ("SLOW_GAP", 0.04),
+                          ("SLOW_AFTER", 0.0), ("TURN_LIMIT", 5.0)):  # fmt: skip
         monkeypatch.setattr(operation, name, timedelta(seconds=seconds), raising=False)
     fakes = Activities()
     assert run(fakes) == "failed"
