@@ -175,7 +175,7 @@ class PersonSerializer(UserSerializer):
         extra_kwargs = {"email": {"required": True, "allow_blank": False}}
 
     def get_two_step(self, obj: User) -> str:
-        return "Not set up" if obj.two_step_missing else "On"  # type: ignore[attr-defined]
+        return "On" if services.has_totp(obj) else "Not set up"
 
     def get_grants(self, obj: User) -> list[dict[str, Any]]:
         rows = grant_queryset().filter(user=obj).order_by("id")
