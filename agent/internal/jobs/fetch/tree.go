@@ -52,12 +52,14 @@ const (
 type room struct {
 	left                int64
 	listed, links, kept int
+	under               string // the submodule's folder with its "/", "" for the main repository
 }
 
 func (r *room) take(e entry, last string) error {
-	r.listed += len(e.path) + entryBytes
+	long := len(r.under) + len(e.path)
+	r.listed += long + entryBytes
 	if e.mode == modeLink {
-		r.links, r.kept = r.links+1, r.kept+len(e.path)+int(min(e.size, maxPath))
+		r.links, r.kept = r.links+1, r.kept+long+int(min(e.size, maxPath))
 	}
 	switch {
 	case r.listed > maxListed:
@@ -102,7 +104,7 @@ func (g *git) list(ctx context.Context, commit string, r *room) (entries []entry
 				return fail(badTree)
 			}
 			e, good := parseEntry(string(text[:len(text)-1]))
-			if !good || !cleanPath(e.path) {
+			if !good || !cleanPath(e.path) || len(r.under)+len(e.path) >= maxPath {
 				return &Failure{Word: badTree, Folder: folderOf(e)}
 			}
 			if e.mode == modeModule {
@@ -277,6 +279,7 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 		if !there {
 			return nil, about(moduleCommit)
 		}
+		r.under = e.path + "/"
 		files, err := g.list(ctx, e.object, r)
 		if err != nil {
 			var known *Failure

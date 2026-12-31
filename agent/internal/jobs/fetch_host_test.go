@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -115,7 +116,13 @@ func inThePlaceUnit() map[string]bool {
 		return err == nil
 	}
 	list := func(path string) bool { _, err := os.ReadDir(path); return err == nil }
+	read := func(path string) bool { _, err := os.ReadFile(path); return err == nil }
 	starts := func(path string) bool { return exec.Command(path, "--version").Run() == nil }
+	runs := func(path string) bool { // a static program, which needs no loader
+		c := exec.Command(path, "-test.run=^$")
+		c.Env = []string{} // or it looks around once more
+		return c.Run() == nil
+	}
 	copied, _ := os.ReadFile("/usr/bin/true")
 	written := func(path string) bool {
 		defer os.Remove(path)
@@ -125,7 +132,7 @@ func inThePlaceUnit() map[string]bool {
 		return starts(path)
 	}
 	can := map[string]bool{
-		"write releases": write(placedAt + ".probe"), "own program": exec.Command("/usr/local/bin/host.test", "-test.run=^$").Run() == nil,
+		"write releases": write(placedAt + ".probe"), "own program": runs("/usr/local/bin/host.test"),
 		"network": dial("tcp", "127.0.0.1:22"), "docker": dial("unix", "/run/docker.sock"), "program in /usr/bin": starts("/usr/bin/true"),
 		"program in /tmp": written("/tmp/copied"), "program in /var/tmp": written("/var/tmp/copied"),
 		"program in /dev/shm": written("/dev/shm/copied"), "program in releases": written(placedAt + ".copied"),
@@ -133,11 +140,25 @@ func inThePlaceUnit() map[string]bool {
 		"write the store": write(fetchStore + "/x"), "write the request": write(placeRequest + "/x"),
 		"odoo's files": list("/var/lib/odoo"), "the agent's files": list("/var/lib/shiso-agent"), "the other store": list(otherStore),
 		"postgres socket": dial("unix", "/run/postgresql/.s.PGSQL.5432"), "opt": list("/opt/acme"),
-		"write /etc": write("/etc/x"), "write /var": write("/var/lib/x"), "write /usr": write("/usr/local/x"), "write /opt": write("/opt/x"),
+		"program in the folder of the environment": runs(placeFolders[0] + programName), "program in the releases": runs(placeFolders[1] + programName),
+		"program in the store": runs(placeFolders[2] + programName), "program in the records": runs(placeFolders[3] + programName),
+		"program in the request": runs(placeFolders[4] + programName),
+		"shadow":                 read("/etc/shadow"),
+		"odoo.conf":              read("/etc/odoo/odoo.conf"), "the agent's list": read("/etc/shiso-agent/enrolled.json"),
+		"another environment's release": read(otherRelease),
+		"write /etc":                    write("/etc/x"), "write /var": write("/var/lib/x"), "write /usr": write("/usr/local/x"), "write /opt": write("/opt/x"),
 	}
 	os.Remove(placedAt + ".probe")
 	return can
 }
+
+const (
+	programName  = "/static-program"
+	otherRelease = "/opt/shiso/envs/42/releases/x/m"
+)
+
+// placeFolders are the folders of the server that are mounted in the place unit.
+var placeFolders = []string{"/opt/shiso/envs/41", "/opt/shiso/envs/41/releases", fetchStore, "/var/lib/shiso-deploy/41", placeRequest}
 
 var mayPlace = map[string]bool{"write releases": true, "own program": true}
 
@@ -436,12 +457,33 @@ func sandbox(t *testing.T, unit, variable string, may map[string]bool) {
 }
 
 func TestFetch3ThePlaceSandbox(t *testing.T) {
+	// What the probe is refused has to be there, and to work outside the unit.
+	sh(t, "mkdir -p "+filepath.Dir(otherRelease)+" && chmod 0700 "+filepath.Dir(otherRelease)+" && echo theirs >"+otherRelease)
+	sh(t, "cat /etc/shadow /etc/odoo/odoo.conf /etc/shiso-agent/enrolled.json >/dev/null")
+	for _, folder := range placeFolders {
+		sh(t, "install -m 0755 /usr/local/bin/host.test "+folder+programName+" && env -i "+folder+programName+" -test.run='^$'")
+		defer sh(t, "rm "+folder+programName)
+	}
 	sandbox(t, placeUnit, "PLACE_PROBE", mayPlace)
 }
 
 func TestFetch3TheSandbox(t *testing.T) {
 	sh(t, "install -d -m 0700 -o nobody "+otherStore+" && echo theirs >"+otherStore+"/code")
 	sandbox(t, fetchUnit, "FETCH_PROBE", mayFetch)
+}
+
+// The job and the step before it see the server's own way to the folder: behind a link neither does anything.
+func TestFetch3TheWayWithALink(t *testing.T) {
+	const moved, folder = "/opt/shiso.real", "/opt/shiso.real/envs/41"
+	sh(t, "mv /opt/shiso "+moved+" && ln -s "+moved+" /opt/shiso && chgrp root "+folder+" && chmod 0755 "+folder)
+	defer sh(t, "rm /opt/shiso && mv "+moved+" /opt/shiso && chgrp odoo /opt/shiso/envs/41 && chmod 0750 /opt/shiso/envs/41")
+	defer try("systemctl", "reset-failed", placeUnit)
+	if _, err := try("systemctl", "start", "--wait", placeUnit); err == nil {
+		t.Error("the job ran")
+	}
+	if got := sh(t, "stat -c '%U:%G %a' "+folder); got != "root:root 755" {
+		t.Errorf("behind the link: %s", got)
+	}
 }
 
 func TestFetch4Remove(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -46,7 +47,11 @@ func RunPlace(args []string, out io.Writer) int {
 // closeFolder runs before the job and outside its sandbox, which can write in releases/ alone: it closes a folder of
 // the environment that was left open.
 func (s server) closeFolder(l List, group int64) int {
-	if err := s.ownFolder(l.folder(), strconv.Itoa(s.uid), strconv.FormatInt(group, 10), codeMode); err != nil {
+	err := s.parents(l.folder()) // nothing is made where somebody other than root chooses the way
+	if err == nil {
+		err = s.ownFolder(l.folder(), strconv.Itoa(s.uid), strconv.FormatInt(group, 10), codeMode)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "place:", err)
 		return 1
 	}
@@ -78,11 +83,22 @@ func (s server) runPlace(ctx context.Context, environment int64, out io.Writer) 
 	return job.Run(ctx)
 }
 
-func placeText(environment int64, group string) string {
+// placeOutOfSight are the folders that the place unit hides whole, or puts something of its own in. Not /opt: the job
+// looks at the way to its folder there.
+var placeOutOfSight = []string{"/srv", "/mnt", "/media", "/etc", "/var", "/run", "/home", "/root", "/tmp", "/opt/shiso/envs"}
+
+// placeConfs are the odoo.conf that the place job could still read, that of its own Odoo among them.
+func (s server) placeConfs(ctx context.Context, l List) []string {
+	all := append(s.inSight(l.Conf, placeOutOfSight), s.otherConfs(ctx, l, placeOutOfSight)...)
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
+func placeText(environment int64, group string, hidden ...string) string {
 	l := List{Environment: environment}
 	var b strings.Builder
 	if err := placeTemplate.Execute(&b, map[string]any{"Environment": environment, "Group": group, "Store": fetchStore(environment), "State": l.stateFolder(),
-		"Releases": l.releases(), "Request": RequestFolder(place.Unit(environment))}); err != nil {
+		"Folder": l.folder(), "Releases": l.releases(), "Hidden": hidden, "Request": RequestFolder(place.Unit(environment))}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()
@@ -131,9 +147,11 @@ func (s server) removePlaceAlone(ctx context.Context, environment int64, in io.R
 }
 
 // The job runs as root and reads a folder that another user writes. So it has one right of root's, to read what others
-// own, and may write in the releases of its environment alone. It has no network and no socket of Docker, and it may
-// start no program but itself, which is one static file. NoExecPaths names no folder that is emptied here: systemd
-// would mount the server's own one over the empty one.
+// own, and may write in the releases of its environment alone. It has no network and no socket of Docker, reads nothing
+// of /etc, no other environment and no odoo.conf that the setup found, and may start no program but itself, which is one static file.
+// NoExecPaths names every folder that is mounted here, as "/" does not reach them, and none that is emptied: systemd
+// would mount the server's own one over the empty one. BindPaths, not BindReadOnlyPaths, so that the step before the job
+// can close the folder.
 var placeTemplate = template.Must(template.New("place").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO place for environment {{.Environment}}
@@ -156,11 +174,13 @@ Nice=10
 IOSchedulingClass=idle
 
 ProtectSystem=strict
-TemporaryFileSystem=/run:ro /var:ro
+TemporaryFileSystem=/run:ro /var:ro /opt/shiso/envs:ro
 BindReadOnlyPaths={{.Store}} {{.State}} {{.Request}}
+BindPaths={{.Folder}}
+ReadOnlyPaths={{.Folder}}
 ReadWritePaths={{.Releases}}
-InaccessiblePaths=-/srv -/mnt -/media
-NoExecPaths=/ /var/tmp {{.Releases}}
+InaccessiblePaths=-/srv -/mnt -/media -/etc{{range .Hidden}} -{{.}}{{end}}
+NoExecPaths=/ /var/tmp {{.Folder}} {{.Releases}} {{.Store}} {{.State}} {{.Request}}
 ExecPaths=/usr/local/bin/shiso-agent
 ProtectHome=yes
 PrivateTmp=yes

@@ -41,11 +41,9 @@ type copier struct {
 	ctx     context.Context
 	uid     int // of the fetch job's user
 	all     *os.Root
-	out     *os.Root // releases/.placing/code
-	left    int64    // bytes that the release may still take
-	kept    int      // bytes of the paths and targets of the links
+	left    int64 // bytes that the release may still take
+	kept    int   // bytes of the paths and targets of the links
 	links   map[string]string
-	folders []string // those made, parents first
 	modules map[string]bool
 }
 
@@ -65,23 +63,26 @@ func (j Job) make(ctx context.Context, r Request, source *os.Root, uid int, all 
 	if j.most != 0 {
 		most = j.most
 	}
-	c := &copier{j: j, ctx: ctx, uid: uid, all: all, out: out, left: most, links: map[string]string{}, modules: map[string]bool{}}
-	if err := c.folder(source, ""); err != nil {
+	c := &copier{j: j, ctx: ctx, uid: uid, all: all, left: most, links: map[string]string{}, modules: map[string]bool{}}
+	if err := c.folder(source, out, ""); err != nil {
 		return err
 	}
 	if err := c.tooDeep(); err != nil {
 		return err
 	}
-	if err := c.writeLinks(); err != nil { // last, so that no file is written through one
+	if err := c.writeLinks(out); err != nil { // last, so that no file is written through one
 		return err
 	}
-	if err := c.close(); err != nil {
+	// Nobody writes in a release: the right to write goes from every folder.
+	j.at("close")
+	if err := modes(ctx, all, placing+"/code", folderMode); err != nil {
 		return err
 	}
+	j.at("count")
 	if err := j.count(r, out); err != nil {
 		return err
 	}
-	return j.finish(r, all)
+	return j.finish(ctx, r, all)
 }
 
 // count calculates the content number over the copy, which nobody but root can change: what the fetch user did while
@@ -99,7 +100,7 @@ func (j Job) count(r Request, out *os.Root) error {
 }
 
 // finish writes the record, closes the folders and gives the release its name in one step.
-func (j Job) finish(r Request, all *os.Root) error {
+func (j Job) finish(ctx context.Context, r Request, all *os.Root) error {
 	record := releases.Record{Version: 1, Name: r.Release, Commit: r.Commit, ContentNumber: r.ContentNumber, Packages: []statement.Package{}}
 	f, err := all.OpenFile(placing+"/release.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -123,6 +124,10 @@ func (j Job) finish(r Request, all *os.Root) error {
 	if err := unix.Syncfs(int(folder.Fd())); err != nil {
 		return err
 	}
+	j.at("finish")
+	if err := context.Cause(ctx); err != nil {
+		return err // the last look: a release that has its name stays
+	}
 	j.at("rename")
 	if err := all.Rename(placing, r.Release); err != nil {
 		return err
@@ -130,8 +135,10 @@ func (j Job) finish(r Request, all *os.Root) error {
 	return folder.Sync()
 }
 
-// folder copies what lies in one folder of the source. No link is followed, and everything has to be the fetch user's.
-func (c *copier) folder(source *os.Root, at string) error {
+// folder copies what lies in one folder of the source into out. No link is followed, and everything has to be the fetch
+// user's. Every step is taken from the folder that is open, never from the top again, so depth costs no time. A level
+// holds three descriptors, and maxPath bounds the levels.
+func (c *copier) folder(source, out *os.Root, at string) error {
 	f, err := source.Open(".")
 	if err != nil {
 		return refuse(badTree)
@@ -145,7 +152,7 @@ func (c *copier) folder(source *os.Root, at string) error {
 			if err := context.Cause(c.ctx); err != nil {
 				return err
 			}
-			if err := c.entry(source, at, e.Name()); err != nil {
+			if err := c.entry(source, out, at, e.Name()); err != nil {
 				return err
 			}
 		}
@@ -162,7 +169,7 @@ func (c *copier) folder(source *os.Root, at string) error {
 	return nil
 }
 
-func (c *copier) entry(source *os.Root, at, name string) error {
+func (c *copier) entry(source, out *os.Root, at, name string) error {
 	full := path.Join(at, name)
 	bad := &refusal{badTree, at}
 	if strings.EqualFold(name, ".git") || len(full) >= maxPath {
@@ -182,7 +189,7 @@ func (c *copier) entry(source *os.Root, at, name string) error {
 	}
 	switch info.Mode().Type() {
 	case os.ModeDir:
-		return c.below(source, name, full)
+		return c.below(source, out, name, full)
 	case os.ModeSymlink:
 		target, err := source.Readlink(name)
 		if err != nil || target == "" || len(target) >= maxPath || !releases.Owned(info, c.uid) {
@@ -197,27 +204,31 @@ func (c *copier) entry(source *os.Root, at, name string) error {
 		}
 		return nil
 	case 0:
-		return c.file(source, name, full, info)
+		return c.file(source, out, name, full, info)
 	}
 	return bad
 }
 
-func (c *copier) below(source *os.Root, name, full string) error {
+func (c *copier) below(source, out *os.Root, name, full string) error {
 	sub, err := releases.Below(source, name, c.uid)
 	if err != nil {
 		return &refusal{badTree, full}
 	}
 	defer sub.Close()
-	if err := c.out.Mkdir(full, 0o700); err != nil {
+	if err := out.Mkdir(name, 0o700); err != nil {
 		return err
 	}
-	c.folders = append(c.folders, full)
-	return c.folder(sub, full)
+	below, err := out.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer below.Close()
+	return c.folder(sub, below, full)
 }
 
 // file copies one file through the handle that was looked at. Its size is what was read, not what was said of it: the
 // file can grow meanwhile. A file with a second name is refused: it could be anybody's file on this disk.
-func (c *copier) file(source *os.Root, name, full string, info fs.FileInfo) error {
+func (c *copier) file(source, out *os.Root, name, full string, info fs.FileInfo) error {
 	in, err := releases.Open(source, name, info, c.uid)
 	if err != nil {
 		return &refusal{badTree, full}
@@ -234,13 +245,13 @@ func (c *copier) file(source *os.Root, name, full string, info fs.FileInfo) erro
 	if info.Mode()&0o100 != 0 {
 		mode = programMode
 	}
-	out, err := c.out.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL|unix.O_NOFOLLOW, 0o600)
+	to, err := out.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL|unix.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return err
 	}
 	// Only the size that the reserve was looked at for: a file that grows meanwhile is refused.
-	n, err := io.Copy(out, io.LimitReader(in, info.Size()+1))
-	if err := errors.Join(err, out.Chmod(mode), out.Close()); err != nil {
+	n, err := io.Copy(to, io.LimitReader(in, info.Size()+1))
+	if err := errors.Join(err, to.Chmod(mode), to.Close()); err != nil {
 		return err
 	}
 	if c.left -= max(0, (n+releases.Block-1)/releases.Block-1) * releases.Block; c.left < 0 {
@@ -275,12 +286,17 @@ func (c *copier) inModule(folder string) bool {
 	return false
 }
 
-func (c *copier) writeLinks() error {
+// writeLinks makes the links by their whole paths: how long those may be together bounds what that costs.
+func (c *copier) writeLinks(out *os.Root) error {
 	if err := checkLinks(c.links); err != nil {
 		return err
 	}
+	c.j.at("links")
 	for name, target := range c.links {
-		if err := c.out.Symlink(target, name); err != nil {
+		if err := context.Cause(c.ctx); err != nil {
+			return err
+		}
+		if err := out.Symlink(target, name); err != nil {
 			return err
 		}
 	}
@@ -344,16 +360,6 @@ func inside(links map[string]string, name string, steps *int) bool {
 	return true
 }
 
-// close takes the right to write from every folder, the inner ones first: without it even root cannot go on in them.
-func (c *copier) close() error {
-	for _, folder := range slices.Backward(c.folders) {
-		if err := c.out.Chmod(folder, folderMode); err != nil {
-			return err
-		}
-	}
-	return c.all.Chmod(placing+"/code", folderMode)
-}
-
 // remove deletes a folder of this job's. Root here has no right to write where the mode gives none, so it gives itself
 // that right first.
 func remove(dir *os.Root, name string) error {
@@ -365,15 +371,20 @@ func remove(dir *os.Root, name string) error {
 		return err
 	}
 	if info.IsDir() {
-		if err := writable(dir, name); err != nil {
+		if err := modes(context.Background(), dir, name, 0o700); err != nil { // also when the run is stopped
 			return err
 		}
 	}
 	return dir.RemoveAll(name)
 }
 
-func writable(dir *os.Root, name string) error {
-	if err := dir.Chmod(name, 0o700); err != nil {
+// modes gives a folder and every folder below it a mode, each from the folder that holds it. Root here goes on in a
+// folder without the right to write.
+func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) error {
+	if err := context.Cause(ctx); err != nil {
+		return err
+	}
+	if err := dir.Chmod(name, mode); err != nil {
 		return err
 	}
 	sub, err := dir.OpenRoot(name)
@@ -387,7 +398,7 @@ func writable(dir *os.Root, name string) error {
 	}
 	for _, e := range entries {
 		if e.IsDir() {
-			if err := writable(sub, e.Name()); err != nil {
+			if err := modes(ctx, sub, e.Name(), mode); err != nil {
 				return err
 			}
 		}
