@@ -13,7 +13,7 @@ from fleet.agents import steps
 from fleet.agents.models import AgentTask
 from fleet.agents.tasks import OBSERVATION_TYPES
 from fleet.operations.models import Operation
-from fleet.tests.a5_steps_helpers import approved_operation
+from fleet.tests.a5_steps_helpers import approved_step
 from fleet.tests.agents_helpers import make_agent
 from workflows import activities
 
@@ -32,12 +32,16 @@ def _keep_the_connection(monkeypatch: pytest.MonkeyPatch) -> None:
 def unanswered(admin: Any, target: Any, task_type: str, args: dict[str, Any]) -> AgentTask:
     """The agent fetched the task and never said how it ended; its time is over."""
     agent, _ = make_agent()
-    operation = approved_operation(admin, target)
+    step: dict[str, Any] = {
+        "step_id": "step-1",
+        "host_id": agent.host_id,
+        "task_type": task_type,
+        "args": args,
+        "resource": f"service:{agent.host_id}.odoo.service",
+    }
+    operation = approved_step(admin, target, **step)
     activities.begin_execution(str(operation.pk), operation.approvals.get().pk, 0)
-    task = steps.ensure_task(
-        operation, step_id="step-1", host_id=agent.host_id, task_type=task_type, args=args,
-        resource=f"service:{agent.host_id}.odoo.service",
-    )  # fmt: skip
+    task = steps.ensure_task(operation, **step)
     then = timezone.now() - timedelta(hours=1)
     AgentTask.objects.filter(pk=task.pk).update(
         last_offered_at=then, issued_at=then - timedelta(hours=1), expires_at=then

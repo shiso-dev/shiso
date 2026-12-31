@@ -327,7 +327,8 @@ def check_revise(actor: User, operation: Operation, in_scope: bool) -> str | Non
     """Only the requester, while still in scope, and only while the plan is not final."""
     if not is_requester(actor, operation, in_scope):
         return reasons.PLAN_PRINCIPAL
-    return None if operation.state in REVISABLE else reasons.REVISE_STATE
+    known = operation.action_type in ACTIONS  # its module may be gone
+    return None if known and operation.state in REVISABLE else reasons.REVISE_STATE
 
 
 @audit.audit_denial("operation.revise_denied", "operations.operation")
