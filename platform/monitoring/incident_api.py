@@ -73,6 +73,15 @@ class IncidentSerializer(ActionSerializer[Incident]):
         source="acknowledged_by.username", read_only=True, allow_null=True
     )
     severity_look = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
+
+    def get_title(self, obj: Incident) -> str:
+        """What is wrong and where. The page shows the project before it, so a place that already
+        starts with the project's name gives that start up."""
+        place = obj.subject
+        if obj.environment:
+            place = place.removeprefix(f"{obj.environment.project.name} / ")
+        return f"{obj.rule.label} on {place}"
 
     @extend_schema_field(
         inline_serializer(
@@ -101,7 +110,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
             "opened_at", "last_seen_at", "environment", "environment_name", "project",
             "project_name", "client", "client_name", "host", "host_name", "acknowledged_by_name",
             "acknowledged_at", "acknowledged_note", "recovered_at", "during_maintenance", "actions",
-            "severity_look",
+            "severity_look", "title",
         ]  # fmt: skip
         read_only_fields = fields
 

@@ -21,6 +21,7 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.api import ScopedProjectField
 from base.tenancy.models import Project
+from base.unique_words import rule_sentence
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
 from fleet.operations.services import create_operation
 from source import services
@@ -41,7 +42,7 @@ IN_USE = (
     "An environment takes its code from this repository. Choose another branch for it first, or "
     "none."
 )
-ANOTHER_MAIN = "This project already has a main repository. Choose Submodule."
+ANOTHER_MAIN = rule_sentence(Repository, "repository_one_main_per_project")
 ADD_KEY = "Add the public key at your Git host as a read-only key, then choose Verify."
 KEY_WRITES = "This key can write, so SHISO does not use it. Create a new one first."
 TOO_MANY_NEW = "You have added as many repositories as one person may in one day."
@@ -245,9 +246,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
 
     def _once(self, attrs: dict[str, Any], where: tuple[str, str]) -> None:
         if self._others(attrs).filter(host=where[0], path=where[1]).exists():
-            raise serializers.ValidationError(
-                {"address": ["This project already has this repository."]}
-            )
+            words = rule_sentence(Repository, "repository_project_place_uniq")
+            raise serializers.ValidationError({"address": [words]})
 
     def _one_main(self, attrs: dict[str, Any]) -> None:
         use = attrs.get("use", self.instance.use if self.instance else Repository.Use.MAIN)

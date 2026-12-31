@@ -74,7 +74,7 @@ def _check_type(setting: Setting, environment_type: str) -> None:
 
 
 def _detail(
-    setting: Setting, environment_type: str, old: str, new: str, **more: str
+    setting: Setting, environment_type: str, old: str, new: str, **more: str | None
 ) -> dict[str, object]:
     detail: dict[str, object] = {"key": setting.key, "old": old, "new": new, **more}
     if environment_type:
@@ -174,7 +174,7 @@ def change_own(
             row.save(update_fields=["value", "updated_at"])
         else:
             row.delete()
-        inherited = explain(setting.key, record, environment_type).inherited
+        inherited = explain(setting.key, record, environment_type, for_page=True).inherited
         detail = _detail(setting, environment_type, old, new, inherited=inherited)
         if new and setting.outside_range(new):
             detail["out_of_range"] = True

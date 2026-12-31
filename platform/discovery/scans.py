@@ -27,15 +27,21 @@ def _schema(task_type: str) -> str:
     return f"discover-{task_type.removeprefix('discover.').replace('_', '-')}-output.json"
 
 
-def begin_scan(operation: Operation) -> list[dict[str, Any]]:
-    """Open the scan (once) and return the four steps, in order, for `run_agent_task`."""
+def scan_steps(operation: Operation) -> list[dict[str, Any]]:
+    """The four steps of a scan, in order: `Action.steps` of `host.discover`."""
     host_id = operation.targets[0]["id"]
-    Scan.objects.get_or_create(operation=operation, defaults={"host": Host.objects.get(pk=host_id)})
     return [
         {"step_id": f"step-{i}", "task_type": t, "args": {}, "resource": f"host:{host_id}",
          "host_id": host_id}
         for i, t in enumerate(TASK_TYPES, 1)
     ]  # fmt: skip
+
+
+def begin_scan(operation: Operation) -> list[dict[str, Any]]:
+    """Open the scan (once) and return its steps, for `run_agent_task`."""
+    host = Host.objects.get(pk=operation.targets[0]["id"])
+    Scan.objects.get_or_create(operation=operation, defaults={"host": host})
+    return scan_steps(operation)
 
 
 def _outputs(operation: Operation) -> tuple[dict[str, dict[str, Any]], str]:

@@ -27,6 +27,9 @@ export interface DropdownItem {
   current?: boolean;
   onAction?: () => void;
   separator?: boolean;
+  /** Set (also to ""), the label and the description take one line each. It stands before the
+   * label and is the first to be cut short. */
+  lead?: string;
   /** A second line under the label. */
   description?: string;
   /** Reachable, so its description is read, but it does nothing and the menu stays. */
@@ -150,6 +153,7 @@ export function headed(items: DropdownItem[]) {
 }
 
 function entry(item: DropdownItem) {
+  const cut = item.lead !== undefined;
   return (
     <Fragment key={item.key}>
       {item.separator && <Separator className={styles.separator} />}
@@ -182,7 +186,7 @@ function entry(item: DropdownItem) {
       ) : (
         <MenuItem
           id={item.key}
-          textValue={item.label}
+          textValue={`${item.lead ?? ""}${item.label}`}
           href={item.href}
           onAction={item.disabled ? undefined : item.onAction}
           shouldCloseOnSelect={item.disabled ? false : undefined}
@@ -201,8 +205,22 @@ function entry(item: DropdownItem) {
         >
           {item.description ? (
             <span className={styles.lines}>
-              <Text slot="label">{item.label}</Text>
-              <Text slot="description" className={styles.description}>
+              <Text slot="label" className={cut ? styles.parts : undefined}>
+                {cut ? (
+                  <>
+                    <span>{item.lead}</span>
+                    {/* not drawn in a flex row: it keeps the two words apart when read aloud */}
+                    {item.lead && " "}
+                    <span>{item.label}</span>
+                  </>
+                ) : (
+                  item.label
+                )}
+              </Text>
+              <Text
+                slot="description"
+                className={`${styles.description} ${cut ? styles.cut : ""}`}
+              >
                 {item.description}
               </Text>
             </span>

@@ -92,7 +92,9 @@ class Repository(Trackable, models.Model):
                 fields=["project"],
                 condition=models.Q(use="main"),
                 name="repository_one_main_per_project",
-                violation_error_message="This project already has a main repository.",
+                violation_error_message=(
+                    "This project already has a main repository. Choose Submodule."
+                ),
             ),
             models.UniqueConstraint(
                 fields=["project", "host", "path"],

@@ -9,9 +9,11 @@ from typing import Any
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.http import HttpRequest
 from django.utils.text import capfirst
 from rest_framework.request import Request
 
+from base.accounts.models import User
 from base.audit.models import AuditEvent
 from base.view_engine.registry import declarations
 
@@ -50,6 +52,17 @@ def describe(
         for target_id, entry in _of_type(target_type, ids, request).items():
             found[target_type, target_id] = entry
     return found
+
+
+def describe_to(
+    events: Iterable[AuditEvent], person: User
+) -> dict[tuple[str, str], dict[str, str]]:
+    """`describe` where there is no request, as in a worker: as this person's own GET would."""
+    http = HttpRequest()
+    http.method = "GET"
+    request = Request(http)
+    request.user = person
+    return describe(events, request)
 
 
 def _keys(model: type[models.Model], ids: set[str]) -> dict[Any, str]:

@@ -72,7 +72,8 @@ def test_the_role_form_and_list_equal_the_part_1_snapshot():
 def test_no_permission_text_is_left_in_the_role_views():
     # The list names its columns (one `<key>_label` field each); everything else stays without
     # permission text, and `test_screen_names.py` holds those columns to the records.
-    text = re.sub(r'<field name="\w+_label" string="[^"]*"/>', "", ROLE_VIEWS.read_text("utf-8"))
+    column = r'<field name="\w+_label" string="[^"]*"(?: optional="hide")?/>'
+    text = re.sub(column, "", ROLE_VIEWS.read_text("utf-8"))
     catalogue = permission_files.catalogue()
     leftovers = [
         word
@@ -209,6 +210,7 @@ def test_the_loaded_catalogue_is_unchanged_by_the_move():
     ]
     assert group == [
         "configure_access",
+        "manage_connections",
         "discover_hosts",
         "adopt_inventory",
         "add_servers",

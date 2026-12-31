@@ -1,10 +1,21 @@
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 from base.tracking import Trackable
 
 
 class User(Trackable, AbstractUser):
+    # Django's own field; only the sentence of a taken name differs: the app says "person".
+    username = models.CharField(
+        _("username"),
+        max_length=150,
+        unique=True,
+        help_text=_("Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."),
+        validators=[UnicodeUsernameValidator()],
+        error_messages={"unique": _("A person with this username already exists.")},
+    )
     # The break-glass administrator created by setup_admin; at most one (partial unique index).
     is_emergency_admin = models.BooleanField(default=False)
     # A service account is a User that only API tokens authenticate (no password login). It is

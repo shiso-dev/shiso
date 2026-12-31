@@ -22,7 +22,7 @@ def move(apps: Any, schema_editor: Any) -> None:
 class Migration(migrations.Migration):
     dependencies = [
         ("accounts", "0037_role_permission_name"),
-        ("mail", "0002_posting_and_followers"),
+        ("mail", "0003_notification_mail"),
     ]
 
     operations = [migrations.RunPython(move, migrations.RunPython.noop)]

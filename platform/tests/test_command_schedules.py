@@ -15,7 +15,10 @@ from monitoring import partitions
 
 NO_PRUNE = {
     "backup_storage_look",
+    "get_programs",
     "mail_send_queue",
+    "make_store_passwords",
+    "send_backups",
     "monitoring_evaluate",
     "monitoring_send_due",
     "monitoring_heartbeat",

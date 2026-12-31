@@ -11,6 +11,8 @@ INT, BOOL, TEXT, CHOICE, TIME = "int", "bool", "text", "choice", "time"
 TRUE_WORDS, FALSE_WORDS = ("true", "1"), ("false", "0")
 TIME_OF_DAY = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 MAX_HELP = 320  # one to three short sentences, shown in a tooltip
+# Its field in an API has "__" for each dot, so no key can take another's field or a record's own.
+KEY_NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*(\.[a-z][a-z0-9]*(_[a-z0-9]+)*)+")
 
 
 class Setting(models.Model):
@@ -107,6 +109,8 @@ class Setting(models.Model):
         key, text = values.get("key", ""), values.get("help", "")
         if not key:
             return "a setting needs its key"
+        if not KEY_NAME.fullmatch(key) or key.rsplit(".", 1)[1] in Environment.Kind.values:
+            return f"{key}: a key is words with dots between, no __, no environment type last"
         if not values.get("type"):
             return f"{key} needs its type"
         if chosen := sorted({"value", "type_values"} & values.keys()):

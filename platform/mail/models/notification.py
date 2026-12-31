@@ -19,6 +19,11 @@ class Notification(models.Model):
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     channel = models.CharField(max_length=5, choices=Channel.choices)
     read_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # The email in the queue, for one told by email; none once the queue pruned it.
+    mail = models.ForeignKey(
+        "mail_server.OutgoingMail", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+",
+    )  # fmt: skip
 
     class Meta:
         constraints = [

@@ -635,6 +635,23 @@ def test_after_closing_by_hand_a_person_frees_the_service_at_once(world, server,
     assert leases.acquire(other, [resource], timedelta(minutes=1))
 
 
+def test_a_late_word_of_a_lost_start_does_not_keep_the_service(world, server):
+    """The start was given up as unheard; only then the agent says that another run is on."""
+    admin = make_admin()
+    op, planned = begin(admin, world.envs["A1-stg"])
+    task = steps.ensure_task(op, **{k: v for k, v in planned[0].items() if k != "watch"})
+    AgentTask.objects.filter(pk=task.pk).update(last_offered_at=timezone.now())
+    steps.flag(task, "no_result")
+    services.transition(op, S.NEEDS_ATTENTION)
+    answer(task, started(OTHER_RUN, "already_running"))
+    operation_recovery.fail_by_hand(admin, reload(op), "nobody knows")
+    resource = ResourceLease.objects.get(operation=op).resource
+    body = api_as(admin).get(f"/api/v1/models/operations.operation/{op.pk}").json()
+    assert body["blocked_resources"] == [resource]
+    leases.reconcile(admin, resource, "the job has ended")
+    assert leases.acquire(make_operation(), [resource], timedelta(minutes=1))
+
+
 # --- cancel ---------------------------------------------------------------------------------
 
 

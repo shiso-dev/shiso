@@ -1,17 +1,20 @@
 """U3c D: one scoped attention source, constant queries and safe detail summaries."""
 
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from backup.models import Backup
+from backup.models import Backup, BackupCopy
 from backup.tests.enterprise_helpers import backed_up
 from base.accounts.models import Grant, Role
+from base.backup_storage.models import Destination
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.runner_helpers import last_run as last_run
@@ -19,6 +22,7 @@ from discovery.models import DriftProposal, Resource
 from discovery.tests.discovery_access_helpers import seed_resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
+from fleet.agents import tools
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent, make_host
 from fleet.tests.operations_helpers import set_state
@@ -135,7 +139,9 @@ def test_attention_query_count_does_not_grow_with_rows(world, django_assert_num_
         assert api.get("/api/v1/attention", {"page_size": 100}).status_code == 200
 
 
-def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run):
+def test_every_attention_kind_uses_plain_labels_and_valid_routes(
+    world, last_run, settings, tmp_path
+):
     from fleet.agents.models import Host
     from shiso.attention import KINDS
 
@@ -180,7 +186,18 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
     for name, days in (("ended", -1), ("soon", 10)):  # Odoo Enterprise ended, and ends soon
         found = seed_resource(Host.objects.get(pk=world.a.host["id"]), f"enterprise-{name}", live)
         Resource.objects.filter(pk=found.pk).update(kind="database")
-        backed_up(live, days, of=found, odoo_id="a" * 64, odoo_checked_at=asked)
+        backup = backed_up(live, days, of=found, odoo_id="a" * 64, odoo_checked_at=asked)
+    # a program that SHISO could not download, and a server whose old agent cannot get it
+    settings.SHISO_AGENT_DIST_DIR, settings.MEDIA_ROOT = tmp_path, tmp_path / "media"
+    files = {f"restic-linux-{arch}": {"sha256": "a" * 64, "size": 1} for arch in ("amd64", "arm64")}
+    (tmp_path / "manifest.json").write_text(json.dumps({"version": "99.0.0", "files": files}))
+    cache.set(tools.STATE, {"reason": "no answer", "at": asked.timestamp()})
+    folder = Destination.objects.create(
+        name="Folder", client_id=staging.client_id, kind="local", folder="/srv/backups"
+    )
+    BackupCopy.objects.create(
+        backup=backup, destination=folder, state="failed", error="restic_missing"
+    )
     Repository.objects.create(  # read before, and not for two days
         project=staging.project, address="https://git.example/a.git",
         reached_at=timezone.now() - timedelta(days=2),

@@ -8,7 +8,9 @@ class Client(Trackable, Configurable, models.Model):
     settings_level = CLIENT
 
     name = models.CharField(max_length=200, unique=True)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(
+        unique=True, error_messages={"unique": "A client already uses this short name."}
+    )
     # Contact details in the names and order of Odoo 20's partner form; all optional. Country is
     # plain text: the repo has no country list, and a list would be a new dependency.
     street = models.CharField(max_length=200, blank=True)

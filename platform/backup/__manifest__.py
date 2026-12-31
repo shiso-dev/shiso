@@ -8,6 +8,7 @@
     "data": [
         "security/ir.model.access.csv",
         "security/backup_backup_security.xml",
+        "security/backup_repository_security.xml",
         "data/audit_auditeventtype_data.xml",
         "data/configuration_setting_data.xml",
         "views/discovery_resource_views.xml",

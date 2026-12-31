@@ -8,16 +8,22 @@ are pulled at build/run time.
 |---|---|---|---|---|
 | PostgreSQL (server, `postgres` image) | 16.15 | PostgreSQL License | https://www.postgresql.org/ | Application database and Temporal persistence/visibility store |
 | PostgreSQL client (`postgresql-client-16`, PGDG apt) | 16.15-1.pgdg12+2 | PostgreSQL License | https://www.postgresql.org/ | `psql` inside the dev container |
+| PostgreSQL client (`postgresql-client-16`, PGDG apt, production image) | 16.16-1.pgdg12+1 | PostgreSQL License | https://www.postgresql.org/ | `pg_dump` for the backup before a change (runtime); the repository's key is pinned by checksum |
+| Git (Debian `git`, production image) | bookworm's | GPL-2.0-only | https://git-scm.com/ | A program of its own, run by the Git service; not linked (runtime) |
+| OpenSSH client (Debian `openssh-client`, production image) | bookworm's | BSD-style (OpenSSH) | https://www.openssh.com/ | A program of its own, used by the Git service (runtime) |
+| Python, Debian and Node.js in the production image | as in the rows below | as in the rows below | https://hub.docker.com/_/python and https://nodejs.org/ | Base image by digest and Node tarball by checksum (runtime; Node builds an add-on's browser bundle) |
+| uv (`ghcr.io/astral-sh/uv` image) | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Build stage of the production image only; not in the image |
 | Temporal server (`temporalio/server`) | 1.32.1 | MIT | https://github.com/temporalio/temporal | Workflow engine |
 | Temporal admin-tools (`temporalio/admin-tools`: `temporal` CLI 1.9.1, `temporal-sql-tool`) | 1.32.1 | MIT | https://github.com/temporalio/temporal and https://github.com/temporalio/cli | Schema setup and namespace creation |
 | Docker Engine in Docker (`docker` image, `dind` tag) | 29.8.1 | Apache-2.0 | https://github.com/docker-library/docker and https://github.com/moby/moby | Fixture Docker daemon for the helper probes (A6; dev only, privileged) |
 | BusyBox (`busybox` image) | 1.37 | GPL-2.0-only | https://busybox.net/ | Test container started inside the sidecar (A6 acceptance); pulled at run time, not distributed |
-| Python (`python` image, slim-bookworm) | 3.12.15 | PSF License 2.0 | https://www.python.org/ | Dev container base image and platform runtime |
+| Python (`python` image, slim-bookworm) | 3.12.16 | PSF License 2.0 | https://www.python.org/ | Dev container base image and platform runtime |
 | Debian GNU/Linux (bookworm, inside Python image) | 12 | Various (mostly GPL/LGPL/MIT/BSD) | https://www.debian.org/ | Dev container OS |
 | Go | 1.27.5 | BSD-3-Clause | https://go.dev/ | Agent toolchain (dev container) |
 | Node.js | 24.22.0 (LTS "Krypton") | MIT (with bundled third-party licenses) | https://nodejs.org/ | Web client toolchain (dev container) |
 | uv | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Python dependency management |
 | rclone | 1.76.1 | MIT | https://github.com/rclone/rclone | Carries backups to and from their storage (decision 0184); a program of its own, started for one command (runtime). Pinned by checksum where it is installed |
+| restic | 0.20.0 | BSD-2-Clause | https://github.com/restic/restic | Makes and reads the stores of backups on a server. Not part of a release: SHISO downloads it from `https://github.com/restic/restic/releases`, pinned by checksum in `platform/fleet/agents/tools.py`, and serves it to the agents |
 | SeaweedFS (`chrislusf/seaweedfs` image) | 4.59 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs | Storage server with object lock for the CI job `storage`; pulled there, not distributed |
 | Django | 5.2.18 | BSD-3-Clause | https://www.djangoproject.com/ | Platform web framework (runtime) |
 | psycopg + psycopg-binary | 3.3.6 | LGPL-3.0-only | https://psycopg.org/ | PostgreSQL driver for Django (runtime); the binary wheel bundles libpq (PostgreSQL License) |

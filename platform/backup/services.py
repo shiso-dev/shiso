@@ -10,7 +10,7 @@ from django.db.models import Exists, OuterRef, Q, QuerySet, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
 
-from backup import actions, answers
+from backup import actions, answers, send
 from backup.models import Backup
 from base.audit import services as audit
 from base.configuration.values import settings_value
@@ -229,6 +229,8 @@ def _capture(row: Backup, fields: dict[str, Any], doubt: bool) -> None:
     row.error, row.expires_at = "", None  # of one whose end was lost
     row.save()
     _judge(row)
+    if row.state in (S.CAPTURED, S.UNSURE):
+        send.wait_for_copies(row)
 
 
 def _fail(row: Backup, error: str) -> None:

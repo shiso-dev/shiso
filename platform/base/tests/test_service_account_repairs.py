@@ -169,7 +169,7 @@ def test_messages_written_before_the_account_had_a_page_move_to_it(admin, owner)
         Message.objects.create(model="accounts.user", record_id=record, kind="note", body="old")
         Follower.objects.create(model="accounts.user", record_id=record, person=admin)
     Follower.objects.create(model="accounts.serviceaccount", record_id=account, person=owner)
-    module = import_module("mail.migrations.0003_service_account_history")
+    module = import_module("mail.migrations.0004_service_account_history")
     module.move(apps, None)
     for table in (Message, Follower):
         assert not table.objects.filter(model="accounts.user", record_id=account).exists()
