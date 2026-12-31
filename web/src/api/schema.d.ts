@@ -3550,6 +3550,11 @@ export interface components {
                 };
             };
             readonly severity_look: components["schemas"]["IncidentSeverityLook"] | null;
+            /**
+             * @description What is wrong and where. The page shows the project before it, so a place that already
+             *     starts with the project's name gives that start up.
+             */
+            readonly title: string;
         };
         IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
         IncidentPage: {

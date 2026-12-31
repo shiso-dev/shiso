@@ -24,12 +24,23 @@ const short = (words: string) =>
   words.length > SHORT ? `${words.slice(0, SHORT - 1).trimEnd()}…` : words;
 
 const entry =
-  (section: DropdownItem["section"]) =>
+  (section: DropdownItem["section"], opened?: (id: number) => void) =>
   (row: RecordData): DropdownItem => ({
     key: String(row.id),
-    label: recordName(row, "record", "record_context"),
-    description: `${age(new Date(text(row.created_at)))} · ${text(row.author)}: ${short(text(row.text))}`,
+    // the project is cut first, so the name of the place stays in sight
+    lead: row.record_context ? `${text(row.record_context)} / ` : "",
+    label: recordName(row, "record", "record_context", true),
+    description: [
+      text(row.record_type),
+      age(new Date(text(row.created_at))),
+      `${text(row.author)}: ${short(text(row.text))}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     href: text(row.href),
+    // Only one's own account has no kind, and its page has no chatter that would mark it read.
+    onAction:
+      row.record_type || !opened ? undefined : () => opened(Number(row.id)),
     section,
   });
 
@@ -60,8 +71,12 @@ export function Bell({ href }: { href: string }) {
   }, [startData.live, queryClient]);
   const count = unread.data?.count ?? 0;
   const latest = unread.data?.results ?? [];
+  const opened = (id: number) =>
+    void markRead({ ids: [id] }, true).catch(
+      (error) => void reportError(error),
+    );
   const items = [
-    ...latest.map(entry({ key: "unread", label: "Unread" })),
+    ...latest.map(entry({ key: "unread", label: "Unread" }, opened)),
     ...(earlier.data?.results ?? [])
       .slice(0, SHOWN - latest.length)
       .map(entry({ key: "read", label: "Read" })),

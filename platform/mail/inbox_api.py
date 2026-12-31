@@ -41,7 +41,8 @@ from mail.rendering import Renderer
 LINE = 140  # characters of the text shown in a row
 ALREADY = "You have read this."
 WHICH = "Say which to mark: `ids`, or `up_to` (with `model` and `record_id` for one record)."
-NEW_ADDRESS = "Changed your email address."  # read after the author's name
+# read after the author's name
+NEW_ADDRESS = "Changed your email address. If it is wrong, ask an administrator."
 OWN_ACCOUNT = {"name": "Your account", "href": "/preferences"}
 
 
@@ -197,7 +198,8 @@ class NotificationSerializer(ActionSerializer[Notification]):
         return self._target(row).get("context", "")
 
     def get_record_type(self, row: Notification) -> str:
-        return type_label(row.message.model)
+        # none for one's own account: "Person" would read as a record about somebody
+        return "" if about_own_account(row) else type_label(row.message.model)
 
     def get_href(self, row: Notification) -> str:
         return self._target(row).get("href", "")

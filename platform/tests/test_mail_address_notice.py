@@ -25,6 +25,9 @@ def inbox(who: Any) -> list[dict[str, Any]]:
     return list(answer.json()["results"])
 
 
+NOTICE = "Changed your email address. If it is wrong, ask an administrator."
+
+
 def test_the_person_is_told_without_either_address(w: Any) -> None:  # noqa: F811
     mail_server(
         2525
@@ -32,7 +35,8 @@ def test_the_person_is_told_without_either_address(w: Any) -> None:  # noqa: F81
     by_email(w.amy)
     change(w.admin, w.amy, email="new@example.com")
     (row,) = inbox(w.amy)
-    assert (row["author"], row["text"]) == ("chatter-boss", "Changed your email address.")
+    assert (row["author"], row["text"]) == ("chatter-boss", NOTICE)
+    assert (row["record_type"], row["record"]) == ("", "Your account")
     assert (row["record"], row["href"]) == ("Your account", "/preferences")
     assert "@example.com" not in str(row)
     assert Notification.objects.get(person=w.amy).channel == Channel.BELL
@@ -56,4 +60,4 @@ def test_nothing_else_of_ones_own_account_is_shown(w: Any) -> None:  # noqa: F81
         Notification.objects.create(message=message, person=w.amy, channel=Channel.BELL)
     assert inbox(w.amy) == []
     change(w.admin, w.amy, email="other@example.com")
-    assert [row["text"] for row in inbox(w.amy)] == ["Changed your email address."]
+    assert [row["text"] for row in inbox(w.amy)] == [NOTICE]

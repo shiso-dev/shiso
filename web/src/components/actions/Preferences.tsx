@@ -30,7 +30,6 @@ function sectionsQuery(apps: Services["navigation"]["apps"]) {
   return queryOptions({
     queryKey: ["preference-sections", ...keys],
     queryFn: () => Promise.all(keys.map((key) => sections.get(key)!())),
-    staleTime: Infinity,
   });
 }
 

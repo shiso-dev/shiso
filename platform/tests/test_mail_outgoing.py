@@ -35,7 +35,7 @@ from tests import chatter_world as world
 from tests.test_mail_queue import mail_server
 
 LINKED_NAME = "Client a"  # a linked record the pages do not show beside the environment's name
-ENV = "Environment Project a / Env a"  # as the bell and the inbox name it
+ENV = "Environment: Project a / Env a"  # its kind, then as the bell and the inbox name it
 NO_REPLY = "To answer, open the record in SHISO. Replies to this email are not read."
 pytestmark = pytest.mark.django_db
 
@@ -199,8 +199,8 @@ def test_two_environments_of_one_name_give_two_subjects(w, smtp):
         type(made.env).objects.filter(pk=made.env.pk).update(name="Production")
         say(w.ann if made is w.a else w.bob, made.env, "x", mentions=[w.admin.pk])
     assert sorted(m["Subject"] for m in send(smtp)) == [
-        "Environment Project a / Production",
-        "Environment Project b / Production",
+        "Environment: Project a / Production",
+        "Environment: Project b / Production",
     ]
 
 
@@ -250,6 +250,49 @@ def test_an_operation_and_an_incident_name_the_project_of_their_environment(w, s
         assert len(set(said)) == 4
         assert [sum(name in line for line in said) for name in ("Project a", "Project b")] == [2, 2]
     assert sorted(context for context, _, _ in bell) == ["Project a"] * 2 + ["Project b"] * 2
+
+
+@pytest.mark.parametrize("stored", ["Env a", "Project a / Env a"])
+def test_an_incident_says_what_is_wrong_and_names_its_project_once(w, smtp, stored):
+    found = [
+        make_incident(environment=w.a.env, subject=stored, event_type=kind)
+        for kind in ("service_down", "endpoint_failing")
+    ]
+    by_email(w.admin)
+    reader = make_admin("bell")  # told in SHISO
+    for incident in found:
+        message = Message.objects.create(
+            model="monitoring.incident", record_id=str(incident.pk), kind="message",
+            author=w.ann, body="x",
+        )  # fmt: skip
+        routing.notify(message, [w.admin.pk, reader.pk])
+    api = api_as(reader)
+    titles = [f"{incident.rule.label} on Env a" for incident in found]
+    for incident, title in zip(found, titles, strict=True):
+        response = api.get(f"/api/v1/models/monitoring.incident/{incident.pk}")
+        assert response.status_code == 200, response.content
+        shown = response.json()
+        assert (shown["title"], shown["project_name"]) == (title, "Project a")
+    rows = api.get("/api/v1/models/mail.notification/").json()["results"]
+    assert sorted((row["record_context"], row["record"]) for row in rows) == sorted(
+        ("Project a", title) for title in titles
+    )
+    sent = [mail for mail in send(smtp) if w.admin.email in str(mail["To"])]
+    assert sorted(mail["Subject"] for mail in sent) == sorted(
+        f"Incident: Project a / {title}" for title in titles
+    )
+    assert api.get("/api/v1/views/incidents").json()["form"]["title"] == "title"
+
+
+@pytest.mark.parametrize("view, field", [("incidents", "subject"), ("operations", "summary")])
+def test_a_list_names_a_record_with_its_project_as_its_page_does(w, view, field):
+    columns = api_as(w.admin).get(f"/api/v1/views/{view}").json()["list"]["children"]
+    assert {node["field"]: node["context"] for node in columns}[field] == "project_name"
+
+
+def test_the_inbox_shows_the_kind_of_record(w):
+    columns = api_as(w.admin).get("/api/v1/views/inbox").json()["list"]["children"]
+    assert {node["field"]: node["optional"] for node in columns}["record_type"] != "hide"
 
 
 @pytest.mark.parametrize(
