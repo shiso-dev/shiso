@@ -27,7 +27,7 @@ def pick(page: Page, *names: str) -> None:
 
 
 def test_two_filters_of_a_group_are_one_or_tag(page: Page, live_server, ui_world):
-    box = start(page, live_server, ui_world, "environments")
+    box = start(page, live_server, ui_world, "environments?page_size=100")
     rows = page.locator("main tbody tr")
     # the menu: a line before each further group
     expect(menu(page).locator("hr + button")).to_contain_text(["Not checked yet"])
@@ -73,7 +73,7 @@ def test_a_favourite_keeps_its_rows_its_name_and_the_focus(page: Page, live_serv
     favourite.click()
     pick(page, "Staging")
     expect(chip(page, "Staging")).to_be_visible()
-    expect(page.locator("main")).to_contain_text("Nothing matches this search.")
+    expect(page.locator("main")).to_contain_text("No environments match these filters.")
     assert query(page)["filter"] == ["production,staging~1"]
     page.get_by_role("button", name="Remove Live").click()
     expect(chip(page, "Staging")).to_be_visible()
