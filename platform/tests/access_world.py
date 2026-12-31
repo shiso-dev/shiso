@@ -205,8 +205,8 @@ class Taken:
         self.errors: list[str] = []
         self.sent = 0
         self.queries = 0
-        # what was asked -> [requests, seconds, queries], and a profile of one person, to see where a slow
-        # run goes
+        # what was asked -> [requests, seconds, queries]; with a profile of one person, to see where
+        # a slow run goes
         self.spent: dict[str, list[float]] = {}
         self.profile = cProfile.Profile()
 
