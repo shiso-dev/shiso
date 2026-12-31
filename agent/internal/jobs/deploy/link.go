@@ -1,10 +1,12 @@
 package deploy
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"slices"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -40,6 +42,8 @@ type Environment struct {
 	Server string // "/": what the paths below start from
 	Place  string // the environment's folder as its Odoo sees it
 	Conf   string // the odoo.conf that may be changed; "": nobody has looked whether it may
+
+	Now func() time.Time // the clock; nil: no recorded number counts as too far ahead of it
 
 	step  func()                  // the tests end the process here
 	write func(text string) error // the tests fill the disk here; nil: writeState
@@ -94,12 +98,28 @@ func (e *Environment) Accept(o statement.Statement) error {
 	if e.State.Change != nil {
 		return ErrUnfinished
 	}
-	if o.Number <= e.State.LastNumber {
-		return statement.ErrOldNumber
+	var now time.Time
+	if e.Now != nil {
+		now = e.Now()
 	}
-	next := e.State
-	next.LastNumber = o.Number
+	next, err := e.State.Use(o.Number, now)
+	if err != nil {
+		return err
+	}
 	e.at()
+	if err := e.save(next); err != nil {
+		return err
+	}
+	e.State = next
+	return nil
+}
+
+// Remember keeps a number that is known only from the record of the last run, before that record is replaced.
+func (e *Environment) Remember(number int64) error {
+	if number <= 0 || e.State.Spent(number) {
+		return nil
+	}
+	next := e.State.remember(number)
 	if err := e.save(next); err != nil {
 		return err
 	}
@@ -128,6 +148,55 @@ func (e *Environment) onDisk(name string) error {
 	return errors.Join(unix.Syncfs(int(f.Fd())), f.Close())
 }
 
+// Ready is every look that Apply takes at an order before it changes anything. The error is ErrLinkChanged,
+// releases.ErrBadRelease or ErrConfChanged, and anything else says why odoo.conf may not be changed.
+func (e *Environment) Ready(ctx context.Context, o statement.Statement) error {
+	_, folders, err := e.ready(ctx, o.Deploy)
+	if folders != nil {
+		folders.Close()
+	}
+	return err
+}
+
+// ready is the release of the order, and the change of odoo.conf, which the caller closes; nil for none.
+func (e *Environment) ready(ctx context.Context, d *statement.Deploy) (releases.Record, *confChange, error) {
+	if !e.pointsAt(e.State.Current) {
+		return releases.Record{}, nil, ErrLinkChanged
+	}
+	// The record first, which is cheap; the files after odoo.conf, which reading them all can take a while.
+	if _, err := e.ordered(releases.Find, d); err != nil {
+		return releases.Record{}, nil, err
+	}
+	var folders *confChange
+	if a := d.AddonsPath; a != nil {
+		var err error
+		if folders, err = e.changeOf(a, d.Release.Name); err != nil {
+			return releases.Record{}, nil, err
+		}
+	}
+	check := func(env *os.Root, name string, uid int) (releases.Record, error) {
+		return releases.Check(ctx, env, name, uid)
+	}
+	next, err := e.ordered(check, d)
+	if err != nil && folders != nil {
+		folders.Close()
+		folders = nil
+	}
+	return next, folders, err
+}
+
+// ordered reads the release of the order with look. Every error is releases.ErrBadRelease.
+func (e *Environment) ordered(look func(*os.Root, string, int) (releases.Record, error), d *statement.Deploy) (releases.Record, error) {
+	r, err := look(e.Folder, d.Release.Name, e.UID)
+	switch {
+	case err != nil && !errors.Is(err, releases.ErrBadRelease):
+		err = errors.Join(releases.ErrBadRelease, err)
+	case err == nil && !named(r, d):
+		err = errors.Join(releases.ErrBadRelease, errors.New("it is not the one that the order names"))
+	}
+	return r, err
+}
+
 // Apply lets the link lead to the finished release of the order that was accepted last, and writes the folders of the
 // order into odoo.conf. After an error everything is as before, or the next start makes it so.
 func (e *Environment) Apply(o statement.Statement) error {
@@ -137,28 +206,15 @@ func (e *Environment) Apply(o statement.Statement) error {
 	if o.Deploy == nil || o.Number != e.State.LastNumber {
 		return ErrNotAccepted
 	}
-	if !e.pointsAt(e.State.Current) {
-		return ErrLinkChanged
-	}
-	var folders *confChange
-	if a := o.Deploy.AddonsPath; a != nil {
-		var err error
-		if folders, err = e.changeOf(a, o.Deploy.Release.Name); err != nil {
-			return err
-		}
-		if folders != nil {
-			defer folders.Close()
-			if err := folders.clean(); err != nil { // found now, while nothing has changed
-				return err
-			}
-		}
-	}
-	next, err := releases.Check(e.Folder, o.Deploy.Release.Name, e.UID)
+	next, folders, err := e.ready(context.Background(), o.Deploy)
 	if err != nil {
 		return err
 	}
-	if !named(next, o.Deploy) {
-		return errors.Join(releases.ErrBadRelease, errors.New("it is not the one that the order names"))
+	if folders != nil {
+		defer folders.Close()
+		if err := folders.clean(); err != nil { // found now, while nothing has changed
+			return err
+		}
 	}
 	if err := e.onDisk(next.Name); err != nil {
 		return written(err)

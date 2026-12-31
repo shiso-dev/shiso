@@ -40,6 +40,7 @@ OBSERVATION_TYPES = frozenset(
         "core.deploy.facts",
         "core.fetch.status",
         "core.transfer.status",
+        "core.place.status",
     }
 )
 # state reported -> the states that may follow it (section 10.1); "pending" is "nothing reported"

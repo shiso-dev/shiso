@@ -20,6 +20,7 @@ TABS = {
     "base.modules_module_menu",
     "backup.backup_menu_backups",
     "source.source_menu_code",
+    "deploy.deploy_menu_deployments",
     "base.mail_server_mailserver_menu",
     "monitoring.monitoring_alertrule_menu",
     "monitoring.monitoring_channel_menu",

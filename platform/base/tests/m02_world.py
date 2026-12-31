@@ -88,6 +88,7 @@ class Side:
     repository_id: int = 0
     branch_id: int = 0
     commit_id: int = 0
+    deployment_id: int = 0
     environment_branch_id: int = 0
     backup_destination_id: int = 0
     legacy_server_id: int = 0  # a PostgreSQL server holding two clients' databases

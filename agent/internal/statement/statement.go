@@ -30,6 +30,8 @@ const (
 	maxAhead   = 70 * time.Minute // for the end and the number: SHISO signs for 60 minutes; the rest is for clocks that differ
 	timeFormat = "2006-01-02T15:04:05Z"
 
+	maxUpdateMinutes = 24 * 60
+
 	production = "production"
 	byRule     = "rule"
 	withCode   = "person_with_code"
@@ -151,9 +153,11 @@ type Deploy struct {
 	Enterprise *Enterprise `json:"enterprise"`
 	Packages   []Package   `json:"packages"`
 	Modules    []string    `json:"modules"`
-	Databases  []string    `json:"databases"`
-	AddonsPath *AddonsPath `json:"addons_path"`
-	Backup     *Backup     `json:"backup"`
+	// How long the update of the modules of one database may take; 0 without modules.
+	UpdateMinutes int         `json:"update_minutes"`
+	Databases     []string    `json:"databases"`
+	AddonsPath    *AddonsPath `json:"addons_path"`
+	Backups       []Backup    `json:"backups"`
 }
 
 type Release struct {
@@ -181,6 +185,7 @@ type AddonsPath struct {
 }
 
 type Backup struct {
+	Database       string `json:"database"`
 	ID             string `json:"id"`
 	ManifestSHA256 string `json:"manifest_sha256"`
 }
@@ -401,11 +406,20 @@ func deployForm(s Statement) error {
 		{"deploy.packages", validPackages(d.Packages)},
 		// "all" is not a module: Odoo reads it as every module there is
 		{"deploy.modules", d.Modules != nil && names(d.Modules, moduleRe) && !slices.Contains(d.Modules, "all")},
+		{"deploy.update_minutes", len(d.Modules) == 0 && d.UpdateMinutes == 0 || len(d.Modules) > 0 && d.UpdateMinutes >= 1 && d.UpdateMinutes <= maxUpdateMinutes},
 		{"deploy.databases", d.Databases != nil && names(d.Databases, databaseRe) && (len(d.Databases) > 0 || len(d.Modules) == 0)},
 		{"deploy.addons_path", d.AddonsPath == nil || (d.AddonsPath.Before != nil && len(d.AddonsPath.After) > 0 &&
 			folders(d.AddonsPath.Before) && folders(d.AddonsPath.After) && sha256Re.MatchString(d.AddonsPath.FileSHA256))},
-		{"deploy.backup", d.Backup == nil || (backupRe.MatchString(d.Backup.ID) && sha256Re.MatchString(d.Backup.ManifestSHA256))},
+		{"deploy.backups", d.Backups != nil && !slices.ContainsFunc(d.Backups, func(b Backup) bool {
+			return !databaseRe.MatchString(b.Database) || !backupRe.MatchString(b.ID) || !sha256Re.MatchString(b.ManifestSHA256)
+		})},
 	})
+}
+
+// backedUp: no backups, or one of each database of the order, in the same order. It is looked at after the databases
+// are known to be this server's, so that an order for another database says that first.
+func backedUp(d *Deploy) bool {
+	return len(d.Backups) == 0 || slices.EqualFunc(d.Backups, d.Databases, func(b Backup, database string) bool { return b.Database == database })
 }
 
 // ValidName: the name of a release, and never a way to another folder.
@@ -470,7 +484,7 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 		return ErrExpired
 	case end.Sub(now) > maxAhead:
 		return ErrTooFarAhead
-	case s.Number > now.Add(maxAhead).UnixMilli(): // or one stolen order could use up every number
+	case NumberAhead(s.Number, now): // or one stolen order could use up every number
 		return ErrNumberAhead
 	case s.Number <= server.LastNumber:
 		return ErrOldNumber
@@ -482,6 +496,12 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 	return nil
 }
 
+// NumberAhead: the number is further ahead of the clock than that of any order that could be signed now. Without a
+// clock none is.
+func NumberAhead(number int64, now time.Time) bool {
+	return !now.IsZero() && number > now.Add(maxAhead).UnixMilli()
+}
+
 func deployFacts(s Statement, server Server) error {
 	d := s.Deploy
 	switch {
@@ -489,6 +509,8 @@ func deployFacts(s Statement, server Server) error {
 		return ErrEnterprise
 	case slices.ContainsFunc(d.Databases, func(name string) bool { return !slices.Contains(server.Databases, name) }):
 		return ErrWrongDatabase
+	case !backedUp(d):
+		return refuse("deploy.backups")
 	case !replaces(d.Release.Replaces, server.Current):
 		return ErrWrongRelease
 	case s.Authority == byRule && !ruleMay(d, server.Current):

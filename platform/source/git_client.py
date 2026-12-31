@@ -257,8 +257,9 @@ def compare(
     }  # fmt: skip
     names = {folder.rpartition("/")[2] for folder in new.folders}
     found: dict[str, list[str]] = _call(
-        service, "/compare", body, seconds, lambda answer: _changed(answer, names)
-    )
+        service, "/compare", body, seconds, lambda answer: _changed(answer, names),
+        too_large="contents",
+    )  # fmt: skip
     return found
 
 

@@ -310,10 +310,11 @@ func (s server) state(l List, old *List) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	last := facts.LastNumber
-	const ahead = 70 * 60 * 1000 // the most that an order can be
-	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+ahead) {
-		facts.LastNumber = now
+	now := s.now()
+	if old == nil && (facts.LastNumber < now.UnixMilli() || statement.NumberAhead(facts.LastNumber, now)) {
+		if next, err := facts.Use(now.UnixMilli(), now); err == nil { // else the clock's number was used already
+			facts = next
+		}
 	}
 	return facts.Text(), nil
 }

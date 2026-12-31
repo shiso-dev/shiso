@@ -270,7 +270,7 @@ func (s server) verified(r setup.Request) (statement.Statement, error) {
 		}
 	}
 	return statement.Verify([]byte(r.Order.Statement), r.Order.Signature, statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindSetup,
-		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.LastNumber, y.LowestNumber)}, s.now())
+		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.Floor(s.now()), y.LowestNumber)}, s.now())
 }
 
 var machine = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -298,9 +298,24 @@ func (s server) identity() (agentID, machineID string, err error) {
 	return who.AgentID, who.MachineID, nil
 }
 
-// useUp writes the number of the order down, so that it counts once.
+// useUp writes the number of the order down, so that it counts once. A deploy may have taken a higher number since the
+// order was checked: then this one does not count (deploy.State.Use).
 func (s server) useUp(order statement.Statement) error {
-	return s.useNumber(order.Environment, order.Number)
+	l := List{Environment: order.Environment}
+	lock, err := s.lockRecords(l)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	state, err := s.recordedState(l)
+	if err != nil {
+		return err
+	}
+	// Again: a deploy may have taken a higher number since the order was checked.
+	if state, err = state.Use(order.Number, s.now()); err != nil {
+		return err
+	}
+	return s.writeState(l, state)
 }
 
 // typed says that a person runs this command: no setup under an order, and not `job remove server`.
@@ -336,15 +351,28 @@ func (s server) useNumber(environment, number int64) error {
 	return s.writeNumber(l, number)
 }
 
-// writeNumber is useNumber for who holds that lock. It never lowers the number.
+// writeNumber is useNumber for who holds that lock. A number that is covered already changes nothing.
 func (s server) writeNumber(l List, number int64) error {
-	state, err := s.readState(l)
-	if errors.Is(err, fs.ErrNotExist) {
-		state = deploy.NoState()
-	} else if err != nil {
+	state, err := s.recordedState(l)
+	if err != nil {
 		return err
 	}
-	state.LastNumber = max(state.LastNumber, number)
+	if next, err := state.Use(number, s.now()); err == nil {
+		state = next
+	}
+	return s.writeState(l, state)
+}
+
+// recordedState is the environment's state, or that of one which has none yet.
+func (s server) recordedState(l List) (deploy.State, error) {
+	state, err := s.readState(l)
+	if errors.Is(err, fs.ErrNotExist) {
+		return deploy.NoState(), nil
+	}
+	return state, err
+}
+
+func (s server) writeState(l List, state deploy.State) error {
 	return writeFile(s.at(l.stateFolder()+"/"+deploy.StateFile), state.Text(), 0o600)
 }
 

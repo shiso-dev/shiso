@@ -23,7 +23,9 @@ TASK = "core.deploy.check"
 MAX_LIST, MAX_TEXT = 1024, 8192
 TEXTS = ("environment", "environment_kind", "service", "release")
 LISTS = ("changed", "shared", "shared_text", "addons_path", "addons_path_ignored")
+FREE = re.compile(r"\d{1,15}")  # MB free for a copy of the database; left out when unknown
 MARK = re.compile(r"[0-9a-f]{64}")
+RELEASE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]{0,199})?", re.ASCII)  # as the signed order
 DATABASE = re.compile(r"[A-Za-z0-9_.-]{1,63}")
 
 GENERAL = "The server refused. An administrator can read why under the environment's readiness."
@@ -61,12 +63,13 @@ BAD_STATE = (
     "A file of SHISO's set-up on the server is missing or was changed. A person has to look at "
     "the server."
 )
+DISK_FULL = "The disk of the server is full. Free some space on it, then check again."
 # The agent's words. The first also stands for other refusals of the helper, so it counts for this
 # task type only.
 NOT_ALLOWED = "helper: refused: unit, cursor or range not allowed"
 BAD_LIST = "the deploy job ended: bad_list"
 # The job's words for an end that a new check alone does not change.
-ENDS = {"bad_state": BAD_STATE, "not_repaired": NOT_REPAIRED}
+ENDS = {"bad_state": BAD_STATE, "not_repaired": NOT_REPAIRED, "disk_full": DISK_FULL}
 OLD_SET_UP = "The server's set-up for deploys cannot be read any more: set it up again."
 OTHER_ENVIRONMENT = "The server is set up for another environment: set it up again for this one."
 OTHER_SERVICE = (
@@ -118,7 +121,11 @@ def request_check(operation: Any, wanted: dict[str, Any]) -> dict[str, Any]:
     no lease."""
     if len(operation.targets) != 1:
         raise ValidationError(ONE_ENVIRONMENT)
-    environment = Environment.objects.get(pk=operation.targets[0]["id"])
+    return check_step(Environment.objects.get(pk=operation.targets[0]["id"]), wanted)
+
+
+def check_step(environment: Environment, wanted: dict[str, Any]) -> dict[str, Any]:
+    """The same step for a plan, which has no operation."""
     odoo = odoo_of(environment)
     if odoo.problem:
         raise ValidationError(odoo.problem)
@@ -163,6 +170,7 @@ def _read_checked(output: dict[str, Any]) -> dict[str, Any] | None:
         "reason" not in output
         and all(_is_text(output.get(k)) for k in (*TEXTS, extra))
         and all(_is_list(output.get(k)) for k in LISTS)
+        and RELEASE.fullmatch(output["release"])
         and len(output["shared"]) == len(output["shared_text"])
         # a reason says something, a mark has its form
         and bool(
@@ -171,7 +179,14 @@ def _read_checked(output: dict[str, Any]) -> dict[str, Any] | None:
             else MARK.fullmatch(output[extra])
         )
     )
-    return {k: output[k] for k in ("result", *TEXTS, *LISTS, extra)} if whole else None
+    if not whole:
+        return None
+    kept = {k: output[k] for k in ("result", *TEXTS, *LISTS, extra)}
+    if "free_mb" in output:
+        if not (isinstance(output["free_mb"], str) and FREE.fullmatch(output["free_mb"])):
+            return None
+        kept["free_mb"] = output["free_mb"]
+    return kept
 
 
 def problems(answer: dict[str, Any], environment: Environment, unit: str) -> list[str]:
@@ -338,7 +353,7 @@ def readiness(environment: Environment, repositories: Sequence[str], *, viewer: 
     return Readiness(True, [], _shared(answer, environment, runtime, administrator), True)
 
 
-def _no_answer(task: AgentTask | None) -> str:
+def no_answer(task: AgentTask | None) -> str:
     """Why the last check brought no answer to read; "" when it did."""
     if task is None:
         return NEVER
@@ -362,7 +377,7 @@ def _no_answer(task: AgentTask | None) -> str:
 def _last_answer(
     task: AgentTask | None, environment: Environment, runtime: Any, administrator: bool
 ) -> tuple[dict[str, Any] | None, list[str]]:
-    if reason := _no_answer(task):
+    if reason := no_answer(task):
         return None, [reason]
     assert task is not None
     answer = read(task.results.get(state="succeeded").output)

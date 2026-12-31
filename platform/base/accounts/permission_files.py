@@ -34,7 +34,7 @@ FIELDS = {
 NONE = "none"  # every permission can be switched off; modules do not list it
 # The level keys code compares with. The level records stay the only list: `build` refuses a
 # module set that does not declare them.
-ALL, ASSIGNED = "all", "assigned"
+ALL, ASSIGNED, REQUEST = "all", "assigned", "request"
 CODE_LEVELS = (NONE, ALL, ASSIGNED)
 
 

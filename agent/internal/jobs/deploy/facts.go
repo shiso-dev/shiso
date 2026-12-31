@@ -84,7 +84,7 @@ func NewFacts(id, question, from string) string {
 // Run answers the request. It leaves the request: the folder is the agent's, who deletes it.
 func (f Facts) Run() int {
 	out := Output{W: f.Out}
-	raw, err := readRequest(f.Request)
+	raw, err := ReadRequest(f.Request)
 	if errors.Is(err, fs.ErrNotExist) {
 		out.Done(nil)
 		return 0
@@ -137,6 +137,55 @@ func (f Facts) answer(r Request) (result Result, word string) {
 	return result, ""
 }
 
+// The results of the question whether modules wait.
+const (
+	Clear   = "clear"
+	Pending = "pending" // in the database with this number in the list
+	Unknown = "unknown" // the database with this number gave no answer
+)
+
+// RunPending is `job run pending`: whether a module waits to be installed, upgraded or removed at the next start.
+func (f Facts) RunPending() int {
+	out := Output{W: f.Out}
+	out.Start("")
+	if f.Broken != "" {
+		out.Fail(f.Broken)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), f.Limit)
+	defer cancel()
+	address := ""
+	if len(f.Addresses) > 0 {
+		if address = f.answering(ctx); address == "" {
+			out.Fail("no_database_server")
+			return 1
+		}
+	}
+	said, word := f.ask(ctx, Modules, address)
+	if n := said.Failed; n != nil {
+		out.Done(Result{"result": {Unknown}, "database": {strconv.Itoa(*n)}})
+		return 0
+	}
+	if word != "" {
+		out.Fail(word)
+		return 1
+	}
+	result := Result{"result": {Clear}}
+	for n, rows := range said.Databases {
+		for _, row := range rows {
+			switch state := row[1]; {
+			case !slices.Contains(moduleStates, state):
+				out.Fail("bad_answer")
+				return 1
+			case strings.HasPrefix(state, "to ") && result["database"] == nil:
+				result = Result{"result": {Pending}, "database": {strconv.Itoa(n)}}
+			}
+		}
+	}
+	out.Done(result)
+	return 0
+}
+
 // answering is the first of the addresses at which something listens, "" for none.
 func (f Facts) answering(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, f.Limit/3) // the rest is for Odoo
@@ -160,6 +209,7 @@ type said struct {
 	Folders   []string      `json:"folders"`
 	Databases [][][3]string `json:"databases"` // name, state and version of each module
 	MayCopy   bool          `json:"may_copy"`
+	Failed    *int          `json:"failed"` // the database that gave no answer, by its place in the list
 }
 
 // capped is what Python says, up to a limit; more than that ends it.
@@ -211,7 +261,13 @@ func (f Facts) ask(ctx context.Context, question, address string) (a said, word 
 	}
 	d := json.NewDecoder(&out.said)
 	d.DisallowUnknownFields()
-	if d.Decode(&a) != nil || d.Decode(new(any)) != io.EOF || question == Modules && len(a.Databases) != len(f.Databases) {
+	if d.Decode(&a) != nil || d.Decode(new(any)) != io.EOF {
+		return said{}, "bad_answer"
+	}
+	if a.Failed != nil {
+		return said{Failed: a.Failed}, "python_failed"
+	}
+	if question == Modules && len(a.Databases) != len(f.Databases) {
 		return said{}, "bad_answer"
 	}
 	if slices.ContainsFunc(a.Databases, func(rows [][3]string) bool { return len(rows) > maxModules }) {
