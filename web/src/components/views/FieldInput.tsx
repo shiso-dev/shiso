@@ -258,9 +258,7 @@ export function WrappingText({
         event.preventDefault();
         event.currentTarget.form?.requestSubmit();
       }}
-      onChange={(event) =>
-        onText(event.target.value.replace(/[\r\n]+/g, " "))
-      }
+      onChange={(event) => onText(event.target.value.replace(/[\r\n]+/g, " "))}
     />
   );
 }

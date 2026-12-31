@@ -1,7 +1,5 @@
 """The second press of a double click never reaches the button that took the pressed one's place."""
 
-from typing import Any
-
 import pytest
 from django.utils import timezone
 from playwright.sync_api import Locator, Page, Request

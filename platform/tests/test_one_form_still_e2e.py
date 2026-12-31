@@ -6,9 +6,9 @@ from typing import Any
 import pytest
 from playwright.sync_api import Locator, Page
 
-from base.vault import services as vault
 from base.mail_server.models import MailServer
 from base.tests.outbox_helpers import committed
+from base.vault import services as vault
 from monitoring.models import Channel
 
 from .screen_rules import measure, places
@@ -51,8 +51,8 @@ def test_a_form_read_has_no_hole_and_edit_moves_nothing(signed_in, live_server, 
     faults = []
     for route in only_typed(ui_world):
         go(page, live_server, f"{route}?view=form")
-        holes = [f"{route}: {found[1]}: {found[2]}" for found in measure(page, []) if found[0] == "row"]
-        faults += holes
+        rows = [found for found in measure(page, []) if found[0] == "row"]
+        faults += [f"{route}: {element}: {text}" for _, element, text in rows]
         read = places(page)
         edit(page)
         if places(page) != read:
