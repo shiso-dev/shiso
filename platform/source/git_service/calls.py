@@ -28,7 +28,7 @@ from source.git_service.rules import (
 HEADS, TAGS = "refs/heads/", "refs/tags/"
 KINDS = {"branch": HEADS, "tag": TAGS}  # as Git calls them in FETCH_HEAD
 MOST_PACKS = 50  # then they are joined: each one is a file more that Git opens
-KEPT = {"objects", "packed-refs", "mark"}  # of a copy; all else is new for each fetch
+KEPT = {"objects", "packed-refs", "mark", "project"}  # of a copy; all else is new for each fetch
 CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"
 FETCHED = re.compile(r"([0-9a-f]{40})\t(?:not-for-merge)?\t(branch|tag) '(\S+)' of ")
 
@@ -114,14 +114,19 @@ def _claim(copy: Path, mark: str) -> None:
     """A number can come back after a restored database or a new installation, and the copy from
     before is another client's: without the right mark it goes, unread. The new mark comes last, so
     a removal that was cut short begins again."""
-    path = copy / "mark"
+    if holds(copy / "mark", mark):
+        return
+    _empty(copy)
+    (copy / "mark").write_text(mark)
+
+
+def holds(path: Path, text: str) -> bool:
+    """Whether the file says exactly this."""
     with contextlib.suppress(OSError):
         found = path.lstat()  # a pipe or a huge file would hold up who reads it
-        if stat.S_ISREG(found.st_mode) and found.st_size == len(mark):
-            if path.read_bytes() == mark.encode():
-                return
-    _empty(copy)
-    path.write_text(mark)
+        if stat.S_ISREG(found.st_mode) and found.st_size == len(text):
+            return path.read_bytes() == text.encode()
+    return False
 
 
 def _empty(copy: Path) -> None:
@@ -212,6 +217,9 @@ def fetch(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
     deadline = time.monotonic() + call.seconds
     copy = _opened(call, store)
     _claim(copy, call.mark)
+    if not holds(copy / "project", str(call.project)):  # written for `/number`
+        _remove(copy / "project")
+        (copy / "project").write_text(str(call.project))
     asked = [HEADS + name for name in call.branches] + [TAGS + name for name in call.tags]
     with git_for(call, deadline, authority) as git:
         _prepare(copy)

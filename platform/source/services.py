@@ -201,14 +201,14 @@ def remote_of(repository: Repository) -> Remote | None:
     address = parse(repository.address)
     ip = ip_of(address, allow_internal=repository.allow_internal)
     if not address.ssh:
-        return Remote(repository.address, ip)
+        return Remote(repository.address, ip, project=repository.project_id)
     secret = Secret.objects.filter(name=key_name(repository.pk))
     if not secret.exists():
         return None
     key = vault.get(key_name(repository.pk))
     if _public_half(key) != repository.public_key:
         return None
-    return Remote(repository.address, ip, repository.host_key, key)
+    return Remote(repository.address, ip, repository.host_key, key, repository.project_id)
 
 
 def _shown(repository: Repository, ip: str) -> str:

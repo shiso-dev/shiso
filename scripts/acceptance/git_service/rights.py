@@ -43,8 +43,11 @@ def look() -> None:
             if b"VmSize" not in status:
                 continue  # it has ended: no memory, no program
             users, groups = ({int(one) for one in status[name]} for name in (b"Uid", b"Gid"))
-            if process.name == "1" and 0 in users and FIRST <= max(users) <= LAST:
-                continue  # for this moment it ends an id as that id
+            if process.name == "1" and 0 in users:
+                # For a moment it ends an id as that id. The kernel writes the users before the
+                # rights, so one reading can show root from before the switch without its rights.
+                if FIRST <= max(users) <= LAST or not int(status[b"CapEff"][0], 16):
+                    continue
             own = users == groups and len(users) == 1 and FIRST <= min(users) <= LAST
             ids.update(users if own else set())
             who = "own id" if own else f"{sorted(users)} {sorted(groups)}"

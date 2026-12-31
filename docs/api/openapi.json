@@ -15712,6 +15712,26 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "code_to_deploy": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
                     "code_commits": {
                         "type": "array",
                         "nullable": true,
@@ -15744,6 +15764,7 @@
                     "code_reached_at",
                     "code_repository",
                     "code_state",
+                    "code_to_deploy",
                     "health",
                     "health_status",
                     "health_status_look",
