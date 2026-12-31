@@ -394,18 +394,6 @@
     flex: 1 1 100%;
   }
 }
-/* A box with several tags takes the whole row where its third of it is narrow. */
-/* A box with several tags takes a row of its own where its share of the row is narrow. */
-@media (max-width: 80rem) {
-  .controlPanel[data-list]:has([data-search-box] span ~ span > [data-cross]) {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-  .controlPanel[data-list]:has([data-search-box] span ~ span > [data-cross])
-    > :is(.pageTitle, .panelBar) {
-    flex: 1 1 100%;
-  }
-}
 /* A record's line (name, buttons, pager) stays under the header while the record scrolls. Its
    padding takes the room of the margins, so nothing moves when it sticks, and its height is the
    same whether it does. */
