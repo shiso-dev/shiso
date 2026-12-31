@@ -293,6 +293,7 @@ def test_without_access_to_the_operation_the_stop_names_nobody(page, live_server
         arguments={"unit": odoo.services[0].name},
         idempotency_key="stop-from-the-server",
     )[0]
+    services.transition(stop, S.QUEUED)  # as somebody else approved it
     agent_answers(stop)
     consultant = ui_world["users"]["functional_consultant"]
     view(page, live_server, consultant, odoo.url, 1440)
