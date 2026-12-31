@@ -543,6 +543,11 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		if _, err = fmt.Sscanf(name, "e%d", &environment); err == nil {
 			err = s.removeFetch(ctx, environment)
 		}
+	case "place":
+		var environment int64
+		if _, err = fmt.Sscanf(name, "e%d", &environment); err == nil {
+			err = s.removePlace(ctx, environment)
+		}
 	case "backup":
 		err = s.removeBackup(ctx, backupUnit{Name: name}, answer, out)
 	case "restoretest":

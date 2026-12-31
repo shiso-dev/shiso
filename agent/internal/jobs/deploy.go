@@ -16,6 +16,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
 )
 
 // deployCommand is `job remove deploy` on a real server. Deploys are allowed from SHISO, through the setup job.
@@ -351,8 +352,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	root, group := strconv.Itoa(s.uid), strconv.Itoa(s.gid)
 	w.folders = []folder{
 		{envDir, root, group, 0o755}, {l.folder(), root, group, 0o755}, {l.stateFolder(), root, group, 0o700},
-		{helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
+		{l.releases(), root, group, 0o755}, {helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
 		{requestDir, root, group, 0o755}, {RequestFolder(unit), agentUser.uid, group, 0o750},
+		{RequestFolder(place.Unit(l.Environment)), agentUser.uid, group, 0o750},
 	}
 	for _, f := range w.folders {
 		if err := s.parents(f.path); err != nil {
@@ -364,6 +366,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		} else if err != nil || !info.IsDir() || f.uid == root && !s.rootOnly(f.path) {
 			return w, fmt.Errorf("%s is a link or a file, or somebody other than root can write there", f.path)
 		}
+	}
+	if err := s.idle(ctx, placeName(l.Environment)); err != nil {
+		return w, err
 	}
 	fetching, changed, err := s.planFetch(ctx, l, agent, agentUser)
 	if err != nil {
@@ -389,6 +394,10 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err == nil {
 		allowed, err = listed(allowed, fetching.unit, true, nil)
 	}
+	placing := place.Unit(l.Environment)
+	if err == nil {
+		allowed, err = listed(allowed, placing, true, nil)
+	}
 	if err != nil {
 		return w, err
 	}
@@ -397,7 +406,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + placing, placeText(l.Environment), 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -410,7 +419,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, fetching.unit, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, fetching.unit, placing, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -546,6 +555,9 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 	if err := s.startable(ctx, w.fetch.unit); err != nil {
 		return err
 	}
+	if err := s.startable(ctx, place.Unit(w.list.Environment)); err != nil {
+		return err
+	}
 	if err := s.startable(ctx, unit, w.list.readable()...); err != nil {
 		return err
 	}
@@ -568,11 +580,11 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil {
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, placeName(l.Environment))); err != nil {
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the fetch job, its user and the code that it fetched, and the place job.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -608,7 +620,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil { // the question may have waited for hours
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, placeName(l.Environment))); err != nil { // the question may have waited for hours
 		return err
 	}
 	if s.pythonPathAfter(l) != python {
@@ -630,7 +642,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := errors.Join(s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
+	if err := errors.Join(s.removeFetch(ctx, l.Environment), s.removePlace(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again

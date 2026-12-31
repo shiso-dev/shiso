@@ -1038,7 +1038,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	here = w.s
-	if jobs := here.installed(); len(jobs) != 2 || jobs[0].folder != "" || jobs[1].folder != "" { // the deploy and the fetch
+	if jobs := here.installed(); len(jobs) != 3 || jobs[0].folder != "" || jobs[1].folder != "" || jobs[2].folder != "" { // deploy, fetch and place
 		t.Fatalf("%+v", jobs)
 	}
 	u := good()
@@ -1051,7 +1051,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
-	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\n") {
+	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\nshiso-job-place-e41  SHISO place for environment 41\n") {
 		t.Error(out.String())
 	}
 }
