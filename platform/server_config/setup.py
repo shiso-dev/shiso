@@ -57,6 +57,8 @@ FINAL = frozenset(ENDS.values())  # the job said itself what it did: nothing is 
 UNKNOWN_ENVIRONMENT = "Unknown environment."
 OTHER_SERVER = "This environment's Odoo is on another server."
 NO_PART = "This part cannot be set up from SHISO."
+CHOOSE_SERVICE = "Choose the Odoo service."
+UNKNOWN_SERVICE = "This is no Odoo service of this environment."
 NOT_CHECKED = "Check the server first."
 NOT_READY = "The last check did not come to a text to approve."
 NEWER = "A newer check of this environment exists. Approve what that one shows."
@@ -79,6 +81,7 @@ class Part:
     ready_label: str = ""  # "Backups of", before the database
     # the databases to choose from, where the part is for one
     databases: Callable[[Environment, Resource], list[dict[str, Any]]] | None = None
+    one_service: bool = False  # only for an environment with exactly one Odoo service
 
 
 PARTS: dict[str, Part] = {
@@ -139,9 +142,10 @@ def shown(operation: Operation) -> dict[str, Any]:
     of the look it was made from, which is what its approver reads."""
     look = operation
     reason = outcome = ""
+    step = services.latest_effects(operation)[0]
+    service = (step.get("order") or step["args"]["setup"])["unit"]
     if operation.action_type == APPLY:
-        effects = services.latest_effects(operation)
-        look = Operation.objects.get(pk=effects[0]["look"])
+        look = Operation.objects.get(pk=step["look"])
         answered, output = _stored(operation)
         end = read_answer(output, APPLY_RESULTS) if answered else None
         if end:
@@ -156,8 +160,10 @@ def shown(operation: Operation) -> dict[str, Any]:
     if found is None:
         message = NO_ANSWER if not answered else GONE if output is None else UNSHOWN
         nothing: dict[str, Any] = {"result": "", "lines": [], "sum": "", "others": None}
-        return {**nothing, "reason": reason, "message": message, "outcome": outcome}
+        said = {"reason": reason, "message": message, "outcome": outcome, "service": service}
+        return {**nothing, **said}
     return {
+        "service": service,
         "result": found["result"],
         "lines": found["lines"],
         "sum": text_sum(found["lines"]),
@@ -186,17 +192,41 @@ def validate_look(arguments: Any) -> dict[str, Any]:
         raise ValidationError({"arguments": [NO_PART if part is None else "Not valid."]})
     # a field with no value is a field not given: a request cannot say more than the part knows
     given = {k: v for k, v in arguments.items() if v is not None}
-    if not set(given) <= COMMON | part.fields:
+    if type(given.get("service", 0)) is not int:
+        raise ValidationError({"arguments": ["Not valid."]})
+    if not set(given) <= COMMON | {"service"} | part.fields:
         raise ValidationError({"arguments": ["An argument that this part does not take."]})
     return given
 
 
-def _odoo(environment_id: int, host_id: int, viewer: User) -> tuple[Environment, Resource]:
+def services_of(environment_id: int) -> dict[int, Resource]:
+    """The adopted Odoo services of an environment, by id."""
+    found = planning.serving(environment_id).select_related("host").order_by("name", "pk")
+    return {runtime.pk: runtime for runtime in found}
+
+
+def _chosen(environment: Environment, part: Part, service: int | None) -> checks.Odoo:
+    """With several services the person names one: none is taken for them."""
+    runtimes = services_of(environment.pk)
+    if len(runtimes) > 1 and part.one_service:
+        return checks.Odoo(None, checks.SEVERAL)
+    if service is None:
+        if len(runtimes) > 1:
+            return checks.Odoo(None, CHOOSE_SERVICE)
+        return checks.odoo_of(environment)
+    if service not in runtimes:
+        return checks.Odoo(None, UNKNOWN_SERVICE)
+    return checks.of_runtime(runtimes[service])
+
+
+def _odoo(
+    environment_id: int, host_id: int, viewer: User, part: Part, service: int | None
+) -> tuple[Environment, Resource]:
     seen = visible_environments(AuthorityContext.for_user(viewer))
     environment = seen.filter(pk=environment_id).first()
     if environment is None:
         raise ValidationError(UNKNOWN_ENVIRONMENT)
-    odoo = checks.odoo_of(environment)
+    odoo = _chosen(environment, part, service)
     if odoo.problem:
         raise ValidationError(odoo.problem)
     if odoo.runtime.host_id != host_id:
@@ -240,8 +270,10 @@ def _order(look: dict[str, Any], environment: Environment, host_id: int) -> dict
 
 def plan_look(targets: Targets, arguments: dict[str, Any], viewer: User) -> list[dict[str, Any]]:
     host_id = targets[0]["id"]
-    environment, runtime = _odoo(arguments["environment"], host_id, viewer)
     part = arguments["part"]
+    environment, runtime = _odoo(
+        arguments["environment"], host_id, viewer, PARTS[part], arguments.get("service")
+    )
     member, databases = PARTS[part].build(environment, runtime, arguments)
     setup = {
         **{k: arguments[k] for k in ("action", "part", "control", "logs")},
@@ -393,6 +425,7 @@ def _tell(operation: Operation) -> None:
         client=environment.client,
         detail={
             "part": about["part"],
+            "service": order["unit"],
             "databases": ", ".join(about["databases"]),
             "operation": str(operation.pk),
             "approved_by": approver.get_username() if approver else "",
@@ -404,6 +437,8 @@ def _tell(operation: Operation) -> None:
     else:
         what = " ".join([about["part"], *about["databases"]])
         said = f"{'Removed from' if removed else 'Set up on'} the server: {what}."
+    if len(services_of(environment.pk)) > 1:
+        said = f"{said[:-1]} ({order['unit']})."
     Message.objects.create(
         model=environment._meta.label_lower,
         record_id=str(environment.pk),

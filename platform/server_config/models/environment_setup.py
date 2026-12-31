@@ -16,7 +16,7 @@ class EnvironmentSetup(models.Model):
     host = models.ForeignKey(Host, on_delete=models.CASCADE, related_name="+")
     unit = models.CharField(max_length=255)
     environment_kind = models.CharField(max_length=16)
-    # the two ticks belong to the service: the same on every row of an environment
+    # the two ticks belong to the service: the same on every row of one unit
     control = models.BooleanField(default=False)
     logs = models.BooleanField(default=False)
     set_up = models.BooleanField(default=False)

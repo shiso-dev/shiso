@@ -12,7 +12,7 @@ State of this version: a backup stays on the server where it was made. If you lo
 
 ## Set up the backups of a database
 
-On the page of the environment, press **Set up on server**, or later **Server setup…** in its gear menu. Choose the database and press "Check". The server looks and changes nothing. Read its text, then press **Set up** and approve. The server does exactly what the text says, and nothing when it would differ by then. One setup is for one database, and the environment needs exactly one adopted Odoo service.
+On the page of the environment, press **Set up on server**, or later **Server setup…** in its gear menu. Choose the database and press "Check". The server looks and changes nothing. Read its text, then press **Set up** and approve. The server does exactly what the text says, and nothing when it would differ by then. One setup is for one database. Where the environment has several adopted Odoo services, choose the **Odoo service** first: it offers the databases whose backup it runs. A database that two services serve is offered under one of them. A service that is added later is not set up until somebody does it.
 
 The job runs as the user of this Odoo, never as root, and backs up this one database. The backups go to a folder of its own under `/var/backups/shiso`, or under the folder that you named with `--backup-folder`.
 

@@ -4,11 +4,13 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 
+from backup import actions
 from base.tenancy.models import Environment
 from discovery.models import Resource
-from server_config.setup import Part
+from server_config.setup import Part, services_of
 
 NO_DATABASE = "Choose a database of this environment on this server."
+NOT_SERVED = "Choose a database that this Odoo service serves."
 
 
 def build(
@@ -24,14 +26,28 @@ def build(
     )
     if database is None:
         raise ValidationError(NO_DATABASE)
+    if arguments["action"] == "allow" and not _backed_up_by(environment, runtime, database):
+        raise ValidationError(NOT_SERVED)
     return {"database": database.name, "database_number": database.pk}, [database.name]
+
+
+def _backed_up_by(environment: Environment, runtime: Resource, database: Resource) -> bool:
+    """With several services, a database's backup is the job of the one that `service_of` says."""
+    if len(services_of(environment.pk)) < 2:
+        return True
+    service = actions.service_of(database)
+    return service is not None and service.pk == runtime.pk
 
 
 def databases(environment: Environment, runtime: Resource) -> list[dict[str, Any]]:
     found = Resource.objects.filter(
         kind="database", environment=environment, host_id=runtime.host_id
     )
-    return [dict(row) for row in found.order_by("name").values("id", "name")]
+    return [
+        {"id": database.pk, "name": database.name}
+        for database in found.order_by("name")
+        if _backed_up_by(environment, runtime, database)
+    ]
 
 
 PART = Part(

@@ -92,7 +92,13 @@ def odoo_of(environment: Environment) -> Odoo:
         return Odoo(None, NO_AGENT)
     if len(runtimes) > 1:
         return Odoo(None, SEVERAL)
-    runtime = runtimes[0]
+    return of_runtime(runtimes[0])
+
+
+def of_runtime(runtime: Any) -> Odoo:
+    """The same for one service that is chosen among several."""
+    if not Agent.objects.filter(host_id=runtime.host_id, revoked_at__isnull=True).exists():
+        return Odoo(None, NO_AGENT)
     if runtime.flavor != "systemd":
         return Odoo(None, DOCKER)
     unit = str(runtime.attributes.get("unit"))

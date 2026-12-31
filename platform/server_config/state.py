@@ -7,6 +7,7 @@ from typing import Any
 from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
+from discovery.models import Resource
 from fleet.agents.models import Agent
 from fleet.service_control import planning
 from server_config import checks, setup
@@ -28,16 +29,18 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
     did = result in ("done", "nothing")
     environment_id = step["args"]["environment"]
     rows = EnvironmentSetup.objects.filter(environment=environment_id)
+    # the two ticks belong to one service: the others keep theirs
+    of_service = rows.filter(host_id=step["host_id"], unit=order.get("unit", ""))
     part = order["part"]
     number = (order.get(part) or {}).get("database_number", 0)
     if did and removes and part != "service":
         rows.filter(part=part, database_number=number).delete()
-        rows.update(control=order["control"], logs=order["logs"])  # of what stays
+        of_service.update(control=order["control"], logs=order["logs"])  # of what stays
         return
     ticks = {"control": order["control"], "logs": order["logs"]}
     if part == "service":
         if did:
-            rows.update(**ticks)
+            of_service.update(**ticks)
         return
     fields: dict[str, Any] = {}
     if did:
@@ -68,7 +71,7 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
             unit=order["unit"],
             environment_kind=Environment.objects.get(pk=environment_id).kind,
         )
-        rows.update(**ticks)
+        of_service.update(**ticks)
 
 
 def forget_server(host_id: int) -> None:
@@ -82,15 +85,18 @@ def _key_is_current(host_id: int) -> bool:
     return Agent.approval_key() in keys
 
 
-def _outdated(environment: Environment, rows: list[EnvironmentSetup]) -> list[str]:
-    runtime = checks.odoo_of(environment).runtime
+def _outdated(
+    environment: Environment, rows: list[EnvironmentSetup], runtimes: list[Resource]
+) -> list[str]:
+    hosts = {r.host_id for r in runtimes}
+    current = {(r.host_id, str(r.attributes.get("unit"))) for r in runtimes}
     found = []
     for row in rows:
         if not _key_is_current(row.host_id):
             found.append(OTHER_KEY)
-        if runtime is not None and row.host_id != runtime.host_id:
+        if runtimes and row.host_id not in hosts:
             found.append(OTHER_HOST)
-        elif runtime is not None and row.unit != str(runtime.attributes.get("unit")):
+        elif runtimes and (row.host_id, row.unit) not in current:
             found.append(OTHER_UNIT)
         if row.environment_kind != environment.kind:
             found.append(OTHER_KIND)
@@ -99,11 +105,14 @@ def _outdated(environment: Environment, rows: list[EnvironmentSetup]) -> list[st
 
 def words(environment: Environment, rows: list[EnvironmentSetup]) -> str:
     ready = [row for row in rows if row.set_up]
-    if outdated := _outdated(environment, ready):
+    runtimes = list(setup.services_of(environment.pk).values()) if ready else []
+    if outdated := _outdated(environment, ready, runtimes):
         said = f"Outdated: {', '.join(outdated)}"
     elif ready:
         parts = dict.fromkeys(setup.PARTS[r.part].word for r in ready if r.part in setup.PARTS)
         said = f"Ready: {', '.join(parts)}"
+        if len(runtimes) > 1:  # so that a service added later is not taken as ready too
+            said += f" for {', '.join(dict.fromkeys(row.unit for row in ready))}"
     else:
         said = REFUSED if any(row.refused for row in rows) else NOT_SET_UP
     others = max((row.others or 0 for row in rows), default=0)
@@ -112,17 +121,8 @@ def words(environment: Environment, rows: list[EnvironmentSetup]) -> str:
     return f"{said} · {others} {'other' if others == 1 else 'others'} can be reached"
 
 
-def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> str | None:
-    """Whether the button is offered: `ready` asks for the gear's item, which takes over from the
-    header's button once a part is set up."""
-    if not setup.manages_servers(ctx):
-        return NotAllowed(setup.ACTIONS[setup.LOOK].refusal)
-    rows = EnvironmentSetup.objects.filter(environment=environment, set_up=True)
-    if rows.exists() != ready:
-        return NotAllowed("Offered in another place.")
-    odoo = checks.odoo_of(environment)
-    if odoo.problem in (checks.NO_SERVER, checks.NO_SERVICE):
-        return NOTHING_TO_SET_UP
+def _blocked(odoo: checks.Odoo) -> str | None:
+    """Why this service can be set up for nothing."""
     if odoo.problem:
         return odoo.problem
     if not _key_is_current(odoo.runtime.host_id):
@@ -132,31 +132,52 @@ def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> st
     return None
 
 
-def choices(environment: Environment) -> dict[str, Any]:
-    """What the dialog can ask for, for who manages servers."""
-    runtime = checks.odoo_of(environment).runtime
-    rows = list(
-        EnvironmentSetup.objects.filter(environment=environment, set_up=True).order_by(
-            "part", "database"
-        )
-    )
+def check(ctx: AuthorityContext, environment: Environment, *, ready: bool) -> str | None:
+    """Whether the button is offered: `ready` asks for the gear's item, which takes over from the
+    header's button once a part is set up. With several services, one that can be is enough."""
+    if not setup.manages_servers(ctx):
+        return NotAllowed(setup.ACTIONS[setup.LOOK].refusal)
+    rows = EnvironmentSetup.objects.filter(environment=environment, set_up=True)
+    if rows.exists() != ready:
+        return NotAllowed("Offered in another place.")
+    runtimes = setup.services_of(environment.pk).values()
+    if len(runtimes) > 1:
+        reasons = [_blocked(checks.of_runtime(runtime)) for runtime in runtimes]
+        return reasons[0] if all(reasons) else None
+    odoo = checks.odoo_of(environment)
+    if odoo.problem in (checks.NO_SERVER, checks.NO_SERVICE):
+        return NOTHING_TO_SET_UP
+    return _blocked(odoo)
+
+
+def _service(
+    environment: Environment,
+    runtime: Resource,
+    rows: list[EnvironmentSetup],
+    several: bool,
+) -> dict[str, Any]:
+    """What the dialog can ask of one service."""
+    reason = _blocked(checks.of_runtime(runtime))
     first = rows[0] if rows else None
+    parts = []
+    for key, part in setup.PARTS.items():
+        if not part.label:
+            continue
+        alone = checks.SEVERAL if several and part.one_service else ""
+        databases = (
+            part.databases(environment, runtime) if part.databases and not (reason or alone) else []
+        )
+        parts.append({"key": key, "label": part.label, "reason": alone, "databases": databases})
     return {
+        "id": runtime.pk,
         "host": runtime.host_id,
         "server": runtime.host.name,
-        "unit": str(runtime.attributes["unit"]),
+        "unit": str(runtime.attributes.get("unit") or runtime.name),
+        "reason": reason or "",
         # a first set-up starts with "Start and stop" ticked; every order carries both
         "control": first.control if first else True,
         "logs": first.logs if first else False,
-        "parts": [
-            {
-                "key": key,
-                "label": part.label,
-                "databases": part.databases(environment, runtime) if part.databases else [],
-            }
-            for key, part in setup.PARTS.items()
-            if part.label
-        ],
+        "parts": parts,
         "ready": [
             {
                 "part": row.part,
@@ -166,4 +187,32 @@ def choices(environment: Environment) -> dict[str, Any]:
             for row in rows
             if row.part in setup.PARTS
         ],
+    }
+
+
+def choices(environment: Environment) -> dict[str, Any]:
+    """What the dialog can ask for, for who manages servers."""
+    runtimes = list(setup.services_of(environment.pk).values())
+    rows = list(
+        EnvironmentSetup.objects.filter(environment=environment, set_up=True).order_by(
+            "part", "database"
+        )
+    )
+    current = {(r.host_id, str(r.attributes.get("unit"))) for r in runtimes}
+    return {
+        "services": [
+            _service(
+                environment,
+                runtime,
+                # what was set up for a service that is no more can be taken away with any
+                [
+                    row
+                    for row in rows
+                    if (row.host_id, row.unit) == (runtime.host_id, runtime.attributes.get("unit"))
+                    or (row.host_id, row.unit) not in current
+                ],
+                len(runtimes) > 1,
+            )
+            for runtime in runtimes
+        ]
     }

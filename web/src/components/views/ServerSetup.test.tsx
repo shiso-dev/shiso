@@ -34,6 +34,7 @@ const said = {
   reason: "",
   message: "",
   outcome: "",
+  service: "odoo.service",
 };
 
 afterEach(() => vi.restoreAllMocks());

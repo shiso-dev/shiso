@@ -43,7 +43,7 @@ def second_service(world: Any) -> None:
 
 def page(world: Any) -> dict[str, Any]:
     url = f"/api/v1/models/tenancy.environment/{world.env.pk}"
-    return api_as(world.admin).get(url).json()
+    return dict(api_as(world.admin).get(url).json())
 
 
 def choices(world: Any, verb: str = "set_up_server") -> dict[str, Any]:

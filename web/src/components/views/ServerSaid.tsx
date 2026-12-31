@@ -10,6 +10,7 @@ export interface ServerWords {
   reason: string;
   message: string;
   outcome: string;
+  service: string;
 }
 
 /** What the server said to a look or a set-up: root's words, which only who manages servers gets. */
@@ -48,7 +49,9 @@ export default function ServerSaid({
   if (!shown) return <p role="alert">{words.data.message}</p>;
   return (
     <figure className={styles.said}>
-      <figcaption>Said by the server {server}</figcaption>
+      <figcaption>
+        Said by the server {server} about {words.data.service}
+      </figcaption>
       <pre dir="ltr" tabIndex={0}>
         {lines!.join("\n")}
       </pre>

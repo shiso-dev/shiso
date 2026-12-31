@@ -27,15 +27,20 @@ const UNDER_WAY = ["queued", "running", "waiting_for_approval"];
 const DID_NOT_END = "The set-up did not finish.";
 const NOT_RUN = ["rejected", "cancelled"];
 
-interface Choices {
+/** One Odoo service of the environment, and what can be asked of its server. */
+interface Service {
+  id: number;
   host: number;
   server: string;
   unit: string;
+  /** Why nothing can be set up for it; empty when something can. */
+  reason: string;
   control: boolean;
   logs: boolean;
   parts: {
     key: string;
     label: string;
+    reason: string;
     databases: { id: number; name: string }[];
   }[];
   ready: { part: string; database: number; label: string }[];
@@ -56,7 +61,7 @@ interface Choice {
   database?: number;
 }
 
-const choicesOf = (given: Choices): Choice[] => [
+const choicesOf = (given: Service): Choice[] => [
   ...given.parts.flatMap((part) =>
     part.databases.map((database) => ({
       label: `${part.label}: ${database.name}`,
@@ -85,7 +90,7 @@ const choicesOf = (given: Choices): Choice[] => [
 
 /** The ticks a choice starts from. What is taken away last takes them along: afterwards this page
  * offers no way to change them. */
-const ticksFor = (given: Choices, choice: Choice): Ticks =>
+const ticksFor = (given: Service, choice: Choice): Ticks =>
   choice.action === "remove" && given.ready.length === 1
     ? { control: false, logs: false }
     : { control: given.control, logs: given.logs };
@@ -135,12 +140,13 @@ export default function ServerSetupDialog({
 }) {
   const { data, startData } = useServices();
   const choices = useAskedOnce(() =>
-    writeJSON<Choices>(
+    writeJSON<{ services: Service[] }>(
       recordPath(endpoint, record.id, verb),
       "POST",
       startData.csrf_token,
     ),
   );
+  const [picked, setPicked] = useState(0); // the service, where there are several
   const [chosen, setChosen] = useState(0);
   const [asked, setAsked] = useState<(Choice & Ticks) | null>(null);
   const [ticked, setTicked] = useState<Ticks | null>(null);
@@ -148,8 +154,13 @@ export default function ServerSetupDialog({
   const [apply, setApply] = useState("");
   const [approving, setApproving] = useState(false);
   const [pending, setPending] = useState(false);
-  const given = choices.data;
-  const options = given ? choicesOf(given) : [];
+  const services = choices.data?.services;
+  const several = (services?.length ?? 0) > 1;
+  const given = several
+    ? services!.find((one) => one.id === picked)
+    : services?.[0];
+  const options = given && !given.reason ? choicesOf(given) : [];
+  const unavailable = given?.parts.filter((part) => part.reason) ?? [];
   const ticks =
     ticked ?? (options.length ? ticksFor(given!, options[chosen]) : null);
 
@@ -178,6 +189,7 @@ export default function ServerSetupDialog({
       choice.part !== "service" || control || logs ? choice.action : "remove";
     const id = await create("core.setup.look", {
       environment: record.id,
+      service: given!.id,
       part: choice.part,
       action,
       // every order carries both ticks, as they are to be afterwards
@@ -222,37 +234,75 @@ export default function ServerSetupDialog({
     <DialogShell close={close}>
       <DialogHeader title="Server setup" close={close} />
       <DialogBody>
-        {!given ? (
+        {!services ? (
           <RequestState error={choices.error} retry={() => choices.mutate()} />
         ) : !look ? (
           <FieldGroup>
-            <FieldRow label="Odoo service" field={false}>
-              <span>
-                {given.unit} on {given.server}
-              </span>
-            </FieldRow>
-            <FieldRow label="What to do" htmlFor="server-setup-choice">
-              {options.length ? (
+            <FieldRow
+              label="Odoo service"
+              htmlFor={several ? "server-setup-service" : undefined}
+              field={several}
+            >
+              {several ? (
                 <select
-                  id="server-setup-choice"
-                  value={chosen}
+                  id="server-setup-service"
+                  required
+                  value={picked || ""}
                   onChange={(event) => {
-                    setChosen(Number(event.target.value));
+                    setPicked(Number(event.target.value));
+                    setChosen(0);
                     setTicked(null);
                   }}
                 >
-                  {options.map((option, index) => (
-                    <option key={option.label} value={index}>
-                      {option.label}
+                  <option value="" disabled />
+                  {services.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {one.unit} on {one.server}
                     </option>
                   ))}
                 </select>
               ) : (
                 <span>
-                  This environment has no database on this server to set up.
+                  {given!.unit} on {given!.server}
                 </span>
               )}
             </FieldRow>
+            {given?.reason && (
+              <p role="alert" className={styles.notice}>
+                {given.reason}
+              </p>
+            )}
+            {given && !given.reason && (
+              <FieldRow label="What to do" htmlFor="server-setup-choice">
+                {options.length || unavailable.length ? (
+                  <select
+                    id="server-setup-choice"
+                    value={chosen}
+                    onChange={(event) => {
+                      setChosen(Number(event.target.value));
+                      setTicked(null);
+                    }}
+                  >
+                    {options.map((option, index) => (
+                      <option key={option.label} value={index}>
+                        {option.label}
+                      </option>
+                    ))}
+                    {unavailable.map((part) => (
+                      <option key={part.key} disabled>
+                        {part.label}: {part.reason}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span>
+                    {several
+                      ? "This Odoo service serves no database of this environment."
+                      : "This environment has no database on this server to set up."}
+                  </span>
+                )}
+              </FieldRow>
+            )}
             {ticks &&
               (
                 [
@@ -285,11 +335,11 @@ export default function ServerSetupDialog({
             reason={approval?.allowed ? undefined : approval?.reason}
           />
         ) : (
-          <Look id={look} choice={asked!} given={given} />
+          <Look id={look} choice={asked!} given={given!} />
         )}
       </DialogBody>
       <DialogFooter>
-        {!given ? null : !look ? (
+        {!services ? null : !look ? (
           <Button
             kind="primary"
             loading={pending}
@@ -322,7 +372,7 @@ function Look({
 }: {
   id: string;
   choice: Choice & Ticks;
-  given: Choices;
+  given: Service;
 }) {
   const operation = useOperation(id);
   const state = operation.data?.state ?? "queued";
