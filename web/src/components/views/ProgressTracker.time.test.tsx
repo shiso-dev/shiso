@@ -4,31 +4,34 @@ import { ProgressTracker } from "./ProgressTracker";
 
 afterEach(cleanup);
 
-const at = (value: string, state: string, run_time: string) =>
+const at = (value: string, state: string, run_seconds: number | null) =>
   render(
     <ProgressTracker
       value={value}
-      record={{ id: 1, state, run_time, passed_approval: true } as never}
+      record={{ id: 1, state, run_seconds, passed_approval: true } as never}
     />,
   ).container;
 
 it.each([
-  ["Running", "running", "Running for 2 min", "Running"],
-  ["Running", "verifying", "Running for 2 min", "Running"],
-  ["Cancelling", "canceling", "Running for 2 min", "Cancelling"],
-])("pulses the step of a job that is %s", (value, state, words, label) => {
-  const found = at(value, state, words);
-  const step = screen.getByText(words).closest("li")!;
-  expect(step.textContent).toContain(label);
-  expect(step.hasAttribute("data-pulse")).toBe(true);
-  expect(found.querySelectorAll("[data-pulse]")).toHaveLength(1);
-});
+  ["Running", "running", 120, "Running for 2 min", "Running"],
+  ["Running", "verifying", 20, "Running for less than 1 min", "Running"],
+  ["Cancelling", "canceling", 120, "Running for 2 min", "Cancelling"],
+])(
+  "pulses the step of a job that is %s",
+  (value, state, seconds, words, label) => {
+    const found = at(value, state, seconds);
+    const step = screen.getByText(words).closest("li")!;
+    expect(step.textContent).toContain(label);
+    expect(step.hasAttribute("data-pulse")).toBe(true);
+    expect(found.querySelectorAll("[data-pulse]")).toHaveLength(1);
+  },
+);
 
 it.each([
   ["Succeeded", "succeeded", "Finished"],
   ["Failed", "failed", "Failed"],
 ])("says how long a %s job took, and stands still", (value, state, label) => {
-  const found = at(value, state, "Took 3 min");
+  const found = at(value, state, 180);
   const step = screen.getByText("Took 3 min").closest("li")!;
   expect(step.textContent).toContain(label);
   expect(found.querySelector("[data-pulse]")).toBeNull();
@@ -41,16 +44,17 @@ it.each([
   ["Cancelled", "canceled"],
   ["Needs attention", "needs_attention"],
 ])("shows no time and no movement for %s without one", (value, state) => {
-  const found = at(value, state, "");
+  const found = at(value, state, null);
   expect(found.querySelector("[data-pulse]")).toBeNull();
   expect(found.textContent).not.toMatch(/Running for|Took/);
 });
 
-it("keeps the room of the bold word", () => {
-  const found = at("Running", "running", "");
-  const labels = [...found.querySelectorAll("[data-word]")];
-  expect(labels.map((label) => label.getAttribute("data-word"))).toEqual(
-    labels.map((label) => label.textContent),
+it("keeps the room of the widest word of each step", () => {
+  const found = at("Running", "running", null);
+  const rooms = [...found.querySelectorAll("[data-room]")].map((label) =>
+    label.getAttribute("data-room")!.split("\n"),
   );
-  expect(labels).toHaveLength(4);
+  expect(rooms).toHaveLength(4);
+  expect(rooms[2]).toContain("Cancelling");
+  expect(rooms[1]).toContain("Rejected");
 });

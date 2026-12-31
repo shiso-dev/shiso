@@ -1,4 +1,4 @@
-"""When a job began to run and when it ended, the words the operation's page says, and what
+"""When a job began to run and when it ended, how long the page is told it took, and what
 somebody reads who decides too late."""
 
 from datetime import timedelta
@@ -42,7 +42,7 @@ def page(operation: Operation, reader: Any = None) -> dict[str, Any]:
 def test_a_job_that_waits_to_run_has_no_times():
     operation = walk(S.PLANNING, S.QUEUED)
     assert (operation.started_at, operation.finished_at) == (None, None)
-    assert page(operation)["run_time"] == ""
+    assert page(operation)["run_seconds"] is None
 
 
 @pytest.mark.parametrize(
@@ -62,14 +62,14 @@ def test_a_job_keeps_when_it_began_and_ended(end):
 def test_a_job_cancelled_before_it_ran_says_nothing():
     operation = walk(S.PLANNING, S.QUEUED, S.CANCELED)
     assert operation.started_at is None
-    assert page(operation)["run_time"] == ""
+    assert page(operation)["run_seconds"] is None
 
 
 def test_an_end_nobody_knows_stays_empty_also_when_closed_by_hand():
     operation = walk(*RUN, S.NEEDS_ATTENTION)
-    assert operation.finished_at is None and page(operation)["run_time"] == ""
+    assert operation.finished_at is None and page(operation)["run_seconds"] is None
     operation = services.transition(operation, S.FAILED)
-    assert operation.finished_at is None and page(operation)["run_time"] == ""
+    assert operation.finished_at is None and page(operation)["run_seconds"] is None
 
 
 def test_a_new_run_forgets_the_old_one():
@@ -77,23 +77,14 @@ def test_a_new_run_forgets_the_old_one():
     assert (operation.started_at, operation.finished_at) == (None, None)
 
 
-@pytest.mark.parametrize(
-    "ran, words",
-    [
-        (timedelta(seconds=20), "less than 1 min"),
-        (timedelta(minutes=2, seconds=50), "2 min"),
-        (timedelta(hours=3, minutes=5), "3 h 5 min"),
-        (timedelta(days=3), "3 days"),
-    ],
-)
-def test_the_words_say_how_long(ran, words):
+def test_the_page_is_told_how_long_the_job_runs_and_ran():
     operation = walk(*RUN)
     rows = Operation.objects.filter(pk=operation.pk)
-    rows.update(started_at=timezone.now() - ran)
-    assert page(operation)["run_time"] == f"Running for {words}"
+    rows.update(started_at=timezone.now() - timedelta(minutes=2))
+    assert 120 <= page(operation)["run_seconds"] < 180
     now = timezone.now()
-    rows.update(state=S.SUCCEEDED, started_at=now - ran, finished_at=now)
-    assert page(operation)["run_time"] == f"Took {words}"
+    rows.update(state=S.SUCCEEDED, started_at=now - timedelta(minutes=5), finished_at=now)
+    assert page(operation)["run_seconds"] == 300
 
 
 def test_an_old_row_says_nothing():
@@ -102,13 +93,13 @@ def test_an_old_row_says_nothing():
     rows = Operation.objects.filter(pk=operation.pk)
     for state in (S.RUNNING, S.SUCCEEDED):
         rows.update(state=state)
-        assert page(operation)["run_time"] == ""
+        assert page(operation)["run_seconds"] is None
 
 
 def test_the_list_has_no_run_time():
     walk(*RUN)
     [row] = api_as(make_admin()).get(URL).json()["results"]
-    assert not {"run_time", "started_at", "finished_at"} & set(row)
+    assert not {"run_seconds", "started_at", "finished_at"} & set(row)
 
 
 def test_a_late_reject_names_the_reject_and_the_state(world):

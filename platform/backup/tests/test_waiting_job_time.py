@@ -36,7 +36,7 @@ def test_the_clock_starts_when_the_job_gets_its_turn(server, boss):
     assert times(first)[0] is not None
     assert ask(second) == WAIT
     assert times(second) == (None, None)
-    assert shown(boss, second)["run_time"] == ""
+    assert shown(boss, second)["run_seconds"] is None
     start(first, step)
     close(first, end(first, finished()))
     before = timezone.now()
@@ -57,4 +57,4 @@ def test_a_job_cancelled_while_it_waits_never_ran(server, boss):
     decisions.cancel(boss, second, "not now")
     activities.run_action(str(second.pk))
     assert times(second)[0] is None
-    assert shown(boss, second)["run_time"] == ""
+    assert shown(boss, second)["run_seconds"] is None

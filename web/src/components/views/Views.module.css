@@ -1828,16 +1828,20 @@ section + section > .detailTitle {
 .tracker[data-compact] li:last-child {
   padding-inline-end: 0;
 }
-/* The bold word of the current step takes its room in every step, so nothing moves sideways. */
+/* Every step keeps the room of its widest word in bold, so nothing moves sideways. */
 .tracker[data-compact] .trackerLabel::after {
-  content: attr(data-word);
+  content: attr(data-room);
+  white-space: pre;
   display: block;
   block-size: 0;
   overflow: hidden;
   visibility: hidden;
   font-weight: var(--weight-bold);
 }
-/* The time hangs under the word of its step and takes no room in the row. */
+/* The time hangs under the word of its step; an operation keeps the room for it in every state. */
+.tracker[data-compact][data-timed] {
+  margin-block-end: var(--space-2);
+}
 .tracker[data-compact] .trackerTime {
   position: absolute;
   inset-block-start: 100%;

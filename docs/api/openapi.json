@@ -19013,9 +19013,9 @@
                         "type": "boolean",
                         "readOnly": true
                     },
-                    "run_time": {
-                        "type": "string",
-                        "description": "Beside the step: how long the job has run, or ran. Empty where nobody knows.",
+                    "run_seconds": {
+                        "type": "integer",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "status": {
@@ -19059,7 +19059,7 @@
                     "plan_revision",
                     "rejection_reason",
                     "repository_status",
-                    "run_time",
+                    "run_seconds",
                     "status",
                     "status_look",
                     "status_url",

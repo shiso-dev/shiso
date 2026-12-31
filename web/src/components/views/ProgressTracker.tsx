@@ -1,3 +1,4 @@
+import { duration } from "../../lib/units";
 import type { Look, RecordData } from "../../lib/view-types";
 import { text } from "./Fields";
 import { Icon } from "./Icon";
@@ -18,6 +19,15 @@ const OPERATION_STEP: Record<string, number> = {
 
 /** The states of an operation in which its job may run, so its step moves. */
 const JOB_RUNS = ["running", "verifying", "canceling"];
+
+/** The words each step of an operation can show: it keeps the room of the widest, so no step moves
+ * sideways. Not "Needs attention", which is so much wider that the row would have a gap. */
+const OPERATION_WORDS = [
+  [],
+  ["Approval", "Cancelled", "Rejected"],
+  ["Running", "Queued", "Cancelling", "Cancelled", "Failed"],
+  [],
+];
 
 export function ProgressTracker({
   value,
@@ -64,14 +74,19 @@ export function ProgressTracker({
     "Needs attention",
     "Rejected",
   ].includes(status);
-  // "Running for 2 min" or "Took 3 min", from the server; empty where nobody knows.
-  const time = own === undefined ? "" : text(record?.run_time);
-  const runs = Boolean(time) && JOB_RUNS.includes(text(record?.state));
+  // How long the job runs or ran, from the server's clock; null where nobody knows.
+  const seconds = own === undefined ? undefined : record?.run_seconds;
+  const known = typeof seconds === "number";
+  const runs = known && JOB_RUNS.includes(text(record?.state));
+  const time = known
+    ? `${runs ? "Running for" : "Took"} ${seconds < 60 ? "less than 1 min" : duration(seconds)}`
+    : "";
   return (
     <ol
       className={styles.tracker}
       aria-label="Progress"
       data-compact={compact || undefined}
+      data-timed={seconds !== undefined || undefined}
       data-steps={step !== undefined || undefined}
     >
       {(stages?.length
@@ -135,8 +150,14 @@ export function ProgressTracker({
                 />
               )}
             </span>
-            {/* data-word: the style keeps the room the bold word takes */}
-            <span className={styles.trackerLabel} data-word={word}>
+            {/* data-room: the style keeps the room of the widest of these, in bold */}
+            <span
+              className={styles.trackerLabel}
+              data-room={[
+                word,
+                ...((own !== undefined && OPERATION_WORDS[index]) || []),
+              ].join("\n")}
+            >
               {word}
             </span>
             <span className={styles.sr}>{state}</span>

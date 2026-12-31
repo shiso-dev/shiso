@@ -3923,8 +3923,7 @@ export interface components {
             /** @description Who can approve, while nobody has, or that it needs no approval. */
             readonly approval_note: string;
             readonly has_steps: boolean;
-            /** @description Beside the step: how long the job has run, or ran. Empty where nobody knows. */
-            readonly run_time: string;
+            readonly run_seconds: number | null;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;

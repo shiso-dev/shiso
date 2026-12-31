@@ -1,7 +1,6 @@
 """Operation read serializers: per-role fields, names and technical detail."""
 
 import json
-from datetime import timedelta
 from functools import cached_property
 from typing import Any, cast
 
@@ -278,7 +277,7 @@ class OperationDetailSerializer(OperationSerializer):
     also_affects_production = serializers.SerializerMethodField()
     approval_note = serializers.SerializerMethodField()
     has_steps = serializers.SerializerMethodField()
-    run_time = serializers.SerializerMethodField()
+    run_seconds = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
@@ -329,15 +328,15 @@ class OperationDetailSerializer(OperationSerializer):
             obj.action_type, obj.targets, services.latest_effects(obj)
         )
 
-    def get_run_time(self, obj: Operation) -> str:
-        """Beside the step: how long the job has run, or ran. Empty where nobody knows."""
-        if obj.started_at is None:
-            return ""
-        if obj.finished_at is not None:
-            return f"Took {_how_long(obj.finished_at - obj.started_at)}"
-        if obj.state not in services.RUNNING_STATES:
-            return ""
-        return f"Running for {_how_long(timezone.now() - obj.started_at)}"
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_run_seconds(self, obj: Operation) -> int | None:
+        """How long the job has run, or ran; the page puts it into words. None where nobody knows."""
+        end = obj.finished_at
+        if end is None and obj.state in services.RUNNING_STATES:
+            end = timezone.now()
+        if obj.started_at is None or end is None:
+            return None
+        return int((end - obj.started_at).total_seconds())
 
     def get_has_steps(self, obj: Operation) -> bool:
         return bool(self.get_steps(obj))
@@ -601,7 +600,7 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps", "run_time",
+            "approval_note", "has_steps", "run_seconds",
         ]  # fmt: skip
 
 
@@ -635,17 +634,6 @@ def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:
     if not task_type.startswith("core.service."):
         return {}
     return {"service": args.get("unit") or args["container"]}
-
-
-def _how_long(passed: timedelta) -> str:
-    """As the web says a duration (`lib/units.ts`), with the first minute in words."""
-    minutes = int(passed.total_seconds()) // 60
-    hours, rest = divmod(minutes, 60)
-    if hours >= 48:
-        return f"{hours // 24} days"
-    if hours:
-        return f"{hours} h {rest} min"
-    return f"{minutes} min" if minutes > 0 else "less than 1 min"
 
 
 def display_name(user: Any) -> str:

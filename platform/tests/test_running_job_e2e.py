@@ -31,19 +31,25 @@ def times(operation: Operation, state: str, **fields: Any) -> None:
     set_state(Operation.objects.filter(pk=operation.pk), state, **fields)
 
 
+SHEET = "() => document.querySelector('[data-record-sheet] section').getBoundingClientRect().top"
+
+
 @pytest.mark.parametrize("width", [1800, 1280])
 def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa: F811
     ensure_roles()
     operation = make_operation()
     now = timezone.now()
-    times(operation, S.RUNNING, started_at=now - timedelta(minutes=2))
+    ago = now - timedelta(minutes=2)
+    times(operation, S.RUNNING, started_at=ago)
     authenticate(page, live_server, make_admin("job-admin"))
     page.set_viewport_size({"width": width, "height": 800})
     page.goto(f"{live_server.url}/operations/{operation.pk}")
     time = page.get_by_text("Running for 2 min")
     expect(time).to_be_visible(timeout=SLOW)
     box = time.bounding_box()
+    sheet = page.evaluate(SHEET)
     assert box and box["x"] + box["width"] <= width
+    assert box["y"] + box["height"] <= sheet, (box, sheet)
     name, duration = page.evaluate(RING)
     assert (name != "none", duration) == (True, "1.6s")
     running = page.evaluate(STEPS)
@@ -53,12 +59,18 @@ def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa
     page.emulate_media(reduced_motion="reduce")
     assert page.evaluate(RING)[0] == "none"
 
-    # the bold word moves on to Finished: no step moves sideways or changes its size
-    times(operation, S.SUCCEEDED, finished_at=now)
-    page.reload()
-    expect(page.get_by_text("Took 2 min")).to_be_visible(timeout=SLOW)
+    # the word changes, and the bold one moves on: no step moves, and the record stays where it is
+    for state, shown, end in (
+        (S.CANCELING, "Cancelling", None),
+        (S.FAILED, "Failed", now),
+        (S.SUCCEEDED, "Took 2 min", now),
+        (S.QUEUED, "Requested", None),
+    ):
+        times(operation, state, started_at=None if state == S.QUEUED else ago, finished_at=end)
+        page.reload()
+        expect(page.get_by_text(shown).first).to_be_visible(timeout=SLOW)
+        assert (page.evaluate(STEPS), page.evaluate(SHEET)) == (running, sheet), state
     assert page.locator("li[data-pulse]").count() == 0
-    assert page.evaluate(STEPS) == running
 
 
 def test_the_message_of_a_started_scan_leads_to_its_operation(page, live_server):  # noqa: F811
