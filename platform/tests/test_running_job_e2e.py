@@ -11,7 +11,7 @@ from base.tests.invitations_grants_helpers import make_admin
 from base.tests.m02_world import ensure_roles
 from base.tests.outbox_helpers import committed
 from fleet.operations.models import Operation
-from fleet.tests.agents_helpers import make_operation
+from fleet.tests.agents_helpers import make_host, make_operation
 from fleet.tests.operations_helpers import set_state
 
 from .test_u4a_e2e import authenticate
@@ -59,3 +59,14 @@ def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa
     expect(page.get_by_text("Took 2 min")).to_be_visible(timeout=SLOW)
     assert page.locator("li[data-pulse]").count() == 0
     assert page.evaluate(STEPS) == running
+
+
+def test_the_message_of_a_started_scan_leads_to_its_operation(page, live_server):  # noqa: F811
+    ensure_roles()
+    host = make_host("scanlink-e2e", enrolled=True)
+    authenticate(page, live_server, make_admin("scan-admin"))
+    page.goto(f"{live_server.url}/hosts/{host.pk}")
+    page.get_by_role("button", name="Scan this server").click(timeout=SLOW)
+    page.get_by_role("link", name="Open the operation").click(timeout=SLOW)
+    operation = Operation.objects.get(action_type="host.discover")
+    page.wait_for_url(f"**/operations/{operation.pk}**", timeout=SLOW)
