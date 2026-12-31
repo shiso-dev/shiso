@@ -30,11 +30,19 @@
   margin-block-start: 0.2rem;
   color: var(--status-success-text);
 }
-.toast[data-kind="error"] > svg {
+.toast[data-kind="error"] > svg,
+.toast[data-look="danger"] > svg {
   color: var(--status-danger-text);
 }
-.toast[data-kind="warning"] > svg {
+.toast[data-kind="warning"] > svg,
+.toast[data-look="warning"] > svg {
   color: var(--status-warning-text);
+}
+.toast[data-look="info"] > svg {
+  color: var(--status-info-text);
+}
+.toast[data-look="neutral"] > svg {
+  color: var(--text-muted);
 }
 .toast > span:first-of-type {
   flex: 1;

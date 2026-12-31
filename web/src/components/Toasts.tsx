@@ -47,6 +47,8 @@ function ToastItem({ item }: { item: Toast }) {
       }}
       className={styles.toast}
       data-kind={item.kind}
+      // not data-tone, which would colour all the text
+      data-look={item.look?.tone}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
@@ -55,7 +57,11 @@ function ToastItem({ item }: { item: Toast }) {
           setFocused(false);
       }}
     >
-      <Icon name={item.kind === "success" ? "check" : "warning"} />
+      <Icon
+        name={
+          item.look?.icon ?? (item.kind === "success" ? "check" : "warning")
+        }
+      />
       <span>{item.message}</span>
       {item.link && (
         <RecordLink to={item.link.to} label={item.link.label}>
