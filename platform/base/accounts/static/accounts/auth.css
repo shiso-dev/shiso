@@ -58,6 +58,7 @@ input[type="checkbox"] { inline-size: 1.125rem; min-block-size: 1.125rem; block-
 .alert { padding: var(--space-3); background: var(--status-danger-bg); border-radius: var(--radius); }
 /* Account messages: a plain status line below the form (owner, 10 Nov 2026). */
 .messages { list-style: none; padding: 0; margin-block: var(--space-4) 0; text-align: center; font-size: var(--text-14); }
+.messages:has(+ h1) { margin-block: 0 var(--space-4); }
 .auth-foot { margin-block: var(--space-6) 0; padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); text-align: center; font-size: var(--text-13); color: var(--text-muted); }
 /* White in both themes: a phone cannot read a dark code on a dark card. */
 .qr-code { display: block; margin: var(--space-4) auto; inline-size: 14rem; max-inline-size: 100%; border: var(--space-2) solid white; background: white; }
