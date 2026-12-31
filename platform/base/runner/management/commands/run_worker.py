@@ -1,11 +1,10 @@
 import asyncio
 import logging
-import os
-import sys
 from typing import Any
 
-from django.core.management.base import BaseCommand
-from django.db import connections
+from django.core.management.base import BaseCommand, CommandParser
+
+from base.runner.check import CHECK_HELP, Ask, check, end
 
 
 class Command(BaseCommand):
@@ -15,19 +14,26 @@ class Command(BaseCommand):
         "workflow and database state, never by this process's exit code."
     )
 
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument("--check", action="store_true", help=CHECK_HELP)
+
     def serve(self) -> Any:
         from base.runner.worker import serve  # loads temporalio: only here
 
         return serve()
 
+    def asks(self) -> list[Ask]:
+        from base.runner.worker import probe  # loads temporalio and the workflows
+
+        return [("Temporal does not answer", lambda: asyncio.run(probe()))]
+
     def handle(self, *args: Any, **options: Any) -> None:
+        if options.get("check"):
+            end(check(*self.asks()))
         code = 0
         try:
             asyncio.run(self.serve())
         except Exception:
             logging.getLogger(__name__).exception("worker stopped on an error")
             code = 1
-        connections.close_all()
-        sys.stdout.flush()
-        sys.stderr.flush()
-        os._exit(code)
+        end(code)

@@ -4999,6 +4999,7 @@ export interface components {
             readonly is_active: boolean;
             /** @description Deactivated after signing in: what the Inactive filter selects. */
             readonly inactive: boolean;
+            readonly two_step_missing: boolean;
             readonly is_archived: boolean;
             readonly is_service_account: boolean;
             /** Format: date-time */
@@ -5017,6 +5018,7 @@ export interface components {
             };
             first_name?: string;
             last_name?: string;
+            readonly two_step: string;
             readonly grants: {
                 [key: string]: unknown;
             }[];
@@ -5932,6 +5934,7 @@ export interface components {
             browsers: components["schemas"]["TrustedBrowser"][];
             two_step_on: boolean;
             two_step_required: boolean;
+            two_step_for_everyone: boolean;
         };
         /**
          * @description * `main` - Main
@@ -5958,6 +5961,7 @@ export interface components {
             readonly is_active: boolean;
             /** @description Deactivated after signing in: what the Inactive filter selects. */
             readonly inactive: boolean;
+            readonly two_step_missing: boolean;
             readonly is_archived: boolean;
             readonly is_service_account: boolean;
             /** Format: date-time */
@@ -7248,6 +7252,7 @@ export interface operations {
                 search?: string;
                 /** @description Restrict search to one declared search field. */
                 search_field?: string;
+                two_step_missing?: number;
             };
             header?: never;
             path?: never;

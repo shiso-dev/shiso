@@ -11,7 +11,6 @@ from django.utils import timezone
 from rest_framework.request import Request
 
 from base.accounts.authority import (
-    AuthorityContext,
     visible_environments,
     visible_projects,
 )
@@ -126,7 +125,7 @@ class EnvironmentProblems(Extends):
     @classmethod
     def with_open_incidents(cls, request: Request) -> Q:
         # a server's incident has no environment, and "not among" a list with a null finds nothing
-        found = environment_state.readable_active(request.user).filter(environment__isnull=False)
+        found = environment_state.readable_active(request).filter(environment__isnull=False)
         return Q(pk__in=found.values("environment_id"))
 
     @classmethod
@@ -176,14 +175,14 @@ class ProjectProblems(Extends):
         search="with_open_incidents",
     )
     def open_incidents(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
-        rows = environment_state.readable_active(request.user)
+        rows = environment_state.readable_active(request)
         rows = rows.filter(environment__project__in=records)
         found = Counter(rows.values_list("environment__project_id", flat=True))
         return {record.pk: found[record.pk] or None for record in records}
 
     @classmethod
     def with_open_incidents(cls, request: Request) -> Q:
-        found = environment_state.readable_active(request.user).filter(environment__isnull=False)
+        found = environment_state.readable_active(request).filter(environment__isnull=False)
         return Q(pk__in=found.values("environment__project_id"))
 
     # behind the filter; no column shows it
@@ -291,7 +290,7 @@ def _pages(
     from monitoring.logs import relay
     from monitoring.logs import sources as log_sources
 
-    page = AuthorityContext.for_user(request.user, VIEW_INVENTORY)
+    page = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
     found: dict[str, dict[str, str]] = {}
     if not page.holds(DISCOVER_HOSTS, "all"):  # who opens the page of something on a server
         return None

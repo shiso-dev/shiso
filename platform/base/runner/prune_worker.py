@@ -24,12 +24,13 @@ from base.runner.queues import CONNECT_TIMEOUT, GRACEFUL_SHUTDOWN
 PRUNE_ACTIVITY_THREADS = 8
 WORKFLOWS = [PruneWorkflow]
 ACTIVITIES = [prune_activities.run_prune]
+check_secrets = roles.check  # also what `--check` asks first
 
 
-async def serve() -> None:
-    """Poll until SIGTERM/SIGINT, then let a running prune finish (up to GRACEFUL_SHUTDOWN)."""
+async def probe() -> Client:
+    """The secrets are there and Temporal answers; nothing is started (`--check`)."""
     roles.check()
-    client = await asyncio.wait_for(
+    return await asyncio.wait_for(
         Client.connect(
             settings.TEMPORAL_ADDRESS,
             namespace=settings.TEMPORAL_NAMESPACE,
@@ -37,6 +38,11 @@ async def serve() -> None:
         ),
         CONNECT_TIMEOUT,
     )
+
+
+async def serve() -> None:
+    """Poll until SIGTERM/SIGINT, then let a running prune finish (up to GRACEFUL_SHUTDOWN)."""
+    client = await probe()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):

@@ -24,7 +24,7 @@
     <div class="auth-card">
       <p class="auth-brand"><a class="wordmark" href="/" aria-label="SHISO home"><img class="light" src="/shiso-wordmark.svg" alt="" width="102" height="32"><img class="dark" src="/shiso-wordmark-white.svg" alt="" width="102" height="32"></a></p>
       {% block content %}{% endblock %}
-      {% if messages %}<ul class="messages" aria-label="Account messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+      {% block messages %}{% include "accounts/messages.html" %}{% endblock %}
       <p class="auth-foot">Powered by SHISO</p>
     </div>
   </main>

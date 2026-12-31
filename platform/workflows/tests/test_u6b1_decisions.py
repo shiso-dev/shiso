@@ -9,7 +9,12 @@ from base.accounts.models import Role, RoleCapability
 from base.audit.models import AuditEvent
 from base.tests.approvals_helpers import allow, events, grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+)
 from base.tests.operations_helpers import client_target
 from fleet.operations import approvals, services
 from fleet.operations.models import Approval, Operation, OutboxEvent
@@ -75,7 +80,7 @@ def test_reject_is_refused_without_the_approve_check_and_outside_scope(world):
     op = create(dev, [client_target(world.a)], "k")
     assert act(dev, op, "reject", reason=REASON).status_code == 403  # the requester may not approve
     assert act(outsider, op, "reject", reason=REASON).status_code == 404
-    nomfa = make_user("nomfa")
+    nomfa = make_user_without_two_step("nomfa")
     grant(nomfa, "administrator")
     assert act(nomfa, op, "reject", reason=REASON).status_code == 404
     owner = make_admin("owner")
@@ -266,7 +271,7 @@ def test_close_as_failed_is_for_administrators_and_needs_attention_only(world):
     assert state(owner_op) == "needs_attention"
     waiting = create(admin, [client_target(world.a)], "k2")
     assert act(admin, waiting, "fail", note="no").status_code == 409
-    nomfa = make_user("nomfa")
+    nomfa = make_user_without_two_step("nomfa")
     grant(nomfa, "administrator")
     assert act(nomfa, owner_op, "fail", note="x").status_code == 404
     assert not events("operation.failed_by_hand")

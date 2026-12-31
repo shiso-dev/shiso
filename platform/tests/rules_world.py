@@ -6,6 +6,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
+from allauth.mfa.models import Authenticator
 from django.urls import get_resolver
 from django.utils import timezone
 
@@ -20,7 +21,6 @@ from base.accounts.models import (
     User,
 )
 from base.tests.invitations_grants_helpers import make_admin, make_user
-from base.tests.mfa_helpers import add_totp
 from base.tracking import track
 from base.view_engine.registry import VIEWSETS
 from discovery.models import DriftProposal, Relation, Resource, Scan
@@ -204,8 +204,6 @@ def everyone(world: Any) -> dict[str, User]:
 
     who = {f"{role}@{place}": person(f"{role}-{place}", (role, place))
            for role in ROLES for place in PLACES}  # fmt: skip
-    for place in PLACES:  # with the second step, or their line counts for nothing
-        add_totp(who[f"administrator@{place}"])
     admin = who["administrator"] = make_admin("all-admin")
     who["two-lines"] = person("two", ("developer", "client"))
     Grant.objects.create(
@@ -224,6 +222,7 @@ def everyone(world: Any) -> dict[str, User]:
     who["ended"] = person("ended")
     line(who["ended"], "developer", expires_at=past)
     who["administrator-no-2fa"] = person("no2fa", ("administrator", ""))
+    Authenticator.objects.filter(user=who["administrator-no-2fa"]).delete()
     who["deactivated"] = person("gone", ("developer", "client"))
     who["deactivated"].is_active = False
     who["deactivated"].save()

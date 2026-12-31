@@ -25,6 +25,7 @@ from base.configuration.values import forget
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.m02_world import ensure_roles
+from base.tests.mfa_helpers import add_totp, clock, code_at
 from fleet.operations import services
 from fleet.tests.outbox_helpers import make_operation
 from mail import clear_history, followers, routing
@@ -517,9 +518,13 @@ def test_after_sign_in_the_link_of_an_email_opens_the_file(w):
     asked = browser.get(f"/api/v1/mail/attachments/{pk}/download", HTTP_ACCEPT="text/html,*/*")
     w.ann.set_password("a-long-enough-password-7")
     w.ann.save()
-    signed_in = browser.post(
-        asked["Location"], {"login": "ann", "password": "a-long-enough-password-7"}
-    )
+    secret = add_totp(w.ann)
+    with clock():
+        code_page = browser.post(
+            asked["Location"], {"login": "ann", "password": "a-long-enough-password-7"}
+        )
+        code_taken = browser.post(code_page["Location"], {"code": code_at(secret)})
+    signed_in = browser.get(code_taken["Location"])  # the step "Trust this browser", not ticked
     assert signed_in.status_code == 302, signed_in.content[:2000]
     assert signed_in["Location"] == f"/api/v1/mail/attachments/{pk}/download"
 

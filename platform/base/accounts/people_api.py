@@ -147,7 +147,12 @@ USER_API = ModelAPI(
             "clear_permission", run_clear_permission, arguments=ClearPermissionArguments
         ),
     ),
-    filter_params={"is_active": "is_active", "inactive": "inactive", "is_archived": "is_archived"},
+    filter_params={
+        "is_active": "is_active",
+        "inactive": "inactive",
+        "is_archived": "is_archived",
+        "two_step_missing": "two_step_missing",
+    },
     ordering_fields=("id", "username", "name"),
     search_fields=("username", "first_name", "last_name", "email"),
 )
