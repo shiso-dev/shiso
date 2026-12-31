@@ -1,6 +1,7 @@
 """searchrest rules 1 and 2: every text a list shows as a column can be searched, and a search
 over a relation costs no queries."""
 
+from datetime import timedelta
 from random import Random
 from typing import Any
 from urllib.parse import urlencode
@@ -9,11 +10,17 @@ import pytest
 from django.core.exceptions import FieldDoesNotExist
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from rest_framework.request import Request
+from rest_framework.test import APIRequestFactory
 
+from base.accounts.models import AccountToken, Grant, Role, User
+from base.accounts.people_api import _access_holds
+from base.accounts.read_api import people
 from base.configuration.models import Setting
 from base.tenancy.models import Client, Environment, Project
 from base.tests.authority_helpers import world as world  # noqa: F401
-from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.permission_surface_helpers import principal
 from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
@@ -37,8 +44,6 @@ EXCEPTIONS = {
             "adopt_inventory_label", "receive_alerts_label", "mail_clear_history_label",
         )
     },
-    ("accounts.User", "access"): "a summary of the grants, made row by row",
-    ("accounts.User", "status"): "a state, made row by row",
     ("agents.Host", "state_label"): "a state, judged from the last heartbeat",
     ("audit.AuditEvent", "target"): "the name is looked up in the target's own table, row by row",
     ("configuration.Setting", "current"): "a value, read from the setting's own store",
@@ -305,3 +310,51 @@ def test_what_is_added_to_a_favourite_only_narrows_it() -> None:
         assert added == names(favourite) & names([(field, word)]), (favourite, field, word)
     assert names([("name~1", "gam")]) == {"gamma delta"}
     assert names([("name", "gam"), ("name", "bet")]) == {"gamma delta", "alpha beta", "beta"}
+
+
+def test_people_are_found_by_every_word_of_their_access_and_status(world) -> None:
+    """Rule 4."""
+    for client, name in ((world.a, "Qasr Trading"), (world.b, "Borealis Foods")):
+        Client.objects.filter(pk=client.pk).update(name=name)
+        client.refresh_from_db()
+    admin = make_admin("search-people")
+    developer = principal(world, "developer")
+    nobody = make_user("search-nobody")
+    invited = make_user("search-invited")
+    User.objects.filter(pk=invited.pk).update(is_active=False, password="!unusable")
+    AccountToken.objects.create(
+        user=invited,
+        purpose=AccountToken.Purpose.INVITE,
+        token_hash="0" * 64,
+        expires_at=timezone.now() + timedelta(days=1),
+    )
+    api = api_as(admin)
+
+    def found(word: str, more: str = "") -> set[str]:
+        query = urlencode({"search": word}) + more
+        return {row["username"] for row in _rows(api, "accounts.user", query)}
+
+    shown = {row["username"]: row for row in _rows(api, "accounts.user", "")}
+    for name in (developer.username, admin.username, nobody.username, invited.username):
+        for word in f"{shown[name]['access']} {shown[name]['status']}".split():
+            assert name in found(word), (name, word)
+    assert found("Developer", "&search_field=access") == {developer.username}
+    assert found("Qasr", "&search_field=access") == {developer.username}
+    assert found("Borealis", "&search_field=access") == set()
+    assert invited.username in found('"No access"')
+    assert developer.username not in found('"No access"')
+    assert found("Invited", "&search_field=status") == {invited.username}
+    assert found("", "&filter=invited") == {invited.username}
+
+
+def test_a_search_of_access_never_confirms_a_client_out_of_reach(world) -> None:
+    """Rule 4: only administrators read people; the condition itself also asks only for what the
+    reader may see."""
+    Grant.objects.create(user=make_user("of-b"), role=Role.objects.get(key="developer"), client=world.b)
+    reader = principal(world)  # sees client A only
+    response = api_as(reader).get(f"/api/v1/models/accounts.user/?search={world.b.name}")
+    assert response.status_code == 403, response.content
+    request = Request(APIRequestFactory().get("/"))
+    request.user = reader
+    assert not people().filter(_access_holds(request, world.b.name)).exists()
+    assert reader in people().filter(_access_holds(request, world.a.name))

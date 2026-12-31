@@ -68,6 +68,9 @@
         <field name="display_name"/>
         <field name="username"/>
         <field name="email"/>
+        <field name="access"/>
+        <field name="status"/>
+        <filter name="invited" string="Invited" domain="[('pending_invitation', '=', True)]"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
         <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
         <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>
