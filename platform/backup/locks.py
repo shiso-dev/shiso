@@ -1,0 +1,240 @@
+"""The locks of a store on locked or shared storage: restic never sends a file again, so a copy
+there is only as safe as every file of its store. SHISO lists the store and asks for the lock of
+each file once; a lock that holds cannot be shortened. What a storage answers is hostile input."""
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from http.client import HTTPSConnection
+
+from cryptography.fernet import InvalidToken
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+
+from backup import restic, send
+from backup.models import BackupCopy, Repository
+from backup.models.copy import LOCK_AT_LEAST
+from base.backup_storage import connection, s3, services
+from base.backup_storage.kinds import KINDS
+from base.backup_storage.models import Destination
+from base.backup_storage.rclone import Storage
+
+LOCK_SECONDS = 10 * 60  # for one store; a run that ends early goes on where it was
+MOST_FROM_STORAGE = 256 * 1024**2
+THREADS = 8
+# A file can show up after a newer one, while it is being sent: those this young are asked again.
+SETTLE = timedelta(minutes=10)
+NO_ANSWER = "no_lock_answer"
+# What restic cannot do without: a list that lacks one of these proves nothing.
+NEEDED = ("config", "keys/", "index/", "data/", "snapshots/")
+WITHOUT_LOCK = "A file of a backup store on it has no lock that holds."
+logger = logging.getLogger(__name__)
+
+
+def _files(listed: list[s3.Listed], root: str) -> list[s3.Listed] | None:
+    """The files whose locks are to be asked; None when one is hidden or was written over, which
+    restic never does. It removes a snapshot when reading it back failed, and its own locks."""
+    found: dict[str, list[s3.Listed]] = {}
+    for one in listed:
+        if not (name := one.name.removeprefix(root)).startswith("locks/"):
+            found.setdefault(name, []).append(one)
+    if not all(any(name == n or name.startswith(n) for name in found) for n in NEEDED):
+        raise connection.StorageError(s3.NO_LIST)
+    files = []
+    for name, every in found.items():
+        real = [one for one in every if not one.marker]
+        hidden = len(real) < len(every)
+        if len(real) > 1 or (hidden and not name.startswith("snapshots/")):
+            return None
+        if not hidden:
+            files += real
+    return files
+
+
+def _ask_locks(
+    store: Repository, storage: Storage, files: list[s3.Listed], start: datetime,
+    link: Callable[[], HTTPSConnection],
+) -> bool:  # fmt: skip
+    """Ask for the lock of each file not asked before, the oldest first, and keep how far it got.
+    False when one has no lock that holds."""
+
+    def ask(one: s3.Listed) -> s3.Version:
+        said = s3.version_of(storage, one.name, one.id, link())
+        if said is None or (one.id != "null" and said.id != one.id):
+            raise connection.StorageError(s3.NO_LIST)  # not the version that was listed
+        return said
+
+    through, until = store.lock_seen_through, store.locked_at_least_until
+    new = [one for one in files if through is None or one.modified >= through]
+    new.sort(key=lambda one: one.modified)
+    with ThreadPoolExecutor(THREADS) as pool:
+        try:
+            for at in range(0, len(new), THREADS):
+                some = new[at : at + THREADS]
+                for one, said in zip(some, pool.map(ask, some), strict=True):
+                    if said.mode != "COMPLIANCE" or said.until is None:
+                        return False
+                    until = said.until if until is None else min(until, said.until)
+                    through = min(one.modified, start - SETTLE)
+        finally:  # also what was found before a run that ended early
+            store.lock_seen_through, store.locked_at_least_until = through, until
+            store.save(update_fields=["lock_seen_through", "locked_at_least_until"])
+    return True
+
+
+def _scan(store: Repository, start: datetime, last: float) -> bool:
+    """Whether every file of the store is locked; `StorageError` when the storage did not say."""
+    destination = store.destination
+    if not (secret := destination.read_secret()):
+        raise connection.StorageError("Its login is missing.")
+    kind = KINDS[destination.kind]
+    assert kind.remote is not None  # S3 has one
+    remote = kind.remote(destination, secret)
+    seconds = max(0.0, min(LOCK_SECONDS, last - time.monotonic()))
+    mine, links = threading.local(), list[HTTPSConnection]()
+
+    with connection.forwarder(
+        remote.place, allow_private=destination.allow_private, seconds=seconds,
+        most=MOST_FROM_STORAGE,
+    ) as port:  # fmt: skip
+        storage = Storage(remote, port, time.monotonic() + seconds)
+
+        def link() -> HTTPSConnection:
+            """One for each thread, kept open."""
+            if not hasattr(mine, "link"):
+                mine.link = s3.connection_to(storage)
+                links.append(mine.link)
+            made: HTTPSConnection = mine.link
+            return made
+
+        try:
+            root = f"{store.path}/"
+            files = _files(s3.versions(storage, root, link()), root)
+            return files is not None and _ask_locks(store, storage, files, start, link)
+        finally:
+            for one in links:
+                one.close()
+
+
+def _locked_rows(store: Repository) -> Repository:
+    """The store's row, held; the destination's first, as `stores.store_for` takes it."""
+    Destination.objects.select_for_update().get(pk=store.destination_id)
+    return Repository.objects.select_for_update().get(pk=store.pk)
+
+
+def _close(store: Repository, why: str) -> None:
+    """The store takes nothing new: later backups would stand on the same files."""
+    if store.closed_why in (why, Repository.NOT_LOCKED):
+        return
+    store.closed_at = store.closed_at or timezone.now()
+    store.closed_why = why
+    store.save(update_fields=["closed_at", "closed_why"])
+    if why == Repository.NOT_LOCKED:
+        services.lock_missing(store.destination, WITHOUT_LOCK)
+
+
+def _say(copy: BackupCopy, why: str) -> None:
+    copy.unseen_why = why
+    copy.unseen_since = (copy.unseen_since or timezone.now()) if why else None
+    copy.save(update_fields=["unseen_why", "unseen_since"])
+
+
+@transaction.atomic
+def _judge(pk: int, looked: datetime | None, locked: bool) -> None:
+    """What the store's locks say of each of its copies. `looked`: the start of a whole look that
+    was just made."""
+    store = _locked_rows(Repository.objects.get(pk=pk))
+    if not locked:
+        _close(store, Repository.NOT_LOCKED)
+    elif looked:
+        store.locks_looked_at = looked
+        store.save(update_fields=["locks_looked_at"])
+    copies = BackupCopy.objects.filter(repository=store, state=BackupCopy.State.STORED)
+    for copy in copies.select_for_update(of=("self",)).select_related("backup", "destination"):
+        copy.repository = store
+        if store.closed_why == Repository.NOT_LOCKED:
+            _say(copy, Repository.NOT_LOCKED)
+        elif _covered(copy, store):
+            assert copy.backup.received_at and store.locked_at_least_until  # `_covered`
+            if store.locked_at_least_until < copy.backup.received_at + LOCK_AT_LEAST:
+                _close(store, Repository.LOCK_SHORT)
+                _say(copy, Repository.LOCK_SHORT)
+            else:
+                if copy.unseen_why == NO_ANSWER:
+                    _say(copy, "")
+                send.use_if_counting(copy)
+
+
+def _covered(copy: BackupCopy, store: Repository) -> bool:
+    """Whether a whole look was begun after this copy, found by SHISO, had ended."""
+    looked, ended = store.locks_looked_at, copy.checked_at
+    known = copy.seen_at and copy.backup.received_at and store.locked_at_least_until
+    return bool(known and looked and ended and looked >= ended)
+
+
+def _waiting() -> "list[Repository]":
+    """The stores with a copy that SHISO found and that has no verdict on its locks, the one
+    whose last try is longest ago first."""
+    copies = (
+        BackupCopy.objects.filter(
+            BackupCopy.in_its_own_store(),
+            state=BackupCopy.State.STORED,
+            seen_at__isnull=False,
+            destination__kind="s3",
+        )
+        .exclude(BackupCopy.needing_no_lock())
+        .exclude(unseen_why__in=(Repository.NOT_LOCKED, Repository.LOCK_SHORT))
+        .exclude(pk__in=BackupCopy.objects.filter(BackupCopy.counting()).values("pk"))
+    )
+    stores = Repository.objects.filter(pk__in=copies.values("repository"))
+    order = F("locks_tried_at").asc(nulls_first=True)
+    return list(stores.select_related("destination").order_by(order, "pk"))
+
+
+def _look(store: Repository, last: float) -> bool:
+    """False when nothing more is to be asked of the destination in this run."""
+    start = timezone.now()
+    Repository.objects.filter(pk=store.pk).update(locks_tried_at=start)
+    seen = BackupCopy.objects.filter(
+        repository=store, state=BackupCopy.State.STORED, seen_at__isnull=False
+    )
+    old = store.locks_looked_at
+    if store.closed_why == Repository.NOT_LOCKED or (
+        old and not seen.filter(checked_at__gt=old).exists()
+    ):
+        _judge(store.pk, None, True)  # the look that was made says enough
+        return True
+    try:
+        locked = _scan(store, start, last)
+    except (connection.StorageError, InvalidToken) as error:
+        why = str(error) or "its login cannot be read"
+        logger.warning("The locks of store %s could not be looked at: %s", store.pk, why)
+        waiting = seen.exclude(pk__in=BackupCopy.objects.filter(BackupCopy.counting()))
+        waiting.filter(unseen_since=None).update(unseen_since=timezone.now())
+        waiting.update(unseen_why=NO_ANSWER)
+        return False
+    _judge(store.pk, start, locked)
+    return True
+
+
+def look_at_locks(away: set[int], end: float) -> list[str]:
+    """One look at each store that waits, none begun after `end` and none at a destination in
+    `away`. A look ends at the latest when the last look at a copy may, so the run stays within its
+    job's time. Returns the stores whose look broke."""
+    broken = []
+    for store in _waiting():
+        if time.monotonic() >= end:
+            break
+        if store.destination_id in away:
+            continue
+        try:
+            if not _look(store, end + restic.LOOK_SECONDS):
+                away.add(store.destination_id)
+        except Exception:  # one store never stops the others
+            logger.exception("store %s could not be looked at", store.pk)
+            broken.append(f"store {store.pk}")
+    return broken

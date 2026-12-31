@@ -70,7 +70,7 @@ def _store(environment: Environment, destination: Destination) -> Repository | N
         Repository.objects.filter(
             environment=environment, destination=destination, key=key.fingerprint,
             period=stores.period(destination, timezone.now()),
-            ready_at__isnull=False, expires_at=None,
+            ready_at__isnull=False, expires_at=None, closed_at=None,
         ).first()
     )  # fmt: skip
 

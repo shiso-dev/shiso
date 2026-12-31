@@ -49,10 +49,17 @@ def store_for(
     if (key := keys.key_for_new_store()) is None:
         return None
     month = period(where, now or timezone.now())
-    store = Repository.objects.get_or_create(
-        environment=environment, destination=where, key=key.fingerprint, period=month,
-        defaults={"path": keys.store_path(where, environment.pk, key.fingerprint, month)},
-    )[0]  # fmt: skip
+    same = Repository.objects.filter(
+        environment=environment, destination=where, key=key.fingerprint, period=month
+    )
+    store = same.order_by("-number").first()
+    if store is None or store.closed_at is not None:
+        number = store.number + 1 if store else 1
+        path = keys.store_path(where, environment.pk, key.fingerprint, month, number)
+        store = same.create(
+            environment=environment, destination=where, key=key.fingerprint, period=month,
+            number=number, path=path,
+        )  # fmt: skip
     if store.expires_at is not None:  # it was over, and is used again
         store.expires_at = None
         store.save(update_fields=["expires_at"])
@@ -64,7 +71,7 @@ def password_of(environment: Environment, pk: int) -> str:
     """For the secrets of a job of this environment, and of no other. From now on something can be
     in the store."""
     ready = Repository.objects.select_for_update().filter(
-        environment=environment, ready_at__isnull=False, expires_at=None
+        environment=environment, ready_at__isnull=False, expires_at=None, closed_at=None
     )
     if (store := ready.filter(pk=pk).first()) is None:
         raise NoStore("This environment has no such store, or its password is not made yet.")
@@ -81,7 +88,9 @@ def forget_password(instance: Repository, **kwargs: object) -> None:
 
 def needed_keys() -> set[str]:
     """The recovery keys of the stores that can hold a backup (`keys.register_need`)."""
-    kept = Repository.objects.filter(given_at__isnull=False, expires_at=None)
+    # a closed one was looked into and holds files
+    held = Q(given_at__isnull=False) | Q(closed_at__isnull=False)
+    kept = Repository.objects.filter(held, expires_at=None)
     return set(kept.values_list("key", flat=True))
 
 

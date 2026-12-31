@@ -11,10 +11,10 @@ from typing import Any
 
 from django.core.management import CommandError
 from django.db import transaction
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, QuerySet
 from django.utils import timezone
 
-from backup import restic, send
+from backup import locks, restic, send
 from backup.models import BackupCopy
 from base.vault import services as vault
 
@@ -24,16 +24,12 @@ logger = logging.getLogger(__name__)
 
 
 def _unseen() -> QuerySet[BackupCopy]:
-    """What is to be looked for, each only in the environment's own store on a destination of its
-    client or of everybody."""
-    mine = Q(destination__client=None) | Q(destination__client=F("backup__environment__client"))
+    """What is to be looked for."""
     return BackupCopy.objects.filter(
-        mine,
+        BackupCopy.in_its_own_store(),
         state=BackupCopy.State.STORED,
         seen_at=None,
         destination__kind="s3",
-        repository__environment=F("backup__environment"),
-        repository__destination=F("destination"),
     )
 
 
@@ -118,8 +114,8 @@ def _look(copy: BackupCopy) -> bool:
 
 
 def look_at_copies() -> int:
-    """One look at each copy not seen yet, the one whose last try is longest ago first. Returns how
-    many; after all of them, raises when one broke."""
+    """One look at each copy not seen yet, the one whose last try is longest ago first, then at the
+    locks of the stores that need it. Returns how many copies; after all, raises when one broke."""
     end = time.monotonic() + RUN_SECONDS
     looked, broken, away = 0, [], set()
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
@@ -142,7 +138,8 @@ def look_at_copies() -> int:
             looked += 1
         except Exception:  # one copy never stops the others
             logger.exception("copy %s could not be looked at", copy.pk)
-            broken.append(str(copy.pk))
+            broken.append(f"copy {copy.pk}")
+    broken += locks.look_at_locks(away, end)
     if broken:
-        raise CommandError(f"not looked at, because of an error: copies {', '.join(broken)}")
+        raise CommandError(f"not looked at, because of an error: {', '.join(broken)}")
     return looked
