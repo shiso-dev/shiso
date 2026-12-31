@@ -103,7 +103,7 @@ Check that models and migrations agree (CI runs the same command): `uv run pytho
 
 `/readyz` checks the platform database, applied migrations (not Temporal: the web tier only writes to the outbox). It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
 
-Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a reverse proxy; set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and `SHISO_DB_POOL_MAX_SIZE` (see `.env.example`).
+Production: `deploy/prod/compose.yaml` runs the whole stack behind a reverse proxy of the server ([The production stack](#the-production-stack)); set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and, if needed, `SHISO_DB_POOL_MAX_SIZE` in `/etc/shiso/shiso.env`.
 
 SHISO does not start with open settings, and names every wrong one:
 
@@ -146,6 +146,20 @@ docker build -f deploy/prod/Dockerfile --build-context agent-dist=<folder> -t sh
 Its static files are collected while it is built (`SHISO_STATIC_COLLECTED=1`,
 `SHISO_STATIC_ROOT`). The browser bundle is in `SHISO_WEB_DIST`. The CI job `stack` builds and
 tries it (`scripts/acceptance/prod_image.sh`).
+
+## The production stack
+
+`deploy/prod/compose.yaml` is the one Compose file of an installation: PostgreSQL, Temporal, every
+SHISO process and the Git service, all from empty folders. Its head says which files and folders it
+needs on the server and in which order a first start runs the one-shots; `deploy/prod/start.sh` reads
+a secret file for the programs that know no `_FILE`. Only 8000 (web) and 8001 (held requests) are
+published, both on 127.0.0.1. A proxy in a container of its own joins the network `shiso-proxy`.
+
+`migrate` puts the image's browser bundle into `/var/lib/shiso/web` when the one there is from another
+image. An add-on cannot be installed in this stack yet. The memory limits and `max_connections` are
+not measured.
+
+The CI job `stack` starts it from empty folders and tries it (`scripts/acceptance/prod_stack.sh`).
 
 ## Load tests
 

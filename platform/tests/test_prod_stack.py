@@ -142,6 +142,16 @@ def test_each_folder_is_writable_for_those_who_write_there_only():
         assert writable == WRITABLE.get(name, set()), name
 
 
+def test_the_memory_folders_of_each_container_are_these():
+    """The root filesystem is read-only and the image lets user 10001 write in /tmp alone."""
+    own = {
+        "postgres": ["/tmp", "/var/run/postgresql:mode=1777"],  # its socket
+        "git": ["/tmp:size=64m"],
+    }
+    for name, service in services().items():
+        assert service["tmpfs"] == own.get(name, ["/tmp"]), name
+
+
 def test_the_files_folder_is_one_path_inside_and_outside():
     for name in ("web", "live", "worker", "background", "dispatcher", "prune", "migrate"):
         assert services()[name]["environment"]["SHISO_FILESTORE_DIR"] == "/var/lib/shiso/files"
@@ -187,7 +197,8 @@ def test_a_workers_health_check_is_its_own_check(name):
     service = services()[name]
     assert service["command"] == ["python", "manage.py", WORKERS[name]]
     assert service["init"] is True
-    assert service["healthcheck"]["test"] == ["CMD", "sh", "/shiso/start.sh", "health", WORKERS[name]]
+    command = ["CMD", "sh", "/shiso/start.sh", "health", WORKERS[name]]
+    assert service["healthcheck"]["test"] == command
     assert service["healthcheck"]["retries"] == 3
     assert service["restart"] == "unless-stopped"
 
