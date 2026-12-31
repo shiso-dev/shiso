@@ -7,7 +7,7 @@ from allauth.account.internal.decorators import login_stage_required
 from allauth.mfa.base.views import index as allauth_two_step_index
 from allauth.mfa.internal.flows import trust
 from allauth.mfa.stages import TrustStage
-from allauth.mfa.totp.views import DeactivateTOTPView
+from allauth.mfa.totp.views import ActivateTOTPView, DeactivateTOTPView
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -34,6 +34,21 @@ def trust_after_code(request: HttpRequest) -> HttpResponse:
         trusted_browsers.trust(request, stage.login.user, response)
         audit.record(stage.login.user, "mfa.browser_trusted", stage.login.user)
     return response
+
+
+class SetUpTwoStepView(ActivateTOTPView):  # type: ignore[misc]
+    """allauth's set-up page. Adding the app ends every other session of the person and their
+    trusted browsers: none of those was asked for a code."""
+
+    @transaction.atomic  # the app is never added while another session stays
+    def form_valid(self, form: Any) -> HttpResponse:
+        # A sign-in being accepted holds the same lock (AccountAdapter.login), so its session is
+        # either ended here or sees the app.
+        person = User.objects.select_for_update(no_key=True).get(pk=self.request.user.pk)
+        response: HttpResponse = super().form_valid(form)
+        services.end_sessions(person, keep=self.request.session.session_key or "")
+        trusted_browsers.clear(person)
+        return response
 
 
 class TurnOffTwoStepView(DeactivateTOTPView):  # type: ignore[misc]
