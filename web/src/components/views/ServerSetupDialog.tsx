@@ -340,7 +340,7 @@ export default function ServerSetupDialog({
               <p>
                 {options[chosen].part === "backup" &&
                   options[chosen].action === "allow" &&
-                  `${FOR_BACKUPS} `}
+                  FOR_BACKUPS}{" "}
                 {ONLY_LOOKS}
               </p>
             )}

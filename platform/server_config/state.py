@@ -4,6 +4,8 @@ the server: everybody who sees the environment reads them."""
 
 from typing import Any
 
+from django.utils import timezone
+
 from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
@@ -27,6 +29,8 @@ NOT_SEEN = (
     "server answers."
 )
 OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "another server"
+NO_KEY_THERE = "the server allows no operations from SHISO"
+ALLOWED_AGAIN = "the server was allowed again since the last check"
 OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
 
 
@@ -84,17 +88,34 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
             host_id=step["host_id"],
             unit=order["unit"],
             environment_kind=Environment.objects.get(pk=environment_id).kind,
+            seen_at=timezone.now(),
         )
         of_service.update(**ticks)
 
 
+def _agent(host_id: int) -> Agent | None:
+    return Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
+
+
 def _keys(host_id: int) -> list[str]:
-    agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
+    agent = _agent(host_id)
     return (agent and agent.server_keys) or []
 
 
 def _key_is_current(host_id: int) -> bool:
     return Agent.approval_key() in _keys(host_id)
+
+
+def _yes_since(row: EnvironmentSetup) -> str | None:
+    """What the server's yes says against a set-up. Taking the yes back removes every job, so only
+    what was seen since it was given stands."""
+    agent = _agent(row.host_id)
+    if not agent or not agent.server_keys:
+        return NO_KEY_THERE
+    if Agent.approval_key() not in agent.server_keys:
+        return OTHER_KEY
+    since = agent.server_keys_since
+    return ALLOWED_AGAIN if since and row.seen_at < since else None
 
 
 def _outdated(
@@ -104,8 +125,8 @@ def _outdated(
     current = {(r.host_id, str(r.attributes.get("unit"))) for r in runtimes}
     found = []
     for row in rows:
-        if not _key_is_current(row.host_id):
-            found.append(OTHER_KEY)
+        if against := _yes_since(row):
+            found.append(against)
         if runtimes and row.host_id not in hosts:
             found.append(OTHER_HOST)
         elif runtimes and (row.host_id, row.unit) not in current:

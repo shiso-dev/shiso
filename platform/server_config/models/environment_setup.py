@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 from base.tenancy.models import Environment
 from fleet.agents.models import Host
@@ -22,6 +23,7 @@ class EnvironmentSetup(models.Model):
     set_up = models.BooleanField(default=False)
     refused = models.BooleanField(default=False)
     others = models.PositiveIntegerField(null=True, blank=True)
+    seen_at = models.DateTimeField(default=timezone.now)  # when the server last said it stands
 
     class Meta:
         constraints = [

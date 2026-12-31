@@ -183,6 +183,7 @@ PERMISSION_WORDS = {
     "monitoring": "Monitoring only",
     "key_outdated": "Has an old key of SHISO",
 }
+NEXT_FOR_OLD_KEY = "Choose Allow operations… in the gear menu."
 
 
 class HostDetailSerializer(RecordSettings, HostSerializer):
@@ -200,6 +201,8 @@ class HostDetailSerializer(RecordSettings, HostSerializer):
             return None  # a server that waits to enrol has no such field
         said = _permissions(agent, self._approval_key)
         words = PERMISSION_WORDS.get(said, "Not reported yet")
+        if said == "key_outdated":
+            return f"{words}. {NEXT_FOR_OLD_KEY}"
         if said != "allowed" or agent.server_keys_since is None:
             return words
         return f"{words} since {format_date(localtime(agent.server_keys_since), 'j F Y')}"
