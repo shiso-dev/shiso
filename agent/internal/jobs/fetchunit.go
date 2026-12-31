@@ -175,7 +175,8 @@ func (s server) otherConfs(ctx context.Context, l List, hidden []string) (all []
 }
 
 // inSight are the names of a file, its own and where it leads, that none of the folders hides: a link can lead out of
-// what is hidden. A name that a unit cannot carry is refused: left out, the file would stay readable.
+// what is hidden. A name that a unit cannot carry is refused: left out, the file would stay readable. It can be another
+// client's, so it stays on the server.
 func (s server) inSight(path string, hidden []string) (names []string, err error) {
 	real, err := s.real(path)
 	if err != nil {
@@ -186,8 +187,8 @@ func (s server) inSight(path string, hidden []string) (names []string, err error
 		if gone {
 			continue
 		}
-		if err := checkPath("an odoo.conf", name); err != nil {
-			return nil, fmt.Errorf("SHISO's jobs cannot be kept from %q, so give it a path without such characters: %w", name, err)
+		if checkPath("an odoo.conf", name) != nil {
+			return nil, unclosable(name)
 		}
 		names = append(names, name)
 	}

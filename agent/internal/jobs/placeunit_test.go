@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -39,16 +40,25 @@ func TestThePlaceUnitHidesTheOdooConfsThatStayInSight(t *testing.T) {
 	}
 }
 
-// A unit cannot name every path. Such an odoo.conf is refused, never left readable without a word.
+// A unit cannot name every path. Such an odoo.conf is refused, never left readable without a word. It can be another
+// client's, so its name stays on the server: SHISO is only told where to read it.
 func TestAnOdooConfThatAUnitCannotNameIsRefused(t *testing.T) {
+	const path = "/opt/c%d/odoo.conf"
 	w := readyWorld(t)
-	w.write("/opt/c%d/odoo.conf", "[options]\n")
-	w.service("odoo-c.service", "other", "/usr/bin/odoo -c /opt/c%d/odoo.conf")
-	if out, err := w.allow("yes", argsOf()); err == nil || !strings.Contains(err.Error()+out, "/opt/c%d/odoo.conf") {
-		t.Errorf("%v\n%s", err, out)
+	w.write(path, "[options]\n")
+	w.service("odoo-c.service", "other", "/usr/bin/odoo -c "+path)
+	if out, err := w.allow("yes", argsOf()); err == nil || !strings.Contains(onTerminal(err), spelled(path)) {
+		t.Errorf("on the server: %v\n%s", err, out)
+	}
+	r := w.looks(deploys())
+	if said := fmt.Sprint(r); !strings.HasPrefix(result(r), "refused") || strings.Contains(said, "c%d") || !strings.Contains(said, "job last") {
+		t.Errorf("to SHISO: %s", said)
+	}
+	if last := w.read(lastText); !strings.Contains(last, spelled(path)) {
+		t.Errorf("job last: %s", last)
 	}
 	w.write("/opt/c d/odoo.conf", "[options]\n")
-	if _, err := w.s.placeConfs(t.Context(), List{Conf: "/opt/c d/odoo.conf"}); err == nil || !strings.Contains(err.Error(), "/opt/c d/odoo.conf") {
+	if _, err := w.s.placeConfs(t.Context(), List{Conf: "/opt/c d/odoo.conf"}); err == nil || !strings.Contains(onTerminal(err), "/opt/c d/odoo.conf") {
 		t.Errorf("a space: %v", err)
 	}
 }

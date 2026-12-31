@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -31,8 +30,7 @@ func StartPlace(ctx context.Context, h JobHost, unit, folder string, r place.Req
 	if err != nil {
 		return nil, err
 	}
-	path := filepath.Join(folder, place.RequestFile)
-	if err := errors.Join(os.WriteFile(path+".new", []byte(r.Text()), 0o644), os.Chmod(path+".new", 0o644), os.Rename(path+".new", path)); err != nil {
+	if err := leave(filepath.Join(folder, place.RequestFile), r.Text(), 0o644); err != nil {
 		return nil, err
 	}
 	failed := func(err error) (map[string]any, error) {
