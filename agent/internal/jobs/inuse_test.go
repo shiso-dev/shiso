@@ -199,7 +199,7 @@ func TestAnotherGroupOfTheServiceIsAChangeOfTheServer(t *testing.T) {
 	if _, err := w.s.judge(context.Background(), &now); err != nil {
 		t.Fatal(err)
 	}
-	if f, err := w.s.orderFacts(l, now, e.State); err == nil || !strings.Contains(err.Error(), "group") || f.Keys != "" {
+	if f, err := w.s.orderFacts(context.Background(), l, now, e.State); err == nil || !strings.Contains(err.Error(), "group") || f.Keys != "" {
 		t.Errorf("an order: %v %+v", err, f)
 	}
 	w.mustAllow(argsOf())
@@ -214,7 +214,7 @@ func TestAnotherGroupOfTheServiceIsAChangeOfTheServer(t *testing.T) {
 	if _, err := w.s.judge(context.Background(), &now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.s.orderFacts(l, now, e.State); err != nil {
+	if _, err := w.s.orderFacts(context.Background(), l, now, e.State); err != nil {
 		t.Error("an order after setting up again:", err)
 	}
 }
