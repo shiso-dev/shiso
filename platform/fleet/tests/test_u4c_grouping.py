@@ -102,8 +102,7 @@ def test_operation_groups_use_whole_operation_scope_and_widget_words(world, role
     filtered = api.get("/api/v1/models/operations.operation/?group_by=status&filter=failed").json()
     assert filtered["count"] == (1 if role == "administrator" else 0)
     assert (
-        api.get("/api/v1/models/operations.operation/?group_by=status&search=Echo").json()
-        == data
+        api.get("/api/v1/models/operations.operation/?group_by=status&search=Echo").json() == data
     )
     for group in data["groups"]:
         assert (
