@@ -21,6 +21,7 @@ from base.accounts.models import User
 from base.audit import services as audit
 from base.audit.redaction import scrub_document
 from base.tenancy.models import Environment
+from base.tracking import log
 from discovery.models import Resource
 from fleet.agents.models import Agent, AgentTask
 from fleet.operations import approvals, services
@@ -464,7 +465,7 @@ def _tell(operation: Operation) -> None:
         said = f"{did} the server: {_planned(about)}; {_ticks_words(order)}."
     if len(services_of(environment.pk)) > 1:
         said = f"{said[:-1]} ({order['unit']})."
-    environment.message_log(said, approver)  # type: ignore[attr-defined]
+    log(environment, approver, said)
 
 
 def _action(title: str, **how: Any) -> Action:

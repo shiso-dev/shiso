@@ -18,3 +18,5 @@ class ServiceAccount(User):
 
     class Meta:
         proxy = True
+
+    status_look = {"status": {"Owner inactive": ("neutral", "cross")}}  # beside the person's words

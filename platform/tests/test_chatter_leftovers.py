@@ -100,7 +100,7 @@ def test_the_history_of_every_record_that_is_there_stays(world):
         Message.objects.create(
             model=record._meta.label_lower, record_id=str(record.pk), kind="note", body="x"
         )
-    assert Message.objects.filter(model="accounts.user", record_id=str(robot.pk)).exists()
+    assert Message.objects.filter(model="accounts.serviceaccount", record_id=str(robot.pk)).exists()
     Message.objects.create(model="gone.record", record_id="1", kind="note", body="x")
     Follower.objects.create(model="gone.record", record_id=str(uuid.uuid4()), person=world.ann)
     before = Message.objects.count(), Follower.objects.count()

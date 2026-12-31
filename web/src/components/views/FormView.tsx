@@ -35,6 +35,7 @@ import "./CapabilityTable";
 import "./ModuleDescriptionField";
 import "./ModuleForm";
 import "./AccessLines";
+import "./TokenLines";
 import "./CopyValue";
 import "./CodeBranch";
 import styles from "./Views.module.css";
@@ -476,7 +477,17 @@ export function FormView({
                               group.label !== node.label &&
                               groups.length > 1 &&
                               !namesItself(group, record, form) && (
-                                <h2>{group.label}</h2>
+                                <h2>
+                                  <LabelUnit
+                                    label={group.label}
+                                    reading
+                                    // a block has no label of its own: its help stands here
+                                    help={
+                                      group.children?.find((one) => one.block)
+                                        ?.help
+                                    }
+                                  />
+                                </h2>
                               )}
                             <GroupFields
                               addLine={addLine}

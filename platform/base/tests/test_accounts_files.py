@@ -175,6 +175,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     assert {p.name for p in (accounts / "views").glob("*.xml")} == {
         "accounts_user_views.xml",
         "accounts_role_views.xml",
+        "accounts_serviceaccount_views.xml",
         "accounts_menus.xml",
     }
 

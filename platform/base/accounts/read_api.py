@@ -10,7 +10,9 @@ from django.db.models import (
     Prefetch,
     Q,
     QuerySet,
+    Value,
 )
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -23,11 +25,9 @@ def display_name(user: User) -> str:
     return user.get_full_name() or user.username
 
 
-def scope_label(grant: Grant) -> str:
-    for kind in ("client", "project", "environment"):
-        if (scope := getattr(grant, kind)) is not None:
-            return f"{scope.name} ({kind})"
-    return "Everything"
+def access_words(user: User) -> str:
+    """The live access of a person or a service account, as their lists say it."""
+    return ", ".join(g.words for g in user.grants.all() if not g.expired) or "No access"
 
 
 class UserSerializer(ActionSerializer[User]):
@@ -59,16 +59,7 @@ class UserSerializer(ActionSerializer[User]):
         return "Invited" if getattr(obj, "invited", False) else "Not invited"
 
     def get_access(self, obj: User) -> str:
-        """Live roles and where they apply, for example "Developer on Acme (client)"."""
-        now = timezone.now()
-        parts = [
-            g.role.name
-            if (where := scope_label(g)) == "Everything"
-            else f"{g.role.name} on {where}"
-            for g in obj.grants.all()
-            if g.expires_at is None or g.expires_at > now
-        ]
-        return ", ".join(parts) or "No access"
+        return access_words(obj)
 
     def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
         if obj.is_service_account:
@@ -107,6 +98,10 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
             (User.objects.all() if users is None else users).filter(is_service_account=False)
         )
         .annotate(
+            # `ordering=name`, as every list is asked: by the name `display_name` shows.
+            name=Coalesce(
+                NullIf(Trim(Concat("first_name", Value(" "), "last_name")), Value("")), "username"
+            ),
             invited=Exists(pending),
             # Deactivated after signing in: not active, and the password still works once back.
             inactive=ExpressionWrapper(

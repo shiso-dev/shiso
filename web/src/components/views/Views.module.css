@@ -1837,6 +1837,10 @@ section + section > .detailTitle {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A time and its date never break apart. */
+.oneLine {
+  white-space: nowrap;
+}
 /* A step's colour goes over, not at once. */
 .tracker li::before,
 .trackerLine,
@@ -2232,11 +2236,6 @@ section + section > .detailTitle {
 .wideTable {
   min-inline-size: 36rem;
 }
-/* The last column of a table whose rows have two buttons: they stay beside each other. */
-.twoButtons {
-  inline-size: 14rem;
-  white-space: nowrap;
-}
 .lineTable tbody tr {
   cursor: default;
 }
@@ -2606,6 +2605,13 @@ span + .frame:has(> .lineTable) {
 }
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
+}
+/* A list to choose from keeps its caret at the end: the mark stands before it. */
+.fieldControl:has([data-picker]) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] [data-picker] input {
+  padding-inline-end: var(--space-12);
 }
 /* Fields sit in Odoo-style groups on the one column grid (decision 0137): a label column and a field
    column. A field fills the field column of its group and never goes past it, on a record form,
@@ -3112,6 +3118,19 @@ span + .frame:has(> .lineTable) {
   position: static;
   padding-block: 0;
   visibility: visible;
+}
+
+/* A token shown once, whole on every width. */
+textarea.secret {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  resize: none;
+}
+
+@media (max-width: 45rem) {
+  textarea.secret {
+    block-size: 3lh;
+  }
 }
 
 /* The module description frame: a page of its own inside the form. */

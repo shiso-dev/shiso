@@ -13,6 +13,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import Conflict, authority_of
 from base.audit import services as audit
 from base.inheritance import Extends, computed
+from base.tracking import log
 from base.vault.models import Secret
 from base.view_engine.model_api import ModelAction
 from fleet.agents.models import Host
@@ -109,7 +110,7 @@ def _tell(agent: Any, event: str | None) -> None:
         if not told or told[0].startswith(SAID["server_not_allowed"]) != allowed:
             return
         event = "server_allowed" if allowed else "server_not_allowed"
-    agent.host.message_log(f"{SAID[event]} {BY_AGENT}")
+    log(agent.host, None, f"{SAID[event]} {BY_AGENT}")
 
 
 def _offered(ready: bool) -> ModelAction:
