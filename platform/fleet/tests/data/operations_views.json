@@ -742,6 +742,7 @@
       "core.service.restart": "Restart service",
       "core.service.start": "Start service",
       "core.service.stop": "Stop service",
+      "deploy.deployment.check": "Check deploy",
       "host.discover": "Host scan",
       "noop.echo": "Echo test",
       "source.repository.fetch": "Fetch repository",
