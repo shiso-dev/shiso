@@ -1,14 +1,13 @@
-import { useState } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
 import { exactTime } from "../../lib/local-time";
 import { useServices } from "../../lib/services";
-import { Button } from "../ui/Button";
-import { Status } from "../views/Fields";
+import { HelpTip } from "../ui/Tooltip";
 import layout from "../views/MobileRows.module.css";
 import { failedBefore, RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
+import { BusyButton, HereBadge } from "./RowParts";
 
 interface OwnSession {
   id: number;
@@ -26,13 +25,15 @@ export const sessionsQuery = queryOptions({
   staleTime: 0,
 });
 
-/** Its own component, so that each row is busy by itself. */
-function SignOut({ row }: { row: OwnSession }) {
+const HELP =
+  "Signing out ends the session. A trusted browser still skips the code until you forget it below.";
+
+/** Preferences, Sessions: where this person is signed in. This browser is left by "Sign out" in
+ * the account menu, which asks about unsaved text. */
+export default function OwnSessions() {
   const services = useServices();
   const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  async function signOut() {
-    setBusy(true);
+  async function signOut(row: OwnSession) {
     try {
       await services.data.write(`/api/v1/session/sessions/${row.id}`, "DELETE");
       services.notifications.notify(`${row.label} signed out.`);
@@ -41,24 +42,8 @@ function SignOut({ row }: { row: OwnSession }) {
       });
     } catch (error) {
       reportError(error);
-    } finally {
-      setBusy(false);
     }
   }
-  return (
-    <Button
-      aria-label={`Sign out ${row.label}`}
-      loading={busy}
-      onPress={() => void signOut()}
-    >
-      Sign out
-    </Button>
-  );
-}
-
-/** Preferences, Sessions: where this person is signed in. This browser is left by "Sign out" in
- * the account menu, which asks about unsaved text. */
-export default function OwnSessions() {
   // The loader asked: a failure is shown, not asked for again on arrival (0175).
   const sessions = useQuery({ ...sessionsQuery, retryOnMount: false });
   // nothing until the first answer: the loader has it before the page is drawn
@@ -67,18 +52,27 @@ export default function OwnSessions() {
   return (
     <div className={styles.sheet}>
       <section aria-labelledby="own-sessions">
-        <h2 id="own-sessions">Sessions</h2>
-        {!sessions.data ? (
+        <div className={`${styles.helped} ${styles.headingWithHelp}`}>
+          <h2 id="own-sessions">Sessions</h2>
+          <HelpTip text={HELP} label="Sessions" placement="top" />
+        </div>
+        {/* also above older rows: a list that could not be read again is not the current one */}
+        {(!sessions.data || sessions.error) && (
           <RequestState
             error={sessions.error}
             asking={failedBefore(sessions)}
             retry={() => sessions.refetch()}
           />
-        ) : rows.length === 0 ? (
-          <p className={styles.muted}>No signed-in sessions.</p>
+        )}
+        {!sessions.data ? null : rows.length === 0 ? (
+          // one's own session is always listed, so none means the list was not read
+          <p className={styles.muted}>
+            Your sessions could not be read. Reload the page.
+          </p>
         ) : (
           <div
             className={`${styles.frame} ${layout.stacked}`}
+            data-ends-card
             role="region"
             aria-label="Sessions list"
             tabIndex={0}
@@ -88,9 +82,10 @@ export default function OwnSessions() {
               <thead>
                 <tr>
                   <th scope="col">Browser</th>
-                  <th scope="col">Address</th>
+                  <th scope="col">IP address</th>
+                  <th scope="col">Signed in</th>
                   <th scope="col">Last seen</th>
-                  <th scope="col">
+                  <th scope="col" className={styles.endColumn}>
                     <span className={styles.sr}>Sign out</span>
                   </th>
                 </tr>
@@ -98,32 +93,34 @@ export default function OwnSessions() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td>
+                    <td className={styles.badged}>
                       <span className="phone-label">Browser</span>
                       {row.label}
-                      {row.current && (
-                        <span className={styles.cellBadge}>
-                          <Status
-                            value="current"
-                            look={{
-                              label: "This session",
-                              tone: "neutral",
-                              icon: "check",
-                            }}
-                          />
-                        </span>
-                      )}
+                      {row.current && <HereBadge label="This session" />}
+                    </td>
+                    <td className={styles.longValue}>
+                      <span className="phone-label">IP address</span>
+                      {row.ip}
                     </td>
                     <td>
-                      <span className="phone-label">Address</span>
-                      {row.ip}
+                      <span className="phone-label">Signed in</span>
+                      {exactTime(new Date(row.created_at))}
                     </td>
                     <td>
                       <span className="phone-label">Last seen</span>
                       {exactTime(new Date(row.last_seen_at))}
                     </td>
                     {/* truly empty for this browser, so that a phone leaves the cell out */}
-                    <td>{!row.current && <SignOut row={row} />}</td>
+                    <td className={styles.endColumn}>
+                      {!row.current && (
+                        <BusyButton
+                          aria-label={`Sign out ${row.label}`}
+                          onPress={() => signOut(row)}
+                        >
+                          Sign out
+                        </BusyButton>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

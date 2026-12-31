@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "react-aria-components";
 import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
 import layout from "../views/MobileRows.module.css";
 import styles from "../views/Views.module.css";
+import { BusyButton, HereBadge } from "./RowParts";
 import { BROWSERS_KEY, browsersQuery, type TrustedBrowser } from "./TwoStep";
 
 const day = (iso: string) =>
@@ -44,17 +44,16 @@ export default function TrustedBrowsers() {
     <div className={styles.sheet}>
       <section aria-labelledby="trusted-browsers">
         <h2 id="trusted-browsers">Trusted browsers</h2>
-        <p>
-          Browsers you trusted at the code step skip the code for{" "}
-          {facts.data.days} days.
-        </p>
         {browsers.length === 0 ? (
           <p className={styles.muted}>
-            No trusted browsers. Tick Trust this browser when you enter your
-            code to skip it on this browser.
+            {`No trusted browsers. Tick Trust this browser when you enter your code, and it is not asked for there for ${facts.data.days} days.`}
           </p>
         ) : (
           <>
+            <p>
+              Browsers you trusted at the code step skip the code for{" "}
+              {facts.data.days} days.
+            </p>
             <div
               className={`${styles.frame} ${layout.stacked}`}
               role="region"
@@ -69,7 +68,7 @@ export default function TrustedBrowsers() {
                     <th scope="col">Trusted since</th>
                     <th scope="col">Last used</th>
                     <th scope="col">Trusted until</th>
-                    <th scope="col">
+                    <th scope="col" className={styles.endColumn}>
                       <span className={styles.sr}>Forget</span>
                     </th>
                   </tr>
@@ -77,12 +76,10 @@ export default function TrustedBrowsers() {
                 <tbody>
                   {browsers.map((row) => (
                     <tr key={row.id}>
-                      <td>
+                      <td className={styles.badged}>
                         <span className="phone-label">Browser</span>
                         {row.label}
-                        {row.current && (
-                          <span className={styles.muted}> This browser</span>
-                        )}
+                        {row.current && <HereBadge label="This browser" />}
                       </td>
                       <td>
                         <span className="phone-label">Trusted since</span>
@@ -96,23 +93,20 @@ export default function TrustedBrowsers() {
                         <span className="phone-label">Trusted until</span>
                         {day(row.expires_at)}
                       </td>
-                      <td>
-                        <Button
-                          className={styles.button}
+                      <td className={styles.endColumn}>
+                        <BusyButton
                           aria-label={`Forget ${row.label}`}
-                          onPress={() => void forget(row)}
+                          onPress={() => forget(row)}
                         >
                           Forget
-                        </Button>
+                        </BusyButton>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Button className={styles.button} onPress={() => void forget()}>
-              Forget all
-            </Button>
+            <BusyButton onPress={() => forget()}>Forget all</BusyButton>
           </>
         )}
       </section>

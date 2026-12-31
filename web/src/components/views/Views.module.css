@@ -1114,8 +1114,10 @@ p.menuItem {
 .kind svg {
   color: var(--text-faint);
 }
-/* a badge after a name in a cell */
-.cellBadge {
+/* A badge after a name in a cell: its own padding takes no height from the line, so the name
+   stays level with the rest of the row. */
+.badged > .status {
+  margin-block: calc(-1 * var(--space-1));
   margin-inline-start: var(--space-2);
 }
 .number {
@@ -2296,6 +2298,22 @@ span + .frame:has(> .lineTable) {
 .lineTable .rowActions {
   inline-size: 1%;
   white-space: nowrap;
+}
+/* A column of one button at the row's end, as wide in every such table, so that the buttons of
+   tables standing below each other line up. A stacked row on a phone keeps its own layout. */
+@media (min-width: 40.01rem) {
+  .lineTable .endColumn {
+    inline-size: calc(3 * var(--space-12));
+    text-align: end;
+  }
+}
+/* a value without a place to break, an IPv6 address, stays in its cell */
+.longValue {
+  overflow-wrap: anywhere;
+}
+/* a table that ends its card: no room below it beyond the card's own */
+.frame[data-ends-card]:has(> .lineTable) {
+  margin-block-end: 0;
 }
 /* A badge in a line may be a whole sentence: on a phone it wraps. */
 @media (max-width: 40rem) {
