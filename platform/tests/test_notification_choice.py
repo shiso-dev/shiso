@@ -103,6 +103,7 @@ def test_an_address_removed_later_brings_the_notifications_back_to_the_bell(
     w: Any,  # noqa: F811
     person: Any,
 ) -> None:
+    mail_server(2525)  # so the bell is chosen for the address, not for want of a server
     assert choose(person, "email").status_code == 200
     remove_address(person)
     assert read(person)["notification"] == "bell"

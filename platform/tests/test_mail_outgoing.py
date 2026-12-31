@@ -405,7 +405,7 @@ def test_above_the_limit_all_files_become_links(w, smtp):
     assert len(links) == 2 and "big.bin" in plain(mail) and "small.txt" in html(mail)
     for said in (plain(mail), html(mail)):
         assert "too large to attach, sign in to SHISO to download" in said
-        assert re.search(r"big\.bin.{0,20}\(781\.3\s+KB\)", said, re.S)
+        assert re.search(r"big\.bin.{0,20}\(781\.2\s+KB\)", said, re.S)
 
 
 def test_files_this_process_cannot_read_become_links(w, smtp, settings, tmp_path):

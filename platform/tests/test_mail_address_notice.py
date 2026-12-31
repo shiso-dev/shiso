@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 
 from base.tests.invitations_grants_helpers import api_as
-from base.tracking import track
 from mail.models import Channel, Message, Notification
 from tests.test_mail_outgoing import by_email, mails, w  # noqa: F401  (a fixture)
 from tests.test_mail_queue import mail_server
@@ -53,8 +52,5 @@ def test_nothing_else_of_ones_own_account_is_shown(w: Any) -> None:  # noqa: F81
     for message in (renamed, note):
         Notification.objects.create(message=message, person=w.amy, channel=Channel.BELL)
     assert inbox(w.amy) == []
-    w.amy.refresh_from_db()
-    w.amy.email = "other@example.com"
-    w.amy.save(update_fields=["email"])
-    track(w.amy, w.admin)
+    change(w.admin, w.amy, email="other@example.com")
     assert [row["text"] for row in inbox(w.amy)] == ["Changed your email address."]
