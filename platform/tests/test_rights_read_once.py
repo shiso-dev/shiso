@@ -26,6 +26,9 @@ from base.tests.authority_helpers import api_as, grant, make_user
 from base.tests.authority_helpers import world as world
 from base.tests.mfa_helpers import add_totp
 from discovery.permission_keys import ADOPT_INVENTORY
+from fleet.operations.models import Operation, OperationTarget
+from fleet.tests.agents_helpers import make_operation
+from fleet.tests.operations_helpers import set_state
 
 pytestmark = pytest.mark.django_db
 
@@ -314,6 +317,13 @@ def test_a_list_and_attention_read_the_grants_once(world, who):
     user = make_user("reader")
     grant(user, who, **({} if who == "administrator" else {"client": world.a}))
     add_totp(user)
+    # a plan that waits for approval: Attention asks who may approve it, another question
+    waiting = make_operation()
+    OperationTarget.objects.create(
+        operation=waiting, target_environment=world.envs["A1-stg"], client_id=world.a.pk
+    )
+    waits = Operation.objects.filter(pk=waiting.pk)
+    set_state(waits, "waiting_for_approval", principal=waiting.principal)
     found = {}
     for path in PATHS:
         seen, api = Readings(), api_as(User.objects.get(pk=user.pk))
