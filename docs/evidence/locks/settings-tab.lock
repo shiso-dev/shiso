@@ -1,0 +1,3 @@
+1474ae1b9ac6bacad6a615fc414a2c5468b21c1027bd6f74fcb59c3df598c588  platform/tests/test_settings_tab.py
+1d4ebd32677fa8152fb8ffe55ecad72478d9bf601df962a2764e88fab3605a4d  platform/tests/test_settings_tab_e2e.py
+5d9ba6f62e884177cee84d8dc70ebefd0d799b115e90e6113a1b35708c76cd3b  web/src/components/views/OwnValues.test.tsx
