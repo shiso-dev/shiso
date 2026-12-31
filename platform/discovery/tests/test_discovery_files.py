@@ -124,6 +124,18 @@ def state_as_status(node: Any) -> None:
         state_as_status(value)
 
 
+def nothing_is_created(models: dict[str, Any]) -> None:
+    """Resources and candidates are found, never typed in: their API takes no new one, and the
+    snapshot still said that everybody may."""
+    for model in ("discovery.Resource", "discovery.Candidate"):
+        if "create" in models.get(model, {}):
+            word = "resources" if model.endswith("Resource") else "candidates"
+            models[model]["create"] = {
+                "allowed": False,
+                "reason": f"Your role does not allow adding {word}.",
+            }
+
+
 def without_model_words(node: Any) -> Any:
     """The labels and looks the model gives a field or a card are not part of the screen's
     declaration (a group-by's labels are, and stay)."""
@@ -167,6 +179,7 @@ def test_every_person_is_sent_the_same_screens_after_the_rename_map(world):  # n
     state_as_status(expected)
     for models in expected.values():
         settle_cards(models)
+        nothing_is_created(models)
     taken = without_model_words(taken)
     # `weight="2"` is 2.0 in XML and 2 in Python: the same number on the wire.
     assert dump(same_kinds(whole_numbers(taken))) == dump(same_kinds(whole_numbers(expected)))
