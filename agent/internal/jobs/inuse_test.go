@@ -296,7 +296,8 @@ func TestAnOdooConfThatHidesOdoosLogRefusesTheSetup(t *testing.T) {
 	}
 	for _, fine := range []string{
 		"", "syslog = False\n", "syslog = false\n", "syslog =\n", "log_config =\n", "log_config = False\n", "log_handler = :INFO\n",
-		"log_handler = :ERROR\n", // the check's own `:INFO` comes after it "log_handler = odoo.modules:INFO\n", "log_handler = odoo.modules:DEBUG\n",
+		// the check's own `:INFO` comes after ":ERROR"
+		"log_handler = :ERROR\n", "log_handler = odoo.modules:INFO\n", "log_handler = odoo.modules:DEBUG\n",
 		"log_handler = odoo:ERROR,odoo.modules.loading:INFO\n", "log_handler = odoo.modules.loading:INFO,odoo:ERROR\n",
 		"log_handler = odoo.modules:ERROR,odoo.modules:INFO\n", "log_handler = odoo.mod:ERROR\n", "log_handler = odoo.http:WARNING,werkzeug:CRITICAL\n",
 		"log_handler = odoo.modules:LOUD\n", // Odoo takes a level that it does not know for INFO

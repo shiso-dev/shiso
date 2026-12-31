@@ -10,7 +10,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -409,7 +408,7 @@ func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) err
 		return err
 	}
 	// Another file system that is mounted here is not this job's to change, and RemoveAll would empty it.
-	if err := sameDevice(dir, name); err != nil {
+	if err := sameMount(dir, name); err != nil {
 		return err
 	}
 	if err := dir.Chmod(name, mode); err != nil {
@@ -434,17 +433,21 @@ func modes(ctx context.Context, dir *os.Root, name string, mode os.FileMode) err
 	return nil
 }
 
-// sameDevice is an error when a folder lies on another device than the one that holds it.
-func sameDevice(dir *os.Root, name string) error {
-	held, err := dir.Lstat(".")
+// sameMount is an error when a folder is mounted there. A folder of the same file system can be mounted too, and its
+// device then says nothing; only a kernel before 5.8 does not know the mount.
+func sameMount(dir *os.Root, name string) error {
+	held, err := dir.Open(".")
 	if err != nil {
 		return err
 	}
-	info, err := dir.Lstat(name)
-	if err != nil {
-		return err
+	defer held.Close()
+	var of [2]unix.Statx_t
+	for i, one := range []string{"", name} {
+		if err := unix.Statx(int(held.Fd()), one, unix.AT_EMPTY_PATH|unix.AT_SYMLINK_NOFOLLOW, unix.STATX_MNT_ID, &of[i]); err != nil {
+			return &fs.PathError{Op: "statx", Path: name, Err: err}
+		}
 	}
-	if info.Sys().(*syscall.Stat_t).Dev != held.Sys().(*syscall.Stat_t).Dev {
+	if of[0].Mnt_id != of[1].Mnt_id || of[0].Dev_major != of[1].Dev_major || of[0].Dev_minor != of[1].Dev_minor {
 		return refuse(cannotWrite)
 	}
 	return nil
