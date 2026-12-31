@@ -191,7 +191,8 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
             _note_wait(operation)
             return None
-        raise ApplicationError(str(exc)) from exc
+        named = [r for r in exc.resources if not r.startswith(leases.TURN)]  # says what is taken
+        raise ApplicationError(str(LeaseConflict(named))) from exc
     if operation.turn_asked_at:
         Operation.objects.filter(pk=operation.pk).update(turn_asked_at=None)
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
