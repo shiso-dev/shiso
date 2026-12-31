@@ -321,6 +321,19 @@ def test_ticks_are_by_name_and_only_of_the_plan(world: Deploys) -> None:
     assert world.act(deployment, "tick", folders={"/etc": False}).status_code == 400
 
 
+def test_a_tick_that_changes_what_is_shown_makes_a_new_version(world: Deploys) -> None:
+    deployment = world.checked()["id"]
+    for version, ticks in (
+        (1, {}),
+        (1, {"all_modules": False}),
+        (2, {"folders": {CUSTOM: False}}),
+        (2, {"folders": {CUSTOM: False}}),
+        (3, {"all_modules": True}),
+    ):
+        assert world.act(deployment, "tick", **ticks).status_code == 200
+        assert world.read(deployment)["plan_version"] == version
+
+
 def test_a_second_check_makes_a_new_version_only_when_something_differs(
     world: Deploys,
 ) -> None:
