@@ -508,7 +508,7 @@ def test_a_stored_address_that_is_no_longer_taken_breaks_no_page(repository: Rep
     stored = "git@git.example.com:/"
     Repository.objects.filter(pk=repository.pk).update(address=stored)
     api = api_of("boss")
-    assert api.get("/api/v1/models/source.repository").status_code == 200
+    assert api.get("/api/v1/models/source.repository/").status_code == 200
     assert api.get(f"/api/v1/models/source.repository/{repository.pk}").status_code == 200
     checking.look(repository.pk)
     repository.refresh_from_db()
