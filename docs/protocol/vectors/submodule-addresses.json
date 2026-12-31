@@ -239,14 +239,14 @@
       "place": null
     },
     {
-      "main": "git@github.com:org/main",
-      "url": "git@github.com://evil/acme/web",
-      "place": "github.com/evil/acme/web"
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com://evil/acme/web",
+      "place": "git.example.com/evil/acme/web"
     },
     {
-      "main": "git@github.com:org/main",
-      "url": "git@github.com://odoo/enterprise",
-      "place": "github.com/odoo/enterprise"
+      "main": "git@git.example.com:org/main.git",
+      "url": "git@git.example.com://odoo/enterprise",
+      "place": "git.example.com/odoo/enterprise"
     }
   ],
   "nested": [
