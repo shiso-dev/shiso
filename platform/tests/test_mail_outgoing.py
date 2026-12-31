@@ -3,6 +3,7 @@ an unsent one and what comes back to the bell. Sent for real to a local test ser
 
 import email
 import re
+import uuid
 from collections.abc import Iterator
 from email.message import EmailMessage
 from email.policy import default as email_policy
@@ -21,11 +22,14 @@ from base.accounts.models import Grant
 from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.configuration.values import forget
-from base.tests.invitations_grants_helpers import api_as
+from base.tenancy.models import Environment, Project
+from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.m02_world import ensure_roles
+from fleet.operations import services
 from fleet.tests.outbox_helpers import make_operation
 from mail import clear_history, followers, routing
 from mail.models import Channel, Message, Notification, PersonSettings
+from monitoring.tests.alerts_helpers import make_incident
 from monitoring.tests.channel_helpers import closed_port, fake_smtp, set_setting
 from tests import chatter_world as world
 from tests.test_mail_queue import mail_server
@@ -212,6 +216,40 @@ def test_an_operation_is_named_by_its_title_and_never_by_its_key(w, smtp):
     assert LINKED_NAME in mail["Subject"]  # the title names what the operation acts on
     for said in (mail["Subject"], plain(mail).split("Open in SHISO")[0]):
         assert str(operation.pk) not in said
+
+
+def test_an_operation_and_an_incident_name_the_project_of_their_environment(w, smtp):
+    by_email(w.admin)
+    reader = make_admin("bell")  # told in SHISO
+    records = []
+    for client in ("a", "b"):
+        project = Project.objects.get(name=f"Project {client}")
+        env = Environment.objects.create(
+            client=project.client, project=project, name="Production", kind="production"
+        )
+        operation, _ = services.create_operation(
+            w.admin, action_type="noop.echo", action_version=1,
+            targets=[{"type": "environment", "id": env.pk}],
+            arguments={"message": "hi"}, idempotency_key=uuid.uuid4().hex,
+        )  # fmt: skip
+        incident = make_incident(environment=env, subject="Production")
+        records += [("operations.operation", operation.pk, project.name),
+                    ("monitoring.incident", incident.pk, project.name)]  # fmt: skip
+    for model, pk, _ in records:
+        message = Message.objects.create(
+            model=model, record_id=str(pk), kind="message", author=w.ann, body="Now?"
+        )
+        routing.notify(message, [w.admin.pk, reader.pk])
+    sent = [mail for mail in send(smtp) if w.admin.email in str(mail["To"])]
+    rows = api_as(reader).get("/api/v1/models/mail.notification").json()["results"]
+    bell = {(row["record_context"], row["record"], row["record_type"]) for row in rows}
+    assert len(sent) == len(bell) == 4
+    subjects = sorted(mail["Subject"] for mail in sent)
+    first_lines = sorted(plain(mail).splitlines()[0] for mail in sent)
+    for said in (subjects, first_lines):
+        assert len(set(said)) == 4
+        assert [sum(name in line for line in said) for name in ("Project a", "Project b")] == [2, 2]
+    assert sorted(context for context, _, _ in bell) == ["Project a"] * 2 + ["Project b"] * 2
 
 
 @pytest.mark.parametrize(
