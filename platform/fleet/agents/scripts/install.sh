@@ -352,10 +352,12 @@ set_aside() {
         # There is no way back here, so what the command cannot settle (its list is missing, the helper does not
         # start) must not stop the installer: without its unit the job cannot run either.
         failed=
-        printf 'yes\n' | "$BIN.new" job remove "${job%%-*}" --name "${job#*-}" >"$TMP/job.out" 2>&1 || failed=1
-        { sed 's/^Type yes to go on: //' "$TMP/job.out"; echo; } | sed '/^$/d' >"$TMP/job.said"
-        marked job "$TMP/job.said"
-        [ -z "$failed" ] || say "shiso-agent job remove $job failed, only its unit is taken away"
+        if [ "$job" != setup-server ]; then # that one belongs to the yes, which is gone: `job remove` does not know it
+            printf 'yes\n' | "$BIN.new" job remove "${job%%-*}" --name "${job#*-}" >"$TMP/job.out" 2>&1 || failed=1
+            { sed 's/^Type yes to go on: //' "$TMP/job.out"; echo; } | sed '/^$/d' >"$TMP/job.said"
+            marked job "$TMP/job.said"
+            [ -z "$failed" ] || say "shiso-agent job remove $job failed, only its unit is taken away"
+        fi
         if [ -e "$unit" ]; then
             systemctl disable "${unit##*/}" >/dev/null 2>&1 || true
             rm -f "$unit"
