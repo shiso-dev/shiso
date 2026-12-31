@@ -14,6 +14,28 @@ if [ -e $ETC ] || [ -e $VAR ]; then
 fi
 WORK=$(mktemp -d)
 LOG=$WORK/one-shots.log
+# As lib.sh's, but a failure says why: the last lines of what the command, or the last try, said.
+# They hold made-up values only.
+check() {
+  local what=$1
+  shift
+  if "$@" >"$WORK/said" 2>&1; then ok "$what"; else
+    bad "$what"
+    tail -n 15 "$WORK/said" | sed 's/^/      | /'
+  fi
+}
+wait_for() {
+  local limit=$1 i=0
+  shift
+  until "$@" >"$WORK/tried" 2>&1; do
+    i=$((i + 1))
+    if [ "$i" -ge "$limit" ]; then
+      cat "$WORK/tried"
+      return 1
+    fi
+    sleep 1
+  done
+}
 # sudo starts with a clean environment, so no variable of this shell reaches compose.
 C() { sudo docker compose -f deploy/prod/compose.yaml --env-file $ETC/shiso.env "$@"; }
 cleanup() {
@@ -173,12 +195,17 @@ from temporalio.client import Client
 from base.runner.queues import schedule_id
 async def trigger():
     client = await Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE)
-    await client.get_schedule_handle(schedule_id("mail_prune_leftovers")).trigger()
+    await client.get_schedule_handle(schedule_id("shiso-mail-prune-leftovers")).trigger()
 asyncio.run(trigger())
 PY
 trigger() { py_in worker <"$WORK/trigger.py"; }
 check "the job's schedule is set off" wait_for 60 trigger
-check "the job went through Temporal to the worker: the file is gone" wait_for 120 C exec -T web test ! -e "$GONE"
+gone() {
+  C exec -T web test ! -e "$GONE" && return
+  C logs --no-color --tail 15 worker # the run and its error
+  return 1
+}
+check "the job went through Temporal to the worker: the file is gone" wait_for 120 gone
 check "the file with a row stays" C exec -T web test -f "$KEPT"
 
 # A two-step code counts once, and another process knows it too: the cache table is shared.
@@ -320,9 +347,16 @@ from source import git_client
 ip = socket.getaddrinfo("github.com", 443, socket.AF_INET)[0][4][0]
 remote = git_client.Remote("https://github.com/octocat/Hello-World.git", ip)
 found = git_client.fetch(settings.SHISO_GIT_SERVICE, 1, "0" * 32, remote, ["master"], [], 60, 10**8)
-print("fetched", *found.branches)
+print("fetched", *found.commits)
 PY
-fetch() { py_in worker <"$WORK/fetch.py" | tr -d '\r' | grep -qx 'fetched master'; }
+fetch() {
+  local said
+  said=$(py_in worker <"$WORK/fetch.py" | tr -d '\r')
+  echo "$said"
+  [ "$said" = 'fetched master' ] && return
+  C logs --no-color --tail 5 git # its line for the call names the reason
+  return 1
+}
 check "the Git service fetches a small repository" wait_for 3 fetch
 
 # Database guards ---------------------------------------------------------------------------------
