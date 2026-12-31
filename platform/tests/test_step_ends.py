@@ -3,6 +3,7 @@ knows better."""
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from temporalio.exceptions import ApplicationError
 
 from base.audit.models import AuditEvent
@@ -10,7 +11,7 @@ from base.tests.authority_helpers import world as world
 from fleet.agents import steps
 from fleet.agents.models import AgentTask
 from fleet.operations import services
-from fleet.operations.models import Operation
+from fleet.operations.models import Operation, ResourceLease
 from source import jobs as source_jobs
 from tests.test_plan_steps import changed, marker
 from workflows import activities
@@ -42,3 +43,40 @@ def test_a_refusal_on_an_operation_that_needs_attention_is_written_once(world):
         activities.run_agent_task(str(operation.pk), **changed(step, "task_type"))
     row = AuditEvent.objects.get(action="operation.step_refused")
     assert row.detail == {"differs": "task_type"}
+
+
+def offered(operation: Operation, step: dict) -> None:
+    steps.ensure_task(operation, **step)
+    AgentTask.objects.update(last_offered_at=timezone.now())
+
+
+def state(operation: Operation) -> str:
+    return str(Operation.objects.get(pk=operation.pk).state)
+
+
+@pytest.mark.parametrize("outcome", ["failed", "canceled"])
+def test_an_end_is_not_believed_while_a_step_has_no_last_word(world, outcome):
+    operation, step = marker()
+    offered(operation, step)
+    assert activities.finish(str(operation.pk), outcome, "x") == "needs_attention"
+    assert state(operation) == Operation.State.NEEDS_ATTENTION
+    assert ResourceLease.objects.filter(operation=operation, released_at=None).exists()
+
+
+@pytest.mark.parametrize("outcome", ["failed", "canceled", "succeeded", "unsure"])
+def test_an_operation_that_needs_attention_is_left_to_a_person(world, outcome):
+    operation, step = marker()
+    offered(operation, step)
+    services.transition(operation, Operation.State.NEEDS_ATTENTION)
+    assert activities.finish(str(operation.pk), outcome, "x") == "needs_attention"
+    assert state(operation) == Operation.State.NEEDS_ATTENTION
+    assert ResourceLease.objects.filter(operation=operation, released_at=None).exists()
+
+
+def test_a_step_that_did_not_succeed_is_no_success_though_something_is_stored(world):
+    operation, step = marker()
+    offered(operation, step)
+    Operation.objects.filter(pk=operation.pk).update(result={"output": {}})
+    with pytest.raises(ApplicationError):
+        activities.finish(str(operation.pk), "succeeded", "")
+    assert state(operation) == Operation.State.RUNNING

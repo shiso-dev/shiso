@@ -13,6 +13,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import close_old_connections, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -226,7 +227,8 @@ def _record_result(
     `task` is the one that brought it: the step's own, or the question that heard its job's end.
     Returns why the step failed after all: the "reason" of what the action's `keep_result` kept.
     Without the action nobody can judge what a reading step says, so nothing of it is kept."""
-    several = len(_step_ids(operation)) > 1
+    planned = _step_ids(operation)
+    several = len(planned) > 1
     done = (operation.result or {}).get("steps", {}) if several else {}
     entry = done.get(step_id) if several else operation.result
     action = ACTIONS.get(operation.action_type)
@@ -238,8 +240,9 @@ def _record_result(
         if unread:
             kept = UNREAD
         entry = {"task_id": str(task.pk), "type": task.type, "output": kept}
-        operation.result = {"steps": {**done, step_id: entry}} if several else entry
-        operation.save(update_fields=["result", "updated_at"])
+        if planned:  # else `result` is the action's own record of its work, as of a scan
+            operation.result = {"steps": {**done, step_id: entry}} if several else entry
+            operation.save(update_fields=["result", "updated_at"])
     # also at a later attempt, when an earlier one could still read the answer
     return UNREAD["reason"] if unread or entry["output"] == UNREAD else _reason(entry, keep)
 
@@ -319,10 +322,40 @@ def _refuse_step(operation: Operation, differs: list[str]) -> None:
         )
 
 
+def _step_succeeded(
+    operation: Operation, step: dict[str, Any], entry: dict[str, Any] | None
+) -> bool:
+    """The database's verdict on a planned step whose answer `entry` keeps."""
+    if entry is None:
+        return False
+    if "watch" in step:
+        end = job_watch.end_of(operation, step["step_id"])
+        return end is not None and end.verdict.outcome == "succeeded"
+    action = ACTIONS.get(operation.action_type)
+    if entry["output"] == UNREAD or _reason(entry, action and action.keep_result):
+        return False
+    return AgentTask.objects.filter(
+        operation=operation,
+        step_id=step["step_id"],
+        state=AgentTask.State.SUCCEEDED,
+        needs_attention=False,
+    ).exists()
+
+
+def _has_succeeded(operation: Operation) -> bool:
+    """Whether every step of the plan has its verdict of success. An action whose plan has none does
+    its work in the platform, and `result` is what it recorded there."""
+    result = operation.result
+    if result is None:
+        return False
+    planned = steps.planned(operation)
+    done = result.get("steps", {}) if len(planned) > 1 else {e["step_id"]: result for e in planned}
+    return all(_step_succeeded(operation, e, done.get(e["step_id"])) for e in planned)
+
+
 def _succeed(operation: Operation) -> None:
-    """Only with a stored result for every step; call inside the transaction that locked it."""
-    recorded = operation.result
-    if recorded is None or _step_ids(operation) - steps.ended(operation):
+    """Only what the database says was done; call inside the transaction that locked it."""
+    if not _has_succeeded(operation):
         raise _non_retryable("no stored result; not reporting success")
     if operation.state in UNDER_WAY:
         operation = services.transition(operation, S.VERIFYING)
@@ -340,33 +373,50 @@ def _succeed(operation: Operation) -> None:
         )
 
 
-def _may_have_acted(operation: Operation) -> bool:
-    """A step was offered to the agent, and SHISO knows no end of it."""
+def _offered_changes(operation: Operation) -> QuerySet[AgentTask]:
+    """The tasks of its steps that change something and were offered to the agent."""
     offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False).exclude(
         type__in=OBSERVATION_TYPES  # reading changes nothing
     )
     if planned := _step_ids(operation):  # the questions about a job are no steps
-        offered = offered.filter(step_id__in=planned - steps.ended(operation))
-    return offered.exists()
+        offered = offered.filter(step_id__in=planned)
+    return offered
+
+
+def _may_have_acted(operation: Operation) -> bool:
+    """A step was offered to the agent, and SHISO knows no end of it."""
+    return _offered_changes(operation).exclude(step_id__in=steps.ended(operation)).exists()
+
+
+def _end_unknown(operation: Operation) -> bool:
+    """A step was offered and has no certain last word, or a job of it may still run."""
+    unsure = _offered_changes(operation).exclude(state__in=job_watch.ENDED, needs_attention=False)
+    return unsure.exists() or bool(steps.running_jobs(operation))
 
 
 @activity.defn(name="finish")
 @_db
 def finish(operation_id: str, outcome: str, reason: str) -> str:
-    """Close the operation. `unsure` is for an agent step that broke after its task was offered:
-    the effect may have happened, so it needs attention; if the task was never offered it is a
-    plain failure. Every other outcome is a known end, and gives back what the operation held.
-    Returns the state it chose: needs_attention or failed."""
+    """Close the operation, as far as the database agrees. One that needs attention is left to a
+    person. "succeeded" needs the verdict of every step. "failed" and "canceled" of one whose end is
+    not certain make it need attention, and it keeps what it holds. `unsure` is for an agent step
+    that broke after its task was offered: the effect may have happened; if the task was never
+    offered it is a plain failure. Returns the state it chose: needs_attention or failed."""
     with transaction.atomic():
         operation = _lock(operation_id)
         if operation.state in services.TERMINAL:
             return ""
+        if operation.state == S.NEEDS_ATTENTION:
+            return "needs_attention"
         steps.withdraw(operation)  # also a request to stop a job that was done before it was read
         if outcome == "unsure":
             if _may_have_acted(operation):
                 _needs_attention(operation, reason)
                 return "needs_attention"
             outcome = "failed"
+        if outcome != "succeeded" and operation.state in UNDER_WAY and _end_unknown(operation):
+            _needs_attention(operation, reason)
+            return "needs_attention"
         leases.settle(operation)  # every end from here on is a known one
         if outcome == "canceled":  # the person and the reason are in the request's own event
             services.transition(operation, S.CANCELED)
