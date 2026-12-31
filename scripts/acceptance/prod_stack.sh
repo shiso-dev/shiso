@@ -333,9 +333,15 @@ sudo ip link set veth-host up
 sudo ip netns exec other ip addr add 192.0.2.2/24 dev veth-other
 sudo ip netns exec other ip link set veth-other up
 sudo ip netns exec other ip route add default via 192.0.2.1
-sudo ip netns exec other python3 -m http.server 8099 --bind 192.0.2.2 >/dev/null 2>&1 &
+sudo ip netns exec other python3 -m http.server 8099 --bind 192.0.2.2 >"$WORK/listener.log" 2>&1 &
 LISTENER=$!
-check "the listener outside is there" wait_for 20 curl -sf -o /dev/null -m 2 http://192.0.2.2:8099/
+# The runner's own network service may take the address of a new device away: it is set again until the listener answers.
+outside() {
+  sudo ip addr replace 192.0.2.1/24 dev veth-host
+  curl -sf -o /dev/null -m 2 http://192.0.2.2:8099/
+}
+wait_for 20 outside || { ip addr show veth-host; sudo ip netns exec other ip addr; cat "$WORK/listener.log"; }
+check "the listener outside is there" outside
 for s in web worker background prune git; do
   expect "$s can still call out" "$(probe $s 192.0.2.2:8099)" open
 done
