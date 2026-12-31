@@ -37,18 +37,12 @@ func mountInside(t *testing.T, mount func(at string) error) {
 	t.Cleanup(func() { unix.Unmount(code+"/data", unix.MNT_DETACH) })
 	ok(t, os.WriteFile(code+"/data/kept", []byte("a client's"), 0o600))
 	_, a = g.place(2)
-	// The release may have its name of "being removed" by now.
-	for _, at := range []string{code, g.root + "/env/releases/" + going + "/code"} {
-		if _, err := os.Lstat(at); err == nil {
-			t.Cleanup(func() { unix.Unmount(at+"/data", unix.MNT_DETACH) })
-			if text, err := os.ReadFile(at + "/data/kept"); err != nil || string(text) != "a client's" {
-				t.Errorf("what is mounted inside the release was emptied: %v", err)
-			}
-			want(t, a, Refused, cannotWrite)
-			return
-		}
+	// The mount is found before the release loses its name.
+	t.Cleanup(func() { unix.Unmount(g.root+"/env/releases/"+going+"/code/data", unix.MNT_DETACH) })
+	if text, err := os.ReadFile(code + "/data/kept"); err != nil || string(text) != "a client's" {
+		t.Errorf("the release lost its name, or what is mounted inside it was emptied: %v", err)
 	}
-	t.Error("the release with the mount is gone")
+	want(t, a, Refused, cannotWrite)
 }
 
 func TestHostARecordOfTheReleasesInUseThatIsNotRootsRemovesNothing(t *testing.T) {

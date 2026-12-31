@@ -160,7 +160,7 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 	}
 	// A record that is not written could let a release go that odoo.conf names by now.
 	if err := s.saveInUse(l, e); err != nil {
-		return l, nil, lock, "bad_state", said(err)
+		return l, nil, lock, recordWord(err), said(err)
 	}
 	return l, e, lock, "", ""
 }
