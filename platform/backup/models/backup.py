@@ -21,6 +21,7 @@ class Backup(models.Model):
         CAPTURED = "captured", "On its own server only"  # finished, no checked copy elsewhere yet
         UNSURE = "unsure", "May be deleted"  # finished, and a later run can have deleted it
         USABLE = "usable"
+        LOST = "lost", "No copy left"  # gone from its server and from the storage
         FAILED = "failed"
         EXPIRED = "expired"
 
@@ -81,6 +82,7 @@ class Backup(models.Model):
             "captured": ("warning", "warning"),
             "unsure": ("warning", "warning"),
             "usable": ("success", "check"),
+            "lost": ("danger", "cross"),
             "failed": ("danger", "cross"),
             "expired": ("neutral", "clock"),
         }
@@ -103,7 +105,7 @@ class Backup(models.Model):
                 )
                 | Q(
                     ~Q(name=""),
-                    state__in=("captured", "unsure", "usable", "expired"),
+                    state__in=("captured", "unsure", "usable", "lost", "expired"),
                     complete__isnull=False,
                     manifest_sha256__regex=r"^[0-9a-f]{64}$",
                     started_at__isnull=False,

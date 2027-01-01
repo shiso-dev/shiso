@@ -49,8 +49,6 @@ def test_the_settings_hold_the_one_lowest_period():
 def test_an_installed_smaller_value_becomes_a_year(stored, after, events):
     ensure_roles()
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
-    # That release had no setting with a list to choose from: going back would empty the list.
-    Setting.objects.filter(type="choice").delete()
     try:
         MigrationExecutor(connection).migrate([("configuration", "0005_retention_defaults_455")])
         Setting.objects.filter(key=KEY).update(floor=1, value=stored)

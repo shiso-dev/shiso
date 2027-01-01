@@ -98,12 +98,14 @@ export function undoToast(id: number) {
   remove(id);
   run();
 }
+/** Sends every change that still waits for its undo. */
+export function commitUndos() {
+  // Dismissed, not only committed: a page restored from the back-forward cache must not show
+  // an Undo for a change that was already sent.
+  for (const item of state.items) if (item.undo) dismiss(item.id);
+}
 if (typeof window !== "undefined")
-  window.addEventListener("pagehide", () => {
-    // Dismissed, not only committed: a page restored from the back-forward cache must not show
-    // an Undo for a change that was already sent.
-    for (const item of state.items) if (item.undo) dismiss(item.id);
-  });
+  window.addEventListener("pagehide", commitUndos);
 export function dismiss(id: number) {
   const item = state.items.find((entry) => entry.id === id);
   const commit = item?.undo?.commit;

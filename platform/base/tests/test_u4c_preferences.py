@@ -100,6 +100,7 @@ def test_shared_filter_trimmed_choices_drop_with_notice_and_never_widen_scope(wo
                         label="Private B",
                         groups="administrator",
                         domain=[["client", "=", world.b.pk]],
+                        group=9,  # another question than the kind: it still narrows
                     ),
                 ),
             ),
