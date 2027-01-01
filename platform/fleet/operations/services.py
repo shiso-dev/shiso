@@ -20,6 +20,7 @@ from base.accounts import permission_files
 from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
+from base.accounts.services import is_system_actor
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client
@@ -336,7 +337,8 @@ def require_capability(
     """The person may run this action on these targets now. Asked when an operation is created and,
     when no approver answers for it, again before each of its steps."""
     action = ACTIONS[action_type]
-    if action.capability is None:
+    # the system actor holds no grant and is an administrator for what SHISO itself starts (0170)
+    if action.capability is None or is_system_actor(principal):
         return
     if holds_capability(principal, action.capability, action_type, targets, effects):
         return
