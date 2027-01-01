@@ -14,7 +14,7 @@ from django.db.models.functions import Cast
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
-from base.accounts.services import system_actors
+from base.accounts.services import is_system_actor
 from base.configuration.values import settings_value
 from base.tenancy.models import Project
 from fleet.operations.actions import Action
@@ -89,17 +89,6 @@ def _subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, s
     return {pk: repository.path for pk, repository in repositories_of(operations, ctx).items()}
 
 
-def _fetch_subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, str]:
-    """Only a trigger link fetches as the system (the scheduled looks make no operation), so its
-    fetches say who asked."""
-    system = set(system_actors().values_list("pk", flat=True))
-    linked = {one.pk for one in operations if one.principal_id in system}
-    return {
-        pk: f"{path} (trigger link)" if pk in linked else path
-        for pk, path in _subjects(operations, ctx).items()
-    }
-
-
 def _plan(targets: list[dict[str, Any]], arguments: dict[str, Any]) -> Repository:
     """The repository, when a check of it can start now."""
     named = _named(targets, arguments)
@@ -132,7 +121,10 @@ def _plan_fetch(
 ) -> list[dict[str, Any]]:
     if _plan(targets, arguments).state in Repository.NEEDS_PERSON:
         raise Conflict(VERIFY_FIRST)
-    return [{"effect": "fetch", **arguments}]
+    effect = {"effect": "fetch", **arguments}
+    if is_system_actor(viewer):  # only a trigger link fetches as the system, who asks it all along
+        effect["message"] = "Started by the trigger link"
+    return [effect]
 
 
 ACTION = Action(
@@ -153,7 +145,6 @@ FETCH_ACTION = replace(
     title="Fetch repository",
     plan=_plan_fetch,
     workflow="SourceFetchWorkflow",
-    subjects=_fetch_subjects,
     uncancellable="A repository fetch cannot be cancelled.",
 )
 

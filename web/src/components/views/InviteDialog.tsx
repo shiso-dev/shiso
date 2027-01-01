@@ -48,7 +48,7 @@ export default function InviteDialog({
   // the window keeps the heading it opened with: making the link turns the person into one invited
   const [anew] = useState(again);
   const [copied, setCopied] = useState(false);
-  const shown = useRef<HTMLInputElement>(null);
+  const shown = useRef<HTMLTextAreaElement>(null);
   useBeforeUnload(() => Boolean(link));
   async function issue() {
     if (busy.current) return;
@@ -107,16 +107,18 @@ export default function InviteDialog({
           <>
             <p>
               {trigger
-                ? "Add this link as a webhook at your Git host."
+                ? "Enter this link at your Git host or in your script."
                 : `Send this link to ${name}.`}{" "}
               It is shown only now; after you close this window it cannot be
               shown again.
             </p>
             <FieldGroup>
               <FieldRow label="Link" htmlFor="invite-link">
-                <input
+                <textarea
                   ref={shown}
                   id="invite-link"
+                  className={styles.secret}
+                  rows={2}
                   readOnly
                   value={link}
                   onFocus={(event) => event.currentTarget.select()}

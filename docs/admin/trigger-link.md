@@ -1,13 +1,13 @@
-# Start a check with a trigger link
+# Start a fetch with a trigger link
 
-For whoever manages the source of a project. SHISO looks for new commits by itself, at the interval of the setting "Look for new commits every". A trigger link makes it look at once after a push: your Git host, or a script, calls a secret address.
+For whoever manages the source of a project. SHISO checks for new commits by itself, at the interval of the setting "Check interval (minutes)" (Settings, Code). A trigger link makes it fetch at once after a push: your Git host, or a script, calls a secret address. The Git host must be able to reach this SHISO address.
 
 ## Make the link
 
 1. Open the repository and choose **New trigger link** in its gear menu.
 2. Copy the link. It is shown only now; SHISO keeps no copy it could show again.
 
-The group **Access** of the repository then says when the link was made and last used. **New trigger link** makes another one and ends the old one; **Remove trigger link** ends it. Anyone who has the link can start a check, and nothing else.
+The group **Access** of the repository then says when the link was made and last used. **New trigger link** makes another one and ends the old one; **Remove trigger link** ends it. Anyone who has the link can start a fetch, and nothing else.
 
 ## GitHub
 
@@ -27,7 +27,7 @@ curl -X POST 'https://shiso.example.com/api/v1/hooks/git/<your secret>'
 
 | Answer | Meaning |
 |--------|---------|
-| 202 | The link is right. SHISO starts a check, unless one already waits or runs, too many checks are open, or a person has to look at the repository first; then its own next look finds the push. |
+| 202 | The link is right. SHISO fetches now, or, when a fetch or a verification already waits or runs or too many are open, finds the push at its next check. While the repository waits for a person (not verified yet, for example), nothing is fetched. |
 | 404 | No such link: removed, replaced or mistyped, or the client is not active. |
 | 429 | Too many calls from one address (300 in a minute). |
 

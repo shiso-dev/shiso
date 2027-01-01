@@ -21,6 +21,7 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.api import ScopedProjectField
 from base.tenancy.models import Project
+from base.tracking import log
 from base.unique_words import rule_sentence
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
 from source import checking, services, trigger_links
@@ -140,14 +141,19 @@ def _confirm_host(request: Request, repository: Repository, data: dict[str, Any]
 
 def _new_trigger_link(request: Request, repository: Repository, data: dict[str, Any]) -> Response:
     """The link is shown in this answer only: SHISO keeps the hash of its secret."""
-    url = trigger_links.create(_locked(repository))
+    repository = _locked(repository)
+    done = "replaced" if repository.trigger_hash else "created"
+    url = trigger_links.create(repository)
+    log(repository, request.user, f"Trigger link {done}")
     return Response({"trigger_url": url}, status=201, headers={"Cache-Control": "no-store"})
 
 
 def _remove_trigger_link(
     request: Request, repository: Repository, data: dict[str, Any]
 ) -> dict[str, Any]:
-    trigger_links.remove(_locked(repository))
+    repository = _locked(repository)
+    trigger_links.remove(repository)
+    log(repository, request.user, "Trigger link removed")
     return {"id": repository.pk}
 
 
@@ -204,9 +210,7 @@ class RepositorySerializer(ActionSerializer[Repository]):
         return bool(obj.trigger_hash)
 
     def get_checks_by_itself(self, obj: Repository) -> str:
-        minutes = int(checking.interval().total_seconds() // 60)
-        every = "minute" if minutes == 1 else f"{minutes} minutes"
-        return f"SHISO still looks by itself every {every}"
+        return checking.how_often(obj)
 
     def get_actions(self, obj: Repository) -> dict[str, dict[str, Any]]:
         return actions(

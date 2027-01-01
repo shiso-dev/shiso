@@ -348,7 +348,7 @@ fields.add("trigger_link", ({ record }) => {
     ? new Date(text(record.trigger_used_at))
     : null;
   return (
-    <span>
+    <span className={styles.lines}>
       <span>
         Created {made.toLocaleDateString("en-GB", { dateStyle: "medium" })}
       </span>
