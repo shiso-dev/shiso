@@ -255,3 +255,35 @@ it("Fetch now is followed too, and what it brought is read again", async () => {
     expect(read).toHaveBeenCalledWith({ queryKey: ["related-records"] }),
   );
 });
+
+it("sends the change the question was about, not one that arrived while it was open", async () => {
+  cleanup();
+  client.clear();
+  shown = {
+    ...shown,
+    open_change_id: 4,
+    actions: { accept_change: { allowed: true } },
+  };
+  const page = {
+    actions: [],
+    form: {
+      ...(metadata as { form: ViewNode }).form,
+      children: [button("accept_change", "Accept this change", "Same one.")],
+    },
+  } as never;
+  render(
+    <QueryClientProvider client={client}>
+      <RecordPage config={config} id="7" metadata={page} />
+    </QueryClientProvider>,
+  );
+  await click("Accept this change");
+  const dialog = await screen.findByRole("dialog");
+  shown = { ...shown, open_change_id: 5 };
+  await act(() => client.refetchQueries({ queryKey: KEY }));
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Accept this change" }),
+  );
+  expect(write).toHaveBeenCalledWith(url("accept_change"), "POST", "t", {
+    change: 4,
+  });
+});

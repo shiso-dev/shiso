@@ -57,3 +57,9 @@ it("says a record was archived and unarchived", () => {
     "Out was unarchived.",
   );
 });
+
+it("says a service was marked as gone", () => {
+  expect(actionWords("accept_change", "Mark as gone", "odoo").toast).toBe(
+    "Marked as gone.",
+  );
+});

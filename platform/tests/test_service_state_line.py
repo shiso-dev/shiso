@@ -6,8 +6,10 @@ from typing import Any
 
 import pytest
 
+from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world  # noqa: F401
-from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.view_engine import access
 from discovery.models import Relation, Resource
 from discovery.models.resource import UNCONFIRMED
 from fleet.operations.models import Operation
@@ -158,3 +160,34 @@ def test_a_database_with_assign_again_says_why(world: Any) -> None:
 def test_set_up_on_server_is_in_the_gear_on_a_phone() -> None:
     found = {node["action"]: node for node in buttons("tenancy.Environment")}
     assert found["set_up_server"]["phone_menu"]
+
+
+def test_a_failure_note_says_no_state_of_a_service_the_reader_may_not_see(
+    world: Any, monkeypatch: Any
+) -> None:
+    from tests.test_service_control_ends import done, started, two_services
+    from workflows import activities
+
+    two_services(world)
+    boss, reader = make_admin(), make_user("ops")
+    grant(reader, "operations", client=world.a)
+    op, plan = started(boss, world)
+    result = done(op, plan[0], "failed")
+    activities.finish(str(op.pk), result["outcome"], result.get("reason", ""))
+    status = {"active_state": "active", "main_pid": 7}
+    Resource.objects.filter(name="a.service").update(status=status)
+    url = f"{MODELS}/operations.operation/{op.pk}"
+    assert "last seen running" in get(boss, url)["failure_note"]["text"]
+    rules = type(access.load())
+    scoped = rules.scoped
+
+    def without_services(self: Any, model: str, ctx: Any, *args: Any, **kwargs: Any) -> Any:
+        found = scoped(self, model, ctx, *args, **kwargs)
+        if model.lower() == "discovery.resource" and ctx.user_id == reader.pk:
+            return found.exclude(kind="runtime")
+        return found
+
+    monkeypatch.setattr(rules, "scoped", without_services)
+    note = get(reader, url)["failure_note"]
+    assert "did not restart" in note["text"]
+    assert "last seen" not in note["text"] and note["at"] is None

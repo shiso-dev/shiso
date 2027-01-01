@@ -8,7 +8,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 from base.inheritance import computed
-from fleet.operations.actions import action_choices
+from fleet.operations.actions import SERVICE_ACTIONS, action_choices
 
 
 def status_choices() -> list[tuple[str, str]]:
@@ -112,8 +112,17 @@ class Operation(models.Model):
     @classmethod
     def ended(cls) -> models.Q:
         """The failed ones, and those that need attention, that nobody has to look at any more:
-        dealt with, or followed by one of the same kind that succeeded on all of their targets."""
-        good = cls.objects.filter(
+        dealt with, or followed by one of the same kind that succeeded on all of their targets.
+        A service one must also name the same service: its target may be only the server."""
+        from fleet.operations.models.plan_revision import PlanRevision  # it imports this module
+
+        def named(operation: str | models.OuterRef) -> models.Subquery:
+            plans = PlanRevision.objects.filter(operation=models.OuterRef(operation))
+            return models.Subquery(plans.order_by("-number").values("content__arguments")[:1])
+
+        good = cls.objects.annotate(named=named("pk")).filter(
+            ~models.Q(action_type__in=SERVICE_ACTIONS)
+            | models.Q(named=named(models.OuterRef("pk"))),
             state=cls.State.SUCCEEDED,
             action_type=models.OuterRef("action_type"),
             targets__contains=models.OuterRef("targets"),

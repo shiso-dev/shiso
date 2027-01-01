@@ -19,7 +19,16 @@ const IRREGULAR: Record<string, string> = {
   set: "set",
   sign: "signed",
 };
-const PARTICLES = new Set(["in", "out", "off", "on", "up", "down", "again"]);
+const PARTICLES = new Set([
+  "in",
+  "out",
+  "off",
+  "on",
+  "up",
+  "down",
+  "again",
+  "as",
+]);
 
 function past(verb: string): string {
   const word = verb.toLowerCase();

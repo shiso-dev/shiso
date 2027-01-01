@@ -5816,6 +5816,8 @@ export interface components {
             readonly looks_like: string;
             readonly workspace_route: string | null;
             readonly open_change: string;
+            readonly open_change_id: number | null;
+            readonly open_change_gone: boolean;
             readonly service_doubt: {
                 tone: string;
                 icon: string;

@@ -1285,7 +1285,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -4122,7 +4154,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -6961,7 +7025,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -8698,7 +8794,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -11442,7 +11570,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -13159,7 +13319,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -14805,7 +14997,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",
@@ -15461,7 +15685,39 @@
         "key": "accept_change",
         "kind": "secondary",
         "label": "Accept this change",
-        "type": "button"
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "open_change",
+          "=",
+          ""
+         ],
+         [
+          "open_change_gone",
+          "=",
+          true
+         ]
+        ]
+       },
+       {
+        "action": "accept_change",
+        "confirm": "SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again.",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change:secondary",
+        "kind": "secondary",
+        "label": "Mark as gone",
+        "type": "button",
+        "visible": [
+         "!",
+         [
+          "open_change_gone",
+          "=",
+          false
+         ]
+        ]
        },
        {
         "action": "assign_again",

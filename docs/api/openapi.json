@@ -25483,6 +25483,15 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "open_change_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "open_change_gone": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "service_doubt": {
                         "type": "object",
                         "nullable": true,
@@ -25630,6 +25639,8 @@
                     "observation",
                     "odoo_enterprise",
                     "open_change",
+                    "open_change_gone",
+                    "open_change_id",
                     "same_odoo_id",
                     "scan",
                     "service_doubt",

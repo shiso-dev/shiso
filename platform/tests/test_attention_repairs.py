@@ -12,6 +12,7 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from fleet.operations import services
 from fleet.operations.models import Operation
+from workflows.tests.service_control_helpers import one_connection as one_connection
 
 from .test_attention_right import (
     _fresh_settings as _fresh_settings,
@@ -23,6 +24,7 @@ from .test_attention_right import (
     incident_of,
     operation,
 )
+from .test_planned_stops import Odoo
 
 pytestmark = pytest.mark.django_db
 INCIDENTS = "/api/v1/models/monitoring.incident/"
@@ -118,3 +120,15 @@ def test_a_failed_and_a_waiting_operation_say_who_asked(world):  # noqa: F811
         made = operation(state, world.envs[key], by=asker)
         (found,) = [row for row in answer(boss)["results"] if row["id"] == str(made.pk)]
         assert found["requested_by"] and found["requested_at"]
+
+
+def test_a_good_restart_of_another_service_ends_no_failed_one(world):  # noqa: F811
+    odoo = Odoo(world, "odoo-a.service", "odoo-b.service")
+    odoo.did("restart", 1, "odoo-a.service", end=Operation.State.FAILED)
+    failed = Operation.objects.get(state=Operation.State.FAILED)
+    ended = Operation.objects.filter(Operation.ended(), pk=failed.pk)
+    odoo.did("restart", 5, "odoo-b.service")
+    Operation.objects.filter(pk=failed.pk).update(updated_at=failed.finished_at)
+    assert not ended.exists()
+    odoo.did("restart", 9, "odoo-a.service")
+    assert ended.exists()

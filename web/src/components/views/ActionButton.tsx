@@ -122,6 +122,16 @@ actions.add("confirm_host", async (record, services, endpoint) => {
   );
 });
 
+// The change the person read goes along: the server refuses if a newer one stands there now.
+actions.add("accept_change", async (record, services, endpoint) => {
+  await writeJSON(
+    recordPath(endpoint!, record.id, "accept_change"),
+    "POST",
+    services.startData.csrf_token,
+    { change: record.open_change_id },
+  );
+});
+
 actions.add("cancel_change", async (record, services) => {
   const { response, error } = await services.api.POST(
     "/api/v1/models/modules.module/{id}/actions/{action}",

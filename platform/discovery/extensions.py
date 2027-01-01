@@ -8,9 +8,10 @@ from typing import Any
 
 from django.db import models
 from django.db.models import Count, Min, Q, QuerySet
+from rest_framework import serializers
 from rest_framework.request import Request
 
-from base.accounts import permission_keys
+from base.accounts import action_reasons, permission_keys
 from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
@@ -372,19 +373,46 @@ def _open_change(resource: Any) -> Any:
     return resource.proposals.filter(state=DriftProposal.State.OPEN).order_by("pk").last()
 
 
+CHANGED_MEANWHILE = "This changed meanwhile. Read it again."
+
+
 def check_accept_change(ctx: AuthorityContext, resource: Any) -> str | None:
-    proposal = _open_change(resource) if resource.kind == "runtime" else None
+    if resource.kind != "runtime":
+        return NOTHING_TO_REPAIR
+    # a window opened before the change was closed is told so, not refused as by role
+    proposal = _open_change(resource) or resource.proposals.order_by("pk").last()
     if proposal is None:
         return NOTHING_TO_REPAIR
     proposal.resource = resource
-    return adoption.check_accept_proposal(adoption.adopt_context(ctx.user()), proposal)
+    reason = adoption.check_accept_proposal(adoption.adopt_context(ctx.user()), proposal)
+    return CHANGED_MEANWHILE if reason == action_reasons.PROPOSAL_STATE else reason
+
+
+class ShownChange(serializers.Serializer[Any]):
+    change = serializers.IntegerField()  # the `open_change_id` of the page that asked
 
 
 def _accept_change(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
     from discovery.guided_api import run_service  # an API module; not at model start
 
-    run_service(lambda: adoption.resolve_proposal(request.user, _open_change(resource).pk, True))
+    def accept() -> None:
+        proposal = _open_change(resource)
+        if proposal is None or proposal.pk != data["change"]:
+            raise adoption.Conflict(CHANGED_MEANWHILE)
+        adoption.resolve_proposal(request.user, proposal.pk, True)
+
+    run_service(accept)
     return {}
+
+
+def _offered_change(resource: Any, request: Request) -> Any:
+    """The open change this person may accept, else None."""
+
+    def build() -> Any:
+        allowed = check_accept_change(authority_of(request), resource) is None
+        return _open_change(resource) if allowed else None
+
+    return once(request, ("open_change", resource.pk), build)
 
 
 def check_assign_again(ctx: AuthorityContext, resource: Any) -> str | None:
@@ -466,7 +494,11 @@ class ResourceRepair(Extends):
 
     record_actions = (
         ModelAction(
-            key="accept_change", check=check_accept_change, run=_accept_change, shows_reason=True
+            key="accept_change",
+            check=check_accept_change,
+            run=_accept_change,
+            arguments=ShownChange,
+            shows_reason=True,
         ),
         ModelAction(
             key="assign_again", check=check_assign_again, run=_assign_again, shows_reason=True
@@ -476,16 +508,26 @@ class ResourceRepair(Extends):
     @computed(schema={"type": "string"}, detail_only=True)
     def open_change(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
         """What changed, old and new, for whoever may accept it; else empty."""
-        ctx = authority_of(request)
         found = {}
         for resource in records:
-            allowed = check_accept_change(ctx, resource) is None
-            changes = _open_change(resource).changes if allowed else {}
+            proposal = _offered_change(resource, request)
+            changes = proposal.changes if proposal else {}
             found[resource.pk] = ", ".join(
                 f"{key.replace('_', ' ').capitalize()}: {change['from']} \u2192 {change['to']}"
                 for key, change in changes.items()
             )
         return found
+
+    @computed(schema={"type": "integer", "nullable": True}, detail_only=True)
+    def open_change_id(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """Which change `open_change` says, sent back by who accepts it."""
+        return {r.pk: getattr(_offered_change(r, request), "pk", None) for r in records}
+
+    @computed(schema={"type": "boolean"}, detail_only=True)
+    def open_change_gone(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """Whether that change is that the service is no longer found."""
+        found = {r.pk: _offered_change(r, request) for r in records}
+        return {pk: bool(p and "present" in p.changes) for pk, p in found.items()}
 
     @computed(schema=DOUBT_LINE, detail_only=True)
     def service_doubt(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:

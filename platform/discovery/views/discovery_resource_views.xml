@@ -37,7 +37,11 @@
           <button name="stop" string="Stop..." class="btn-menu" destructive="1" confirm="Odoo stops until somebody starts it." dialog="service" phone_menu="1"/>
           <button name="accept_change" string="Accept this change"
                   confirm="You confirm that this is still the same Odoo service."
-                  confirm_fields="open_change"/>
+                  confirm_fields="open_change"
+                  invisible="['|', ('open_change', '=', ''), ('open_change_gone', '=', True)]"/>
+          <button name="accept_change" string="Mark as gone"
+                  confirm="SHISO no longer finds this service on its server. Mark as gone ends its management. If a scan finds it again, you adopt it again."
+                  invisible="[('open_change_gone', '=', False)]"/>
           <button name="assign_again" string="Assign again"
                   confirm="SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment."
                   confirm_fields="environment_link"/>

@@ -315,20 +315,17 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
     ctx = AuthorityContext.for_user(viewer)
     seen = access.load().scoped("discovery.Resource", ctx)
     runtimes = _runtimes_of(failed)
-    links = [
-        {"label": _named_value(r), "href": f"/resources/{r.pk}"}
-        for r in runtimes
-        if seen.filter(pk=r.pk).exists()
-    ]
+    shown = [r for r in runtimes if seen.filter(pk=r.pk).exists()]
+    links = [{"label": _named_value(r), "href": f"/resources/{r.pk}"} for r in shown]
     own = [t["id"] for t in operation.targets if t["type"] == "environment"]
     environments = list(visible_environments(ctx).filter(pk__in=own))
     links += [{"label": e.name, "href": f"/environments/{e.pk}"} for e in environments]
     parts, at = [], None
     if failed:
         part = f"{_listed_services(failed)} did not {verb}"
-        if len(runtimes) == 1 and (running := runtimes[0].runs()) is not None:
+        if len(runtimes) == 1 and shown and (running := shown[0].runs()) is not None:
             part += f"; last seen {'running' if running else 'stopped'}, {{time}}"
-            at = runtimes[0].last_seen.isoformat()
+            at = shown[0].last_seen.isoformat()
         parts.append(f"{part}.")
     if untouched:
         were = "was" if len(untouched) == 1 else "were"

@@ -264,10 +264,10 @@ def _service_action(verb: str) -> Action:
     )
 
 
+SERVICE_ACTIONS = {f"core.service.{verb}": verb for verb in ("restart", "start", "stop")}
+
 ACTIONS: dict[str, Action] = {
-    "core.service.restart": _service_action("restart"),
-    "core.service.start": _service_action("start"),
-    "core.service.stop": _service_action("stop"),
+    **{key: _service_action(verb) for key, verb in SERVICE_ACTIONS.items()},
     # Read-only, so no approval (decision 0041); the four probes are issued by its own workflow.
     "host.discover": Action(
         title="Host scan",
