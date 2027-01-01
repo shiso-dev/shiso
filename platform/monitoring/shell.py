@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from typing import Any
 
-from django.db.models import Q, QuerySet
+from django.db.models import Q
 from rest_framework.request import Request
 
 from base.shell_parts import URGENT, AttentionKind, AttentionSource, attention_item
@@ -15,47 +15,35 @@ from monitoring.models.incident import ACTIVE
 from monitoring.readings import counted_by, failed_operations
 
 
-def _open_incidents(view: Any) -> QuerySet[Incident]:
-    found: QuerySet[Incident] = view.get_queryset().filter(state="open")
-    return found
-
-
-def _active_incidents(request: Request, view: Any) -> list[dict[str, Any]]:
-    """The open and the taken over ones, read once for the numbers on the clients and for what
-    they cover."""
-    cached: list[dict[str, Any]] | None = getattr(request, "active_incidents", None)
+def _active_incidents(request: Request, view: Any) -> list[Incident]:
+    """The open and the taken over ones, read once for the rows, the numbers on the clients and
+    what they cover."""
+    cached: list[Incident] | None = getattr(request, "active_incidents", None)
     if cached is None:
-        found = view.get_queryset().filter(state__in=ACTIVE)
-        cached = list(
-            found.values(
-                "state",
-                "host_id",
-                "environment_id",
-                "environment__client_id",
-                "opened_at",
-                "last_seen_at",
-                "rule__event_type",
-                "rule__metric",
-            )
-        )
+        found = view.get_queryset().filter(state__in=ACTIVE).select_related("environment", "rule")
+        cached = list(found)
         request.active_incidents = cached  # type: ignore[attr-defined]
     return cached
 
 
+def _open_incidents(request: Request, view: Any) -> list[Incident]:
+    return [one for one in _active_incidents(request, view) if one.state == Incident.State.OPEN]
+
+
 def _incident_clients(request: Request, view: Any) -> Iterable[int | None]:
-    incidents = _active_incidents(request, view)
-    return [row["environment__client_id"] for row in incidents if row["state"] == "open"]
+    found = _open_incidents(request, view)
+    return [one.environment.client_id if one.environment else None for one in found]
 
 
 def _incident_covers(request: Request, view: Any) -> Iterable[tuple[str, str]]:
     """The offline row of a server that an incident is about, and the failed operations that an
     "operation failed" incident counted. One taken over covers them too: it is on Incidents."""
     covered, counted = [], Q()
-    for row in _active_incidents(request, view):
-        if row["rule__event_type"] == "agent_offline" and row["host_id"] is not None:
-            covered.append(("offline_host", str(row["host_id"])))
-        elif row["rule__metric"] == "operation.failed" and row["environment_id"] is not None:
-            counted |= counted_by(row)
+    for incident in _active_incidents(request, view):
+        if incident.rule.event_type == "agent_offline" and incident.host_id is not None:
+            covered.append(("offline_host", str(incident.host_id)))
+        elif incident.rule.metric == "operation.failed" and incident.environment_id is not None:
+            counted |= counted_by(incident)
     if counted:
         found = failed_operations().filter(counted).values_list("pk", flat=True)
         covered += [("failed_operation", str(pk)) for pk in found]
@@ -64,7 +52,7 @@ def _incident_covers(request: Request, view: Any) -> Iterable[tuple[str, str]]:
 
 def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
-    found = list(_open_incidents(view).select_related("environment", "rule"))
+    found = _open_incidents(request, view)
     counted = counted_operations(request, found)
     newest = [operations[0] for operations in counted.values()]
     names = dict(zip((one.pk for one in newest), operation_names(request, newest), strict=True))

@@ -29,7 +29,7 @@ from .alerts_helpers import (
 pytestmark = pytest.mark.django_db
 LEFT = {
     "Severity", "Kind", "Times seen", "Client", "Project", "Environment", "Server",
-    "During maintenance",
+    "During maintenance", "Operations",
 }  # fmt: skip
 RIGHT = {"Opened", "Last seen", "Recovered", "Acknowledged", "Acknowledged by", "Note"}
 LINKS = {
@@ -63,7 +63,12 @@ def links(user: User, incident: Any) -> dict[str, str]:
     drawn = {}
     for fields in groups(user).values():
         for label, node in fields.items():
-            if node.get("widget") == "reference" and record[node["display_field"]] is not None:
+            if node.get("widget") != "reference":
+                continue
+            if not node["display_field"]:  # the value names its own addresses
+                for target in record[node["field"]] or []:
+                    drawn[label] = target["href"]
+            elif record[node["display_field"]] is not None:
                 drawn[label] = f"{node['route']}/{record[node['reference_id']]}"
     return drawn
 

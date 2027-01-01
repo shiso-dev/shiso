@@ -73,7 +73,7 @@ HELD = """(() => {
   const arrived = new Promise(resolve => { window.arrive = resolve; });
   const real = window.fetch;
   window.fetch = async (input, init) => {
-    if (!String(input.url ?? input).endsWith('/api/v1/attention?page_size=1'))
+    if (!String(input.url ?? input).endsWith('/api/v1/attention?page_size=1&mine=true'))
       return real(input, init);
     const count = await arrived, found = await (await real(input, init)).json();
     return new Response(JSON.stringify({...found, count}),

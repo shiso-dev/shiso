@@ -81,7 +81,7 @@ it("tells a screen reader the order the rows really come in", () => {
   );
 });
 
-it("has no search options to open, and says what a typed term will search", async () => {
+it("offers its own filter before the page is read, and says what a typed term will search", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise<Response>(() => {})),
@@ -95,9 +95,10 @@ it("has no search options to open, and says what a typed term will search", asyn
     </ServicesContext.Provider>,
   );
   const box = screen.getByRole("combobox", { name: "Search this list" });
-  expect(screen.queryByRole("button", { name: "Search options" })).toBeNull();
   await userEvent.click(box);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(
+    await screen.findByRole("button", { name: "Urgent and mine" }),
+  ).toBeTruthy();
   await userEvent.type(box, "down");
   expect(await screen.findByText(/Search all fields for/)).toBeTruthy();
 });

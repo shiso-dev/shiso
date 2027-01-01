@@ -160,7 +160,7 @@ def answering(page: Page, count: int) -> None:
         found = route.fetch()
         route.fulfill(response=found, json={**found.json(), "count": count})
 
-    page.route("**/api/v1/attention?page_size=1", answer)
+    page.route("**/api/v1/attention?page_size=1&mine=true", answer)
 
 
 @pytest.mark.parametrize("width", [375, 1280, 1440, 1800])

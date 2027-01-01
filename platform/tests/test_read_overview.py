@@ -86,7 +86,7 @@ def test_attention_permissions_scoping_and_paging(world):
     assert api.get(second["previous"]).json() == first
     assert set(first["results"][0]) == {
         "kind", "id", "label", "detail", "status", "tone", "icon", "raised_at", "route",
-        "client", "client_name", "count", "list_label",
+        "client", "client_name", "count", "list_label", "requested_by", "requested_at",
     }  # fmt: skip
     for params in ({"page_size": 101}, {"cursor": "!!!"}, {"client": "bad"}):
         assert api.get("/api/v1/attention", params).status_code == 400

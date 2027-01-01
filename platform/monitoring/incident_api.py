@@ -66,19 +66,15 @@ def check_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
 def counted_operations(request: Request, found: list[Incident]) -> dict[int, list[Any]]:
     """The failed operations that each "operation failed" incident counted, the newest first, of
     those the person sees. One that somebody dealt with, or that a later run ended, stays."""
-    rows: dict[int, dict[str, Any]] = {
-        incident.pk: {
-            "environment_id": incident.environment_id,
-            "opened_at": incident.opened_at,
-            "last_seen_at": incident.last_seen_at,
-        }
+    rows = [
+        incident
         for incident in found
         if incident.rule.metric == "operation.failed" and incident.environment_id is not None
-    }
+    ]
     view = list_view(request, OperationViewSet) if rows else None
     if view is None:
         return {}
-    wanted = reduce(or_, (counted_by(row) for row in rows.values()))
+    wanted = reduce(or_, (counted_by(row) for row in rows))
     failed = Operation.objects.filter(wanted, state=Operation.State.FAILED)
     seen = list(view.get_queryset().filter(pk__in=failed.values("pk")).order_by("-updated_at"))
     targets = set(
@@ -87,13 +83,13 @@ def counted_operations(request: Request, found: list[Incident]) -> dict[int, lis
         )
     )
     counted = {
-        pk: [
+        row.pk: [
             operation
             for operation in seen
-            if (operation.pk, row["environment_id"]) in targets
-            and row["opened_at"] <= operation.updated_at < row["last_seen_at"] + MINUTE
+            if (operation.pk, row.environment_id) in targets
+            and row.opened_at <= operation.updated_at < row.last_seen_at + MINUTE
         ]
-        for pk, row in rows.items()
+        for row in rows
     }
     return {pk: operations for pk, operations in counted.items() if operations}
 

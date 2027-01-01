@@ -63,9 +63,7 @@ const asked = () =>
 const chip = () =>
   screen.queryByRole("button", { name: "Remove filter: Urgent and mine" });
 async function choose(name: string) {
-  await userEvent.click(
-    screen.getByRole("button", { name: "Search options" }),
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Search options" }));
   await userEvent.click(await screen.findByRole("button", { name }));
 }
 

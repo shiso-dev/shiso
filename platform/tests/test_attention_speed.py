@@ -57,6 +57,8 @@ def without_times_and_ids(value: Any, key: str = "") -> Any:
         return {k: without_times_and_ids(v, k) for k, v in value.items()}
     if isinstance(value, list):
         return [without_times_and_ids(v) for v in value]
+    if key == "requested_by" and re.fullmatch(r"o[0-9a-f]{8}", value or ""):
+        return "N"  # the made operation's own person has a random name
     if key == "client" and value is not None:
         return "N"
     if not isinstance(value, str):

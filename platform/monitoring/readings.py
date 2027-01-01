@@ -33,7 +33,7 @@ from fleet.agents.services import SAMPLE_DELAY, sample_intervals
 from fleet.operations.models import Operation
 from monitoring import catalogue, health, schedule_runs
 from monitoring.ingest import environment_uuid
-from monitoring.models import AlertRule, ProbeSlot
+from monitoring.models import AlertRule, Incident, ProbeSlot
 from monitoring.models.metric import SubjectKind
 
 FAILED, GOOD, UNKNOWN = "failed", "good", "unknown"
@@ -376,13 +376,13 @@ def failed_operations() -> QuerySet[Operation]:
     return Operation.objects.filter(state=Operation.State.FAILED).exclude(Operation.ended())
 
 
-def counted_by(incident: Any) -> Q:
+def counted_by(incident: Incident) -> Q:
     """The operations of the minutes in which an "operation failed" incident saw its environment
-    fail. `incident` is a row with its `environment_id`, `opened_at` and `last_seen_at`."""
+    fail."""
     return Q(
-        target_rows__target_environment_id=incident["environment_id"],
-        updated_at__gte=incident["opened_at"],
-        updated_at__lt=incident["last_seen_at"] + MINUTE,  # both are minutes the evaluator judged
+        target_rows__target_environment_id=incident.environment_id,
+        updated_at__gte=incident.opened_at,
+        updated_at__lt=incident.last_seen_at + MINUTE,  # both are minutes the evaluator judged
     )
 
 
