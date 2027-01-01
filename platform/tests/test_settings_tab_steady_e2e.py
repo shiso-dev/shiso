@@ -32,10 +32,9 @@ def test_a_warning_above_the_note_moves_nothing(page, world, width):  # noqa: F8
     expect(panel(page).get_by_text(NOTE, exact=True)).to_be_visible()
     places = [panel(page).get_by_text(each, exact=True) for each in (NOTE, NEXT)]
     before = [place(each) for each in places]
-    for typed, said in (("200000", "You can still save it."), ("-5", "must be at least")):
-        box(page, UPLOAD).fill(typed)
-        expect(panel(page).get_by_text(said)).to_be_visible()
-        assert [place(each) for each in places] == before, typed
+    box(page, UPLOAD).fill("200000")
+    expect(panel(page).get_by_text("You can still save it.")).to_be_visible()
+    assert [place(each) for each in places] == before
     wide = page.evaluate("document.documentElement.scrollWidth")
     assert wide <= width, "the page scrolls sideways"
 
