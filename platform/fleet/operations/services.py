@@ -436,7 +436,7 @@ def may_request(person: User, action_type: str, targets: list[dict[str, Any]]) -
     return has_capability(person, str(action.capability), targets, any_level)
 
 
-def may_request(person: User, operation: Operation) -> bool:
+def could_request(person: User, operation: Operation) -> bool:
     """Whether this person could ask for this operation there now: every target within their
     access, and the permission its action needs."""
     ctx = AuthorityContext.for_user(person)

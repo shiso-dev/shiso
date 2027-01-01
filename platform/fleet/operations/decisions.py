@@ -44,7 +44,7 @@ def check_deal_with(actor: User, operation: Operation, in_scope: bool) -> str | 
         return reasons.DEAL_WITH_STATE
     if Operation.objects.filter(Operation.ended(), pk=operation.pk).exists():
         return reasons.DEAL_WITH_ENDED
-    if not (in_scope and services.may_request(actor, operation)):
+    if not (in_scope and services.could_request(actor, operation)):
         return reasons.DEAL_WITH_RIGHT
     return None
 
