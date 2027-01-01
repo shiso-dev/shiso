@@ -134,6 +134,13 @@ const metadata = {
           button("request_restart", "Request restart"),
           button("request_start", "Request start"),
           button("request_stop", "Request stop...", stop),
+          {
+            key: "odoo_state",
+            type: "field",
+            field: "odoo_state",
+            widget: "odoo_state",
+            label: "Odoo",
+          },
         ],
       },
     ],
@@ -286,11 +293,13 @@ it("warns for a stop that it may start again with the server, and not for a rest
   expect(restart.textContent).not.toContain("may start again");
   await press(user, restart, "Cancel");
   await closed();
-  answer = { ...facts, consequence: "The service is stopped now." };
+  // the server's sentence holds the whole of it, once
+  answer = {
+    ...facts,
+    consequence: "Stopped. It may start again when the server restarts.",
+  };
   const dialog = await ready(user, "Stop...");
-  expect(
-    within(dialog).getByText("It may start again when the server restarts."),
-  ).toBeTruthy();
+  expect(dialog.textContent?.split("may start again")).toHaveLength(2);
   expect(
     within(dialog)
       .getByRole("button", { name: "Stop" })
@@ -314,7 +323,7 @@ it("has no field where it runs at once, sends the operation and says it started"
     }),
   ]);
   expect(posted("/actions/approve")).toHaveLength(0);
-  expect(said()).toContain("Restart started.");
+  expect(said()).toContain("Restart queued.");
 });
 
 it.each(["", "The client is on the phone."])(
@@ -344,7 +353,7 @@ it.each(["", "The client is on the phone."])(
     expect(body.as_request).toBe(true);
     expect(body.reason ?? "").toBe(reason);
     expect(body.action_type).toBe("core.service.restart");
-    expect(said()).toContain("Restart requested. Waiting for approval.");
+    expect(said()).toEqual([]);
   },
 );
 
@@ -362,7 +371,7 @@ it("shows who can answer, without a reason field, to operations staff on product
   await press(user, dialog, "Restart");
   await closed();
   expect(operationsPosted()[0].body.as_request).toBe(false);
-  expect(said().join(" ")).toMatch(/waiting for approval/i);
+  expect(said()).toEqual([]);
 });
 
 it("keeps the window with the server's words when the answer changed", async () => {
@@ -374,7 +383,7 @@ it("keeps the window with the server's words when the answer changed", async () 
     await within(dialog).findByText("You can do this yourself now."),
   ).toBeTruthy();
   expect(screen.getByRole("dialog")).toBe(dialog);
-  expect(said()).not.toContain("Restart started.");
+  expect(said()).not.toContain("Restart queued.");
 });
 
 const approves = () => ({
@@ -411,10 +420,10 @@ it("keeps a wrong code at the field and approves the same operation at the next 
       { plan_revision: 1, code },
     ]),
   );
-  expect(said()).toContain("Restart started.");
+  expect(said()).toContain("Restart queued.");
 });
 
-it("says that the operation waits when the window is closed after a wrong code", async () => {
+it("cancels the operation when the window is closed after a wrong code", async () => {
   answer = approves();
   replies.approve = () => [400, { code: ["That code is not right."] }];
   const user = mount();
@@ -427,7 +436,8 @@ it("says that the operation waits when the window is closed after a wrong code",
   await within(dialog).findByText("That code is not right.");
   await press(user, dialog, "Cancel");
   await closed();
-  expect(said().join(" ")).toMatch(/waiting for approval/i);
+  await waitFor(() => expect(posted("/op-1/actions/cancel")).toHaveLength(1));
+  expect(said()).toEqual([]);
 });
 
 it("sends one operation for a second click", async () => {
@@ -528,12 +538,19 @@ it.each([
   [
     "waiting_for_approval",
     "Waiting for approval",
-    "Restart: waiting for approval",
+    "Restart waits for approval",
   ],
-  ["running", "Running", "Restart: running"],
+  ["queued", "Queued", "Restart queued"],
 ])(
   "says on the page where a %s operation stands, with a link to it",
   async (state, status, words) => {
+    record.odoo_state = {
+      kind: "running",
+      text: "Running",
+      at: null,
+      by: null,
+      href: null,
+    };
     operations = [
       { id: "op-1", action_type: "core.service.restart", state, status },
     ];

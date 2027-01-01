@@ -12,8 +12,6 @@ from base.tests.invitations_grants_helpers import make_admin
 from base.tests.operations_helpers import env_target
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
-from workflows.tests.service_control_helpers import host, make_runtime, verb_op
-
 from monitoring.tests.alerts_helpers import (
     HEALTHY,
     evaluate_at,
@@ -24,6 +22,7 @@ from monitoring.tests.alerts_helpers import (
     put_host,
     tick,
 )
+from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 
 pytestmark = pytest.mark.django_db
 S = Operation.State

@@ -23,7 +23,7 @@ from monitoring.ingest import environment_uuid
 from monitoring.models.metric import SubjectKind
 from monitoring.tests.alerts_helpers import array, minute, put_row
 from monitoring.tests.monitoring_helpers import agent_sample, probe_position
-from monitoring.tests.test_planned_stops import BAD, Odoo
+from tests.test_planned_stops import BAD, Odoo
 from workflows.tests.service_control_helpers import host, make_runtime
 from workflows.tests.service_control_helpers import one_connection as one_connection
 

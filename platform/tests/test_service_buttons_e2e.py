@@ -162,9 +162,9 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
         axe(page)
         confirm(dialog, "Restart")
     expect(dialog).to_have_count(0)
-    expect(told(page, "Restart started.")).to_be_visible()
+    expect(told(page, "Restart queued.")).to_be_visible()
     assert page.url.endswith(odoo.url)
-    line = status_line(page, "^Restart: (waiting to start|running)$")
+    line = status_line(page, "^(Restart queued|Restarting since .*)$")
     expect(line).to_be_visible()
     button = offered(page, "Restart", width)
     expect(button).to_have_attribute("aria-disabled", "true")
@@ -192,8 +192,7 @@ def test_on_production_one_asks_and_an_administrator_approves(page, live_server,
     expect(dialog.get_by_title("Production")).to_be_visible()
     dialog.get_by_role("textbox", name="Reason").fill("The client is on the phone.")
     confirm(dialog, "Request restart")
-    expect(told(page, "Restart requested. Waiting for approval.")).to_be_visible()
-    expect(status_line(page, "^Restart: waiting for approval$")).to_be_visible()
+    expect(status_line(page, "^Restart waits for approval$")).to_be_visible()
     op = operation()
     assert (op.is_request, op.reason) == (True, "The client is on the phone.")
     view(page, live_server, admin, f"/operations/{op.pk}", width)
@@ -228,7 +227,7 @@ def test_a_consultant_asks_on_staging_by_touch_and_a_developer_approves(
     expect(reason).to_be_focused()
     reason.fill("Staging hangs.")
     dialog.get_by_role("button", name="Request restart").tap()
-    expect(told(phone, "Restart requested. Waiting for approval.")).to_be_visible()
+    expect(status_line(phone, "^Restart waits for approval$")).to_be_visible()
     developer = ui_world["users"]["developer"]
     view(page, live_server, developer, f"/operations/{operation().pk}", 1440)
     page.get_by_role("button", name="Approve", exact=True).click()
@@ -261,7 +260,7 @@ def test_an_administrator_restarts_production_with_the_code_after_a_wrong_one(
         code_field(dialog).fill(code_at(add_totp(admin), 1))
         confirm(dialog, "Restart")
         expect(dialog).to_have_count(0)
-    expect(told(page, "Restart started.")).to_be_visible()
+    expect(told(page, "Restart queued.")).to_be_visible()
     assert Operation.objects.filter(action_type="core.service.restart").count() == before + 1
     assert operation().approvals.count() == 1
 
@@ -275,7 +274,7 @@ def test_stopped_on_purpose_and_started_again(page, live_server, ui_world, width
     view(page, live_server, developer, odoo.url, width)
     dialog = window(page, "Stop...", "Stop Odoo", width)
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
-    expect(dialog.get_by_text("It may start again when the server restarts.")).to_be_visible()
+    expect(dialog.get_by_text(re.compile("It may start again"))).to_be_visible()
     confirm(dialog, "Stop")
     expect(dialog).to_have_count(0)
     agent_answers(operation())
@@ -305,7 +304,7 @@ def test_without_access_to_the_operation_the_stop_names_nobody(page, live_server
         idempotency_key="stop-from-the-server",
     )[0]
     with clock(1):
-        approve_operation(admin, stop, stop.plan_revision, code_at(add_totp(admin), 1))
+        approve_operation(admin, stop, 1, code_at(add_totp(admin), 1))
     agent_answers(stop)
     consultant = ui_world["users"]["functional_consultant"]
     view(page, live_server, consultant, odoo.url, 1440)
