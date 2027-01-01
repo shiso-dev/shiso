@@ -521,7 +521,7 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope, only_added:
         Project: owner.project_ids,
         Environment: owner.environment_ids,
     }
-    if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
+    if scope is not None and not owner.everywhere and scope.pk not in visible[type(scope)]:
         message = (
             f"The owner, {display_name(sa.service_account_owner)}, has no access to "  # type: ignore[arg-type]
             f"{scope.name}. Give the owner access there first, or choose something the owner "

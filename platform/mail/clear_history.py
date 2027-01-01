@@ -14,12 +14,13 @@ from rest_framework.response import Response
 
 from base import retention
 from base.accounts import action_reasons as reasons
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import AuthorityContext, at_least
 from base.audit import services as audit
 from base.view_engine import access
+from base.view_engine.access import covered
 from base.view_engine.model_api import ModelAction
 from mail import permission_keys, routing
-from mail.access import covered, has_chatter
+from mail.access import has_chatter
 from mail.models import Attachment, Message
 
 REFUSED = reasons.NotAllowed("Your role does not allow clearing the history of this record.")
@@ -35,15 +36,14 @@ def check(ctx: AuthorityContext, record: Any) -> str | None:
     """The permission counts only where a grant that holds it covers this record: holding it for
     one client opens no other client's history. A model without a record rule belongs to no client
     (a server), so it takes the level `all`."""
-    if ctx.is_administrator:
-        return None
     level = "assigned" if access.load().rules.get(record._meta.label) else "all"
     if not ctx.holds(permission_keys.MAIL_CLEAR_HISTORY, level):
         return REFUSED
-    person = ctx.user()
-    if person.is_service_account:
+    if ctx.holding(permission_keys.MAIL_CLEAR_HISTORY, at_least(level)).everywhere:
+        return None
+    if ctx.user().is_service_account:
         return SERVICE_ACCOUNT
-    held = AuthorityContext.for_user(person, permission_keys.MAIL_CLEAR_HISTORY)
+    held = ctx.holding(permission_keys.MAIL_CLEAR_HISTORY)
     if not held.holds(permission_keys.MAIL_CLEAR_HISTORY, level):
         return REFUSED
     if not held.holds(permission_keys.MAIL_CLEAR_HISTORY, "all"):

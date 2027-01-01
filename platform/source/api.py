@@ -15,7 +15,7 @@ from rest_framework.throttling import UserRateThrottle
 
 from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
-from base.accounts.authority import AuthorityContext, has_capability
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext, covers_targets
 from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.configuration.values import settings_value
@@ -50,9 +50,11 @@ NO_TRIGGER_LINK = "This repository has no trigger link."
 
 
 def manages(ctx: AuthorityContext, project: int) -> bool:
-    return ctx.is_administrator or has_capability(
-        ctx.user(), MANAGE_SOURCE, [{"type": "project", "id": project}]
-    )
+    held = ctx.holding(MANAGE_SOURCE, CAPABILITY_LEVELS)
+    if held.everywhere:
+        return True  # never a service account
+    target = [{"type": "project", "id": project}]
+    return covers_targets(held, target) and not ctx.user().is_service_account
 
 
 def _check(ctx: AuthorityContext, repository: Any) -> str | None:

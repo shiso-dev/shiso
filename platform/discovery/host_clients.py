@@ -33,7 +33,7 @@ GROUP_NONE, GROUP_SEVERAL = 0, -1  # `client` filter values beside real client i
 
 def with_client_summary(hosts: QuerySet[Host], ctx: AuthorityContext) -> QuerySet[Host]:
     adopted = Resource.objects.filter(host=OuterRef("pk"), environment__isnull=False)
-    seen = adopted if ctx.is_administrator else adopted.filter(id__in=visible_resources(ctx))
+    seen = adopted if ctx.everywhere else adopted.filter(id__in=visible_resources(ctx))
     one = Subquery(
         visible_clients(ctx).filter(pk=OuterRef("sole_client")).values("pk")[:1],
         output_field=IntegerField(),

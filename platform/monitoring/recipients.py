@@ -26,9 +26,7 @@ def _may_receive(user: User, environment: Environment | None) -> bool:
     if services.is_system_actor(user):
         return False
     ctx = AuthorityContext.for_user(user, RECEIVE_ALERTS)
-    return ctx.is_administrator or (
-        environment is not None and environment.pk in ctx.environment_ids
-    )
+    return ctx.everywhere or (environment is not None and environment.pk in ctx.environment_ids)
 
 
 def recipients_for(incident: Incident) -> list[User]:

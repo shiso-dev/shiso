@@ -44,7 +44,7 @@ def names_permission(incident: Any) -> str | None:
 def judge_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
     """`ctx` is the person's `take_over_incidents` authority: it must cover the incident's own
     client."""
-    if not (ctx.is_administrator or incident.environment_id in ctx.environment_ids):
+    if not (ctx.everywhere or incident.environment_id in ctx.environment_ids):
         return names_permission(incident) or reasons.not_allowed("write", "monitoring.Incident")
     return None if incident.state == Incident.State.OPEN else incidents.NOT_OPEN
 
@@ -54,7 +54,7 @@ def take_over_context(user: object) -> AuthorityContext:
 
 
 def check_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
-    return judge_acknowledge(take_over_context(ctx.user()), incident)
+    return judge_acknowledge(ctx.holding(TAKE_OVER_INCIDENTS), incident)
 
 
 def run_acknowledge(request: Request, incident: Incident, data: dict[str, Any]) -> dict[str, Any]:
