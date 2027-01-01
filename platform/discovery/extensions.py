@@ -384,6 +384,8 @@ def check_accept_change(ctx: AuthorityContext, resource: Any) -> str | None:
     if proposal is None:
         return NOTHING_TO_REPAIR
     proposal.resource = resource
+    if "present" in proposal.changes and not resource.status.get("missing"):
+        return CHANGED_MEANWHILE  # a later scan found it again
     reason = adoption.check_accept_proposal(adoption.adopt_context(ctx.user()), proposal)
     return CHANGED_MEANWHILE if reason == action_reasons.PROPOSAL_STATE else reason
 
@@ -406,11 +408,13 @@ def _accept_change(request: Request, resource: Any, data: dict[str, Any]) -> dic
 
 
 def _offered_change(resource: Any, request: Request) -> Any:
-    """The open change this person may accept, else None."""
+    """The open change the page says to who may accept it, also a stale one, else None."""
 
     def build() -> Any:
-        allowed = check_accept_change(authority_of(request), resource) is None
-        return _open_change(resource) if allowed else None
+        reason = check_accept_change(authority_of(request), resource)
+        # a stale one keeps its button, grey, with why
+        said = reason in (None, action_reasons.PROPOSAL_STALE)
+        return _open_change(resource) if said else None
 
     return once(request, ("open_change", resource.pk), build)
 

@@ -79,6 +79,13 @@ def test_which_change_was_shown_has_to_be_said(world: Any) -> None:
     untouched(service, read)
 
 
+def vanished(service: Resource) -> DriftProposal:
+    """What a scan leaves when it does not find an adopted service any more."""
+    service.status = {**service.status, "missing": True}
+    service.save(update_fields=["status"])
+    return proposal(service, {"present": {"from": True, "to": False}})
+
+
 def offered_words(record: dict[str, Any]) -> list[str]:
     """The labels of the "accept_change" buttons whose condition this record meets."""
 
@@ -107,12 +114,32 @@ def offered_words(record: dict[str, Any]) -> list[str]:
 
 def test_a_service_that_is_gone_is_marked_as_gone_and_not_called_the_same(world: Any) -> None:
     service, boss = moved_service(world), make_admin()
-    gone = proposal(service, {"present": {"from": True, "to": False}})
+    gone = vanished(service)
     record = get(boss, f"{RESOURCES}/{service.pk}")
     assert offered_words(record) == ["Mark as gone"]
     assert accept(boss, service, change=gone.pk).status_code == 200
     service.refresh_from_db()
     assert service.state == "gone"
+
+
+def test_a_service_that_is_found_again_is_not_marked_as_gone(world: Any) -> None:
+    service, boss = moved_service(world), make_admin()
+    gone = vanished(service)
+    service.status = {k: v for k, v in service.status.items() if k != "missing"}
+    service.save(update_fields=["status"])
+    assert offered_words(get(boss, f"{RESOURCES}/{service.pk}")) == []
+    assert accept(boss, service, change=gone.pk).status_code == 409
+    untouched(service, gone)
+
+
+def test_a_change_that_no_longer_fits_keeps_its_button(world: Any) -> None:
+    service, boss = moved_service(world), make_admin()
+    path_to(service, "/etc/odoo/new.conf")
+    service.attributes = {**service.attributes, "config_path": "/etc/odoo/third.conf"}
+    service.save(update_fields=["attributes"])
+    record = get(boss, f"{RESOURCES}/{service.pk}")
+    assert offered_words(record) == ["Accept this change"]
+    assert not record["actions"]["accept_change"]["allowed"]
 
 
 def test_a_changed_service_is_offered_as_the_same_one(world: Any) -> None:
