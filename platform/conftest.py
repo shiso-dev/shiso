@@ -7,6 +7,7 @@ import pytest
 from django.conf import LazySettings, settings
 
 from base.tests.environment import FAKE_ENV, PLATFORM_DIR
+from base.tests.left_open import left_open
 
 # Each test run polls its own Temporal task queue, named after its database and xdist worker, or
 # a Temporal worker of another run (another xdist worker, or another checkout sharing the dev
@@ -132,10 +133,14 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
     migration's own function. The flush also passes over the tables that Django does not manage (the
     measurements): their rows would meet whichever test comes next in this worker. This replaces the
     old workaround of naming such modules test_zz_* so that they sorted last (A5 and A7
-    carry-forward, closed by the M04 gate)."""
+    carry-forward, closed by the M04 gate).
+
+    It also fails the test after which a thread has ended without closing its database
+    connection."""
     try:
         return (yield)
     finally:
+        left = left_open()
         marker = item.get_closest_marker("django_db")
         # After the last test the test database is already gone; no later test needs the roles.
         transactional = (
@@ -155,6 +160,8 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
                     with connection.cursor() as cursor:
                         cursor.execute(f"TRUNCATE {', '.join(unmanaged)}")
                 ensure_roles()
+        if left:
+            pytest.fail(f"database connection never closed: {'; '.join(left)}", pytrace=False)
 
 
 def pytest_configure(config: pytest.Config) -> None:

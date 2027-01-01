@@ -22,7 +22,6 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from django.conf import settings
 
 LIST = "/api/v1/models/backup_storage.destination/"
 SECRET = "Planted/Secret+Value0123456789abcdefghij"  # noqa: S105  # of nobody
@@ -55,8 +54,6 @@ def names(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     real = socket.getaddrinfo
 
     def fake(host: Any, port: Any, *args: Any, **kwargs: Any) -> list[Any]:
-        if host == settings.DATABASES["default"]["HOST"]:  # its pool opens connections at any time
-            return real(host, port, *args, **kwargs)
         try:
             ipaddress.ip_address(host)
         except ValueError:
