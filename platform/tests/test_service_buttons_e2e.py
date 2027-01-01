@@ -6,6 +6,8 @@ import re
 from typing import Any
 
 import pytest
+from allauth.core.context import request_context
+from django.test import RequestFactory
 from playwright.sync_api import Locator, Page, expect
 
 from base.tests.invitations_grants_helpers import make_admin
@@ -144,7 +146,7 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
 ):
     odoo = Odoo(ui_world)
     view(page, live_server, ui_world["users"]["developer"], odoo.url, width)
-    before = places(page, width)
+    before, address = places(page, width), page.url
     if keyboard:
         button = page.locator("main").get_by_role("button", name="Restart", exact=True)
         button.press("Enter")
@@ -163,7 +165,7 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
         confirm(dialog, "Restart")
     expect(dialog).to_have_count(0)
     expect(told(page, "Restart queued.")).to_be_visible()
-    assert page.url.endswith(odoo.url)
+    assert page.url == address
     line = status_line(page, "^(Restart queued|Restarting since .*)$")
     expect(line).to_be_visible()
     button = offered(page, "Restart", width)
@@ -303,7 +305,7 @@ def test_without_access_to_the_operation_the_stop_names_nobody(page, live_server
         arguments={"unit": odoo.services[0].name},
         idempotency_key="stop-from-the-server",
     )[0]
-    with clock(1):
+    with clock(1), request_context(RequestFactory().post("/")):
         approve_operation(admin, stop, 1, code_at(add_totp(admin), 1))
     agent_answers(stop)
     consultant = ui_world["users"]["functional_consultant"]
@@ -349,7 +351,7 @@ def test_where_the_buttons_stand_and_that_editing_takes_them_away(
         page.keyboard.press("r")  # no letter key of its own
         expect(page.get_by_role("dialog")).to_have_count(0)
     edit.click()
-    expect(main.get_by_role("button", name="Save", exact=True)).to_be_visible()
+    expect(main.get_by_role("button", name="Save changes", exact=True)).to_be_visible()
     expect(header).to_have_count(0)
     if gear(page).count():
         gear(page).click()
