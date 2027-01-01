@@ -20,9 +20,10 @@ import (
 // copied are the settings of the service that the check's unit has as well, line for line.
 var copied = []string{"Environment", "Group", "UMask", "WorkingDirectory"}
 
-// removeTry takes the unit away. It may be gone already.
+// removeTry takes the units of the private check and of the database copy away. They may be gone already.
 func (s server) removeTry(environment int64) error {
-	return gone(os.Remove(s.at(filepath.Join(unitDir, tryName(environment)+".service"))))
+	return errors.Join(gone(os.Remove(s.at(filepath.Join(unitDir, tryName(environment)+".service")))),
+		gone(os.Remove(s.at(filepath.Join(unitDir, copyUnitName(environment)+".service")))))
 }
 
 // planTry writes the unit from what planFacts found of the service.

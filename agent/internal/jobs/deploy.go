@@ -446,7 +446,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 			}
 		}
 	}
-	if err := s.idle(ctx, placeName(l.Environment)); err != nil {
+	if err := errors.Join(s.idle(ctx, placeName(l.Environment)), s.idle(ctx, copyUnitName(l.Environment))); err != nil {
 		return w, err
 	}
 	fetching, changed, err := s.planFetch(ctx, l, agent, agentUser)
@@ -471,6 +471,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	tried := tryName(l.Environment) + ".service"     // only root's job starts it: it is not on the helper's lists
 	asked := pendingName(l.Environment) + ".service" // the same
+	copier := copyUnitName(l.Environment) + ".service"
 	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
 	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
 		fingerprint = []byte(deploy.NewFingerprintKey())
@@ -505,7 +506,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
 		{unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {unitDir + "/" + fetching.unit, fetching.text, 0o644},
 		{unitDir + "/" + placing, placeText(l.Environment, w.group, placeHidden...), 0o644},
-		{unitDir + "/" + tried, trying, 0o644}, {unitDir + "/" + asked, w.facts.pending, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + tried, trying, 0o644}, {unitDir + "/" + asked, w.facts.pending, 0o644}, {unitDir + "/" + copier, w.facts.copying, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	// Before the units, which are what can place a release.
 	switch used, err := within(readLimit, func() (string, error) { return s.readInUse(l) }); {
@@ -525,7 +526,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, w.facts.unit, fetching.unit, placing, tried, asked, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, w.facts.unit, fetching.unit, placing, tried, asked, copier, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -705,7 +706,7 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, the fetch job, its user and the code that it fetched, the place job,\nand the job that checks a release.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, the fetch job, its user and the code that it fetched, the place job,\nthe job that checks a release and the job that copies databases.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -776,7 +777,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 
 // jobsIdle: no job of this environment is running, and none has to repair the service first.
 func (s server) jobsIdle(ctx context.Context, l List) error {
-	return errors.Join(s.free(ctx, l), s.idle(ctx, factsName(l.Environment)), s.idle(ctx, pendingName(l.Environment)), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, placeName(l.Environment)), s.idle(ctx, tryName(l.Environment)))
+	return errors.Join(s.free(ctx, l), s.idle(ctx, factsName(l.Environment)), s.idle(ctx, pendingName(l.Environment)), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, placeName(l.Environment)), s.idle(ctx, tryName(l.Environment)), s.idle(ctx, copyUnitName(l.Environment)))
 }
 
 // pythonPathAfter is what the drop-in still sets without the job. Before the first release Odoo needs nothing of ours,

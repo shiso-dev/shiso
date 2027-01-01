@@ -265,7 +265,7 @@ func (s server) setUpAsNow(ctx context.Context, l List) (factsJob, error) {
 	}
 	confFolder, _ := s.confFolder(l) // without it a check says why
 	var names []string
-	for _, unit := range [][2]string{{l.unitName(), l.render(confFolder)}, {pendingName(l.Environment), facts.pending}, {tryName(l.Environment), trying}} {
+	for _, unit := range [][2]string{{l.unitName(), l.render(confFolder)}, {pendingName(l.Environment), facts.pending}, {tryName(l.Environment), trying}, {copyUnitName(l.Environment), facts.copying}} {
 		names = append(names, unit[0]+".service")
 		file := unitDir + "/" + unit[0] + ".service"
 		if text, err := s.readOwn(file); err != nil || string(text) != unit[1] {
