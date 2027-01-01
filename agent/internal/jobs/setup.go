@@ -269,8 +269,12 @@ func (s server) verified(r setup.Request) (statement.Statement, error) {
 			return statement.Statement{}, err
 		}
 	}
-	return statement.Verify([]byte(r.Order.Statement), r.Order.Signature, statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindSetup,
+	order, err := statement.Verify([]byte(r.Order.Statement), r.Order.Signature, statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindSetup,
 		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.Floor(s.now()), y.LowestNumber)}, s.now())
+	if errors.Is(err, statement.ErrOldNumber) {
+		err = fmt.Errorf("%w. After a removal typed on the server a new set-up waits up to %d minutes", err, int(removalAhead.Minutes()))
+	}
+	return order, err
 }
 
 var machine = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -327,7 +331,7 @@ func (s server) removedByHand(environment int64) error {
 	if !s.typed() {
 		return nil
 	}
-	return s.useNumber(environment, s.now().UnixMilli())
+	return s.useNumber(environment, s.removalNumber())
 }
 
 // removedByHandOf is removedByHand for the number as a job's name or description has it. One that was allowed by
@@ -351,7 +355,13 @@ func (s server) useNumber(environment, number int64) error {
 	return s.writeNumber(l, number)
 }
 
-// writeNumber is useNumber for who holds that lock. A number that is covered already changes nothing.
+// removalAhead is how far a typed removal's number lies ahead of the clock: also an order that was signed where the
+// clock is a little fast is older then.
+const removalAhead = 10 * time.Minute
+
+func (s server) removalNumber() int64 { return s.now().Add(removalAhead).UnixMilli() }
+
+// writeNumber is useNumber for who holds that lock. A number that cannot become the last one is still kept as used.
 func (s server) writeNumber(l List, number int64) error {
 	state, err := s.recordedState(l)
 	if err != nil {
@@ -359,6 +369,8 @@ func (s server) writeNumber(l List, number int64) error {
 	}
 	if next, err := state.Use(number, s.now()); err == nil {
 		state = next
+	} else {
+		state = state.Keep(number)
 	}
 	return s.writeState(l, state)
 }

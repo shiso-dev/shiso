@@ -113,13 +113,17 @@ export default function AdoptDialog({
   const shown = fixed && step > 1 ? step - 1 : step;
   const hop = (from: number, by: 1 | -1) =>
     fixed && from + by === 1 ? from + 2 * by : from + by;
-  const projectViews = useQuery({
-    queryKey: ["views", "tenancy.Project"],
-    queryFn: () => loadViews("tenancy.Project", services.viewCache),
+  const mayCreate = (model: string) => ({
+    queryKey: ["views", model],
+    queryFn: () => loadViews(model, services.viewCache),
     staleTime: STALE_SLOW_MS,
     retry: false,
   });
+  // a new project and a new environment in an existing one are two rights
+  const projectViews = useQuery(mayCreate("tenancy.Project"));
+  const environmentViews = useQuery(mayCreate("tenancy.Environment"));
   const canCreate = projectViews.data?.create.allowed ?? false;
+  const canCreateEnvironment = environmentViews.data?.create.allowed ?? false;
   const body = {
     resources: ids,
     ...(hasDatabase
@@ -317,7 +321,7 @@ export default function AdoptDialog({
             project={project}
             environment={environment}
             set={changeEnvironment}
-            canCreate={canCreate}
+            canCreate={canCreateEnvironment}
             errors={errors}
             defaultName={text(databases[0]?.name)}
           />

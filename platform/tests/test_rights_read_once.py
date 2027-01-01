@@ -40,7 +40,8 @@ LEVEL_SETS: tuple[frozenset[str] | None, ...] = (
 
 
 def old_of(user: User, live: Any) -> AuthorityContext:
-    keys = list(permission_files.catalogue().permissions)
+    permissions = permission_files.catalogue().permissions
+    keys = list(permissions)
     order = list(permission_files.catalogue().level_labels)
     grants = list(
         live.annotate(**{f"lv{n}": effective_level(k) for n, k in enumerate(keys)}).values_list(
@@ -73,7 +74,15 @@ def old_of(user: User, live: Any) -> AuthorityContext:
         granted_client_ids=frozenset(cids),
         granted_project_ids=frozenset(p for p, _ in projects),
         ranks={
-            k: max((order.index(g[4 + n]) for g in grants if g[4 + n] in order), default=-1)
+            # some permissions count only on a line that views projects
+            k: max(
+                (
+                    order.index(g[4 + n])
+                    for g in (reaching if permissions[k].needs_view_projects else grants)
+                    if g[4 + n] in order
+                ),
+                default=-1,
+            )
             for n, k in enumerate(keys)
         },
     )

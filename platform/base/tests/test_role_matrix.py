@@ -55,8 +55,12 @@ MATRIX_MD = """
 
 # not in the matrix (0049, 0117)
 M03_ADDED = ["discover_hosts", "adopt_inventory", "add_servers", "manage_servers"]
-M06_ADDED = ["receive_alerts", "mail_clear_history"]  # later: not in the approved matrix
-LATER = ["manage_connections"]  # decision 0121
+M06_ADDED = [
+    "receive_alerts",
+    "take_over_incidents",
+    "mail_clear_history",
+]  # later: not in the approved matrix
+LATER = ["manage_connections", "add_clients"]  # decisions 0121, 0120
 
 
 def matrix_rows() -> list[list[str]]:

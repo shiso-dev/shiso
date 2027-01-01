@@ -204,7 +204,7 @@ export function ProductionSign() {
 }
 /** Where a link target opens. An environment or a resource opens inside the workspace of the
  * project or server that holds it, when the target says which. */
-function targetHref(data: Record<string, unknown>) {
+export function targetHref(data: Record<string, unknown>) {
   const id = text(data.id);
   const type = text(data.type);
   if (type === "environment" && data.project != null)

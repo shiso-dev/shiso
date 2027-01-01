@@ -248,13 +248,23 @@ def test_a01_an_out_of_scope_object_looks_the_same_as_one_that_does_not_exist(us
 
 def test_a01_creating_in_client_b_is_refused(users, world):
     api = api_as(users["client_a"])
-    for resource, body in [
-        ("clients", {"name": "C", "slug": "c"}),
-        ("projects", {"client": world.b.pk, "name": "P"}),
-        ("environments", {"project": world.b1.pk, "name": "E", "kind": "staging"}),
-    ]:
-        assert api.post(model_url(resource), body, format="json").status_code == 403
+    project = {"client": world.b.pk, "name": "P"}
+    refused = api.post(model_url("projects"), project, format="json")
+    assert refused.status_code == 400, refused.content  # client B reads as one that is not there
+    assert "client" in refused.json()
+    environment = {"project": world.b1.pk, "name": "E", "kind": "staging"}
+    assert api.post(model_url("environments"), environment, format="json").status_code == 403
     assert not Project.objects.filter(name="P").exists()
+    assert not Environment.objects.filter(name="E").exists()
+
+
+@pytest.mark.parametrize("who", ["client_a", "project_a1", "env_a1_stg"])
+def test_adding_a_client_gives_only_that_client(users, world, who):
+    api = api_as(users[who])
+    created = api.post(model_url("clients"), {"name": "C", "slug": "c"}, format="json")
+    assert created.status_code == 201, created.content
+    assert names(api.get("/api/v1/models/tenancy.client/")) == {"A", "C"}
+    assert api.get(f"/api/v1/models/tenancy.client/{world.b.pk}").status_code == 404
 
 
 # --- parents are read-only context; siblings are invisible -----------------------------------
@@ -294,7 +304,15 @@ def test_in_scope_non_administrators_cannot_write(users, world, who):
         assert api.patch(url, {"name": "renamed"}, format="json").status_code == 403
         assert api.put(url, {"name": "renamed"}, format="json").status_code == 403
         assert api.delete(url).status_code == 403
-        assert api.post(model_url(resource), {"name": "n"}, format="json").status_code == 403
+    # a client of their own they may add (the next tests); an environment they may not
+    body = {"project": world.a1.pk, "name": "n", "kind": "staging"}
+    assert api.post(model_url("environments"), body, format="json").status_code == 403
+    other = {"client": world.b.pk, "name": "n"}
+    assert api.post(model_url("projects"), other, format="json").status_code == 400
+    body = {"project": world.b1.pk, "name": "n", "kind": "staging"}
+    assert api.post(model_url("environments"), body, format="json").status_code == 403
+    assert not Project.objects.filter(name="n").exists()
+    assert not Environment.objects.filter(name="n").exists()
     assert not Client.objects.filter(name="renamed").exists()
     assert Environment.objects.filter(pk=world.envs["A1-stg"].pk).exists()
 

@@ -18,11 +18,16 @@ from rest_framework.request import Request
 
 from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
-from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext, visible_clients
 from base.accounts.list_permissions import may_use_list
 from base.accounts.scoping import authority_of
-from base.tenancy.api import EnvironmentSerializer, ProjectSerializer, ProjectViewSet
-from base.tenancy.models import Client, Environment
+from base.tenancy.api import (
+    EnvironmentSerializer,
+    EnvironmentViewSet,
+    ProjectSerializer,
+    ProjectViewSet,
+)
+from base.tenancy.models import Environment
 from base.view_engine.model_api import save_audited
 from discovery import adoption, visibility, workspace
 from discovery.models import Relation, Resource
@@ -67,8 +72,9 @@ def _project(request: Request, spec: Any) -> Any:
     if not isinstance(spec, dict) or set(spec) - {"name", "client"}:
         raise _fail(project="Choose a project or name a new one.")
     client = spec.get("client")
-    if client is None and Client.objects.count() == 1:  # nothing to choose
-        client = Client.objects.get().pk
+    seen = visible_clients(authority_of(request))
+    if client is None and seen.count() == 1:  # nothing to choose
+        client = seen.get().pk
     data = {"name": spec.get("name"), "client": client}
     return _save(
         ProjectSerializer(data=data, context={"request": request}),
@@ -83,7 +89,9 @@ def _environment(request: Request, ctx: AuthorityContext, spec: Any) -> tuple[En
         return adoption.chosen_environment(ctx, spec), False
     if not isinstance(spec, dict) or set(spec) - {"project", "stage", "name"}:
         raise _fail(environment="Choose an environment or name a new one.")
-    if not may_use_list(request, ProjectViewSet, "POST"):
+    # a new project needs the right to add one; an environment in an existing project its own
+    new = isinstance(spec.get("project"), dict)
+    if not may_use_list(request, ProjectViewSet if new else EnvironmentViewSet, "POST"):
         raise PermissionDenied(CREATE_DENIED)
     if spec.get("project") is None:
         raise _fail(project="Choose a project.")
@@ -146,7 +154,6 @@ def run(request: Request, data: Any, *, commit: bool) -> dict[str, Any]:
     ctx = adoption.adopt_context(request.user)
     if not adoption.may_adopt(ctx):
         raise PermissionDenied(reasons.ADOPTION)
-    inventory = AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
     with transaction.atomic():
         adoption.lock_rows(ctx, ids)  # all at once: one after the other is not the scan's order
         # outside the caller's scope looks like a missing item
@@ -167,6 +174,8 @@ def run(request: Request, data: Any, *, commit: bool) -> dict[str, Any]:
                 else {}
             )
             adoption.change_resource(request.user, resource.pk, "accept", body)
+        # read now: a new project may have brought the person a new line
+        inventory = AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
         affected = _affected(inventory, resources)
         problem = any(row["isolation"] in PROBLEMS for row in affected)
         blocked = MIXED if problem and len({r.host_id for r in resources}) > 1 else None

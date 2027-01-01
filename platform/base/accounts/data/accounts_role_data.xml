@@ -21,6 +21,30 @@
   <!-- What each role may do, as a level. noupdate: an administrator edits these in the browser,
        and a later load must not undo it. -->
   <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_add_clients" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">add_clients</field>
+      <field name="level">all</field>
+      <field name="note">All</field>
+    </record>
+    <record id="accounts_rolecapability_developer_add_clients" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">add_clients</field>
+      <field name="level">all</field>
+      <field name="note">All</field>
+    </record>
+    <record id="accounts_rolecapability_operations_add_clients" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">add_clients</field>
+      <field name="level">none</field>
+      <field name="note">None</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_add_clients" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">add_clients</field>
+      <field name="level">all</field>
+      <field name="note">All</field>
+    </record>
     <record id="accounts_rolecapability_administrator_view_inventory" model="accounts.RoleCapability">
       <field name="role" ref="accounts_role_administrator"/>
       <field name="capability">view_inventory</field>

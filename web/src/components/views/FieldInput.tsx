@@ -59,6 +59,7 @@ export function FieldInput({
   placeholder,
   parent = "",
   issue,
+  describes,
   readOnly = false,
 }: {
   node: ViewNode;
@@ -71,6 +72,8 @@ export function FieldInput({
   parent?: string;
   /** A warning that is not an error: the field is amber-tinted and says why. */
   issue?: ReactNode;
+  /** The id of a text beside the field that a screen reader says with it. */
+  describes?: string;
   /** Draw the value as plain text instead of an input. */
   readOnly?: boolean;
 }) {
@@ -92,6 +95,7 @@ export function FieldInput({
       hint && `${id}-hint`,
       error && `${id}-error`,
       issue && `${id}-issue`,
+      describes,
     ]
       .filter(Boolean)
       .join(" ") || undefined;

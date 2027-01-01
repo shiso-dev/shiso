@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from allauth.core import context
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 
 from base.configuration.values import settings_value
@@ -113,13 +114,33 @@ class OwnPasswordRules:
             )
 
     def get_help_text(self) -> str:
+        length = settings_value("base.password_min_length")
         text = (
-            "Your username, the word shiso and the address of this SHISO do not count towards the "
-            "length."
+            f"Use at least {length} characters; your username, shiso and this site's "
+            "address do not count."
         )
         if settings_value("base.password_leak_check"):
             text += (
-                " A password from a data leak is refused: SHISO asks a public service, without "
-                "sending it the password."
+                " Passwords from data leaks are refused; a public service is asked, without "
+                "your password."
             )
         return text
+
+
+# Django's validators that our own sentences already speak for; the length is in OwnPasswordRules.
+_SAID_HERE = (
+    password_validation.UserAttributeSimilarityValidator,
+    password_validation.CommonPasswordValidator,
+    password_validation.MinimumLengthValidator,
+)
+
+
+def password_rules() -> str:
+    """What the new-password field says: every configured rule, in short sentences."""
+    rules = [
+        validator.get_help_text()
+        for validator in password_validation.get_default_password_validators()
+        if not isinstance(validator, _SAID_HERE)
+    ]
+    common = "Common passwords, and ones like your name, username or email, are refused."
+    return " ".join([*rules, common])

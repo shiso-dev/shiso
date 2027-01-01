@@ -17,7 +17,13 @@ from django.db import connection, models, transaction
 from django.db.models.functions import Cast
 from django.utils import timezone
 
-from base.accounts import action_reasons, address_notice, trusted_browsers
+from base.accounts import (
+    action_reasons,
+    address_notice,
+    permission_files,
+    permission_keys,
+    trusted_browsers,
+)
 from base.accounts.models import (
     ADMINISTRATOR,
     SETUP_TOKEN_LIFETIME,
@@ -138,7 +144,7 @@ def active_grants_of_people(ids: Iterable[int]) -> models.QuerySet[Grant]:
 
 # The line that makes an administrator.
 UNSCOPED_ADMINISTRATOR = models.Q(
-    role__key=ADMINISTRATOR, client=None, project=None, environment=None
+    role__key=ADMINISTRATOR, client=None, project=None, environment=None, only_added=False
 )
 
 
@@ -365,32 +371,99 @@ def reactivate_person(actor: User, person: User) -> None:
 @audit.audit_denial("grant.created", "accounts.grant")
 @transaction.atomic
 def create_grant(
-    actor: User, user: User, role: Role, scope: Scope = None, expires_at: datetime | None = None
+    actor: User,
+    user: User,
+    role: Role,
+    scope: Scope = None,
+    expires_at: datetime | None = None,
+    only_added: bool = False,
 ) -> Grant:
     _require_administrator(actor)
     if user.is_archived:
         raise ValidationError("A former client user cannot be given access.")
     if user.is_service_account:
-        _check_service_account_grant(user, role, scope)
-    if scope is None and role.key != ADMINISTRATOR:
+        _check_service_account_grant(user, role, scope, only_added)
+    if only_added and (scope is not None or role.key == ADMINISTRATOR):
+        raise ValidationError(
+            "Only what they add takes no client, project or environment, "
+            "and is not for the Administrator role."
+        )
+    if scope is None and role.key != ADMINISTRATOR and not only_added:
         raise ValidationError("Only the administrator role can be granted without a scope.")
     if scope is not None and role.key == ADMINISTRATOR:
         raise ValidationError("The administrator role is granted without a scope.")
     if expires_at is not None and expires_at <= timezone.now():
         raise ValidationError("expires_at must be in the future.")
+    return _write_grant(actor, user, role, scope, expires_at, only_added)
+
+
+def _write_grant(
+    actor: User,
+    user: User,
+    role: Role,
+    scope: Scope,
+    expires_at: datetime | None,
+    only_added: bool = False,
+    because: str = "",
+) -> Grant:
+    """The row and its history; who may give it is the caller's question."""
     scoped = {str(scope._meta.model_name): scope} if scope else {}  # client/project/environment
     grant = Grant.objects.create(
-        user=user, role=role, expires_at=expires_at, created_by=actor, **scoped
+        user=user,
+        role=role,
+        expires_at=expires_at,
+        created_by=actor,
+        only_added=only_added,
+        **scoped,
     )
     until = f", until {_day(expires_at)}" if expires_at else ""
-    log_history(user, actor, f"{grant.words} granted{until}")
-    audit.record(
-        actor,
-        "grant.created",
-        grant,
-        detail={"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)},
-    )
+    log_history(user, actor, f"{grant.words} granted{until}{because}")
+    detail = {"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)}
+    if only_added:
+        detail["only_added"] = True
+    audit.record(actor, "grant.created", grant, detail=detail)
     return grant
+
+
+@transaction.atomic
+def line_for_added(actor: User, record: Client | Project) -> None:
+    """Give who added `record` a line on it, in the transaction that added it. Its role and end
+    are those of a line that lets them add, of several the one that ends last, then the oldest.
+    For a project, a line that reaches its client goes first; another one gives its role only, and
+    the new line then ends no later than what lets them see that client. Nothing where their lines
+    reach the record already. The right is read again here, from the lines as they are now and
+    locked; without it nothing is saved."""
+    from base.accounts import authority  # deferred: authority imports this module
+
+    lines = list(
+        active_grants(actor)
+        .select_for_update(of=("self",))
+        .order_by(models.F("expires_at").desc(nulls_first=True), "created_at", "pk")
+    )
+    refused = action_reasons.missing(permission_keys.ADD_CLIENTS, "add one")
+    if not authority.may_add_clients(actor):
+        raise PermissionDenied(refused)
+    ctx = authority.AuthorityContext.for_user(actor)
+    reached = ctx.granted_client_ids if isinstance(record, Client) else ctx.granted_project_ids
+    if ctx.is_administrator or record.pk in reached:
+        return
+    read = [(g, authority.line_context(actor, g)) for g in lines]  # ending last first
+    adding = [
+        (g, of) for g, of in read if of.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
+    ]
+    seeing: list[Grant] = []
+    if isinstance(record, Project):
+        at = record.client_id
+        seeing = [g for g, of in read if at in of.client_ids]
+        adding.sort(key=lambda pair: at not in pair[1].client_ids)  # stable: the order stays
+    if not adding or (isinstance(record, Project) and not seeing):
+        raise PermissionDenied(refused)
+    line = adding[0][0]
+    ends = line.expires_at
+    if seeing and line not in seeing:
+        dates = [d for d in (ends, seeing[0].expires_at) if d is not None]  # None never ends
+        ends = min(dates, default=None)
+    _write_grant(actor, actor, line.role, record, ends, because=", because they added it")
 
 
 @audit.audit_denial("grant.revoked", "accounts.grant")
@@ -429,12 +502,17 @@ def log_history(user: User, actor: User | None, line: str) -> None:
     log(record, actor, line)
 
 
-def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
+def _check_service_account_grant(sa: User, role: Role, scope: Scope, only_added: bool) -> None:
     from base.accounts.authority import AuthorityContext  # deferred: authority imports this module
     from base.accounts.read_api import display_name  # deferred: read_api imports this module
 
     if not sa.is_active:
         raise ValidationError("An inactive service account cannot be given access.")
+    if only_added:
+        raise ValidationError(
+            "A service account cannot add clients or projects, so it cannot be given "
+            "access to only what it adds."
+        )
     if role.key == ADMINISTRATOR:
         raise ValidationError("A service account cannot hold the administrator role.")
     owner = AuthorityContext.for_user(sa.service_account_owner)

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import AsyncClient, Client, override_settings
 from django.urls import Resolver404, resolve
 
@@ -57,6 +57,12 @@ def polls(*asked: tuple[str, str], during: Any = None, headers: Any = None) -> l
     in the web process while they wait."""
     web = override_settings(ROOT_URLCONF=settings.ROOT_URLCONF, MIDDLEWARE=settings.MIDDLEWARE)
 
+    def in_web() -> None:
+        try:
+            web(during)()
+        finally:
+            connection.close()  # this thread ends with the loop
+
     async def one(cookie: str, at: str) -> Any:
         began = time.monotonic()
         client = AsyncClient()
@@ -69,7 +75,7 @@ def polls(*asked: tuple[str, str], during: Any = None, headers: Any = None) -> l
         tasks = [asyncio.create_task(one(*each)) for each in asked]
         if during:
             await asyncio.sleep(1.0)
-            await asyncio.to_thread(web(during))
+            await asyncio.to_thread(in_web)
         return await asyncio.gather(*tasks)
 
     with override_settings(ROOT_URLCONF=LIVE, MIDDLEWARE=settings.LIVE_MIDDLEWARE):

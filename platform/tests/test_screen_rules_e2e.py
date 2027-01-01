@@ -116,13 +116,14 @@ def without(found: list[Place], names: set[str]) -> list[Place]:
 
 def only_saved(page: Page, live_server: Any, route: str) -> set[str]:
     """The names of what only a saved record collects: the fields nobody fills in and the tabs in
-    which nothing can be entered. New has no row and no tab for them."""
+    which nothing can be entered, or only values of a record's own. New has no row and no tab for
+    them."""
     form = views_of(page, live_server, route)["form"]
     found: set[str] = set()
 
     def walk(node: dict[str, Any]) -> bool:
         inputs = [walk(child) for child in node.get("children", [])]
-        entered = any(inputs) or "input" in node
+        entered = any(inputs) or ("input" in node and "setting" not in node)
         if not entered and (label := node.get("label")):
             found.update((label, f"heading {label}", f"tab {label}"))
         return entered

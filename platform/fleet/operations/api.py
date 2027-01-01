@@ -150,6 +150,7 @@ def run_approve(request: Request, operation: Any, data: dict[str, Any]) -> dict[
 
 OPERATION_API = ModelAPI(
     model="operations.Operation",
+    no_new="An operation is recorded when an action is started, for example on a server.",
     prepare=prepare_operations,
     list_serializer=OperationSerializer,
     detail_serializer=OperationDetailSerializer,

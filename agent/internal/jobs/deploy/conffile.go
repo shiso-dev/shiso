@@ -496,23 +496,34 @@ func (e *Environment) asOdooSaves(folders []string, r *releases.Record) (all []s
 	return all
 }
 
-// foldersBack puts back what the file said before the change that the state names. Without the file as SHISO left it, it
-// changes this one option in the file that is there now, and only while the option names the folders of before or after.
-func (e *Environment) foldersBack() error {
+// foldersBefore is odoo.conf, which the caller closes, and the text that puts back what it said before the change that
+// the state names. Without the file as SHISO left it, only this one option is changed in the file that is there now, and
+// only while it names the folders of before or after.
+func (e *Environment) foldersBefore() (*confFile, []byte, error) {
 	raw, err := e.Records.ReadFile(savedFile)
 	var s saved
 	if err != nil || json.Unmarshal(raw, &s) != nil || s.text() != string(raw) || s.Version != 1 {
-		return errors.Join(confRefused("what stood in it before the change cannot be read"), err)
+		return nil, nil, errors.Join(confRefused("what stood in it before the change cannot be read"), err)
 	}
 	c, err := openConf(e.Server, s.Path)
+	if err != nil {
+		return nil, nil, err
+	}
+	text, err := c.back(s.Was, s.Now, s.Before, s.After, e.asOdooSaves(s.Before, e.State.Current), e.asOdooSaves(s.After, &e.State.Change.New))
+	if err != nil {
+		c.Close()
+		return nil, nil, err
+	}
+	return c, text, nil
+}
+
+// foldersBack puts back what the file said before the change that the state names.
+func (e *Environment) foldersBack() error {
+	c, text, err := e.foldersBefore()
 	if err != nil {
 		return err
 	}
 	defer c.Close()
-	text, err := c.back(s.Was, s.Now, s.Before, s.After, e.asOdooSaves(s.Before, e.State.Current), e.asOdooSaves(s.After, &e.State.Change.New))
-	if err != nil {
-		return err
-	}
 	if bytes.Equal(text, c.text) {
 		c.clean() // a half file that stays has the rights of the file, and the next deploy looks for it before it begins
 		return written(synced(c.folder))
