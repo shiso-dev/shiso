@@ -17,7 +17,13 @@ from django.db import connection, models, transaction
 from django.db.models.functions import Cast
 from django.utils import timezone
 
-from base.accounts import action_reasons, address_notice, permission_keys, trusted_browsers
+from base.accounts import (
+    action_reasons,
+    address_notice,
+    permission_files,
+    permission_keys,
+    trusted_browsers,
+)
 from base.accounts.models import (
     ADMINISTRATOR,
     SETUP_TOKEN_LIFETIME,
@@ -397,6 +403,7 @@ def _write_grant(
     scope: Scope,
     expires_at: datetime | None,
     only_added: bool = False,
+    because: str = "",
 ) -> Grant:
     """The row and its history; who may give it is the caller's question."""
     scoped = {str(scope._meta.model_name): scope} if scope else {}  # client/project/environment
@@ -409,7 +416,7 @@ def _write_grant(
         **scoped,
     )
     until = f", until {_day(expires_at)}" if expires_at else ""
-    log_history(user, actor, f"{grant.words} granted{until}")
+    log_history(user, actor, f"{grant.words} granted{until}{because}")
     detail = {"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)}
     if only_added:
         detail["only_added"] = True
@@ -419,10 +426,12 @@ def _write_grant(
 
 @transaction.atomic
 def line_for_added(actor: User, record: Client | Project) -> None:
-    """Give who added `record` a line on it, in the transaction that added it: the role and the end
-    of the line that lets them add (of several the one that ends last, then the oldest). Nothing
-    where their lines reach it already. The right is read again here, from the lines as they are
-    now and locked; without it nothing is saved."""
+    """Give who added `record` a line on it, in the transaction that added it. Its role and end
+    are those of a line that lets them add, of several the one that ends last, then the oldest.
+    For a project, a line that reaches its client goes first; another one gives its role only, and
+    the new line then ends no later than what lets them see that client. Nothing where their lines
+    reach the record already. The right is read again here, from the lines as they are now and
+    locked; without it nothing is saved."""
     from base.accounts import authority  # deferred: authority imports this module
 
     lines = list(
@@ -437,10 +446,23 @@ def line_for_added(actor: User, record: Client | Project) -> None:
     reached = ctx.granted_client_ids if isinstance(record, Client) else ctx.granted_project_ids
     if ctx.is_administrator or record.pk in reached:
         return
-    line = next((g for g in lines if authority.gives_adding(actor, g)), None)
-    if line is None:
+    read = [(g, authority.line_context(actor, g)) for g in lines]  # ending last first
+    adding = [
+        (g, of) for g, of in read if of.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
+    ]
+    seeing: list[Grant] = []
+    if isinstance(record, Project):
+        at = record.client_id
+        seeing = [g for g, of in read if at in of.client_ids]
+        adding.sort(key=lambda pair: at not in pair[1].client_ids)  # stable: the order stays
+    if not adding or (isinstance(record, Project) and not seeing):
         raise PermissionDenied(refused)
-    _write_grant(actor, actor, line.role, record, line.expires_at)
+    line = adding[0][0]
+    ends = line.expires_at
+    if seeing and line not in seeing:
+        dates = [d for d in (ends, seeing[0].expires_at) if d is not None]  # None never ends
+        ends = min(dates, default=None)
+    _write_grant(actor, actor, line.role, record, ends, because=", because they added it")
 
 
 @audit.audit_denial("grant.revoked", "accounts.grant")

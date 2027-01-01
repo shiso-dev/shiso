@@ -235,8 +235,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                           )}
                           {text(line.reason) && (
                             <span className={styles.muted}>
-                              {" "}
-                              {text(line.reason)}
+                              . {text(line.reason)}
                             </span>
                           )}
                         </td>

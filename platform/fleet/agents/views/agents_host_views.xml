@@ -67,6 +67,9 @@
             <field name="id" readonly="1" string="Operations" widget="related_records"
                    route="/operations" target_filter="host"/>
           </page>
+          <page name="settings" string="Settings">
+            <settings/>
+          </page>
         </notebook>
         <chatter/>
       </form>

@@ -2743,6 +2743,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3352,6 +3354,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3420,6 +3424,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3757,6 +3763,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -5355,6 +5363,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -12100,6 +12110,8 @@ export interface operations {
                                     id: string;
                                     name: string;
                                 } | null;
+                                /** @description Why the stored own value is impossible now; absent when it is not. */
+                                problem?: string;
                             };
                         };
                         form: {
@@ -12125,6 +12137,7 @@ export interface operations {
                             level: string;
                             id: string;
                             name: string;
+                            parent?: string;
                             settings: string[];
                             values: {
                                 [key: string]: string;
@@ -12170,6 +12183,8 @@ export interface operations {
                                     id: string;
                                     name: string;
                                 } | null;
+                                /** @description Why the stored own value is impossible now; absent when it is not. */
+                                problem?: string;
                             };
                         };
                         form: {
@@ -12195,6 +12210,7 @@ export interface operations {
                             level: string;
                             id: string;
                             name: string;
+                            parent?: string;
                             settings: string[];
                             values: {
                                 [key: string]: string;

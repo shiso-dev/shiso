@@ -20,7 +20,7 @@ from tests.test_server_setup import developer, world
 
 pytestmark = pytest.mark.django_db
 __all__ = ["world"]
-WHEN = datetime(2027, 1, 3, 12, tzinfo=UTC)
+WHEN = datetime(2024, 1, 3, 12, tzinfo=UTC)
 
 
 def host_url(world: World, verb: str = "") -> str:
@@ -43,15 +43,15 @@ def test_agent_permissions_say_what_the_agent_reports(world: World) -> None:
     assert permissions(world) == "Monitoring only"
     said(world, [server_config.public_key()])
     Agent.objects.filter(pk=world.agent.pk).update(server_keys_since=WHEN)
-    assert permissions(world) == "Operations allowed since 3 January 2027"
+    assert permissions(world) == "Operations allowed since 3 January 2024"
     said(world, [server_config.public_key(), OTHER_KEY])
-    assert permissions(world) == "Operations allowed since 3 January 2027"  # no new yes
+    assert permissions(world) == "Operations allowed since 3 January 2024"  # no new yes
     said(world, [OTHER_KEY])
     assert permissions(world).startswith("Has an old key of SHISO. ")
     said(world, [])
     assert permissions(world) == "Monitoring only"
     said(world, [server_config.public_key()])
-    assert not permissions(world).endswith("2027")  # a new yes has its own day
+    assert not permissions(world).endswith("2024")  # a new yes has its own day
 
 
 def test_the_form_names_the_field_and_the_item(world: World) -> None:

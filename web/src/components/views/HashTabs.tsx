@@ -22,8 +22,23 @@ export function useHashTabs(keys: string[], owner: unknown) {
   return selected;
 }
 
-/** The one way to draw the tabs of a page: the chosen tab stands in the address, which choosing
- * replaces, so that it adds no step to Back. */
+/** Opens a tab of the page: it stands in the address, which this replaces, so that it adds no
+ * step to Back. */
+export function useOpenTab() {
+  const location = usePageLocation();
+  const navigate = useNavigate();
+  return (key: string) =>
+    void navigate({
+      to: location.pathname,
+      // keep the query: in a workspace it names the chosen child
+      search: true,
+      hash: `tab=${key}`,
+      replace: true,
+      state: (previous) => ({ ...previous, navigationKind: "context" }),
+    });
+}
+
+/** The one way to draw the tabs of a page. */
 export function HashTabs({
   label,
   selected,
@@ -33,25 +48,12 @@ export function HashTabs({
   selected: string;
   tabs: { key: string; label: string; content: ReactNode }[];
 }) {
-  const location = usePageLocation();
-  const navigate = useNavigate();
+  const openTab = useOpenTab();
   return (
     <KeptHeight>
       <Tabs
         selectedKey={selected}
-        onSelectionChange={(key) => {
-          void navigate({
-            to: location.pathname,
-            // keep the query: in a workspace it names the chosen child
-            search: true,
-            hash: `tab=${key}`,
-            replace: true,
-            state: (previous) => ({
-              ...previous,
-              navigationKind: "context",
-            }),
-          });
-        }}
+        onSelectionChange={(key) => openTab(String(key))}
       >
         <TabList aria-label={label} className={styles.tabs}>
           {tabs.map((tab) => (

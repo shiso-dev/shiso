@@ -527,6 +527,7 @@ def _recipient_holds(request: Request, word: str) -> Q:
 
 DELIVERY_API = ModelAPI(
     model="monitoring.Delivery",
+    no_new="SHISO records a delivery each time it sends an alert to a channel.",
     list_serializer=DeliverySerializer,
     detail_serializer=DeliverySerializer,
     prepare=lambda rows, ctx, action: rows.select_related(

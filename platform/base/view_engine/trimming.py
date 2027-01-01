@@ -5,12 +5,14 @@ import json
 from dataclasses import asdict, fields
 from typing import Any
 
+from django.apps import apps
 from rest_framework.request import Request
 
 from base.accounts import action_reasons as reasons
 from base.accounts.api import IsAdministrator
 from base.accounts.list_permissions import may_read, may_use_list
 from base.accounts.scoping import authority_of
+from base.configurable import ENVIRONMENT, PROJECT
 from base.inheritance import searchable
 from base.view_engine import access
 from base.view_engine.conditions import LABELS, column_of, field_label, filter_options
@@ -26,6 +28,7 @@ from base.view_engine.declarations import (
     List,
     ModelViews,
     Node,
+    SettingInput,
     SmartButton,
 )
 from base.view_engine.domains import leaves
@@ -258,6 +261,25 @@ class _Trimmer:
             )
             if not may_read(self.request, target.view):
                 data.pop("input")
+        if isinstance(node, SettingInput):
+            self.add_setting(node, data)
+
+    def add_setting(self, node: SettingInput, data: dict[str, Any]) -> None:
+        """What the page in Settings says of it, with its limits of the moment."""
+        from base.configuration.models import Setting  # this module loads before the apps do
+        from base.configuration.section_api import described
+
+        setting = Setting.objects.get(key=node.setting["key"])
+        said = described(setting, "")
+        data["input"] = {**data["input"], **said["value_input"]}
+        level = apps.get_model(self.declaration.model).settings_level
+        data["setting"] = {
+            **{k: said[k] for k in ("default", "default_text", "minimum", "maximum", "warning")},
+            "zero_word": setting.zero_word,
+            # a value of this level may also come from a record above it, which the page says
+            "above": level in (PROJECT, ENVIRONMENT),
+            "note": node.setting["note"],
+        }
 
     def more_action(self) -> str:
         """The workspace's link to a full list, when this request may open that list."""
@@ -346,9 +368,12 @@ def views_offered(declaration: ModelViews, request: Request) -> list[str]:
 
 
 def _create(declaration: ModelViews, request: Request) -> dict[str, Any]:
-    if may_use_list(request, declaration.view, "POST"):
-        return {"allowed": True}
+    allowed = may_use_list(request, declaration.view, "POST")
     api = getattr(declaration.view, "api", None)
+    if api and api.no_new:  # nobody's role, so it is what every person reads
+        return {"allowed": allowed, "reason": api.no_new}
+    if allowed:
+        return {"allowed": True}
     # A model nobody creates through its page is not the role's doing, so no reason is given.
     if api and (api.read_only or not api.creates):
         return {"allowed": False}

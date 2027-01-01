@@ -351,6 +351,9 @@ func (s server) loginsOn(ctx context.Context, pg cluster, set odooSettings, l Li
 			found = append(found, reached{what: "unknown", text: as + ", a superuser: he can also start programs as PostgreSQL's own user", beyond: &finding{Server: at, Role: role, Superuser: true}})
 			continue
 		}
+		if main { // another role can be a member of ours
+			c.databases = s.withoutCopies(l, c.databases)
+		}
 		for _, d := range c.databases {
 			if d.reached && !slices.Contains(listed, d.name) {
 				called, _ := calledLike(d.name)

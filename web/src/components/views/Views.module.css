@@ -1665,6 +1665,22 @@ section + section > .detailTitle {
     var(--control-height) + var(--space-1) + var(--text-12) * var(--line-height)
   );
 }
+/* An inherited or own value as read, in the room its input takes in Edit. */
+.settingValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  font-size: var(--text-input);
+}
+.inherited {
+  color: var(--text-muted);
+}
+.sheet .subHeading {
+  font-size: var(--text-13);
+  margin-block: var(--space-3) var(--space-2);
+}
 /* The field and, unseen in the same cell, the amber sentence: two lines only where it wraps. */
 .settingField > div,
 .settingField[data-room]::after {
@@ -1677,11 +1693,25 @@ section + section > .detailTitle {
 }
 .settingField[data-room]::after {
   content: attr(data-room);
+  white-space: pre-line;
   visibility: hidden;
   pointer-events: none;
   padding-block-start: calc(var(--control-height) + var(--space-1));
   padding-inline-start: calc(var(--text-13) + var(--space-1));
   font-size: var(--text-12);
+}
+/* Below an amber or refused line, which stands in the input's own box: no second gap. */
+.settingField .noteAlone {
+  margin-block-start: calc(-1 * var(--space-1));
+}
+/* A tab that is one table of the same name: the tab says it, the caption stays for screen readers. */
+.sheet .namedByTab caption {
+  position: absolute;
+  padding: 0;
+  inline-size: var(--line-width);
+  block-size: var(--line-width);
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .settingField .textButton {
   min-block-size: 0;
@@ -3302,6 +3332,10 @@ textarea.secret {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-6) 0;
+}
+/* The card of a page already keeps its own distance from the edge. */
+.failed.inCard {
+  padding: 0;
 }
 .failed > svg {
   flex: none;

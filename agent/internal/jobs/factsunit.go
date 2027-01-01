@@ -17,12 +17,14 @@ import (
 	"text/template"
 
 	"github.com/shiso-dev/shiso/agent/internal/discover"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 )
 
 // factsJob is what setting up deploys makes for the facts.
 type factsJob struct {
 	unit, text string
 	pending    string // the text of the unit that asks whether modules wait
+	copying    string // the text of the unit of the database copy
 	gid        string // the group of Odoo's user, which may enter the request folder
 
 	// What was found of the service on the way, for the unit of the private check.
@@ -119,15 +121,18 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 	}
 	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid,
 		service: p, argv: argv, files: files, folders: folders, python: python, script: script, groups: strings.Join(slices.Compact(groups), " ")}
-	render := func(what, verb string) string {
+	render := func(what, verb, runtime, credential string) string {
 		var b strings.Builder
-		if err := factsTemplate.Execute(&b, map[string]any{"L": l, "What": what, "Verb": verb, "Groups": f.groups, "Files": files,
+		if err := factsTemplate.Execute(&b, map[string]any{"L": l, "What": what, "Verb": verb, "Runtime": runtime, "Credential": credential, "Groups": f.groups, "Files": files,
 			"Command": strings.Join(command, " "), "PythonPath": l.pythonPath(), "Socket": socket, "Allow": strings.Join(allow, " ")}); err != nil {
 			panic(err) // the template and the fields are both compiled in
 		}
 		return b.String()
 	}
-	f.text, f.pending = render("facts", "facts"), render("waiting modules", "pending")
+	f.text, f.pending = render("facts", "facts", "1min", ""), render("waiting modules", "pending", "1min", "")
+	// The copy gets the order as a credential, which systemd reads as root. Its job ends it by the order's own
+	// minutes; this end is only the last net.
+	f.copying = render("database copy", "try-copy", "24h", filepath.Join(l.stateFolder(), deploy.CopyOrderFile))
 	return f, nil
 }
 
@@ -249,7 +254,8 @@ SupplementaryGroups={{.Groups}}
 {{range .Files}}EnvironmentFile={{.}}
 {{end}}Environment=PYTHONPATH={{.PythonPath}}
 ExecStart=/usr/local/bin/shiso-agent job run {{.Verb}} --environment {{.L.Environment}} --name {{.L.Name}} {{.Command}}
-RuntimeMaxSec=1min
+{{with .Credential}}LoadCredential=job:{{.}}
+{{end}}RuntimeMaxSec={{.Runtime}}
 TimeoutStopSec=10
 MemoryMax=1G
 MemorySwapMax=0

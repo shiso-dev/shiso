@@ -71,7 +71,9 @@ func (s server) ranUnit(ctx context.Context, unit string) (journal string, ran e
 	cursor := strings.TrimSpace(text[at+len("-- cursor: "):])
 	_, ran = s.systemctl(ctx, "start", "--wait", "--", unit)
 	if ran != nil || ctx.Err() != nil { // a start that broke off can leave it running
-		_, _ = s.systemctl(context.WithoutCancel(ctx), "stop", "--", unit)
+		stopping, stop := context.WithTimeout(context.WithoutCancel(ctx), unitStopLimit)
+		defer stop()
+		_, _ = s.systemctl(stopping, "stop", "--", unit)
 	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()

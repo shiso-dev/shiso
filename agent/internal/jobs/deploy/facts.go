@@ -227,18 +227,23 @@ func (c *capped) Write(p []byte) (int, error) {
 	return c.said.Write(p)
 }
 
-// ask runs facts.py. word says why there is no answer; nothing that Python said is in it.
-func (f Facts) ask(ctx context.Context, question, address string) (a said, word string) {
+// options are what the start command says of the folders, for Odoo's configuration.
+func (f Facts) options() []string {
 	options := []string{}
 	for name, value := range map[string]string{"--addons-path": f.AddonsPath, "--data-dir": f.DataDir} {
 		if value != "" {
 			options = append(options, name+"="+value)
 		}
 	}
-	in, _ := json.Marshal(map[string]any{"question": question, "options": options, "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "address": address, "port": f.Port, "role": f.Role})
+	return options
+}
+
+// python runs a script of ours in the service's Python and returns what it printed. word says why there is no
+// answer; nothing of its errors is in it.
+func (f Facts) python(ctx context.Context, script string, in []byte) (printed []byte, word string) {
 	ctx, cancel := context.WithCancel(ctx) // too much output ends it
 	defer cancel()
-	cmd := exec.CommandContext(ctx, f.Python, "-B", "-c", factsScript) // -B: nothing is written beside the code
+	cmd := exec.CommandContext(ctx, f.Python, "-B", "-c", script) // -B: nothing is written beside the code
 	cmd.Dir, cmd.Stdin = "/", bytes.NewReader(in)
 	out := &capped{stop: cancel}
 	cmd.Stdout = out // its error output goes nowhere: a traceback can hold the password
@@ -247,19 +252,29 @@ func (f Facts) ask(ctx context.Context, question, address string) (a said, word 
 	cmd.Cancel, cmd.WaitDelay = kill, time.Second
 	err := cmd.Start()
 	if err != nil {
-		return a, "python_failed"
+		return nil, "python_failed"
 	}
 	err = cmd.Wait()
 	_ = kill() // a child that stayed; none is the usual case
 	switch {
 	case out.over:
-		return a, "too_large"
+		return nil, "too_large"
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return a, "time_limit"
+		return nil, "time_limit"
 	case err != nil && !errors.Is(err, exec.ErrWaitDelay):
-		return a, "python_failed"
+		return nil, "python_failed"
 	}
-	d := json.NewDecoder(&out.said)
+	return out.said.Bytes(), ""
+}
+
+// ask runs facts.py. word says why there is no answer; nothing that Python said is in it.
+func (f Facts) ask(ctx context.Context, question, address string) (a said, word string) {
+	in, _ := json.Marshal(map[string]any{"question": question, "options": f.options(), "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "address": address, "port": f.Port, "role": f.Role})
+	printed, word := f.python(ctx, factsScript, in)
+	if word != "" {
+		return a, word
+	}
+	d := json.NewDecoder(bytes.NewReader(printed))
 	d.DisallowUnknownFields()
 	if d.Decode(&a) != nil || d.Decode(new(any)) != io.EOF {
 		return said{}, "bad_answer"

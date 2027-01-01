@@ -44,7 +44,12 @@ const SCOPES = [
   },
 ] as const;
 // A place with no record to pick: the line reaches only what the person adds.
-const ONLY_ADDED = { value: "only_added", label: "Only what they add" };
+const ONLY_ADDED = {
+  value: "only_added",
+  label: "Only what they add",
+  description:
+    "Reaches no client or project until they add one, then gives this role on it. Needs the permission Add clients and projects.",
+};
 const EXPIRED = { label: "Expired", tone: "neutral", icon: "clock" } as const;
 const FIELDS = new Set([
   "role",
@@ -78,11 +83,33 @@ function useInvalidate() {
     });
 }
 
+/** Whether this line lets the person add clients and projects, as their permissions read it. A
+ * service account never adds, and an administrator gets no line for what they add. */
+function letsAdd(
+  person: Record<string, unknown>,
+  grant: Record<string, unknown>,
+) {
+  const rows = Array.isArray(person.permissions) ? person.permissions : [];
+  const lines = rows
+    .map(object)
+    .find((row) => row.capability === "add_clients")?.lines;
+  return (
+    !("service_account_owner" in person) &&
+    grant.role !== ADMINISTRATOR &&
+    Array.isArray(lines) &&
+    lines
+      .map(object)
+      .some((line) => line.grant === grant.id && line.effective_level === "all")
+  );
+}
+
 function RevokeLine({
   grant,
+  adds,
   close,
 }: {
   grant: Record<string, unknown>;
+  adds: boolean;
   close: () => void;
 }) {
   const { data } = useServices();
@@ -119,8 +146,19 @@ function RevokeLine({
         <p>
           {grant.expired === true
             ? "This access has already expired. Revoke removes it from the list."
-            : `${text(grant.user_display_name)} loses the ${text(grant.role_name)} role for ${grant.only_added ? "what they add" : text(grant.scope_label)} straight away. You can grant it again later.`}
+            : `${text(grant.user_display_name)} ${
+                !grant.only_added
+                  ? `loses the ${text(grant.role_name)} role for ${text(grant.scope_label)} straight away`
+                  : adds
+                    ? "can no longer add clients and projects through this line"
+                    : `loses the ${text(grant.role_name)} role on this line straight away`
+              }. You can grant it again later.`}
         </p>
+        {adds && (
+          <p className={styles.muted}>
+            Access to what they added stays on its own line until revoked.
+          </p>
+        )}
       </DialogBody>
       <DialogFooter>
         <Button kind="danger" loading={pending} onPress={() => void revoke()}>
@@ -262,9 +300,11 @@ function GrantDialog({
                   setScope(value);
                   setTarget("");
                 }}
-                options={places.map(({ value, label }) => ({
-                  value,
-                  label,
+                options={places.map((place) => ({
+                  value: place.value,
+                  label: place.label,
+                  description:
+                    "description" in place ? place.description : undefined,
                 }))}
               />,
               "scope",
@@ -435,7 +475,11 @@ function Grants({ value, record }: FieldProps) {
         <GrantDialog person={record} close={() => setDialog(null)} />
       )}
       {dialog?.kind === "revoke" && (
-        <RevokeLine grant={dialog.grant} close={() => setDialog(null)} />
+        <RevokeLine
+          grant={dialog.grant}
+          adds={letsAdd(record, dialog.grant)}
+          close={() => setDialog(null)}
+        />
       )}
     </div>
   );

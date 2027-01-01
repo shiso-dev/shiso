@@ -94,8 +94,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   useModelBreadcrumbs(
     config,
     id,
-    !parented && (Boolean(metadata.data) || Boolean(metadata.error)),
-    // a refused list still shows a way back: the landing page is the parent
+    // A page this person may not open writes no trail: the trail would name it.
+    !parented &&
+      (Boolean(metadata.data) ||
+        (Boolean(metadata.error) && !refused(metadata.error))),
+    // a list that did not load still shows a way back: the landing page is the parent
     (inMenu ? undefined : metadata.data?.workspace_parent) ??
       (metadata.error
         ? { label: "Attention", route: "/attention" }
@@ -287,7 +290,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       <section aria-busy={!error}>
         {/* A loading record is named by its crumb; a heading would repeat the list's name. */}
         {!folded && !id && <h1 className={styles.title}>{label}</h1>}
-        <RequestState error={error} retry={() => void metadata.refetch()} />
+        <RequestState
+          page
+          error={error}
+          retry={() => void metadata.refetch()}
+        />
       </section>
     );
   if (id === "new")
@@ -299,7 +306,10 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         metadata={metadata.data}
       />
     ) : (
-      <NotFound title={`New ${metadata.data.form.label.toLowerCase()}`}>
+      <NotFound
+        title={`New ${metadata.data.form.label.toLowerCase()}`}
+        list={{ route: config.route, label }}
+      >
         {metadata.data.create.reason ?? "A new record cannot be created here."}
       </NotFound>
     );

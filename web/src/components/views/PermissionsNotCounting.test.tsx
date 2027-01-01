@@ -60,5 +60,5 @@ it("shows the level that counts where a line says why, with several lines", () =
   // a level waiting behind an Administrator line must not bring the role's level back
   mount([lost, administrator], "all");
   const cell = screen.getByText(REASON, { exact: false }).closest("td");
-  expect(cell?.textContent).toBe(`None (role: All) ${REASON}`);
+  expect(cell?.textContent).toBe(`None (role: All). ${REASON}`);
 });

@@ -59,6 +59,9 @@
           <page name="people" string="People">
             <field name="contacts" string="People" widget="line_table" singular="person" block="1"/>
           </page>
+          <page name="settings" string="Settings">
+            <settings/>
+          </page>
         </notebook>
         <smart_button name="client.projects" string="Projects"/>
         <smart_button name="client.environments" string="Environments"/>

@@ -341,7 +341,7 @@ it("names under Different for each record with its own value, as a link", async 
   });
   expect(screen.getByText("Different for")).toBeTruthy();
   const link = screen.getByRole("link", { name: "Acme" });
-  expect(link.getAttribute("href")).toBe("/clients/3");
+  expect(link.getAttribute("href")).toBe("/clients/3#tab=settings");
   const line = link.closest("li, tr")!;
   expect(line.textContent).toContain("Memory (MB)");
   expect(line.textContent).toContain("Copies kept");
