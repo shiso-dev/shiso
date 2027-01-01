@@ -24,8 +24,10 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
     link?: { label: string; href: string } | null;
   } | null;
   // said once: where the state line under it has the same words, that line says them
-  const state = record.odoo_state as { text: string } | null | undefined;
-  if (!line || state?.text === line.text) return null;
+  const state = record.odoo_state as
+    { text: string; says?: string } | null | undefined;
+  if (!line || state?.text === line.text || state?.says === line.text)
+    return null;
   return (
     <p className={styles.problemLine} data-tone={line.tone}>
       <Icon name={line.icon} />
@@ -79,16 +81,31 @@ view_widgets.add("failure_note", ({ node, record }) => {
     links: { label: string; href: string }[];
   } | null;
   if (!note) return null;
+  const sentence = note.text.replace("{time}", note.at ? clock(note.at) : "");
+  // each link on its name in the sentence; one whose name it lacks follows it
+  const unplaced = [...note.links];
+  const names = unplaced.map((link) =>
+    link.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  const parts = names.length
+    ? sentence.split(new RegExp(`(${names.join("|")})`))
+    : [sentence];
+  const anchor = (link: { label: string; href: string }) => (
+    <RecordLink key={link.href} to={link.href} label={link.label} />
+  );
+  const placed = parts.map((part) => {
+    const at = unplaced.findIndex((link) => link.label === part);
+    return at < 0 ? part : anchor(unplaced.splice(at, 1)[0]);
+  });
   return (
     <p className={styles.problemLine} data-tone="danger">
       <Icon name="circle-x" />
-      {note.text.replace("{time}", note.at ? clock(note.at) : "")}
-      {note.links.map((link) => (
-        <Fragment key={link.href}>
-          {" "}
-          <RecordLink to={link.href} label={link.label} />
-        </Fragment>
-      ))}
+      <span>
+        {placed}
+        {unplaced.map((link) => (
+          <Fragment key={link.href}> {anchor(link)}</Fragment>
+        ))}
+      </span>
     </p>
   );
 });

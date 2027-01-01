@@ -11,6 +11,8 @@ import styles from "./Views.module.css";
 interface State {
   kind: string;
   text: string;
+  /** The warning's words that this line says in more detail. */
+  says?: string;
   at: string | null;
   by: string | null;
   href: string | null;
@@ -95,7 +97,7 @@ export default function ServiceLine({
   const alert = object(record.alert);
   // in the warning's colour where the words are the warning's
   const tone =
-    state?.text === alert.text
+    state && (state.says ?? state.text) === alert.text
       ? text(alert.tone)
       : state?.kind === "failed"
         ? "danger"

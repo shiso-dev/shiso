@@ -3408,6 +3408,11 @@ textarea.secret {
 .serviceLine a {
   white-space: nowrap;
 }
+/* the badge is no taller than the words, so no state moves what is below */
+.serviceLine .status {
+  padding-block: 0;
+  vertical-align: top;
+}
 .serviceLine[data-tone="danger"] {
   color: var(--danger);
 }

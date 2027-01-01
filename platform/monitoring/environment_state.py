@@ -218,7 +218,9 @@ def _resting(one: health.Judged, bad: Operation | None, named: set[int]) -> dict
             return _line("stopped", health.STATUS_WORDS["service_stopped"])
         names = ", ".join(s.name for s in down if s.pk in named)
         text = f"{len(down)} of {len(runs)} services stopped"
-        return _line("stopped", f"{text}: {names}" if names else text)
+        line = _line("stopped", f"{text}: {names}" if names else text)
+        # the warning above would say it a second time, with less in it
+        return {**line, "says": health.STATUS_WORDS["service_stopped"]}
     if all(runs.values()) or one.status in ("healthy", "business_failed"):
         return _line("running", "Running")
     return _line("unchecked", "Not checked yet")

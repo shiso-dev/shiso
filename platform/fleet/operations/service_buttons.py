@@ -321,10 +321,8 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
         if seen.filter(pk=r.pk).exists()
     ]
     own = [t["id"] for t in operation.targets if t["type"] == "environment"]
-    links += [
-        {"label": env.name, "href": f"/environments/{env.pk}"}
-        for env in visible_environments(ctx).filter(pk__in=own)
-    ]
+    environments = list(visible_environments(ctx).filter(pk__in=own))
+    links += [{"label": e.name, "href": f"/environments/{e.pk}"} for e in environments]
     parts, at = [], None
     if failed:
         part = f"{_listed_services(failed)} did not {verb}"
@@ -339,6 +337,8 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
         names = _listed_services(open_)
         parts.append(f"SHISO does not know what happened to {names}.")
     log = f"Read the log of {_listed_services(failed)}, then " if failed else ""
-    where = "the environment" if own else "the page of the service"
+    where = "the page of the service"
+    if own:
+        where = environments[0].name if environments else "the environment"
     parts.append(f"{log}{verb} again from {where}.")
     return {"text": " ".join(parts), "at": at, "links": links}

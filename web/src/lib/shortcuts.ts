@@ -26,6 +26,8 @@ export const SHORTCUTS = {
     label: "Search and commands",
     scope: "global",
     allowInField: true,
+    // a menu's button keeps every key to itself, so this is heard before it
+    capture: true,
   },
   sheet: { keys: ["?"], label: "Open this list", scope: "global" },
   messages: {

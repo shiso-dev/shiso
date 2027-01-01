@@ -157,18 +157,22 @@ export default function ServiceDialog({
     }
     void write.reread();
   }
-  function leave() {
-    if (made.current) void cancel(made.current.id);
+  // open until the cancel is answered: a closed window leaves nothing waiting
+  const [leaving, setLeaving] = useState(false);
+  async function leave() {
+    setLeaving(true);
+    if (made.current) await cancel(made.current.id);
     close();
   }
+  const busy = write.pending || leaving;
   return (
     <DialogShell
       swipeable={false}
-      dismissable={!write.pending}
-      close={leave}
+      dismissable={!busy}
+      close={() => void leave()}
       description={facts?.code ? "Fields marked * are required." : undefined}
     >
-      <DialogHeader title={title} close={leave} disabled={write.pending} />
+      <DialogHeader title={title} close={() => void leave()} disabled={busy} />
       <WindowForm submit={() => void write.run(send, true)}>
         <DialogBody>
           <div ref={body}>
@@ -261,12 +265,12 @@ export default function ServiceDialog({
           <Button
             kind={stop && !request ? "danger" : "primary"}
             loading={write.pending}
-            isDisabled={!facts}
+            isDisabled={!facts || leaving}
             type="submit"
           >
             {request ? title : word}
           </Button>
-          <Button onPress={leave} isDisabled={write.pending}>
+          <Button onPress={() => void leave()} isDisabled={busy}>
             Cancel
           </Button>
         </DialogFooter>
