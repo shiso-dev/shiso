@@ -236,6 +236,19 @@ def test_an_adopted_resource_that_disappears_gets_a_proposal_not_a_state_change(
     }
 
 
+def test_one_that_is_found_again_needs_no_answer_and_is_noticed_when_it_goes_again(
+    first: Scan, debian: Host
+):
+    rt = res("runtime", "odoo18.service")
+    Resource.objects.filter(pk=rt.pk).update(state="adopted")
+    gone = outputs("debian", "odoo_files-mirrored")
+    units = gone["discover.systemd"]["units"]
+    units["items"] = [u for u in units["items"] if u["unit"] != "odoo18.service"]
+    for data, open_ones in ((gone, 1), (outputs("debian", "odoo_files-mirrored"), 0), (gone, 1)):
+        scan(debian, copy.deepcopy(data))
+        assert DriftProposal.objects.filter(resource=rt).count() == open_ones
+
+
 def test_a_value_outside_the_field_allow_list_is_never_stored(debian: Host):
     data = outputs("debian", "odoo_files-mirrored")
     cfg = data["discover.odoo_files"]["configs"]["items"][0]

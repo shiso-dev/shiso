@@ -170,6 +170,10 @@ def _upsert(
         )
         if obs.kind == Resource.Kind.RUNTIME and is_stopped(obs.status):
             changes = {k: c for k, c in changes.items() if k in moved and c["to"]}
+        if existing.status.get("missing"):  # found again: nobody has to answer that it was gone
+            existing.proposals.filter(
+                state=DriftProposal.State.OPEN, changes__has_key="present"
+            ).delete()
         _propose(existing, scan, changes)
     else:
         existing.attributes, existing.name = obs.attributes, obs.name
