@@ -15,6 +15,7 @@ export function useUnderWay<T extends { id: unknown }>(
   pick: (rows: ListPage["results"]) => T | undefined,
   enabled: boolean,
   ended: () => void,
+  every: (found: T) => number = () => POLL_OPERATION_MS,
 ) {
   const services = useServices();
   const found = useQuery({
@@ -27,7 +28,8 @@ export function useUnderWay<T extends { id: unknown }>(
       return pick(page.results) ?? null;
     },
     enabled,
-    refetchInterval: (query) => (query.state.data ? POLL_OPERATION_MS : false),
+    refetchInterval: (query) =>
+      query.state.data ? every(query.state.data) : false,
   });
   const before = useRef<unknown>(undefined);
   const id = found.data === undefined ? undefined : (found.data?.id ?? null);

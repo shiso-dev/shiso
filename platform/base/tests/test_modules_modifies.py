@@ -222,7 +222,9 @@ def test_discovery_lists_what_it_adds_to_environment_and_host():
 
 
 def test_fleet_overrides_no_method_and_adds_what_an_operation_allows():
-    assert of(core("fleet"), "model_methods") == []
+    # restart, start and stop are record actions of an environment, which is listed as a method
+    changed = [(c.target, c.detail) for c in of(core("fleet"), "model_methods")]
+    assert changed == [("tenancy.Environment", ("record_actions",))]
     assert {"can_revise", "can_cancel"} <= set(
         next(
             c.detail

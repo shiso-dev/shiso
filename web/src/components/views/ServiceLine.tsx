@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { waitPoll } from "../../lib/limits";
 import { UNDER_WAY } from "../../lib/services";
 import { useUnderWay } from "../../lib/use-scan-running";
 import type { RecordData } from "../../lib/view-types";
@@ -41,6 +42,11 @@ export default function ServiceLine({
             String(queryKey[0]),
           ),
       }),
+    // a person waits in front of it: often for the first minute
+    (operation) =>
+      waitPoll(
+        Date.parse(text((operation as { created_at?: unknown }).created_at)),
+      ),
   );
   return (
     <p className={styles.serviceLine}>

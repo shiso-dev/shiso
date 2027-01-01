@@ -445,6 +445,7 @@ class Judged:
     connection: dict[str, Any]
     hosts: set[int]
     shown: set[int]  # the servers whose values it reads: those of its Odoo services
+    own: set[int]  # of those, the servers of its own Odoo, named before a shared one
     services: list[Any]  # the Odoo services that serve it
     stop: uuid.UUID | None  # the operation that stopped it on purpose
     row: Newest | None
@@ -453,8 +454,9 @@ class Judged:
 
 def _servers(
     ids: list[int],
-) -> tuple[dict[int, set[int]], dict[int, set[int]], dict[int, list[Any]]]:
-    """Of each environment: its servers, those of its Odoo (else the first), and its services."""
+) -> tuple[dict[int, set[int]], dict[int, set[int]], dict[int, set[int]], dict[int, list[Any]]]:
+    """Of each environment: its servers, those of its Odoo (else the first), those of the Odoo
+    services that are its own, and the services."""
     hosts: dict[int, set[int]] = {pk: set() for pk in ids}
     odoo: dict[int, set[int]] = {pk: set() for pk in ids}
     services: dict[int, list[Any]] = {pk: [] for pk in ids}
@@ -464,11 +466,12 @@ def _servers(
         hosts[env_id].add(host_id)
         if kind == "runtime":
             odoo[env_id].add(host_id)
+    own = {pk: set(found) for pk, found in odoo.items()}
     for runtime in planning.serving_of(ids):
         hosts[runtime.served].add(runtime.host_id)
         odoo[runtime.served].add(runtime.host_id)
         services[runtime.served].append(runtime)
-    return hosts, {pk: odoo[pk] or set(sorted(hosts[pk])[:1]) for pk in ids}, services
+    return hosts, {pk: odoo[pk] or set(sorted(hosts[pk])[:1]) for pk in ids}, own, services
 
 
 def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judged]:
@@ -477,7 +480,7 @@ def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judg
     from monitoring.planned_stops import planned_stops  # it reads this module
 
     ids = [env.pk for env in environments]
-    hosts, shown, services = _servers(ids)
+    hosts, shown, own, services = _servers(ids)
     stops = planned_stops(environments, now).by
     rows = newest_rows(SubjectKind.ENVIRONMENT, [environment_uuid(pk) for pk in ids], now)
     slots: dict[int, list[ProbeSlot]] = {pk: [] for pk in ids}
@@ -506,6 +509,7 @@ def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judg
             connection_of[pk],
             hosts[pk],
             shown[pk],
+            own[pk],
             services[pk],
             stop,
             row,
@@ -580,6 +584,12 @@ def _sections(
     return result
 
 
+def _first_server(one: Judged, names: dict[int, str]) -> dict[str, str] | None:
+    """The one server to name: that of the environment's own Odoo."""
+    seen = sorted(one.shown & set(names), key=lambda h: (h not in one.own, names[h], h))
+    return {"name": names[seen[0]], "href": f"/hosts/{seen[0]}"} if seen else None
+
+
 def for_environments(
     environments: Sequence[Environment],
     *,
@@ -613,10 +623,7 @@ def for_environments(
             "status": one.status,
             "status_label": STATUS_WORDS[one.status],
             "look": _look(STATUS_LOOKS[one.status]),
-            "server": next(
-                ({"name": names[pk], "href": f"/hosts/{pk}"} for pk in shown[env.pk] & set(names)),
-                None,
-            ),
+            "server": _first_server(one, names),
             # one server and one service: whose layer fails is certain
             "layers": _layers(
                 one,

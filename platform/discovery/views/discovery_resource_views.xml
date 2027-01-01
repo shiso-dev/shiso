@@ -34,7 +34,7 @@
         <header>
           <button name="restart" string="Restart" dialog="service" phone_menu="1"/>
           <button name="start" string="Start" dialog="service" phone_menu="1"/>
-          <button name="stop" string="Stop..." class="btn-menu" destructive="1" dialog="service" phone_menu="1"/>
+          <button name="stop" string="Stop..." class="btn-menu" destructive="1" confirm="Odoo stops until somebody starts it." dialog="service" phone_menu="1"/>
           <button name="accept_change" string="Accept this change"
                   confirm="You confirm that this is still the same Odoo service."
                   confirm_fields="open_change"/>
