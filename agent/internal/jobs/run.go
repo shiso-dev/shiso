@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 	"github.com/shiso-dev/shiso/agent/internal/statement"
@@ -139,43 +141,50 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 // repair takes the lock, reads the list and the state, and ends what a run that was cut off left. The lock is the
 // caller's to close. broken says what is wrong, and why is more about it for the journal: Odoo's user can stand in the
 // way of a repair, and then only the administrator can go on. code is the job's exit code then: tryAgain while a run is
-// not ended and can be, so that a disk that somebody clears brings Odoo back without a command.
+// not ended and can be, or while Odoo is closed and the disk does not give what the job needs, so that a disk that
+// somebody clears or mounts brings Odoo back without a command.
 func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken, why string, code int) {
-	fail := func(word, more string) (List, *deploy.Environment, *os.File, string, string, int) {
-		return l, nil, lock, word, more, 1
+	var known List // the list as first read: it names the service whose mark counts
+	fail := func(word, more string, err error) (List, *deploy.Environment, *os.File, string, string, int) {
+		code := 1
+		if diskFault(err) && known.Service != "" && s.markedClosed(known) {
+			code = tryAgain
+		}
+		return l, nil, lock, word, more, code
 	}
 	l, err := s.readList(name)
 	if err != nil {
-		return fail("bad_list", "")
+		return fail("bad_list", "", err)
 	}
+	known = l
 	records, err := s.openOwn(l.stateFolder(), true)
 	if err != nil {
-		return fail("bad_state", "")
+		return fail("bad_state", "", err)
 	}
 	defer records.Close()
 	if lock, err = deploy.Lock(records, s.patience); errors.Is(err, deploy.ErrLocked) {
 		unended := s.runFinished(l)
-		l, e, lock, broken, why, code = fail("locked", "")
+		l, e, lock, broken, why, code = fail("locked", "", nil)
 		if unended != nil && !errors.As(unended, new(unreadRun)) {
 			code = tryAgain
 		}
 		return l, e, lock, broken, why, code
 	} else if err != nil {
-		return fail("bad_state", "")
+		return fail("bad_state", "", err)
 	}
 	// Whoever had the lock may have been the command, with another list.
 	environment := l.Environment
 	if l, err = s.readList(name); err != nil || l.Environment != environment {
-		return fail("bad_list", "")
+		return fail("bad_list", "", err)
 	}
 	if e, err = s.openEnvironment(l); err != nil {
-		return fail("bad_state", "")
+		return fail("bad_state", "", err)
 	}
 	// What the record of the last run says comes before anything else. A record that is not known is left to a person.
 	run, ran, err := e.ReadRun()
 	phases := []string{deploy.RunAccepted, deploy.RunClosed, deploy.RunOpened, deploy.RunGoingBack, deploy.RunDone}
 	if err != nil || ran && !slices.Contains(phases, run.Phase) {
-		return fail("bad_state", "the record of the last deploy, "+deploy.RunFile+", needs a person")
+		return fail("bad_state", "the record of the last deploy, "+deploy.RunFile+", needs a person", err)
 	}
 	if ran && run.Phase != deploy.RunAccepted && run.Phase != deploy.RunDone {
 		if broken, why = s.settleRun(l, e, run); broken != "" {
@@ -184,20 +193,36 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 		return l, e, lock, "", "", 0
 	}
 	if err := e.Restore(); err != nil {
-		return fail("not_repaired", said(err))
+		return fail("not_repaired", said(err), err)
 	}
 	if ran && run.Phase == deploy.RunAccepted {
 		run.Phase, run.Outcome, run.Reason = deploy.RunDone, "failed", "interrupted"
 		if err := e.WriteRun(run); err != nil { // the agent's update waits for this record: tried again
-			l, e, lock, broken, why, code = fail(recordWord(err), said(err))
+			l, e, lock, broken, why, code = fail(recordWord(err), said(err), err)
 			return l, e, lock, broken, why, tryAgain
 		}
 	}
+	// No run is left to end, and only a run's record says what may open a closed Odoo.
+	if s.markedClosed(l) {
+		return fail("not_repaired", "Odoo is closed and no record says why", nil)
+	}
 	// A record that is not written could let a release go that odoo.conf names by now.
 	if err := s.saveInUse(l, e); err != nil {
-		return fail(recordWord(err), said(err))
+		return fail(recordWord(err), said(err), err)
 	}
 	return l, e, lock, "", "", 0
+}
+
+// markedClosed says whether the mark of this service is there. Only a mark that is certainly not there counts as open.
+func (s server) markedClosed(l List) bool {
+	_, err := os.Lstat(s.at(helper.ClosedMark(l.Service)))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// diskFault says whether a later try can get what failed: a folder or file that the disk does not give now. What is
+// there and is damaged or not known is no such fault: it waits for a person.
+func diskFault(err error) bool {
+	return errors.As(err, new(syscall.Errno)) || errors.Is(err, errNoAnswer)
 }
 
 // said is an error as an administrator reads it, in one line and without the word that SHISO knows it by.
@@ -218,7 +243,11 @@ func (s server) openOwn(path string, whole bool) (*os.Root, error) {
 		return nil, err
 	}
 	if info, err := os.Lstat(s.at(path)); err != nil || !info.IsDir() || whole && !s.rootOnly(path) {
-		return nil, fmt.Errorf("%s is not there, is a link, or somebody other than root can write there", path)
+		refusal := fmt.Errorf("%s is not there, is a link, or somebody other than root can write there", path)
+		if err != nil {
+			refusal = fmt.Errorf("%w: %w", refusal, errors.Unwrap(err))
+		}
+		return nil, refusal
 	}
 	return os.OpenRoot(s.at(path))
 }

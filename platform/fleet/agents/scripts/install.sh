@@ -286,12 +286,18 @@ only_installer() {
     echo $$ >"$LOCK"
 }
 
+# While a deploy keeps a service closed, its job and the updater wait for each other: waiting does not end it.
+closed_hint() {
+    [ -z "$(ls -A /var/lib/shiso-closed 2>/dev/null)" ] ||
+        printf '%s' '. A service is kept closed (see /var/lib/shiso-closed), so this may not end by itself: see "When a deploy could not be put back" in docs/admin/allow-deploys.md'
+}
+
 # No job may run while the agent is replaced: nobody would hear how it ended.
 no_jobs() {
     busy=$(systemctl list-units --no-legend --plain --state=active,activating,deactivating,reloading 'shiso-job-*.service' |
         sed 's/ .*//' | head -n 1)
     [ -z "$busy" ] ||
-        die "$busy is running. Nothing was replaced and the token is not spent: run the installer again when it has ended. Its log: journalctl -u $busy -n 30"
+        die "$busy is running. Nothing was replaced and the token is not spent: run the installer again when it has ended. Its log: journalctl -u $busy -n 30$(closed_hint)"
     [ -z "$MOVE" ] || [ -z "$(ls -A /var/lib/shiso-closed 2>/dev/null)" ] ||
         die "a deploy did not finish and keeps a service from starting (see /var/lib/shiso-closed). Nothing was replaced and the token is not spent: settle it first"
 }
@@ -422,7 +428,7 @@ quiet_agent() {
     while running shiso-agent-update.service; do
         [ "$waited" -gt 0 ] || say "waiting for a running update of the agent to finish"
         [ "$waited" -lt "$UPDATE_WAIT" ] ||
-            die "an update of the agent is still running. Nothing was changed and the token is not spent: try again later. Its log: journalctl -u shiso-agent-update.service -n 30"
+            die "an update of the agent is still running. Nothing was changed and the token is not spent: try again later. Its log: journalctl -u shiso-agent-update.service -n 30$(closed_hint)"
         waited=$((waited + 1))
         sleep 1
     done

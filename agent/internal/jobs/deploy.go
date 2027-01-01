@@ -841,8 +841,8 @@ func (l List) render(confFolder string) string {
 // and in that of odoo.conf, whatever its rights are, and not in the releases, which another job places. Its network is
 // this server's own, for the question whether Odoo answers. Its memory has a limit, because what it reads belongs in part to other
 // users; what the kernel keeps of a release's files it takes back by itself.
-// A job that cannot put a change back ends with 75 and is started again each minute, without a last time. Its time
-// grows with the databases.
+// A job that cannot put a change back ends with 75 and is started again each minute, without a last time; so is one
+// that crashed (2) or whose folder is not mounted yet (226). Its time grows with the databases.
 var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
@@ -854,7 +854,7 @@ Type=exec
 ExecStart=/usr/local/bin/shiso-agent job run deploy --name {{.L.Name}}
 RuntimeMaxSec={{.Minutes}}min
 Restart=on-abnormal
-RestartForceExitStatus=75
+RestartForceExitStatus=2 75 226
 RestartSec=1min
 TimeoutStopSec=60
 MemoryMax=512M

@@ -43,7 +43,7 @@ The wrong service? What Odoo needs for its next start stays with the first one, 
 
 While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. The same holds while a change of the release was cut off, for example by a power cut: the server names the service to start, which puts back what ran before.
 
-The same holds while the record of the last deploy (`run.json`) says that it is not finished: the server names the service to start, which settles it. When that record cannot be read, nothing is set up, removed or placed until a person has looked at the server.
+The same holds while the record of the last deploy (`run.json`) says that it is not finished: the server names the service to start, which settles it. When that record cannot be read, deploys and set-ups wait until a person has looked at the server. Backups, restore tests and removals that you type on the server do not wait.
 
 That person looks at these, in this order:
 
@@ -154,7 +154,7 @@ A value from an `EnvironmentFile`, from the start line or from `PassEnvironment`
 
 ## When a deploy could not be put back
 
-A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. While Odoo is closed, the job tries again each minute by itself. While a deploy is not ended or an Odoo is closed, the agent is not updated: the update waits. The server's journal says what stands in the way:
+A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. While Odoo is closed, the job tries again each minute by itself when the way back could not end, when the disk did not give a folder or a file that it needs, and after it crashed. With a record that is damaged or not known, or with no record of why Odoo is closed, it waits for a person. While a deploy is not ended or an Odoo is closed, the agent is not updated: the update waits. The server's journal says what stands in the way:
 
 ```
 sudo journalctl -u shiso-job-deploy-e41 -n 5
@@ -172,6 +172,36 @@ Then start the service again, and it finishes the repair:
 ```
 sudo systemctl start shiso-job-deploy-e41
 ```
+
+### Odoo is closed and no record says why
+
+The job found the file that keeps Odoo closed, and no record of an unfinished deploy, for example because `run.json` was moved away or the disk lost it. It does not start Odoo. Look, then open it yourself:
+
+1. `sudo cat /var/lib/shiso-deploy/<environment>/state.json`: `change` has to be `null`, and there has to be no `copies.json` beside that file. If one of the two is not so, leave Odoo closed: a deploy was half way.
+2. `ls -l /opt/shiso/envs/<environment>/current` has to lead to the release that `state.json` names as `current`, and `addons_path` in `odoo.conf` has to name the folders that you expect.
+3. Remove the file that keeps Odoo closed, and start Odoo:
+
+```
+sudo rm /var/lib/shiso-closed/systemd:odoo.service
+sudo systemctl start odoo.service
+```
+
+### Installing the agent again while Odoo is closed
+
+While Odoo is closed, an update of the agent waits and the deploy job starts again each minute, so the installer cannot go on. To install the agent anew, in the same version or a newer one, run these in this order:
+
+```
+sudo systemctl stop shiso-agent-update.path
+sudo systemctl stop shiso-agent-update.service shiso-job-deploy-e41.service
+```
+
+Then run the install command with `--replace`, and after it:
+
+```
+sudo systemctl start shiso-job-deploy-e41
+```
+
+The first command stands alone, because `shiso-agent-update.path` would start the updater again at once. The unit, the list and the records of the deploy job stay, and the job that you start at the end repairs. An older version may not be able to read them. If the installer stops before it is done, `sudo systemctl start shiso-agent-update.path` turns the updates on again. A move to another SHISO is refused while a service is kept closed.
 
 ## When it says SHARED
 
