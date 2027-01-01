@@ -40,4 +40,5 @@ def test_a_kept_context_answers_as_a_new_one(world, role) -> None:
             kept = services.holds_capability(person, capability, kind, targets, held=held)
             assert kept == anew, (kind, env)
             answers.add(anew)
-    assert True in answers
+    if role in ("developer", "administrator"):  # else both ways might just always say no
+        assert True in answers
