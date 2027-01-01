@@ -246,11 +246,12 @@ def _reaches(line: _Line) -> bool:
     return line.levels.get(permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS
 
 
-def may_add_clients(user: User) -> bool:
-    """True if `user` may add clients and projects (DECISIONS 120). A service account never may."""
+def may_add_clients(user: User, ctx: AuthorityContext | None = None) -> bool:
+    """True if `user` may add clients and projects (DECISIONS 120). A service account never may.
+    `ctx`: the person's authority where it is known already; without it the grants are read."""
     if user.is_service_account:
         return False
-    ctx = AuthorityContext.for_user(user)
+    ctx = ctx or AuthorityContext.for_user(user)
     return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
 
 
