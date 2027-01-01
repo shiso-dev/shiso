@@ -25,18 +25,17 @@ form { margin-block: var(--space-4); }
 label { font-weight: var(--weight-medium); }
 .label-aside, .hint { font-size: var(--text-13); color: var(--text-muted); }
 .hint ul { margin-block: var(--space-1); padding-inline-start: var(--space-4); }
-/* Fields (same states as the app's record forms, decision 0122 amendment): no box. At rest an input looks like its value: no line. Hover draws the thin line, focus the accent line at --focus-width, an error the danger line; a touch screen (no hover) keeps the line; an empty required field has none (its asterisk marks it). Label over field gap: --space-1, the stacked label gap of the web grid (decision 0137). */
-input:not([type="hidden"]):not([type="checkbox"]), select, textarea { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-height); padding: var(--space-1) 0; border: 0; border-block-end: var(--line-width) solid transparent; border-radius: 0; background: transparent; color: var(--text); font-size: var(--text-input); caret-color: var(--accent); transition: border-color var(--motion-ui) var(--ease-out); }
-input:not([type="hidden"]):not([type="checkbox"]):hover, select:hover, textarea:hover { border-block-end-color: var(--border-strong); }
+/* Fields (same states as the app's record forms, decision 0122 amendment): no box. An input can be seen at rest: the thin line under it. Then focus the accent line at --focus-width, an error the danger line; an empty required field has no error (its asterisk marks it). Label over field gap: --space-1, the stacked label gap of the web grid (decision 0137). */
+input:not([type="hidden"]):not([type="checkbox"]), select, textarea { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-height); padding: var(--space-1) 0; border: 0; border-block-end: var(--line-width) solid var(--border-strong); border-radius: 0; background: transparent; color: var(--text); font-size: var(--text-input); caret-color: var(--accent); transition: border-color var(--motion-ui) var(--ease-out); }
 /* Browser autofill keeps our own colours: no blue ground (a long transition holds the ground off, the shadow covers it). */
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 100rem var(--surface) inset; transition: background-color 600000s 0s; }
 input:autofill { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 100rem var(--surface) inset; transition: background-color 600000s 0s; }
 input:not([type="hidden"]):not([type="checkbox"]):focus, select:focus, textarea:focus { outline: none; border-block-end-color: var(--accent); }
 input[aria-invalid="true"], .field:has(.field-errors) input:not([type="checkbox"]) { border-block-end-color: var(--status-danger-text); }
-@media (hover: none) { input:not([type="hidden"]):not([type="checkbox"]), select, textarea { border-block-end-color: var(--border-strong); } }
 /* The mandatory mark: the same dot as the app's forms. */
 .required-mark { margin-inline-start: var(--space-1); color: var(--accent); font-weight: var(--weight-bold); }
-.checkbox { display: grid; grid-template-columns: 1fr var(--control-height); align-items: center; }
+.checkbox { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); align-items: center; }
+.checkbox .hint, .checkbox .field-errors { grid-column: 2; }
 input[type="checkbox"] { inline-size: 1.125rem; min-block-size: 1.125rem; block-size: 1.125rem; place-self: center; }
 .checkbox label { display: flex; align-items: center; min-block-size: var(--control-height); cursor: pointer; }
 /* Buttons: the app's primary and secondary (Views.module.css), by the same tokens. */
@@ -53,9 +52,10 @@ input[type="checkbox"] { inline-size: 1.125rem; min-block-size: 1.125rem; block-
 .btn[data-loading]::after { content: ""; position: absolute; inline-size: var(--text-14); block-size: var(--text-14); border-radius: 50%; border: 2px solid var(--on-accent); border-inline-end-color: transparent; animation: auth-spin .7s linear infinite; }
 .btn-secondary[data-loading]::after { border-color: var(--text-muted); border-inline-end-color: transparent; }
 @keyframes auth-spin { to { transform: rotate(360deg); } }
-.alert, .errorlist, .field-errors { color: var(--status-danger-text); }
-.errorlist { padding-inline-start: var(--space-4); margin-block: var(--space-1); }
-.alert { padding: var(--space-3); background: var(--status-danger-bg); border-radius: var(--radius); }
+/* A refusal has one look on every page, for the whole form or one field. */
+.alert, .field-errors { padding: var(--space-3); color: var(--status-danger-text); background: var(--status-danger-bg); border-radius: var(--radius); }
+.alert { margin-block-end: var(--space-4); }
+.errorlist { list-style: none; padding: 0; margin: 0; }
 /* Account messages: a plain status line below the form (owner, 10 Nov 2026). */
 .messages { list-style: none; padding: 0; margin-block: var(--space-4) 0; text-align: center; font-size: var(--text-14); }
 .messages:has(+ h1) { margin-block: 0 var(--space-4); }
