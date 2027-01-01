@@ -95,8 +95,10 @@ def test_stored_role_values_keep_who_could_acknowledge(case):
             )
         forwards()
         load_data()
-        assert stored("take_over_incidents") == dict(zip(ROLES, expected, strict=True))
-        assert stored("receive_alerts") == dict(zip(ROLES, received, strict=True))
+        # the role Administrator holds everything, whatever was stored for it
+        everything = {"administrator": "all"}
+        assert stored("take_over_incidents") == dict(zip(ROLES, expected, strict=True)) | everything
+        assert stored("receive_alerts") == dict(zip(ROLES, received, strict=True)) | everything
         assert stored("add_clients") == {
             "administrator": "all",
             "operations": "none",

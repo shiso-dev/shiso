@@ -65,6 +65,7 @@ def stub(permission: str, level: str) -> Any:
     return SimpleNamespace(
         user_id=1,
         is_administrator=permission == ADMINISTRATOR,
+        everywhere=permission == ADMINISTRATOR,
         holds=lambda name, wanted: name == permission and order.index(level) >= order.index(wanted),
     )
 

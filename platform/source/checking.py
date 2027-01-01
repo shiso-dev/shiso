@@ -63,16 +63,33 @@ class Claim:
     seconds: int
 
 
-def _interval() -> timedelta:
+def interval() -> timedelta:
     return timedelta(minutes=int(settings_value("source.check_interval_minutes")))
+
+
+def _every(wait: timedelta) -> str:
+    if wait == timedelta(hours=1):
+        return "every hour"
+    minutes = wait // timedelta(minutes=1)
+    return "every minute" if minutes == 1 else f"every {minutes} minutes"
+
+
+def how_often(repository: Repository) -> str:
+    """For the page: when the scheduled looks reach this repository."""
+    if repository.state in Repository.NEEDS_PERSON:
+        return "Not checked until this repository is verified"
+    usual = interval()
+    if repository.failures and usual < LONGEST_WAIT:  # `_failed` waits longer each time
+        return f"Checked less often after failures, at least {_every(LONGEST_WAIT)}"
+    return f"Checked {_every(usual)}"
 
 
 def next_slot(pk: int, now: datetime) -> datetime:
     """Every repository has a place of its own in the interval, spread evenly also for numbers that
     follow each other (as the re-scans of servers, `discovery/rescan.py`)."""
-    interval, second = int(_interval().total_seconds()), int(now.timestamp())
-    place = pk * 2654435761 % 2**32 % interval
-    return datetime.fromtimestamp(second - (second - place) % interval + interval, UTC)
+    seconds, second = int(interval().total_seconds()), int(now.timestamp())
+    place = pk * 2654435761 % 2**32 % seconds
+    return datetime.fromtimestamp(second - (second - place) % seconds + seconds, UTC)
 
 
 def _due(now: datetime) -> QuerySet[Repository]:
@@ -216,7 +233,7 @@ def _read(repository: Repository) -> str:
 
 def _failed(repository: Repository, state: str, offered: str) -> None:
     now, failures = timezone.now(), repository.failures + 1
-    wait = min(_interval() * 2 ** min(failures, 10), LONGEST_WAIT)
+    wait = min(interval() * 2 ** min(failures, 10), LONGEST_WAIT)
     with _unchanged(repository) as rows:
         rows.update(
             state=state, offered_host_key=offered, checked_at=now, failures=failures,

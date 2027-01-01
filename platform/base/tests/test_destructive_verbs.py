@@ -19,6 +19,7 @@ DESTRUCTIVE = {
     "clear_history",
     "remove_password",
     "remove_next_secret",
+    "remove_trigger_link",
 }
 
 

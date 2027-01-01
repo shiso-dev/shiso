@@ -1622,6 +1622,11 @@ section + section > .detailTitle {
   align-self: start;
   padding-block-start: calc((var(--control-height) - 1lh) / 2);
 }
+/* A value of two lines: its first stands level with the label, as a one-line value does. */
+.lines {
+  display: block;
+  padding-block: calc((var(--control-height) - 1lh) / 2);
+}
 /* A long label wraps inside its column (at most 150px); the help icon stays on the line of the
    last word (FieldRow.tsx: LabelUnit). */
 .labelUnit {
@@ -3276,6 +3281,12 @@ textarea.secret {
   textarea.secret {
     block-size: 3lh;
   }
+}
+
+/* A link is as long as the address of its SHISO: the box takes the height of the whole of it. */
+textarea.secret.whole {
+  field-sizing: content;
+  block-size: auto;
 }
 
 /* The module description frame: a page of its own inside the form. */

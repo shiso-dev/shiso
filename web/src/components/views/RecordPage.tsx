@@ -377,28 +377,30 @@ export function RecordPage({
     }
     pending.current = true;
     try {
-      const { toast } = await send(verb, data);
-      notify(
-        verb === "reactivate" || verb === "unarchive"
-          ? actionWords(
-              verb,
-              "",
-              recordName(data, metadata.form.title ?? "name"),
-            ).toast
-          : verb === "retry"
-            ? "Started a new run."
-            : verb === "send_test"
-              ? "Test email sent."
-              : verb === "scan"
-                ? "Scan started."
-                : verb === "verify"
-                  ? "Verification started."
-                  : verb === "fetch"
-                    ? "Fetch started."
-                    : "Done.",
-        "success",
-        toast || undefined,
-      );
+      const { toast, linked } = await send(verb, data);
+      // the window with the link says it all
+      if (!linked)
+        notify(
+          verb === "reactivate" || verb === "unarchive"
+            ? actionWords(
+                verb,
+                "",
+                recordName(data, metadata.form.title ?? "name"),
+              ).toast
+            : verb === "retry"
+              ? "Started a new run."
+              : verb === "send_test"
+                ? "Test email sent."
+                : verb === "scan"
+                  ? "Scan started."
+                  : verb === "verify"
+                    ? "Verification started."
+                    : verb === "fetch"
+                      ? "Fetch started."
+                      : "Done.",
+          "success",
+          toast || undefined,
+        );
       await refresh();
     } catch (error) {
       reportError(error);
@@ -417,7 +419,7 @@ export function RecordPage({
       "POST",
       services.startData.csrf_token,
     );
-    if (!answer?.activation_url) return {};
+    if (!answer?.activation_url && !answer?.trigger_url) return {};
     setSignInLink(answer as Link);
     return { linked: true };
   }

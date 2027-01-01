@@ -23,7 +23,7 @@
     <field name="inherit_id" ref="fleet.agents_host_view_form"/>
     <field name="arch" type="xml">
       <xpath expr="//page[@name='operations']" position="before">
-        <page name="incidents_tab" string="Incidents" groups="administrator">
+        <page name="incidents_tab" string="Incidents" groups="everywhere">
           <field name="id" readonly="1" string="Incidents" widget="related_records"
                  route="/incidents" target_filter="host"
                  display_field="event_label"/>

@@ -26,6 +26,7 @@ from base.accounts.authority import (
 )
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
+from base.accounts.services import is_system_actor
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client
@@ -149,7 +150,7 @@ def _resolve_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> li
         ids = [t["id"] for t in targets if t["type"] == kind]
         if not ids:
             continue
-        if not ctx.is_administrator and not set(ids) <= covered[kind]:
+        if not ctx.everywhere and not set(ids) <= covered[kind]:
             raise _unknown_target()
         owner = "id" if kind == "client" else "client_id"
         found = dict(model.objects.filter(id__in=ids).values_list("id", owner))
@@ -222,7 +223,7 @@ def plan_content(
     action_type: str, targets: list[dict[str, Any]], arguments: Any, viewer: User
 ) -> dict[str, Any]:
     """The immutable content of a plan revision; `arguments` must already be validated. A refusal is
-    worded for `viewer`; the content does not depend on them."""
+    worded for `viewer`; the content depends on them only where who asks is part of the plan."""
     return {
         "targets": targets,
         "arguments": arguments,
@@ -448,7 +449,8 @@ def require_capability(
     which is what True says. Asked when an operation is created or revised and, when no approver
     answers for it, again before each of its steps (there without `may_ask`)."""
     action = ACTIONS[action_type]
-    if action.capability is None:
+    # the system actor holds no grant and is an administrator for what SHISO itself starts (0170)
+    if action.capability is None or is_system_actor(principal):
         return False
     if holds_capability(principal, action.capability, action_type, targets, effects):
         return False

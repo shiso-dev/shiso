@@ -3,6 +3,7 @@
 import hashlib
 import json
 from dataclasses import asdict, fields
+from functools import cached_property
 from typing import Any
 
 from django.apps import apps
@@ -265,12 +266,18 @@ class _Trimmer:
         if isinstance(node, SettingInput):
             self.add_setting(node, data)
 
+    @cached_property
+    def settings(self) -> dict[str, Any]:
+        """Read once for a page, however many settings it shows."""
+        from base.configuration.models import Setting  # this module loads before the apps do
+
+        return {setting.key: setting for setting in Setting.objects.all()}
+
     def add_setting(self, node: SettingInput, data: dict[str, Any]) -> None:
         """What the page in Settings says of it, with its limits of the moment."""
-        from base.configuration.models import Setting  # this module loads before the apps do
-        from base.configuration.section_api import described
+        from base.configuration.section_api import described  # this module loads before the apps do
 
-        setting = Setting.objects.get(key=node.setting["key"])
+        setting = self.settings[node.setting["key"]]
         said = described(setting, "")
         data["input"] = {**data["input"], **said["value_input"]}
         level = apps.get_model(self.declaration.model).settings_level

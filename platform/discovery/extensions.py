@@ -313,7 +313,7 @@ class HostDiscovery(Extends):
 
     @computed(
         store=True,
-        groups="administrator",
+        groups="everywhere",
         depends=["resources.environment.client"],
         field=models.IntegerField(null=True),
     )
@@ -325,7 +325,7 @@ class HostDiscovery(Extends):
 
     @computed(
         store=True,
-        groups="administrator",
+        groups="everywhere",
         depends=["resources.environment.client"],
         field=models.PositiveIntegerField(default=0),
     )
@@ -529,7 +529,7 @@ class ResourceThread(MailThread):
         """Several clients can meet in one service, and a database can go from one to another. Its
         notes are for whoever reaches every environment it certainly serves and ever served, and
         for administrators when that is not known or it belongs to the whole server."""
-        if ctx.is_administrator:
+        if ctx.everywhere:
             return True
         whose = self.__dict__.get("_whose_notes")
         if whose is None:  # the same for everybody who is asked about

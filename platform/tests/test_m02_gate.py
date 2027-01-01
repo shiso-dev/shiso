@@ -174,6 +174,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "settings_section": "backup",  # administrator only
         "module_name": "base",
         "module_file": "icon.svg",
+        "trigger_secret": "no-such-secret",
     }
 
 

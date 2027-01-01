@@ -681,7 +681,6 @@ def probe_group(take: Taken, group: str, world: Any, who: dict[str, Any], found:
 
 REFUSED = (403, 404)
 # A status that is not a refusal of the person: done, or refused for what was sent or its state.
-LET_IN = (200, 201, 202, 204, 400, 409)
 
 
 def status(value: Any) -> Any:
@@ -697,54 +696,6 @@ def role_of(person: str) -> str:
     named = {"two-lines": "developer operations", "raised": "developer", "no-view": "developer",
              "lowered": "operations"}  # fmt: skip
     return named.get(person, person.split("@")[0])
-
-
-def opened(old: Any, new: Any) -> bool:
-    return status(old) in REFUSED and status(new) in LET_IN
-
-
-def decision_119(person: str, key: str, old: Any, new: Any) -> bool:
-    """Operations and developers take over the incidents assigned to them."""
-    model, _, what = key.split(" | ")
-    return (
-        model == "monitoring.Incident"
-        and what in ("list", "detail", "action:acknowledge")
-        and bool({"operations", "developer"} & set(role_of(person).split()))
-        and opened(old, new)
-    )
-
-
-def decision_120(person: str, key: str, old: Any, new: Any) -> bool:
-    """Consultants and developers add clients and projects."""
-    model, _, what = key.split(" | ")
-    if not {"developer", "functional_consultant"} & set(role_of(person).split()):
-        return False
-    if model in ("tenancy.Client", "tenancy.Project"):
-        return what in ("add", "add named", "list") and opened(old, new)
-    return model in ("screen tenancy.Client", "screen tenancy.Project") and screen_grew(old, new)
-
-
-def consultants_and_developers_change(person: str, key: str, old: Any, new: Any) -> bool:
-    """Owner question 1, answered B: they change what they are assigned to."""
-    model, _, what = key.split(" | ")
-    if not {"developer", "functional_consultant"} & set(role_of(person).split()):
-        return False
-    if model.removeprefix("screen ") not in (
-        "tenancy.Client", "tenancy.Project", "tenancy.Environment",
-    ):  # fmt: skip
-        return False
-    if model.startswith("screen "):
-        return screen_grew(old, new)
-    changes = ("add", "edit", "rename", "delete", "action:deactivate", "action:reactivate")
-    return what in changes and opened(old, new)
-
-
-def screen_grew(old: Any, new: Any) -> bool:
-    """A screen that offers more: nothing that was there is gone."""
-    if status(old) != 200 or status(new) != 200:
-        return False
-    before, after = old[1], new[1]
-    return set(before["parts"]) <= set(after["parts"]) and after["create"] >= before["create"]
 
 
 def last_administrator_never_ends(person: str, key: str, old: Any, new: Any) -> bool:
@@ -789,7 +740,6 @@ def no_new_where_the_api_takes_none(person: str, key: str, old: Any, new: Any) -
 
 
 ALLOWED = (
-    decision_119, decision_120, consultants_and_developers_change,
     last_administrator_never_ends, roles_for_who_manages_access, no_new_where_the_api_takes_none,
 )  # fmt: skip
 
