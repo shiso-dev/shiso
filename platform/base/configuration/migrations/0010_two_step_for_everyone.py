@@ -33,6 +33,11 @@ def apply(apps, schema_editor):
     setting.save(update_fields=["default", "label", "help", "value"])
 
 
+def back(apps, schema_editor):
+    """The release before 0009 knows no list to choose from: it would keep the row and drop the list."""
+    apps.get_model("configuration", "Setting").objects.filter(type="choice").delete()
+
+
 class Migration(migrations.Migration):
     dependencies = [("configuration", "0009_values_by_type_and_help")]
-    operations = [migrations.RunPython(apply, migrations.RunPython.noop)]
+    operations = [migrations.RunPython(apply, back)]
