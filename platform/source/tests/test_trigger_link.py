@@ -154,11 +154,11 @@ def test_making_and_removing_a_link_are_in_the_audit_log(world: Any) -> None:  #
         target_type="source.repository", target_id=str(repository.pk), action__contains="trigger"
     )
     link = new_link(repository, api)
-    assert [row.actor for row in rows] == [maker]
+    assert [row.actor for row in rows.all()] == [maker]
     assert api.post(of(repository.pk, REMOVE), {}, format="json").status_code == 200
-    assert [row.actor for row in rows] == [maker, maker]
-    assert len({row.action for row in rows}) == 2
-    written = json.dumps([[row.action, row.detail] for row in rows])
+    assert [row.actor for row in rows.all()] == [maker, maker]
+    assert len({row.action for row in rows.all()}) == 2
+    written = json.dumps([[row.action, row.detail] for row in rows.all()])
     assert secret_of(link) not in written and hash_token(secret_of(link)) not in written
 
 

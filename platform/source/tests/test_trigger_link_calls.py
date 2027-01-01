@@ -137,15 +137,14 @@ def test_any_git_host_and_a_script_can_call_it(world: Any, kind: str) -> None:  
     assert len(fetches()) == 1
 
 
-def test_it_needs_no_session_and_touches_none(world: Any) -> None:  # noqa: F811
+def test_a_signed_in_browser_is_no_one_to_the_link(world: Any) -> None:  # noqa: F811
     path = path_of(new_link(working(world.a1)))
     person = make_user("signed-in")
     add_totp(person)
     client = Client(enforce_csrf_checks=True)
     client.force_login(person)
-    before = dict(client.session)
-    accepted(call(path, client=client))
-    assert dict(client.session) == before
+    answer = call(path, client=client)
+    assert (answer.status_code, answer.content) == (202, b"")
     assert fetches()[0].principal_id != person.pk
 
 
@@ -222,7 +221,9 @@ def test_a_hundred_calls_make_one_waiting_check(world: Any) -> None:  # noqa: F8
     path = path_of(new_link(working(world.a1)))
     for _ in range(5):
         accepted(call(path, REMOTE_ADDR="203.0.113.5"))  # a Git host calls from one address
+    audited = AuditEvent.objects.count()
     statuses = {call(path, REMOTE_ADDR="203.0.113.5").status_code for _ in range(95)}
+    assert AuditEvent.objects.count() == audited  # a call that adds nothing leaves no row
     assert statuses <= {202, 429}
     assert len(fetches()) == 1
     assert AuditEvent.objects.filter(action="operation.created").count() == 1

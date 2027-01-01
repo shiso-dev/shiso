@@ -125,11 +125,13 @@ def test_the_documentation_says_how_to_set_it_up() -> None:
         for page in (REPO / "docs").rglob("*.md")
         if "evidence" not in page.parts and "design" not in page.parts
     ]
-    wanted = ("GitHub", "GitLab", "curl", "example.", "log")
+    wanted = ("GitHub", "GitLab", "curl", "example.", "access log")
     guides = [
         text
         for text in pages
         if "trigger link" in text.lower() and all(word in text for word in wanted)
     ]
-    assert guides, "no page explains the trigger link: GitHub, GitLab, curl and the proxy's log"
+    assert guides, (
+        "no page explains the trigger link: GitHub, GitLab, curl and the proxy's access log"
+    )
     assert "trigger link" in (REPO / "CHANGELOG.md").read_text("utf-8").lower()
