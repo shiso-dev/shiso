@@ -14,6 +14,7 @@ from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident
 
+from .test_frame_and_trail import reader
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import settled
@@ -97,7 +98,7 @@ def test_no_room_is_left_for_a_new_button_that_never_comes(page, live_server, ui
     nav = page.get_by_role("navigation", name="Breadcrumb").first
     assert abs(box(nav)["x"] - frame_left(page)) < 1
     page.context.clear_cookies()
-    authenticate(page, live_server, consultant(ui_world))
+    authenticate(page, live_server, reader(ui_world))
     for path in ("/projects", "/clients"):
         go(page, live_server, path)
         assert abs(box(page.locator("main h1"))["x"] - frame_left(page)) < 1, path
