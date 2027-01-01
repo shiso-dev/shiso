@@ -310,7 +310,6 @@ jobs:
           uvx "coverage@$COVERAGE_VERSION" report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   web:
-    if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
