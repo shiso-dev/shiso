@@ -5414,6 +5414,12 @@ export interface components {
              *     settings, what to do about it.
              */
             readonly next_step: string | null;
+            readonly trigger_link: boolean;
+            /** Format: date-time */
+            readonly trigger_created_at: string | null;
+            /** Format: date-time */
+            readonly trigger_used_at: string | null;
+            readonly checks_by_itself: string;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -10564,7 +10570,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history" | "confirm_host" | "fetch" | "new_key" | "verify";
+                action: "clear_history" | "confirm_host" | "fetch" | "new_key" | "new_trigger_link" | "remove_trigger_link" | "verify";
                 id: number;
             };
             cookie?: never;

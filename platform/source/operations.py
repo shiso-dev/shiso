@@ -4,6 +4,7 @@ repository by number alone: the address and the key are read when they run."""
 
 from dataclasses import replace
 from typing import Any
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError
 from django.db.models import BigIntegerField, Exists, F, OuterRef, QuerySet, TextField
@@ -13,11 +14,12 @@ from django.db.models.functions import Cast
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
+from base.accounts.services import system_actors
 from base.configuration.values import settings_value
 from base.tenancy.models import Project
 from fleet.operations.actions import Action
 from fleet.operations.models import Operation, PlanRevision
-from fleet.operations.services import TERMINAL, hold_place
+from fleet.operations.services import TERMINAL, create_operation, hold_place
 from source.models import Repository
 from source.permission_keys import MANAGE_SOURCE
 
@@ -31,6 +33,15 @@ TOO_MANY = (
     "ended, then try again."
 )
 OVER = TERMINAL | {Operation.State.NEEDS_ATTENTION}
+
+
+def start(person: User, action: str, repository: Repository) -> None:
+    """Ask for "Verify" or "Fetch now", as `person`."""
+    create_operation(
+        person, action_type=action, action_version=1,
+        targets=[{"type": "project", "id": repository.project_id}],
+        arguments={"repository": repository.pk}, idempotency_key=f"{action}:{uuid4()}",
+    )  # fmt: skip
 
 
 def _validate(arguments: Any) -> dict[str, Any]:
@@ -76,6 +87,17 @@ def repositories_of(operations: list[Operation], ctx: AuthorityContext) -> dict[
 def _subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, str]:
     """Never the address, which names a user."""
     return {pk: repository.path for pk, repository in repositories_of(operations, ctx).items()}
+
+
+def _fetch_subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, str]:
+    """Only a trigger link fetches as the system (the scheduled looks make no operation), so its
+    fetches say who asked."""
+    system = set(system_actors().values_list("pk", flat=True))
+    linked = {one.pk for one in operations if one.principal_id in system}
+    return {
+        pk: f"{path} (trigger link)" if pk in linked else path
+        for pk, path in _subjects(operations, ctx).items()
+    }
 
 
 def _plan(targets: list[dict[str, Any]], arguments: dict[str, Any]) -> Repository:
@@ -131,6 +153,7 @@ FETCH_ACTION = replace(
     title="Fetch repository",
     plan=_plan_fetch,
     workflow="SourceFetchWorkflow",
+    subjects=_fetch_subjects,
     uncancellable="A repository fetch cannot be cancelled.",
 )
 

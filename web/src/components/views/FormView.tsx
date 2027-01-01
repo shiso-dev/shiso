@@ -259,6 +259,12 @@ export function FormView({
     .filter((group) =>
       group.children?.some((field) => present(field, record, form)),
     );
+  // a group stands under a heading of its own when it has one that says something new
+  const titled = (group: ViewNode) =>
+    Boolean(group.label) &&
+    group.label !== node.label &&
+    groups.length > 1 &&
+    !namesItself(group, record, form);
   const titleHelp = children
     .filter((child) => child.type === "group")
     .flatMap((group) => group.children ?? [])
@@ -461,23 +467,28 @@ export function FormView({
                     {groups.map(
                       (group, index) =>
                         index % 2 === side && (
-                          <div key={group.key} style={{ order: index }}>
-                            {group.label &&
-                              group.label !== node.label &&
-                              groups.length > 1 &&
-                              !namesItself(group, record, form) && (
-                                <h2>
-                                  <LabelUnit
-                                    label={group.label}
-                                    reading
-                                    // a block has no label of its own: its help stands here
-                                    help={
-                                      group.children?.find((one) => one.block)
-                                        ?.help
-                                    }
-                                  />
-                                </h2>
-                              )}
+                          <div
+                            key={group.key}
+                            style={{ order: index }}
+                            // a group under a heading of its own is a named part of the page
+                            {...(titled(group) && {
+                              role: "region",
+                              "aria-label": group.label,
+                            })}
+                          >
+                            {titled(group) && (
+                              <h2>
+                                <LabelUnit
+                                  label={group.label}
+                                  reading
+                                  // a block has no label of its own: its help stands here
+                                  help={
+                                    group.children?.find((one) => one.block)
+                                      ?.help
+                                  }
+                                />
+                              </h2>
+                            )}
                             <GroupFields
                               addLine={addLine}
                               node={group}

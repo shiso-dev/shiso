@@ -21,6 +21,7 @@ You run the server that SHISO is on.
 - [The programs of SHISO](admin/processes.md): which ones must run, and what you see when one does not.
 - [Let SHISO back up an Odoo](admin/allow-backups.md): how it is set up, and what a backup needs.
 - [Let SHISO deploy to an Odoo](admin/allow-deploys.md): the command for the administrator of its server, and what it refuses.
+- [Start a check with a trigger link](admin/trigger-link.md): GitHub, GitLab or a script tells SHISO about a push.
 - [After somebody took over SHISO](admin/after-a-takeover.md): new keys and a check of all accounts, in the right order.
 
 ## Add-on maker

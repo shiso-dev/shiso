@@ -51,6 +51,14 @@
           <button name="new_key" string="Create new key" class="btn-menu"
                   invisible="[('state', 'in', ['no_key', 'key_writes'])]"
                   confirm="SHISO makes a new key and forgets the old one. Add the new one at your Git host, and delete the old key there as well."/>
+          <button name="new_trigger_link" string="New trigger link" class="btn-menu"
+                  invisible="[('trigger_link', '=', True)]"/>
+          <button name="new_trigger_link" string="New trigger link" class="btn-menu"
+                  invisible="[('trigger_link', '=', False)]"
+                  confirm="SHISO makes a new link. The old one stops working: enter the new one at your Git host."/>
+          <button name="remove_trigger_link" string="Remove trigger link" class="btn-menu" destructive="1"
+                  invisible="[('trigger_link', '=', False)]" confirm_fields="checks_by_itself"
+                  confirm="Your Git host's calls stop working."/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
                   confirm="SHISO forgets this repository and its key. Nothing changes at your Git host; delete the key there as well."/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
@@ -86,6 +94,10 @@
           <field name="offered_fingerprint" readonly="1" string="New fingerprint" widget="mono"
                  invisible="[('offered_fingerprint', '=', '')]"
                  help="The Git host shows this one, and nobody has confirmed it yet."/>
+          <field name="trigger_link" readonly="1" string="Trigger link" widget="trigger_link"
+                 help="A push starts a check at once: add the link at GitHub or GitLab under Settings &gt; Webhooks."/>
+          <field name="checks_by_itself" readonly="1" string="New commits"
+                 invisible="[('trigger_link', '=', False)]"/>
         </group>
         <notebook>
           <page name="branches" string="Branches">

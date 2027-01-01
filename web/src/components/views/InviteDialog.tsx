@@ -17,13 +17,16 @@ import { text } from "./Fields";
 import styles from "./Views.module.css";
 import { recordPath } from "../../api/model-path";
 
+/** A link the server answered an action with: a person's sign-in link, which expires, or the
+ * trigger link of a repository. */
 export interface Link {
-  activation_url: string;
-  expires_at: string;
+  activation_url?: string;
+  trigger_url?: string;
+  expires_at?: string;
 }
 
 /** Create invitation link: issues the person's sign-up link. Also shows the `newSignIn` link a
- * confirmed Reset sign-in answered with. A link exists only in React state: it is shown once, never
+ * confirmed Reset sign-in answered with, and a new trigger link. A link exists only in React state: it is shown once, never
  * put in the query cache, and gone when the dialog closes. */
 export default function InviteDialog({
   config,
@@ -69,7 +72,8 @@ export default function InviteDialog({
     }
   }
   const name = text(record.display_name);
-  const link = made?.activation_url ?? "";
+  const trigger = Boolean(made?.trigger_url);
+  const link = made?.trigger_url ?? made?.activation_url ?? "";
   return (
     // the link is shown once: nothing but Done and the cross closes it
     <DialogShell
@@ -87,11 +91,13 @@ export default function InviteDialog({
     >
       <DialogHeader
         title={
-          newSignIn
-            ? "New sign-in link"
-            : anew
-              ? "New invitation link"
-              : "Invitation link"
+          trigger
+            ? "New trigger link"
+            : newSignIn
+              ? "New sign-in link"
+              : anew
+                ? "New invitation link"
+                : "Invitation link"
         }
         close={close}
         disabled={pending}
@@ -100,8 +106,11 @@ export default function InviteDialog({
         {link ? (
           <>
             <p>
-              Send this link to {name}. It is shown only now; after you close
-              this window it cannot be shown again.
+              {trigger
+                ? "Add this link as a webhook at your Git host."
+                : `Send this link to ${name}.`}{" "}
+              It is shown only now; after you close this window it cannot be
+              shown again.
             </p>
             <FieldGroup>
               <FieldRow label="Link" htmlFor="invite-link">
@@ -114,16 +123,18 @@ export default function InviteDialog({
                 />
               </FieldRow>
             </FieldGroup>
-            <p className={styles.muted}>
-              The link works once and expires at{" "}
-              <time dateTime={made!.expires_at}>
-                {new Date(made!.expires_at).toLocaleString("en-GB", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </time>
-              .
-            </p>
+            {made?.expires_at && (
+              <p className={styles.muted}>
+                The link works once and expires at{" "}
+                <time dateTime={made.expires_at}>
+                  {new Date(made.expires_at).toLocaleString("en-GB", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+                .
+              </p>
+            )}
           </>
         ) : (
           <p>

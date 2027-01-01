@@ -5,7 +5,7 @@ from django.http import HttpRequest, HttpResponse
 from django.urls import Resolver404, resolve
 from django.utils.deprecation import MiddlewareMixin
 
-from base.http import LARGE_FORM
+from base.http import LARGE_FORM, UNREAD_BODY
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -38,10 +38,20 @@ class BodyLimitMiddleware(MiddlewareMixin):
             length = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:
             return None
-        if length <= settings.DATA_UPLOAD_MAX_MEMORY_SIZE or self._large_form(request):
+        if length <= settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+            return None
+        if self._unread(request) or self._large_form(request):
             return None
         body, headers = too_large(request.path_info)
         return HttpResponse(body, status=413, headers=headers)
+
+    @staticmethod
+    def _unread(request: HttpRequest) -> bool:
+        try:
+            view = resolve(request.path_info).func
+        except Resolver404:
+            return False
+        return bool(getattr(view, UNREAD_BODY, False))
 
     @staticmethod
     def _large_form(request: HttpRequest) -> bool:
