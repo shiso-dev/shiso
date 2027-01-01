@@ -57,6 +57,16 @@ def test_a_repository_from_its_project_to_a_check(page, live_server, ui_world):
     Repository.objects.update(state="works")
     expect(button).to_have_attribute("aria-disabled", "false", timeout=15_000)
     expect(page.locator("main").get_by_text("Works", exact=True)).to_be_visible()
+    # What was only for setting it up is gone, and comes back when a person needs it again.
+    key, host = page.get_by_text(repository.public_key), page.get_by_text(fingerprint(HOST_KEY))
+    for state, shown in (("works", ()), ("key_refused", (key,)), ("host_changed", (host,))):
+        Repository.objects.update(state=state)
+        page.reload()
+        settled(page)
+        expect(page.get_by_text("Last checked", exact=True)).to_be_visible()
+        for value in (key, host):
+            expect(value).to_have_count(1 if value in shown else 0)
+    Repository.objects.update(state="works")
 
     page.get_by_role("link", name=project.name).first.click()
     expect(page).to_have_url(re.compile(rf"/projects/{project.pk}\b"))
