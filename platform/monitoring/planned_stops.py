@@ -5,10 +5,10 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import datetime
-from typing import NamedTuple, cast
+from typing import Any, NamedTuple, cast
 
 from django.db import connection
-from django.db.models import Q
+from django.db.models import Exists, Q
 
 from base.tenancy.models import Environment
 from fleet.operations import record_filters, services
@@ -56,8 +56,6 @@ def _events() -> list[Event]:
     ran = Q(action_type__in=STARTS, started_at__isnull=False) & not_running
     found = Operation.objects.filter(done | ran)
     rows = list(found.values_list("pk", "action_type", "state", "started_at", "finished_at"))
-    if not any(action == STOP for _, action, *_ in rows):
-        return []  # so a pass where nothing was ever stopped costs one query
     plans = PlanRevision.objects.filter(operation__in=found.values("pk")).order_by("number")
     steps = dict(plans.values_list("operation_id", "content__effects"))  # the newest one stays
     return sorted(
@@ -153,15 +151,32 @@ def _ran(environment_id: int) -> Callable[[datetime, datetime], bool]:
     return ran
 
 
-def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
+def ever_stopped() -> Exists:
+    """Whether any stop ever succeeded: asked in the same query as the services, so that a pass
+    where nothing was ever stopped costs no query of its own."""
+    return Exists(
+        Operation.objects.filter(
+            action_type=STOP, state=Operation.State.SUCCEEDED, finished_at__isnull=False
+        )
+    )
+
+
+def planned_stops(
+    environments: Iterable[Environment], now: datetime, services: Iterable[Any] | None = None
+) -> Stops:
     """An environment is stopped on purpose when every adopted Odoo service that serves it was
-    stopped last, and it was not seen running since."""
+    stopped last, and it was not seen running since. `services`: the rows of `serving_of` with
+    `ever_stopped`, from a caller that has read them."""
     found = Stops(set(), {}, {})
-    events = _events()
-    if not events:
+    if services is None:
+        ids = [e.pk for e in environments]
+        services = planning.serving_of(ids).annotate(ever_stopped=ever_stopped())
+    runtimes = list(services)
+    if not any(runtime.ever_stopped for runtime in runtimes):
         return found
+    events = _events()
     own: defaultdict[int, set[str]] = defaultdict(set)
-    for runtime in planning.serving_of([e.pk for e in environments]):
+    for runtime in runtimes:
         step = record_filters.step_of(runtime)  # a service without a name was never stopped
         own[runtime.served].add(step["resource"] if step else f"unnamed {runtime.pk}")
     for environment_id, names in own.items():

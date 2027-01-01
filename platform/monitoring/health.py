@@ -11,9 +11,10 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db import connection
+from django.db.models import IntegerField, Value
 from django.utils import timezone
 
 from base.accounts.authority import AuthorityContext
@@ -457,20 +458,28 @@ def _servers(
 ) -> tuple[dict[int, set[int]], dict[int, set[int]], dict[int, set[int]], dict[int, list[Any]]]:
     """Of each environment: its servers, those of its Odoo (else the first), those of the Odoo
     services that are its own, and the services."""
+    from monitoring.planned_stops import ever_stopped  # it reads this module
+
     hosts: dict[int, set[int]] = {pk: set() for pk in ids}
     odoo: dict[int, set[int]] = {pk: set() for pk in ids}
     services: dict[int, list[Any]] = {pk: [] for pk in ids}
-    for env_id, host_id, kind in Resource.objects.filter(
-        environment_id__in=ids, state=Resource.State.ADOPTED
-    ).values_list("environment_id", "host_id", "kind"):
-        hosts[env_id].add(host_id)
-        if kind == "runtime":
-            odoo[env_id].add(host_id)
-    own = {pk: set(found) for pk, found in odoo.items()}
-    for runtime in planning.serving_of(ids):
-        hosts[runtime.served].add(runtime.host_id)
-        odoo[runtime.served].add(runtime.host_id)
-        services[runtime.served].append(runtime)
+    own: dict[int, set[int]] = {pk: set() for pk in ids}
+    # one query: the environment's own resources (`served` empty) and the services that serve it
+    stopped = ever_stopped()
+    records = Resource.objects.filter(environment_id__in=ids, state=Resource.State.ADOPTED)
+    records = records.annotate(served=Value(None, IntegerField()), ever_stopped=stopped)
+    serving = planning.serving_of(ids).annotate(ever_stopped=stopped)
+    for row in records.order_by().union(serving.order_by(), all=True):
+        if row.served is None:
+            env_id = cast(int, row.environment_id)  # the query filters by it
+            hosts[env_id].add(row.host_id)
+            if row.kind == "runtime":
+                own[env_id].add(row.host_id)
+                odoo[env_id].add(row.host_id)
+        else:
+            hosts[row.served].add(row.host_id)
+            odoo[row.served].add(row.host_id)
+            services[row.served].append(row)
     return hosts, {pk: odoo[pk] or set(sorted(hosts[pk])[:1]) for pk in ids}, own, services
 
 
@@ -481,7 +490,8 @@ def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judg
 
     ids = [env.pk for env in environments]
     hosts, shown, own, services = _servers(ids)
-    stops = planned_stops(environments, now).by
+    served = [service for found in services.values() for service in found]
+    stops = planned_stops(environments, now, served).by
     rows = newest_rows(SubjectKind.ENVIRONMENT, [environment_uuid(pk) for pk in ids], now)
     slots: dict[int, list[ProbeSlot]] = {pk: [] for pk in ids}
     for slot in ProbeSlot.objects.filter(environment_id__in=ids).order_by("slot"):
