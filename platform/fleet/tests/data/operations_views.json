@@ -180,6 +180,28 @@
      "_type": "Header",
      "children": [
       {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "failure_note",
+       "groups": "",
+       "help": "",
+       "key": "failure_note",
+       "label": "",
+       "optional": false,
+       "ordering": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "failure_note"
+      },
+      {
        "_type": "Button",
        "action": "approve",
        "confirm": "",
@@ -189,6 +211,7 @@
        "kind": "primary",
        "label": "Approve operation",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -201,6 +224,7 @@
        "kind": "secondary",
        "label": "Reject",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -213,6 +237,7 @@
        "kind": "secondary",
        "label": "Revise",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -225,6 +250,7 @@
        "kind": "secondary",
        "label": "Cancel operation",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -237,6 +263,7 @@
        "kind": "secondary",
        "label": "Close as failed",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -249,6 +276,7 @@
        "kind": "secondary",
        "label": "Retry",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -331,6 +359,35 @@
        "visible": null,
        "weight": null,
        "widget": "person"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "reason",
+       "groups": "",
+       "help": "",
+       "key": "reason",
+       "label": "Reason",
+       "optional": false,
+       "ordering": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": [
+        "!",
+        [
+         "reason",
+         "=",
+         ""
+        ]
+       ],
+       "weight": null,
+       "widget": "text"
       },
       {
        "_type": "Field",

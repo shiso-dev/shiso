@@ -7,7 +7,8 @@ fails inside a savepoint, and then reads the winner's row, so exactly one operat
 
 import hashlib
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.apps import apps
@@ -17,7 +18,12 @@ from django.db import IntegrityError, connection, models, transaction
 from django.utils import timezone
 
 from base.accounts import permission_files
-from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
+from base.accounts.authority import (
+    TARGET_MODELS,
+    AuthorityContext,
+    covers_targets,
+    has_capability,
+)
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
 from base.accounts.services import is_system_actor
@@ -29,18 +35,43 @@ from fleet.operations.actions import (
     ACTIONS,
     Action,
     involves_production_targets,
-    needs_approval,
     production_class,
+    waits_for_approval,
 )
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
+from fleet.operations.models.operation import REASON_LENGTH
 from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
+# not in a reason: control characters except line breaks, characters that turn the direction of
+# writing, break a line unseen or are unseen themselves, and lone surrogates, which PostgreSQL
+# does not take
+MISLEADING = re.compile(
+    "[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b\u2028\u2029\ufeff\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
+)
 
 
 class IdempotencyConflict(Exception):
     """The idempotency key was used before with a different request."""
+
+
+class AnswerChanged(Exception):
+    """What the caller was told they may do (`as_request`) no longer holds."""
+
+    def __init__(self) -> None:
+        super().__init__("What you may do here has changed. Open the window again.")
+
+
+def under_way_words(action_type: str, how: str) -> str:
+    return f"A {action_type.rpartition('.')[2]} is {how}."
+
+
+class AlreadyWaiting(Exception):
+    """The same person has this request waiting for an approval already."""
+
+    def __init__(self, action_type: str) -> None:
+        super().__init__(under_way_words(action_type, "waiting for approval"))
 
 
 def _unknown_target() -> ValidationError:
@@ -140,6 +171,26 @@ def _validated_request(
     return action_type, action_version, action.validate(arguments)
 
 
+def _extras(action_type: str, reason: Any, as_request: Any) -> dict[str, Any]:
+    """The optional parts of a create body, checked; only what says something is kept, so a body
+    without them hashes as it always did."""
+    if as_request is not None and type(as_request) is not bool:
+        raise ValidationError({"as_request": ["Expected true or false."]})
+    found = {} if as_request is None else {"as_request": as_request}
+    if isinstance(reason, str):
+        reason = reason.strip()
+    if reason is None or reason == "":
+        return found
+    if not ACTIONS[action_type].can_be_requested:
+        raise ValidationError({"reason": ["This action takes no reason."]})
+    if not isinstance(reason, str) or len(reason) > REASON_LENGTH:
+        raise ValidationError({"reason": [f"Write at most {REASON_LENGTH} characters of text."]})
+    if MISLEADING.search(reason):
+        why = "Write plain text, without control characters or characters that turn its direction."
+        raise ValidationError({"reason": [why]})
+    return {**found, "reason": reason}
+
+
 def canonical_request(data: Any) -> Any:
     """What makes two create bodies the same request (target order and duplicates do not count)."""
     if not isinstance(data, dict):
@@ -152,6 +203,7 @@ def canonical_request(data: Any) -> Any:
         "action_version": action_version,
         "targets": canonical_targets(data.get("targets")),
         "arguments": arguments,
+        **_extras(action_type, data.get("reason"), data.get("as_request")),
     }
 
 
@@ -179,6 +231,40 @@ def plan_content(
     }
 
 
+def _settle_request(
+    operation: Operation, principal: User, content: dict[str, Any], as_request: bool | None
+) -> None:
+    """Asked again, now that the plan says whom it reaches; a refusal rolls everything back."""
+    operation.is_request = require_capability(
+        principal,
+        operation.action_type,
+        content["targets"],
+        content["arguments"],
+        content["effects"],
+        may_ask=True,
+    )
+    if as_request is not None and as_request != operation.is_request:
+        raise AnswerChanged
+    if operation.is_request:
+        _refuse_a_second(operation, principal)
+        operation.save(update_fields=["is_request"])
+
+
+def _refuse_a_second(operation: Operation, principal: User) -> None:
+    """The grey button's rule, asked on the server too. The lock holds back another post of the
+    same person until this one is committed."""
+    User.objects.select_for_update(no_key=True).get(pk=principal.pk)
+    waiting = Operation.objects.filter(
+        principal=principal,
+        action_type=operation.action_type,
+        targets=operation.targets,
+        is_request=True,
+        state=S.WAITING_FOR_APPROVAL,
+    )
+    if waiting.exists():
+        raise AlreadyWaiting(operation.action_type)
+
+
 @audit.audit_denial("operation.create_denied", "operations.operation")
 @transaction.atomic
 def create_operation(
@@ -189,11 +275,15 @@ def create_operation(
     targets: Any,
     arguments: Any,
     idempotency_key: str,
+    reason: Any = None,
+    as_request: Any = None,
 ) -> tuple[Operation, bool]:
     """Return (operation, created). A replay of the same request returns the first operation.
 
     Raises ValidationError (400) for a bad request or a target outside the caller's live scope,
-    and IdempotencyConflict (409) when the key was used with a different request.
+    and IdempotencyConflict (409) when the key was used with a different request. A person who
+    may only ask for the action makes a request (`is_request`); AnswerChanged (409) when
+    `as_request` says otherwise.
     """
     if not idempotency_key.strip() or len(idempotency_key) > MAX_KEY_LENGTH:
         raise ValidationError({"idempotency_key": [f"1 to {MAX_KEY_LENGTH} characters."]})
@@ -207,14 +297,17 @@ def create_operation(
         raise ValidationError(
             {"targets": [f"{action_type} takes {sorted(action.target_types)} targets."]}
         )
+    extras = _extras(action_type, reason, as_request)
+    reason, as_request = extras.get("reason", ""), extras.get("as_request")
     rows = _resolve_targets(AuthorityContext.for_user(principal), canonical)
-    require_capability(principal, action_type, canonical, arguments)
+    require_capability(principal, action_type, canonical, arguments, may_ask=True)
     request_hash = sha256_hex(
         {
             "action_type": action_type,
             "action_version": action_version,
             "targets": canonical,
             "arguments": arguments,
+            **({"reason": reason} if reason else {}),
         }
     )
     try:
@@ -226,6 +319,7 @@ def create_operation(
                 idempotency_key=idempotency_key,
                 request_hash=request_hash,
                 targets=canonical,
+                reason=reason,
             )
     except IntegrityError:
         existing = Operation.objects.filter(
@@ -240,9 +334,8 @@ def create_operation(
         row.operation = operation
     OperationTarget.objects.bulk_create(rows)
     content = plan_content(action_type, canonical, arguments, principal)
-    # asked again, now that the plan says whom it reaches; a refusal rolls everything back
-    require_capability(principal, action_type, canonical, arguments, content["effects"])
-    waiting = needs_approval(action_type, canonical, content["effects"])
+    _settle_request(operation, principal, content, as_request)
+    waiting = waits_for_approval(operation, content["effects"])
     PlanRevision.objects.create(
         operation=operation, number=1, content=content, digest=sha256_hex(content)
     )
@@ -256,6 +349,7 @@ def create_operation(
             "action_version": action_version,
             "target_count": len(canonical),
             **({} if waiting else {"approval": _no_approval(action)}),
+            **({"request": True} if operation.is_request else {}),
             **_controlled(action_type, rows, content["effects"]),
         },
     )
@@ -311,7 +405,10 @@ def holds_capability(
     action_type: str,
     targets: list[dict[str, Any]],
     effects: Sequence[dict[str, Any]] = (),
+    held: Callable[[str, frozenset[str]], AuthorityContext] | None = None,
 ) -> bool:
+    """`held`: the person's context of a capability at these levels, kept by a page that asks
+    often."""
     if capability in SERVER_WIDE and {t["type"] for t in targets} == {"host"}:
         # a server belongs to no client, so no grant "covers" it: the permission itself decides
         if person.is_service_account:
@@ -324,7 +421,19 @@ def holds_capability(
         levels |= {permission_files.REQUEST}
     if production and action.production_capability:
         capability = action.production_capability
-    return has_capability(person, capability, targets, levels)
+    if held is None:
+        return has_capability(person, capability, targets, levels)
+    return not person.is_service_account and covers_targets(held(capability, levels), targets)
+
+
+def may_request(person: User, action_type: str, targets: list[dict[str, Any]]) -> bool:
+    """May ask for it: holds the capability at any level over environments they may see. A server
+    is never asked for, and a service account asks for nothing."""
+    action = ACTIONS[action_type]
+    if not action.can_be_requested or any(t["type"] != "environment" for t in targets):
+        return False
+    any_level: frozenset[str] = frozenset()  # any but none
+    return has_capability(person, str(action.capability), targets, any_level)
 
 
 def may_request(person: User, operation: Operation) -> bool:
@@ -356,15 +465,20 @@ def require_capability(
     targets: list[dict[str, Any]],
     arguments: dict[str, Any],
     effects: Sequence[dict[str, Any]] = (),
-) -> None:
-    """The person may run this action on these targets now. Asked when an operation is created and,
-    when no approver answers for it, again before each of its steps."""
+    *,
+    may_ask: bool = False,
+) -> bool:
+    """The person may run this action on these targets now; with `may_ask`, or may only ask for it,
+    which is what True says. Asked when an operation is created or revised and, when no approver
+    answers for it, again before each of its steps (there without `may_ask`)."""
     action = ACTIONS[action_type]
     # the system actor holds no grant and is an administrator for what SHISO itself starts (0170)
     if action.capability is None or is_system_actor(principal):
-        return
+        return False
     if holds_capability(principal, action.capability, action_type, targets, effects):
-        return
+        return False
+    if may_ask and may_request(principal, action_type, targets):
+        return True
     if not involves_production_targets(targets) and has_capability(
         principal, action.capability, targets, NON_PRODUCTION_LEVELS
     ):  # what is missing is not a permission: the plan says what is wrong with the service

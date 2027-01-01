@@ -10,6 +10,7 @@
         <field name="view_logs_label" string="View logs"/>
         <field name="add_servers_label" string="Add servers" optional="hide"/>
         <field name="manage_servers_label" string="Manage servers" optional="hide"/>
+        <field name="restart_service_label" string="Control services" optional="hide"/>
       </xpath>
     </field>
   </record>

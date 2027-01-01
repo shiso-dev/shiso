@@ -48,7 +48,7 @@ EXCEPTIONS = {
             "view_logs_label", "add_servers_label", "discover_hosts_label",
             "adopt_inventory_label", "receive_alerts_label", "mail_clear_history_label",
             "manage_connections_label", "manage_servers_label", "add_clients_label",
-            "take_over_incidents_label",
+            "take_over_incidents_label", "restart_service_label",
         )
     },
     ("accounts.ServiceAccount", "status"): "a state, judged from the account and its owner",

@@ -157,6 +157,8 @@ ignore_imports = [
     "discovery.tests.** -> temporalio",
     "fleet.tests.** -> temporalio",
     "fleet.tests.** -> fleet.operations.dispatch",
+    "fleet.tests.** -> workflows.**",
+    "monitoring.tests.** -> workflows.**",
     "source.tests.** -> temporalio",
     "source.tests.** -> source.jobs",
     "source.tests.** -> source.job_workflows",

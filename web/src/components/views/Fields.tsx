@@ -262,6 +262,7 @@ function lapsed(row: Record<string, unknown>, state: unknown) {
     ? "ran out"
     : "no longer counts";
 }
+const ENDED = new Set(["succeeded", "failed", "canceled", "rejected"]);
 function Timeline({ value, node, detail, record }: FieldProps) {
   if (!Array.isArray(value) || value.length === 0)
     return <p className={styles.muted}>No {node.label.toLowerCase()} yet.</p>;
@@ -276,7 +277,10 @@ function Timeline({ value, node, detail, record }: FieldProps) {
             {time ? (
               <Time value={time} detail={detail} />
             ) : (
-              <span>Not started yet</span>
+              // empty once the operation has ended: the step never will start
+              <span>
+                {ENDED.has(text(record.state)) ? "" : "Not started yet"}
+              </span>
             )}
             <div>
               <strong>

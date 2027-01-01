@@ -103,7 +103,14 @@ export interface ViewNode {
   confirm_fields?: string;
   /** The dialog this button opens in place of acting at once. */
   dialog?:
-    "operation" | "module" | "history" | "allow_operations" | "server_setup";
+    | "operation"
+    | "module"
+    | "history"
+    | "allow_operations"
+    | "server_setup"
+    | "service";
+  /** On a phone the header's button stands in the gear only. */
+  phone_menu?: string;
   input?: InputSchema;
   columns?: {
     name: string;

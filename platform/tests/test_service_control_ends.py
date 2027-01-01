@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from temporalio.exceptions import ApplicationError
 
-from base.accounts.models import User
+from base.accounts.models import PersonCapability, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Environment
 from base.tests.authority_helpers import grant
@@ -230,6 +230,7 @@ def test_a_request_without_the_right_leaves_an_audit_row(world):
     make_runtime(host(), "a.service", [world.envs["A1-prod"]])
     dev = make_user("dev")
     grant(dev, "developer", client=world.a)
+    PersonCapability.objects.create(user=dev, capability="restart_service", level="none")
     with pytest.raises(PermissionDenied):
         verb_op(dev, "stop", [env_target(world.envs["A1-prod"])])
     denied = AuditEvent.objects.get(action="operation.create_denied")

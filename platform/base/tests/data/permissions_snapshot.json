@@ -19,7 +19,7 @@
   "postgres_console": "Run queries directly on an environment's database.",
   "receive_alerts": "Be told when an environment or server in scope has an incident.",
   "record_staging_acceptance": "Mark a staging version as accepted and ready for production.",
-  "restart_service": "Restart an environment's Odoo service.",
+  "restart_service": "Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.",
   "restore_new_nonprod": "Restore a backup into a new test or staging environment.",
   "take_over_incidents": "Acknowledge an incident, to tell the others that you are looking into it.",
   "trigger_backup": "Start a backup of an environment's database and files.",
@@ -271,6 +271,7 @@
   "manage_servers",
   "manage_source",
   "receive_alerts",
+  "restart_service",
   "take_over_incidents",
   "view_inventory",
   "view_logs"
@@ -1008,6 +1009,53 @@
      "effective_level": "assigned",
      "role": "Developer",
      "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "restart_service",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Can ask for it; someone allowed must approve.",
+     "label": "Can request",
+     "value": "request"
+    },
+    {
+     "description": "Only on the clients, projects and environments the person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Only on their test and staging environments, never production.",
+     "label": "Assigned non-production",
+     "value": "assigned_nonprod"
+    },
+    {
+     "description": "Everything the person has access to.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Backups and servers",
+   "help": "Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.",
+   "label": "Control services",
+   "lines": [
+    {
+     "effective_level": "assigned_nonprod",
+     "role": "Developer",
+     "role_level": "assigned_nonprod"
     }
    ],
    "override": null

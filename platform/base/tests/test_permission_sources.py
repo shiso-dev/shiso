@@ -63,11 +63,44 @@ def layouts(modules: Any = None) -> dict[str, Any]:
 # (a) The role form comes from the records ----------------------------------------------------
 
 
+CONTROL_SERVICES = {
+    "field": "restart_service",
+    "key": "restart_service",
+    "label": "Control services",
+    "help": "Restart, start and stop an environment's Odoo service. At Can request, somebody "
+    "else has to approve it.",
+}
+
+
+def show_control_services(node: Any) -> None:
+    """What the role form gained when `restart_service` got `shown`: the heading "Backups and
+    servers" with this one permission, before "Administration"."""
+    if isinstance(node, dict):
+        for child in node.values():
+            show_control_services(child)
+    if not isinstance(node, list):
+        return
+    for index, child in enumerate(node):
+        if isinstance(child, dict) and child.get("label") == "Administration":
+            field = dict(child["children"][0], **CONTROL_SERVICES)
+            group = dict(child, label="Backups and servers", children=[field])
+            child["key"] = "levels.2"
+            node.insert(index, group)
+            return
+        show_control_services(child)
+
+
 def test_the_role_form_and_list_equal_the_part_1_snapshot():
     now = json.dumps(layouts(), indent=1, sort_keys=True) + "\n"
     if WRITE:
         LAYOUT.write_text(now, encoding="utf-8")
-    assert now == LAYOUT.read_text(encoding="utf-8")
+    expected = json.loads(LAYOUT.read_text(encoding="utf-8"))
+    show_control_services(expected)
+    columns = expected["list"]["children"]
+    at = next(i for i, c in enumerate(columns) if c["field"] == "manage_servers_label")
+    key = "restart_service_label"
+    columns.insert(at + 1, dict(columns[at], field=key, key=key, label="Control services"))
+    assert now == json.dumps(expected, indent=1, sort_keys=True) + "\n"
 
 
 def test_no_permission_text_is_left_in_the_role_views():

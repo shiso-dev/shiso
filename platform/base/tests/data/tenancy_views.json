@@ -77,6 +77,7 @@
        "kind": "primary",
        "label": "Edit client",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -89,6 +90,7 @@
        "kind": "menu",
        "label": "Delete",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -101,6 +103,7 @@
        "key": "deactivate",
        "kind": "menu",
        "label": "Deactivate",
+       "phone_menu": "",
        "visible": [
         "!",
         [
@@ -120,6 +123,7 @@
        "key": "reactivate",
        "kind": "secondary",
        "label": "Reactivate",
+       "phone_menu": "",
        "visible": [
         "!",
         [
@@ -139,6 +143,7 @@
        "kind": "secondary",
        "label": "New project",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       }
      ],
@@ -742,6 +747,85 @@
        "kind": "primary",
        "label": "Edit environment",
        "permission": "",
+       "phone_menu": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "restart",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "service",
+       "groups": "",
+       "key": "restart",
+       "kind": "secondary",
+       "label": "Restart",
+       "phone_menu": "1",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "start",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "service",
+       "groups": "",
+       "key": "start",
+       "kind": "secondary",
+       "label": "Start",
+       "phone_menu": "1",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "stop",
+       "confirm": "Odoo stops until somebody starts it.",
+       "destructive": true,
+       "dialog": "service",
+       "groups": "",
+       "key": "stop",
+       "kind": "menu",
+       "label": "Stop...",
+       "phone_menu": "1",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "request_restart",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "service",
+       "groups": "",
+       "key": "request_restart",
+       "kind": "secondary",
+       "label": "Request restart",
+       "phone_menu": "1",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "request_start",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "service",
+       "groups": "",
+       "key": "request_start",
+       "kind": "secondary",
+       "label": "Request start",
+       "phone_menu": "1",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "request_stop",
+       "confirm": "Odoo stops once somebody else has approved it.",
+       "destructive": true,
+       "dialog": "service",
+       "groups": "",
+       "key": "request_stop",
+       "kind": "menu",
+       "label": "Request stop...",
+       "phone_menu": "1",
        "visible": null
       },
       {
@@ -754,7 +838,30 @@
        "kind": "menu",
        "label": "Delete",
        "permission": "",
+       "phone_menu": "",
        "visible": null
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "odoo_state",
+       "groups": "",
+       "help": "",
+       "key": "odoo_state",
+       "label": "",
+       "optional": false,
+       "ordering": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "odoo_state"
       }
      ],
      "key": "header",
@@ -1190,7 +1297,13 @@
   "route": "/environments",
   "verbs": [
    "edit",
-   "delete"
+   "delete",
+   "restart",
+   "start",
+   "stop",
+   "request_restart",
+   "request_start",
+   "request_stop"
   ],
   "view": "base.view_engine.model_api.EnvironmentViewSet",
   "view_mode": [
@@ -1251,6 +1364,7 @@
        "kind": "primary",
        "label": "Edit project",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -1263,6 +1377,7 @@
        "kind": "secondary",
        "label": "Add existing environment",
        "permission": "may_adopt",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -1275,6 +1390,7 @@
        "kind": "menu",
        "label": "Delete",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       }
      ],

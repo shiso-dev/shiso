@@ -47,6 +47,8 @@ class Action:
     # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
     # Decided per operation from its targets by `needs_approval`, never by the caller.
     non_production_exempt: bool = False
+    # A person who holds the capability at any level may ask for it; it then waits for another.
+    can_be_requested: bool = False
     # True: the worker hands the planned steps to the agent, one after the other, if planning again
     # still gives the same ones. A step may start a job that runs for hours (`watch`, see
     # fleet.agents.steps.watch_of).
@@ -177,6 +179,13 @@ def needs_approval(
     return not action.non_production_exempt or production_class(action_type, targets, effects)
 
 
+def waits_for_approval(operation: Any, effects: Sequence[dict[str, Any]] = ()) -> bool:
+    """A request always waits; any other operation by `needs_approval`."""
+    return bool(operation.is_request) or needs_approval(
+        operation.action_type, operation.targets, effects
+    )
+
+
 def _validate_echo(arguments: Any) -> dict[str, Any]:
     message = arguments.get("message") if isinstance(arguments, dict) else None
     if (
@@ -246,6 +255,7 @@ def _service_action(verb: str) -> Action:
         ),
         requires_approval=True,
         non_production_exempt=True,
+        can_be_requested=True,
         capability=permission_keys.RESTART_SERVICE,
         target_types=frozenset({"environment", "host"}),
         runs_plan=True,

@@ -11,18 +11,22 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db import connection
+from django.db.models import IntegerField, Value
 from django.utils import timezone
 
+from base.accounts.authority import AuthorityContext
 from base.configuration.values import settings_value
 from base.tenancy.models import Environment
+from base.view_engine import access
 from base.view_engine.looks import look
 from discovery.models import Resource
 from discovery.observation import sample_stale_after
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import host_status, is_live
+from fleet.service_control import planning
 from monitoring import catalogue
 from monitoring.ingest import environment_uuid
 from monitoring.models import AlertRule, Metric, ProbeSlot
@@ -59,6 +63,7 @@ SCHEMA = {
                 "business_failed",
                 "agent_gone",
                 "unknown",
+                "stopped",
             ],
         },
         "status_label": {"type": "string"},
@@ -74,6 +79,22 @@ SCHEMA = {
             "tiles are. They count everything on that server.",
             "required": ["name", "href"],
             "properties": {"name": {"type": "string"}, "href": {"type": "string"}},
+        },
+        "servers": {
+            "type": "array",
+            "description": "On an environment with Odoo services on several servers: each server "
+            "with its own values. Else absent.",
+            "items": {
+                "type": "object",
+                "required": ["tiles", "values"],
+                "properties": {
+                    "name": {"type": "string"},
+                    "href": {"type": "string"},
+                    "service": {"type": "string"},
+                    "tiles": {"type": "array", "items": {"type": "object"}},
+                    "values": {"type": "array", "items": {"type": "object"}},
+                },
+            },
         },
         "tiles": {
             "type": "array",
@@ -113,7 +134,10 @@ SCHEMA = {
                 "properties": {
                     "key": {"type": "string"},
                     "label": {"type": "string"},
-                    "state": {"type": "string", "enum": ["ok", "failed", "unknown", "off"]},
+                    "state": {
+                        "type": "string",
+                        "enum": ["ok", "failed", "unknown", "off", "stopped"],
+                    },
                     "look": LOOK_SCHEMA,
                 },
             },
@@ -158,6 +182,7 @@ STATUS_LOOKS = {
     "business_failed": ("danger", "cross", "Business check failed"),
     "agent_gone": ("danger", "cross", "Server offline"),
     "unknown": ("neutral", "unknown", "Not known yet"),
+    "stopped": ("neutral", "circle-stop", "Stopped on purpose"),
 }
 FAILED = ("service_stopped", "odoo_hung", "business_failed")  # it does not answer
 STATUS_WORDS = {status: word for status, (_, _, word) in STATUS_LOOKS.items()}
@@ -166,6 +191,7 @@ LAYER_LOOKS = {
     "failed": ("danger", "cross", "Failing"),
     "unknown": ("neutral", "unknown", "Unknown"),
     "off": ("neutral", "cross", "Off"),
+    "stopped": ("neutral", "circle-stop", "Stopped"),
 }
 LAYERS = (("process", "Process"), ("endpoint", "Endpoint"), ("business", "Business check"))
 OFFLINE = (
@@ -254,10 +280,23 @@ def _fresh(received_at: datetime, now: datetime) -> bool:
     return now - received_at <= sample_stale_after()
 
 
-def _connected(agents: Iterable[Agent], now: datetime) -> tuple[bool, datetime | None]:
-    live = [a for a in agents if a.revoked_at is None]
-    seen = [a.last_seen for a in live if a.last_seen is not None]
-    return any(is_live(a.last_seen, now) for a in live), max(seen, default=None)
+def _connected(
+    agents: Iterable[Agent], host_ids: set[int], now: datetime
+) -> tuple[bool, datetime | None]:
+    """Connected when every server is heard from. When not, the last sign of life is that of the
+    server that has been silent longest."""
+    seen: dict[int, list[datetime]] = {host_id: [] for host_id in host_ids}
+    live: set[int] = set()
+    for agent in agents:
+        if agent.revoked_at is None and agent.last_seen is not None:
+            seen[agent.host_id].append(agent.last_seen)
+            if is_live(agent.last_seen, now):
+                live.add(agent.host_id)
+    newest = {host_id: max(times, default=None) for host_id, times in seen.items()}
+    gone = [newest[host_id] for host_id in host_ids - live]
+    if gone:
+        return False, None if None in gone else min(filter(None, gone))
+    return bool(host_ids), max(filter(None, newest.values()), default=None)
 
 
 def _version(agents: Sequence[Agent]) -> str:
@@ -322,7 +361,7 @@ def _host_parts[K](groups: dict[K, set[int]], now: datetime) -> dict[K, dict[str
     parts: dict[K, dict[str, Any]] = {}
     for key, host_ids in groups.items():
         agents = [a for host_id in host_ids for a in by_host.get(host_id, [])]
-        connected, last_seen = _connected(agents, now)
+        connected, last_seen = _connected(agents, host_ids, now)
         newest = max((rows[a.pk] for a in agents if a.pk in rows), key=_received, default=None)
         part: dict[str, Any] = {
             "agent": {
@@ -406,28 +445,58 @@ class Judged:
     states: dict[str, str]
     connection: dict[str, Any]
     hosts: set[int]
-    runtime: int | None  # the server of its Odoo service
+    shown: set[int]  # the servers whose values it reads: those of its Odoo services
+    own: set[int]  # of those, the servers of its own Odoo, named before a shared one
+    services: list[Any]  # the Odoo services that serve it
+    stop: uuid.UUID | None  # the operation that stopped it on purpose
     row: Newest | None
     slots: list[ProbeSlot]
+
+
+def _servers(
+    ids: list[int],
+) -> tuple[dict[int, set[int]], dict[int, set[int]], dict[int, set[int]], dict[int, list[Any]]]:
+    """Of each environment: its servers, those of its Odoo (else the first), those of the Odoo
+    services that are its own, and the services."""
+    from monitoring.planned_stops import ever_stopped  # it reads this module
+
+    hosts: dict[int, set[int]] = {pk: set() for pk in ids}
+    odoo: dict[int, set[int]] = {pk: set() for pk in ids}
+    services: dict[int, list[Any]] = {pk: [] for pk in ids}
+    own: dict[int, set[int]] = {pk: set() for pk in ids}
+    # one query: the environment's own resources (`served` empty) and the services that serve it
+    stopped = ever_stopped()
+    records = Resource.objects.filter(environment_id__in=ids, state=Resource.State.ADOPTED)
+    records = records.annotate(served=Value(None, IntegerField()), ever_stopped=stopped)
+    serving = planning.serving_of(ids).annotate(ever_stopped=stopped)
+    for row in records.order_by().union(serving.order_by(), all=True):
+        if row.served is None:
+            env_id = cast(int, row.environment_id)  # the query filters by it
+            hosts[env_id].add(row.host_id)
+            if row.kind == "runtime":
+                own[env_id].add(row.host_id)
+                odoo[env_id].add(row.host_id)
+        else:
+            hosts[row.served].add(row.host_id)
+            odoo[row.served].add(row.host_id)
+            services[row.served].append(row)
+    return hosts, {pk: odoo[pk] or set(sorted(hosts[pk])[:1]) for pk in ids}, own, services
 
 
 def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judged]:
     """The status of each environment: the one judgement behind the Health tab, the list's column
     and the marks."""
+    from monitoring.planned_stops import planned_stops  # it reads this module
+
     ids = [env.pk for env in environments]
-    hosts: dict[int, set[int]] = {pk: set() for pk in ids}
-    runtime: dict[int, int] = {}
-    for env_id, host_id, kind in Resource.objects.filter(
-        environment_id__in=ids, state=Resource.State.ADOPTED
-    ).values_list("environment_id", "host_id", "kind"):
-        hosts[env_id].add(host_id)
-        if kind == "runtime":
-            runtime[env_id] = host_id
+    hosts, shown, own, services = _servers(ids)
+    served = [service for found in services.values() for service in found]
+    stops = planned_stops(environments, now, served).by
     rows = newest_rows(SubjectKind.ENVIRONMENT, [environment_uuid(pk) for pk in ids], now)
     slots: dict[int, list[ProbeSlot]] = {pk: [] for pk in ids}
     for slot in ProbeSlot.objects.filter(environment_id__in=ids).order_by("slot"):
         slots[slot.environment_id].append(slot)
-    connection_of = _host_parts(hosts, now)
+    connection_of = _host_parts(shown, now)
     layouts = {
         layout: catalogue.positions(SubjectKind.ENVIRONMENT, layout)
         for layout in {row.layout for row in rows.values()}
@@ -441,28 +510,104 @@ def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judg
         )
         connected = connection_of[pk]["agent"]["connected"]
         status = status_of(connected, states) if hosts[pk] else "unknown"
+        stop = stops.get(pk) if status != "agent_gone" else None
+        if stop:  # not failing and not well: its Odoo does not run, as somebody wanted
+            status, states = "stopped", {key: "off" for key in states} | {"process": "stopped"}
         result[pk] = Judged(
-            status, states, connection_of[pk], hosts[pk], runtime.get(pk), row, slots[pk]
+            status,
+            states,
+            connection_of[pk],
+            hosts[pk],
+            shown[pk],
+            own[pk],
+            services[pk],
+            stop,
+            row,
+            slots[pk],
         )
     return result
 
 
 def shown_hosts(found: dict[int, Judged]) -> dict[int, set[int]]:
-    """The server whose values an environment reads: the runtime's, else the first."""
+    return {pk: one.shown for pk, one in found.items()}
+
+
+def _each_server(found: dict[int, Judged], now: datetime) -> dict[tuple[int, int], dict[str, Any]]:
+    return _host_parts({(pk, host): {host} for pk, one in found.items() for host in one.shown}, now)
+
+
+def server_values(found: dict[int, Judged], now: datetime) -> dict[int, list[list[dict[str, Any]]]]:
+    """The values of each server of each environment."""
+    result: dict[int, list[list[dict[str, Any]]]] = {pk: [] for pk in found}
+    for (pk, _), part in _each_server(found, now).items():
+        result[pk].append(part["values"])
+    return result
+
+
+def _named(ctx: AuthorityContext | None, found: dict[int, Judged]) -> dict[tuple[int, int], str]:
+    """The name of the Odoo service on a server of an environment: only where it is the one there,
+    and the person may see it. A server runs one check per environment, which does not say which of
+    two services it asked."""
+    on: dict[tuple[int, int], list[Any]] = {}
+    for pk, one in found.items():
+        for service in one.services:
+            on.setdefault((pk, service.host_id), []).append(service)
+    single = {key: rows[0] for key, rows in on.items() if len(rows) == 1}
+    if ctx is None or not single:
+        return {}
+    seen = access.load().scoped("discovery.Resource", ctx)
+    visible = set(seen.filter(pk__in=[r.pk for r in single.values()]).values_list("pk", flat=True))
     return {
-        pk: {one.runtime} if one.runtime is not None else set(sorted(one.hosts)[:1])
-        for pk, one in found.items()
+        key: service.name.removesuffix(".service")
+        for key, service in single.items()
+        if service.pk in visible
     }
 
 
-def server_values(found: dict[int, Judged], now: datetime) -> dict[int, list[dict[str, Any]]]:
-    return {pk: part["values"] for pk, part in _host_parts(shown_hosts(found), now).items()}
+def _layers(one: Judged, service: str) -> list[dict[str, Any]]:
+    found = []
+    for key, label in LAYERS:
+        state = one.states[key]
+        word = _look(LAYER_LOOKS[state])
+        if state == "failed" and service:
+            word["label"] = f"{word['label']} ({service})"
+        found.append({"key": key, "label": label, "state": state, "look": word})
+    return found
+
+
+def _sections(
+    pk: int,
+    one: Judged,
+    parts: dict[tuple[int, int], dict[str, Any]],
+    names: dict[int, str],
+    services: dict[tuple[int, int], str],
+) -> list[dict[str, Any]]:
+    result = []
+    for host in sorted(one.shown, key=lambda h: (names.get(h, ""), h)):
+        part = parts[pk, host]
+        section: dict[str, Any] = {"tiles": part["tiles"], "values": part["values"]}
+        if host in names:
+            section |= {"name": names[host], "href": f"/hosts/{host}"}
+        if (pk, host) in services:
+            section["service"] = services[pk, host]
+        result.append(section)
+    return result
+
+
+def _first_server(one: Judged, names: dict[int, str]) -> dict[str, str] | None:
+    """The one server to name: that of the environment's own Odoo."""
+    seen = sorted(one.shown & set(names), key=lambda h: (h not in one.own, names[h], h))
+    return {"name": names[seen[0]], "href": f"/hosts/{seen[0]}"} if seen else None
 
 
 def for_environments(
-    environments: Sequence[Environment], *, servers: bool = False
+    environments: Sequence[Environment],
+    *,
+    servers: bool = False,
+    ctx: AuthorityContext | None = None,
 ) -> dict[int, dict[str, Any]]:
-    """`servers`: whether the person may open servers, and so reads the name of theirs."""
+    """`servers`: whether the person may open servers, and so reads the name of theirs. `ctx`:
+    whose it is, to name the services that person may see."""
     now = timezone.now()
     found = judged(environments, now)
     labels = {m.key: m for m in Metric.objects.filter(key="probe.http_ms")}
@@ -472,6 +617,8 @@ def for_environments(
         wanted = {pk for ids_of in shown.values() for pk in ids_of}
         names = dict(Host.objects.filter(pk__in=wanted).values_list("pk", "name"))
     values_of = _host_parts(shown, now)
+    parts = _each_server({pk: one for pk, one in found.items() if len(one.shown) > 1}, now)
+    services = _named(ctx, found)
     result = {}
     for env in environments:
         one = found[env.pk]
@@ -486,19 +633,12 @@ def for_environments(
             "status": one.status,
             "status_label": STATUS_WORDS[one.status],
             "look": _look(STATUS_LOOKS[one.status]),
-            "server": next(
-                ({"name": names[pk], "href": f"/hosts/{pk}"} for pk in shown[env.pk] & set(names)),
-                None,
+            "server": _first_server(one, names),
+            # one server and one service: whose layer fails is certain
+            "layers": _layers(
+                one,
+                services.get((env.pk, next(iter(one.shown), 0)), "") if len(one.shown) == 1 else "",
             ),
-            "layers": [
-                {
-                    "key": k,
-                    "label": label,
-                    "state": one.states[k],
-                    "look": _look(LAYER_LOOKS[one.states[k]]),
-                }
-                for k, label in LAYERS
-            ],
             "probe_at": _iso(one.row.received_at) if one.row else None,
             "charts": [
                 _chart(f"environment:{env.pk}", "probe.http_ms", labels, f"{slot.probe_id}.http_ms")
@@ -506,6 +646,8 @@ def for_environments(
                 if part["agent"]["connected"]
             ],
         }
+        if len(one.shown) > 1:
+            result[env.pk]["servers"] = _sections(env.pk, one, parts, names, services)
     return result
 
 

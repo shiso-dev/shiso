@@ -4755,9 +4755,14 @@
                             "type": "string",
                             "enum": [
                                 "accept",
+                                "accept_change",
+                                "assign_again",
                                 "clear_history",
                                 "edit",
                                 "reject",
+                                "restart",
+                                "start",
+                                "stop",
                                 "unadopt"
                             ]
                         },
@@ -9863,7 +9868,13 @@
                             "enum": [
                                 "change_server_setup",
                                 "clear_history",
-                                "set_up_server"
+                                "request_restart",
+                                "request_start",
+                                "request_stop",
+                                "restart",
+                                "set_up_server",
+                                "start",
+                                "stop"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -16522,7 +16533,8 @@
                                     "odoo_hung",
                                     "business_failed",
                                     "agent_gone",
-                                    "unknown"
+                                    "unknown",
+                                    "stopped"
                                 ]
                             },
                             "status_label": {
@@ -16565,6 +16577,40 @@
                                     },
                                     "href": {
                                         "type": "string"
+                                    }
+                                }
+                            },
+                            "servers": {
+                                "type": "array",
+                                "description": "On an environment with Odoo services on several servers: each server with its own values. Else absent.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "tiles",
+                                        "values"
+                                    ],
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "href": {
+                                            "type": "string"
+                                        },
+                                        "service": {
+                                            "type": "string"
+                                        },
+                                        "tiles": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "values": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
                                     }
                                 }
                             },
@@ -16658,7 +16704,8 @@
                                                 "ok",
                                                 "failed",
                                                 "unknown",
-                                                "off"
+                                                "off",
+                                                "stopped"
                                             ]
                                         },
                                         "look": {
@@ -16751,6 +16798,42 @@
                                         }
                                     }
                                 }
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "odoo_state": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "kind",
+                            "text",
+                            "at",
+                            "by",
+                            "href"
+                        ],
+                        "properties": {
+                            "kind": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
+                            "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "by": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "href": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "says": {
+                                "type": "string"
                             }
                         },
                         "readOnly": true
@@ -17019,6 +17102,7 @@
                     "newest_commit",
                     "newest_commit_state",
                     "observation",
+                    "odoo_state",
                     "odoo_version",
                     "open_incidents",
                     "probed",
@@ -17798,7 +17882,8 @@
                                     "odoo_hung",
                                     "business_failed",
                                     "agent_gone",
-                                    "unknown"
+                                    "unknown",
+                                    "stopped"
                                 ]
                             },
                             "status_label": {
@@ -17841,6 +17926,40 @@
                                     },
                                     "href": {
                                         "type": "string"
+                                    }
+                                }
+                            },
+                            "servers": {
+                                "type": "array",
+                                "description": "On an environment with Odoo services on several servers: each server with its own values. Else absent.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "tiles",
+                                        "values"
+                                    ],
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "href": {
+                                            "type": "string"
+                                        },
+                                        "service": {
+                                            "type": "string"
+                                        },
+                                        "tiles": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "values": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
                                     }
                                 }
                             },
@@ -17934,7 +18053,8 @@
                                                 "ok",
                                                 "failed",
                                                 "unknown",
-                                                "off"
+                                                "off",
+                                                "stopped"
                                             ]
                                         },
                                         "look": {
@@ -18299,7 +18419,8 @@
                                     "odoo_hung",
                                     "business_failed",
                                     "agent_gone",
-                                    "unknown"
+                                    "unknown",
+                                    "stopped"
                                 ]
                             },
                             "status_label": {
@@ -18342,6 +18463,40 @@
                                     },
                                     "href": {
                                         "type": "string"
+                                    }
+                                }
+                            },
+                            "servers": {
+                                "type": "array",
+                                "description": "On an environment with Odoo services on several servers: each server with its own values. Else absent.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "tiles",
+                                        "values"
+                                    ],
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "href": {
+                                            "type": "string"
+                                        },
+                                        "service": {
+                                            "type": "string"
+                                        },
+                                        "tiles": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "values": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
                                     }
                                 }
                             },
@@ -18435,7 +18590,8 @@
                                                 "ok",
                                                 "failed",
                                                 "unknown",
-                                                "off"
+                                                "off",
+                                                "stopped"
                                             ]
                                         },
                                         "look": {
@@ -20829,6 +20985,13 @@
                     "arguments": {
                         "type": "object",
                         "additionalProperties": {}
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "as_request": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -21103,6 +21266,77 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "is_request": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "reason": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "service_window": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "consequence",
+                            "services",
+                            "client",
+                            "environments",
+                            "also"
+                        ],
+                        "properties": {
+                            "consequence": {
+                                "type": "string"
+                            },
+                            "services": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "client": {
+                                "type": "string"
+                            },
+                            "environments": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            },
+                            "also": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "failure_note": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "text",
+                            "at",
+                            "links"
+                        ],
+                        "properties": {
+                            "text": {
+                                "type": "string"
+                            },
+                            "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "links": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            }
+                        },
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -21144,18 +21378,22 @@
                     "dealt_with_by",
                     "dealt_with_note",
                     "environment",
+                    "failure_note",
                     "has_blocked_resources",
                     "has_steps",
                     "id",
+                    "is_request",
                     "needs_code",
                     "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
                     "project_name",
+                    "reason",
                     "rejection_reason",
                     "repository_status",
                     "run_seconds",
                     "server_answer",
+                    "service_window",
                     "skips_approval",
                     "status",
                     "status_look",
@@ -25241,6 +25479,61 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "open_change": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "service_doubt": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "tone",
+                            "icon",
+                            "text",
+                            "href",
+                            "more",
+                            "tab",
+                            "link"
+                        ],
+                        "properties": {
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
+                            "href": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "more": {
+                                "type": "integer"
+                            },
+                            "tab": {
+                                "type": "string"
+                            },
+                            "link": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                    "label": {
+                                        "type": "string"
+                                    },
+                                    "href": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "label",
+                                    "href"
+                                ]
+                            }
+                        },
+                        "readOnly": true
+                    },
                     "has_chatter": {
                         "type": "boolean",
                         "readOnly": true
@@ -25336,8 +25629,10 @@
                     "name",
                     "observation",
                     "odoo_enterprise",
+                    "open_change",
                     "same_odoo_id",
                     "scan",
+                    "service_doubt",
                     "state",
                     "state_label",
                     "status",

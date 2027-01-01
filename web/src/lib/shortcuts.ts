@@ -14,7 +14,7 @@ export interface ShortcutDef {
   /** Still fires while typing in a field (Ctrl S and Escape, as before; Ctrl K opens from a field). */
   allowInField?: boolean;
   /** Heard on the way down: react-aria's buttons stop Escape before it reaches the window. An
-   * open menu or dialog holds the focus, so a key pressed inside one is left to it. */
+   * open menu or dialog holds the focus, so an Escape pressed inside one is left to it. */
   capture?: boolean;
   /** A visible button carries it: that button gets `aria-keyshortcuts` and a hint. */
   button?: boolean;
@@ -26,6 +26,8 @@ export const SHORTCUTS = {
     label: "Search and commands",
     scope: "global",
     allowInField: true,
+    // a menu's button keeps every key to itself, so this is heard before it
+    capture: true,
   },
   sheet: { keys: ["?"], label: "Open this list", scope: "global" },
   messages: {
@@ -131,7 +133,8 @@ export function inField(target: EventTarget | null): boolean {
 export function dispatch(event: KeyboardEvent, down = false) {
   const typing = inField(event.target);
   const target = event.target as Element | null;
-  if (down && target?.closest?.('[role="menu"], [role="dialog"]')) return;
+  const overlay = target?.closest?.('[role="menu"], [role="dialog"]');
+  if (down && event.key === "Escape" && overlay) return;
   for (const entry of entries) {
     const def: ShortcutDef = SHORTCUTS[entry.id];
     if (Boolean(def.capture) !== down) continue;

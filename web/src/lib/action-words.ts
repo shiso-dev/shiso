@@ -19,7 +19,7 @@ const IRREGULAR: Record<string, string> = {
   set: "set",
   sign: "signed",
 };
-const PARTICLES = new Set(["in", "out", "off", "on", "up", "down"]);
+const PARTICLES = new Set(["in", "out", "off", "on", "up", "down", "again"]);
 
 function past(verb: string): string {
   const word = verb.toLowerCase();
@@ -52,7 +52,9 @@ export function actionWords(
       toast: `${name} was ${verb}d.`,
       subject: "",
     };
-  const [first, ...rest] = label.trim().split(/\s+/);
+  const [first, ...words] = label.trim().split(/\s+/);
+  // "Accept this change" is said afterwards as "Change accepted."
+  const rest = words[0] === "this" ? words.slice(1) : words;
   const phrasal = rest.length > 0 && PARTICLES.has(rest[0].toLowerCase());
   const said = past(first);
   const toast =

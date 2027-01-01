@@ -41,6 +41,7 @@ from fleet.agents.models import Host
 from fleet.operations import approvals, decisions, record_filters, services
 from fleet.operations.actions import ACTIONS
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
+from fleet.operations.models.operation import REASON_LENGTH
 from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
 from fleet.operations.read_api import OperationSerializer as OperationSerializer
 
@@ -288,6 +289,10 @@ OPERATION_API = ModelAPI(
                 min_length=1,
             ),
             "arguments": serializers.DictField(),
+            "reason": serializers.CharField(
+                required=False, allow_blank=True, max_length=REASON_LENGTH
+            ),
+            "as_request": serializers.BooleanField(required=False),
         },
     ),
     responses={200: OperationSerializer, 202: OperationSerializer},
@@ -305,7 +310,11 @@ def create_operation(self: Any, request: Request, **kwargs: Any) -> Response:
             targets=data.get("targets"),
             arguments=data.get("arguments"),
             idempotency_key=request.headers.get("Idempotency-Key", ""),
+            reason=data.get("reason"),
+            as_request=data.get("as_request"),
         )
+    except (services.AnswerChanged, services.AlreadyWaiting) as exc:
+        raise Conflict(str(exc)) from None
     except services.IdempotencyConflict:
         raise Conflict("This Idempotency-Key was used with a different request.") from None
     payload = OperationSerializer(

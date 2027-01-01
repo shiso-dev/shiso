@@ -31,6 +31,7 @@ from base.tests.tenancy_snapshot import (
     renamed,
     renamed_menu,
 )
+from base.tests.test_permission_sources import show_control_services
 from base.view_engine import access
 from base.view_engine.registry import declarations
 
@@ -59,6 +60,7 @@ ROLE_COLUMNS = (
     ("receive_alerts_label", "Receive alerts"),
     ("take_over_incidents_label", "Take over incidents"),
     ("manage_servers_label", "Manage servers"),
+    ("restart_service_label", "Control services"),
     ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
@@ -68,6 +70,7 @@ ROLE_COLUMNS_HIDDEN = (
     "manage_source_label",
     "add_servers_label",
     "manage_servers_label",
+    "restart_service_label",
     "discover_hosts_label",
     "adopt_inventory_label",
     "manage_connections_label",
@@ -215,6 +218,8 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "everything on it, of every client.",
             )
             children.insert(keys.index("add_servers") + 1, manage)
+    # `restart_service` is shown now that a page offers it, under a heading of its own.
+    show_control_services(expected["accounts.Role"])
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 
+from base.accounts.models import PersonCapability
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
@@ -114,6 +115,8 @@ def test_a_person_without_the_permission_gets_403(world):
     consultant, dev = make_user("fc"), make_user("dev")
     grant(consultant, "functional_consultant", client=world.a)  # restart_service at "request"
     grant(dev, "developer", client=world.a)  # non-production only
+    for user in (consultant, dev):
+        PersonCapability.objects.create(user=user, capability="restart_service", level="none")
     for user, env in ((consultant, "A1-stg"), (dev, "A1-prod")):
         with pytest.raises(PermissionDenied):
             verb_op(user, "restart", [env_target(world.envs[env])], key=f"{user.pk}{env}")
@@ -199,8 +202,12 @@ def test_a_service_that_is_not_own_counts_as_production(world, isolation):
     grant(dev, "developer", environment=world.envs["A1-stg"])  # non-production level only
     shared = isolation in ("needs_separation", "same_project_not_approved")
     # a shared service: the reason is not a missing permission, so the person reads the reason
-    with pytest.raises(ValidationError if shared else PermissionDenied):
-        verb_op(dev, "stop", target)
+    if shared:
+        with pytest.raises(ValidationError):
+            verb_op(dev, "stop", target)
+    else:  # they cannot do it themselves, so they ask for it
+        asked = verb_op(dev, "stop", target)
+        assert asked.state == S.WAITING_FOR_APPROVAL and getattr(asked, "is_request", False)
     if isolation in ("unknown", None):  # planned, so it waits for approval and the code
         assert verb_op(make_admin(), "stop", target, key="adm").state == S.WAITING_FOR_APPROVAL
 
@@ -229,8 +236,8 @@ def test_a_non_production_service_operation_can_be_canceled_wherever_it_waits(wo
 @pytest.mark.parametrize("verb", ["restart", "start", "stop"])
 @pytest.mark.parametrize(
     "role, production, staging",
-    [("administrator", 202, 202), ("operations", 202, 202), ("developer", 403, 202),
-     ("functional_consultant", 403, 403)],
+    [("administrator", 202, 202), ("operations", 202, 202), ("developer", 202, 202),
+     ("functional_consultant", 202, 202)],
 )  # fmt: skip
 def test_who_may_ask_for_which_service_through_the_api(world, verb, role, production, staging):
     for env in ("A1-prod", "A1-stg", "B1-stg"):
@@ -250,7 +257,7 @@ def test_who_may_ask_for_which_service_through_the_api(world, verb, role, produc
         assert response.status_code == status, (env, response.content)
         assert Operation.objects.count() == before + (status == 202), env
         if status == 202:
-            waits = env == "A1-prod"
+            waits = env == "A1-prod" or role == "functional_consultant"
             assert (response.json()["state"] == "waiting_for_approval") == waits
         else:
             assert "B1" not in response.content.decode()

@@ -31,6 +31,7 @@
     <field name="arch" type="xml">
       <form name="operations.form" string="Operation" title="title" title_context="project_name">
         <header>
+          <field name="failure_note" readonly="1" widget="failure_note"/>
           <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
                   invisible="['|', ('state', 'not in', ['waiting_for_approval', 'queued']),
                              '&amp;', ('state', '=', 'queued'), ('passed_approval', '=', True)]"/>
@@ -57,6 +58,7 @@
         </group>
         <group name="timing">
           <field name="requester" readonly="1" string="Requested by" widget="person"/>
+          <field name="reason" readonly="1" string="Reason" invisible="[('reason', '=', '')]"/>
           <field name="created_at" readonly="1" string="Requested" widget="time"/>
           <field name="updated_at" readonly="1" string="Updated" widget="time"/>
           <field name="dealt_with_by" readonly="1" string="Dealt with by" widget="person"

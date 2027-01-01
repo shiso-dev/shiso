@@ -48,6 +48,22 @@ class AgentMonitoring(Extends):
         return agents.annotate(last_sample=Subquery(newest.values("received_at")[:1]))
 
 
+ODOO_STATE = {
+    "type": "object",
+    "nullable": True,
+    "required": ["kind", "text", "at", "by", "href"],
+    "properties": {
+        "kind": {"type": "string"},
+        "text": {"type": "string"},
+        "at": {"type": "string", "format": "date-time", "nullable": True},
+        "by": {"type": "string", "nullable": True},
+        "href": {"type": "string", "nullable": True},
+        # the warning's words that this line says in more detail
+        "says": {"type": "string"},
+    },
+}
+
+
 class EnvironmentMonitoring(Extends):
     _inherit = "tenancy.Environment"
 
@@ -65,7 +81,13 @@ class EnvironmentMonitoring(Extends):
     def health(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """Process, endpoint and business layers, the server's values, the agent connection."""
         servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
-        return health.for_environments(records, servers=servers)
+        ctx = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
+        return health.for_environments(records, servers=servers, ctx=ctx)
+
+    @computed(schema=ODOO_STATE, detail_only=True)
+    def odoo_state(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """Whether its Odoo runs, as far as a check or an operation has seen it."""
+        return environment_state.odoo_states(request, records)
 
 
 ALERT = {

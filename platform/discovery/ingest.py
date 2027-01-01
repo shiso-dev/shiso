@@ -22,7 +22,7 @@ from base.tracking import track
 from discovery import visitors
 from discovery.derive import K, derive
 from discovery.models import DriftProposal, PlaceName, Relation, Resource, Scan
-from discovery.models.resource import UNCONFIRMED
+from discovery.models.resource import UNCONFIRMED, is_stopped
 from discovery.observation import clock_ahead, last_good_scan, saw_everything
 from discovery.observe import PROXIES, Key, Obs, Observed, observe
 from discovery.own_changes import learn_numbers, others_changes
@@ -39,14 +39,6 @@ PRIMARY_PROBES = {  # the probe whose silence means "not there", by resource fla
     "caddy": "edge.caddy",
     "traefik": "edge.traefik",
 }
-
-
-def _stopped(status: dict[str, Any]) -> bool:
-    """The unit has no main process (stopped, failed, or waiting to be restarted), or the container
-    was created or has exited."""
-    if "active_state" in status:
-        return status["active_state"] != "active" and not status.get("main_pid")
-    return status.get("state") in ("created", "exited", "dead")
 
 
 def clean(value: Any) -> Any:
@@ -176,7 +168,7 @@ def _upsert(
         changes = others_changes(
             changes_between(existing.attributes, obs.attributes), existing, scan
         )
-        if obs.kind == Resource.Kind.RUNTIME and _stopped(obs.status):
+        if obs.kind == Resource.Kind.RUNTIME and is_stopped(obs.status):
             changes = {k: c for k, c in changes.items() if k in moved and c["to"]}
         _propose(existing, scan, changes)
     else:
@@ -242,7 +234,7 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any]) -> int:
             r.status = {**r.status, "away": True}  # until a scan finds it again
             r.save(update_fields=["status"])
             continue
-        if r.state == R.ADOPTED and r.flavor == "systemd" and _stopped(r.status):
+        if r.state == R.ADOPTED and r.flavor == "systemd" and is_stopped(r.status):
             # listed by its process, so a stopped unit is not listed: not gone, but it may be
             r.status = {**r.status, "unlisted": True}  # until a scan finds it again
             r.save(update_fields=["status"])
@@ -403,7 +395,7 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
         for key, r in existing.items()
         if r.kind == Resource.Kind.RUNTIME
         and r.state == R.ADOPTED
-        and _stopped(observed.resources[key].status)
+        and is_stopped(observed.resources[key].status)
     }
     controlled = _controlled_since(scan)
     rows = {

@@ -85,8 +85,10 @@ class Button(Node):
     # record has them: what a person confirms stands in the window.
     confirm_fields: str = ""
     # The dialog a click opens in place of acting at once: "operation", "module", "history",
-    # "allow_operations" or "server_setup".
+    # "allow_operations", "server_setup" or "service".
     dialog: str = ""
+    # On a phone the button stands in the gear only, so that the header stays one row.
+    phone_menu: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

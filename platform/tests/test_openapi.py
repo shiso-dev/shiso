@@ -138,7 +138,8 @@ def test_every_collection_is_paginated_and_writes_describe_the_actual_body(schem
         }
     ]
     fields = schema["components"]["schemas"]["OperationCreateRequest"]["properties"]
-    assert set(fields) == {"action_type", "action_version", "targets", "arguments"}
+    given = {"action_type", "action_version", "targets", "arguments"}
+    assert set(fields) == given | {"reason", "as_request"}
     for path in ("invitations", "grants", "hosts", "service-accounts"):
         assert "201" in paths[model_url(path)]["post"]["responses"]
     assert paths["/api/v1/models/accounts.grant/{id}"]["delete"]["responses"] == {

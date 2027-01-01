@@ -36,13 +36,20 @@ from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents import steps as agent_steps
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
-from fleet.operations import approvals, decisions, plan_view, record_filters, services
+from fleet.operations import (
+    approvals,
+    decisions,
+    plan_view,
+    record_filters,
+    service_buttons,
+    services,
+)
 from fleet.operations.actions import (
     ACTIONS,
     ATTENTION_WORDS,
-    needs_approval,
     reach,
     step_title,
+    waits_for_approval,
 )
 from fleet.operations.models import Approval, Operation
 from fleet.service_control.planning import under_project
@@ -52,6 +59,29 @@ UNREAD_REASON = "You do not see the reason: that needs full access to the logs."
 OLDER_SOFTWARE = (
     "The {} on {} is too old for this setting: the memory of the job. "
     "The limit in the job's own unit applies."
+)
+
+
+def _nullable_object(**properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "nullable": True,
+        "required": list(properties),
+        "properties": properties,
+    }
+
+
+_TEXT = {"type": "string"}
+_LIST = {"type": "array", "items": {"type": "object", "additionalProperties": True}}
+SERVICE_WINDOW = _nullable_object(
+    consequence=_TEXT,
+    services={"type": "array", "items": _TEXT},
+    client=_TEXT,
+    environments=_LIST,
+    also=_TEXT,
+)
+FAILURE_NOTE = _nullable_object(
+    text=_TEXT, at={"type": "string", "format": "date-time", "nullable": True}, links=_LIST
 )
 
 
@@ -200,12 +230,16 @@ class OperationSerializer(ActionSerializer[Operation]):
         request = self.context["request"]
         return approvals.approval_context(request.user, request)
 
+    @cached_property
+    def answer_right(self) -> approvals.Right:
+        return approvals.judged_once(self.context["request"])
+
     def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
         user = self.context["request"].user
         # The row came from the scoped queryset, so the requester is in scope.
         return actions(
-            approve=approvals.check_approve(self.approval_authority, obj),
-            reject=approvals.check_reject(self.approval_authority, obj),
+            approve=approvals.check_approve(self.approval_authority, obj, self.answer_right),
+            reject=approvals.check_reject(self.approval_authority, obj, self.answer_right),
             revise=approvals.check_revise(user, obj, True),
             cancel=decisions.check_cancel(self.authority, user, obj, True),
             fail=recovery.check_fail(self.authority, obj),
@@ -366,6 +400,18 @@ class OperationDetailSerializer(OperationSerializer):
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
     skips_approval = serializers.SerializerMethodField()
+    service_window = serializers.SerializerMethodField()
+    failure_note = serializers.SerializerMethodField()
+
+    @extend_schema_field(SERVICE_WINDOW)
+    def get_service_window(self, obj: Operation) -> dict[str, Any] | None:
+        viewer = self.context["request"].user
+        return service_buttons.window_of(obj, viewer) if self.reads_plan(obj) else None
+
+    @extend_schema_field(FAILURE_NOTE)
+    def get_failure_note(self, obj: Operation) -> dict[str, Any] | None:
+        viewer = self.context["request"].user
+        return service_buttons.failure_note(obj, viewer) if self.reads_plan(obj) else None
 
     @extend_schema_field(
         inline_serializer(
@@ -423,14 +469,19 @@ class OperationDetailSerializer(OperationSerializer):
             ctx = approvals.approval_context(viewer, self.context["request"])
             if approvals.check_decide(ctx, obj) is None:
                 return approvals.own_request_reason(obj)
-        unassigned = reach(services.latest_effects(obj))[1]
-        if unassigned or any(t["type"] == "host" for t in obj.targets):
+        effects = services.latest_effects(obj)
+        if obj.is_request:
+            excluded = approvals.requester_ids(obj)
+            return approvals.waits_words(
+                True, obj.action_type, obj.targets, effects, excluded, viewer
+            )
+        if reach(effects)[1] or any(t["type"] == "host" for t in obj.targets):
             return "Waits for an administrator."
-        return "Waits for somebody who may approve for all environments it affects."
+        return approvals.ANY_APPROVER
 
     def _needs_none(self, obj: Operation) -> bool:
-        return obj.action_type in ACTIONS and not needs_approval(
-            obj.action_type, obj.targets, services.latest_effects(obj)
+        return obj.action_type in ACTIONS and not waits_for_approval(
+            obj, services.latest_effects(obj)
         )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
@@ -501,7 +552,14 @@ class OperationDetailSerializer(OperationSerializer):
             self.log_level(obj) == "full"
             or obj.principal_id == self.context["request"].user.pk
             or covers_targets(self.approval_authority, obj.targets)
+            or (obj.is_request and self._may_answer(obj))
         )
+
+    def _may_answer(self, obj: Operation) -> bool:
+        """A request is answered without the right to approve, outside production."""
+        effects = services.latest_effects(obj)
+        ctx = self.approval_authority
+        return approvals.may_answer(ctx, True, obj.action_type, obj.targets, effects)
 
     def visible_fields(self) -> set[str]:
         fields = super().visible_fields()
@@ -743,6 +801,7 @@ class OperationDetailSerializer(OperationSerializer):
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
             "approval_note", "has_steps", "run_seconds", "skips_approval", "dealt_with_at",
             "dealt_with_by", "dealt_with_note",
+            "is_request", "reason", "service_window", "failure_note",
         ]  # fmt: skip
 
 
