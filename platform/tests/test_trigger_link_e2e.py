@@ -33,7 +33,7 @@ def test_a_trigger_link_is_made_copied_used_and_removed(page, live_server, ui_wo
     )  # fmt: skip
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_page(page, live_server, ui_world, f"/repositories/{repository.pk}")
-    access = page.get_by_role("region", name="Access")
+    access = page.get_by_role("group", name="Access")
     expect(access.get_by_text("Trigger link", exact=True)).to_be_visible()
     expect(access.get_by_text("None", exact=True)).to_be_visible()
     page.get_by_role("button", name="Record actions").click()
