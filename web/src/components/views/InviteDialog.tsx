@@ -117,7 +117,7 @@ export default function InviteDialog({
                 <textarea
                   ref={shown}
                   id="invite-link"
-                  className={styles.secret}
+                  className={`${styles.secret} ${styles.whole}`}
                   rows={2}
                   readOnly
                   value={link}

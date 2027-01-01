@@ -3283,6 +3283,12 @@ textarea.secret {
   }
 }
 
+/* A link is as long as the address of its SHISO: the box takes the height of the whole of it. */
+textarea.secret.whole {
+  field-sizing: content;
+  block-size: auto;
+}
+
 /* The module description frame: a page of its own inside the form. */
 .description {
   inline-size: 100%;

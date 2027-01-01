@@ -99,7 +99,7 @@
                  invisible="[('offered_fingerprint', '=', '')]"
                  help="The Git host shows this one, and nobody has confirmed it yet."/>
           <field name="trigger_link" readonly="1" string="Trigger link" widget="trigger_link"
-                 help="A push starts a fetch at once: add the link at GitHub or GitLab under Settings &gt; Webhooks, or call it from your script. The Git host must be able to reach this SHISO address."/>
+                 help="A push starts a fetch: enter the link at GitHub or GitLab (Settings &gt; Webhooks) or in your script; the Git host must be able to reach this SHISO address."/>
           <field name="checks_by_itself" readonly="1" string="New commits"/>
         </group>
         <notebook>
