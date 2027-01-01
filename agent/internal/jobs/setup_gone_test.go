@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A job that is gone, by the typed command or after an answer that was lost, can still be taken away from SHISO: there
@@ -21,7 +22,8 @@ func TestARemovalOfABackupThatIsGoneHasNothingToDo(t *testing.T) {
 			if err := w.s.removeBackup(t.Context(), backupUnit{Name: "e41-d7"}, strings.NewReader("yes\n"), io.Discard); err != nil {
 				t.Fatal(err)
 			}
-			w.nextNumber()
+			after := w.s.now().Add(10*time.Minute + time.Millisecond) // a set-up waits this long after a typed removal
+			w.s.now = func() time.Time { return after }
 			if !ticks { // SHISO forgets the set-up with this answer
 				if r := w.looks(noBackup()); result(r) != "nothing" {
 					t.Fatal(result(r), r["reason"])

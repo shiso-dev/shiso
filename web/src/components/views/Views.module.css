@@ -3333,6 +3333,10 @@ textarea.secret {
   gap: var(--space-3);
   padding: var(--space-6) 0;
 }
+/* The card of a page already keeps its own distance from the edge. */
+.failed.inCard {
+  padding: 0;
+}
 .failed > svg {
   flex: none;
   inline-size: var(--icon-size);

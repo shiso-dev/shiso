@@ -181,6 +181,8 @@ class ModelAPI:
     creates: bool = True
     # The permission that adds a record. A refused create names it, and so does the list.
     adds_with: str = ""
+    # Set where nobody adds one through a page: the sentence said at its New address instead.
+    no_new: str = ""
     # Only DELETE writes a record (a grant is revoked, never edited).
     delete_only: bool = False
     # The engine writes `<model>.created|updated|deleted` for every write (decision 0176 R3); False:

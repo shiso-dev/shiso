@@ -578,7 +578,7 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeSetup(ctx)
 	case "facts", "fetch", "place", "try": // the removal of its deploys may have taken it already
 		var environment int64
-		switch _, err = fmt.Sscanf(strings.TrimPrefix(name, "pending-"), "e%d", &environment); {
+		switch _, err = fmt.Sscanf(strings.TrimPrefix(strings.TrimPrefix(name, "pending-"), "copy-"), "e%d", &environment); {
 		case err != nil:
 		case kind == "facts":
 			err = s.removeFacts(ctx, environment)
@@ -623,7 +623,9 @@ func (s server) repaired(ctx context.Context, name string, j installedJob) error
 	if unfinished() == nil {
 		return nil
 	}
-	s.systemctl(ctx, "start", "--wait", "--", j.unit+".service") // whether it helped is asked of the files
+	waiting, stop := context.WithTimeout(ctx, settleWait)
+	defer stop()
+	s.systemctl(waiting, "start", "--wait", "--", j.unit+".service") // whether it helped is asked of the files
 	return unfinished()
 }
 

@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 )
 
@@ -27,6 +28,7 @@ const (
 	OutcomeCommitted  Outcome = "committed"
 	OutcomeRefused    Outcome = "refused"
 	OutcomeRolledBack Outcome = "rolled_back"
+	OutcomeWaiting    Outcome = "waiting" // a deploy is under way: the request stays
 )
 
 // Result of one run of the updater.
@@ -161,12 +163,64 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 		a.consume(root)
 		return Result{Outcome: OutcomeNone}, nil
 	}
+	// The job that opens a closed Odoo again is this program. The request stays, and nothing is changed.
+	if why := a.deployUnderway(); why != "" {
+		return Result{Outcome: OutcomeWaiting, Detail: why}, nil
+	}
 	defer a.consume(root)
 	staged := stagedDir + "/" + release.BinaryFiles(a.GOOS, a.GOARCH)[0]
 	if _, err := root.Lstat(staged); errors.Is(err, os.ErrNotExist) && a.Layout.Tool != "" {
 		return a.tool(ctx, root) // nothing of the agent's own was staged
 	}
 	return a.apply(ctx, root)
+}
+
+// deployUnderway says why the agent may not be replaced now, "" when it may.
+func (a *Applier) deployUnderway() string {
+	marks, err := os.ReadDir(a.Layout.Closed)
+	switch {
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		return "nobody can say whether a deploy keeps an Odoo closed: " + err.Error()
+	case len(marks) > 0:
+		return "a deploy keeps a service closed: " + filepath.Join(a.Layout.Closed, marks[0].Name())
+	}
+	environments, err := os.ReadDir(a.Layout.Deploys)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "nobody can say whether a deploy runs: " + err.Error()
+	}
+	for _, environment := range environments {
+		path := filepath.Join(a.Layout.Deploys, environment.Name(), deploy.RunFile)
+		raw, err := os.ReadFile(path)
+		// Not a folder of an environment, or one without a run yet.
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if run, parsed := deploy.ParseRun(raw); err != nil || parsed != nil || run.Phase != deploy.RunDone {
+			return "a deploy is not ended, or its record cannot be read: " + path
+		}
+	}
+	return ""
+}
+
+// waitBetween is how long the updater waits for a deploy before it looks again.
+const waitBetween = 30 * time.Second
+
+// ApplyWhenFree is Apply, which waits for as long as a deploy is under way. It does not end meanwhile: the unit that
+// watches the request would start the updater again at once, until systemd gives up on it.
+func (a *Applier) ApplyWhenFree(ctx context.Context, pause func(context.Context, time.Duration) error) (Result, error) {
+	res, err := a.Apply(ctx)
+	if err != nil || res.Outcome != OutcomeWaiting {
+		return res, err
+	}
+	a.Log.Info("the update waits for a deploy to end", "why", res.Detail)
+	for err == nil && res.Outcome == OutcomeWaiting {
+		if err := pause(ctx, waitBetween); err != nil {
+			return res, err
+		}
+		res, err = a.Apply(ctx)
+	}
+	a.Log.Info("no deploy is under way any more: the update goes on")
+	return res, err
 }
 
 // consume removes the request and everything staged, whatever happened to it and whatever stands

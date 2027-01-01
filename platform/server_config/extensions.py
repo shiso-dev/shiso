@@ -1,6 +1,8 @@
 """What server configuration adds to the agent (decision 0163): the yes for the server, which the
 agent reports, held against SHISO's own key. It is for people to read only."""
 
+import uuid
+from collections import Counter
 from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
@@ -9,6 +11,7 @@ from cryptography.fernet import InvalidToken
 from django.utils import timezone
 from rest_framework.request import Request
 
+from base import retention
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import Conflict, authority_of
 from base.audit import services as audit
@@ -22,7 +25,7 @@ from fleet.operations import services as operations
 from fleet.operations.models import Operation, PlanRevision
 from mail.models import Message
 from server_config import services, setup, state
-from server_config.models import EnvironmentSetup
+from server_config.models import EnvironmentSetup, SignedOrder
 
 ALLOW_REFUSED = "You do not have permission to allow operations on a server."
 NO_KEY = (
@@ -223,3 +226,12 @@ class SetupAnswer(Extends):
             )
             found.update({r.pk: names.get(r.targets[0]["id"]) for r in failed})
         return found
+
+    @classmethod
+    def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
+        """Also the signed orders of their tasks, which go before the tasks do."""
+        orders = SignedOrder.objects.filter(task__operation_id__in=ids)
+        count = retention.delete_protected(orders)
+        counts: Counter[str] = super().delete_children(ids)  # type: ignore[misc]
+        counts["signed_orders"] = count
+        return counts

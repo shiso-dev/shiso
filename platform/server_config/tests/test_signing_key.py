@@ -128,6 +128,7 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
         "server_config.0003_signing_key_name",
         "server_config.0004_last_number_of_a_server",
         "server_config.0005_environmentsetup",
+        "server_config.0006_signedorder",
     ]
     executor.migrate(now)
     assert services.public_key() == public

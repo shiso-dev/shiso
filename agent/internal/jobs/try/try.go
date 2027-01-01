@@ -14,8 +14,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -165,7 +167,7 @@ func answer(ctx context.Context, pid, port int, ended <-chan struct{}) string {
 			return "odoo_stopped"
 		case <-time.After(100 * time.Millisecond):
 		}
-		switch mine, taken := listening(pid, port); {
+		switch mine, taken := Listening("/", []string{strconv.Itoa(pid)}, port, nil); {
 		case !taken:
 			continue
 		case !mine:
@@ -181,7 +183,7 @@ func answer(ctx context.Context, pid, port int, ended <-chan struct{}) string {
 		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
-		if mine, _ := listening(pid, port); !mine {
+		if mine, _ := Listening("/", []string{strconv.Itoa(pid)}, port, nil); !mine {
 			return "port_taken"
 		}
 		if resp.StatusCode != http.StatusOK {
@@ -192,16 +194,21 @@ func answer(ctx context.Context, pid, port int, ended <-chan struct{}) string {
 }
 
 // listening: whether anything listens on the port, and whether all that does is a socket of this process.
-func listening(pid, port int) (mine, taken bool) {
+// Listening says whether something listens on the port, and whether only these processes do. root is "/". on says
+// which addresses count; nil: every one.
+func Listening(root string, pids []string, port int, on func(netip.Addr) bool) (mine, taken bool) {
 	var sockets []string // that listen on the port
 	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		text, _ := os.ReadFile(table)
+		text, _ := os.ReadFile(filepath.Join(root, table))
 		for _, line := range strings.Split(string(text), "\n") {
 			f := strings.Fields(line)
 			if len(f) < 10 || f[3] != "0A" { // 0A: it listens
 				continue
 			}
-			_, at, _ := strings.Cut(f[1], ":")
+			address, at, _ := strings.Cut(f[1], ":")
+			if on != nil && !on(socketAddress(address)) {
+				continue
+			}
 			if number, err := hex.DecodeString(at); err != nil || len(number) != 2 || int(number[0])<<8|int(number[1]) != port {
 				continue
 			}
@@ -210,15 +217,30 @@ func listening(pid, port int) (mine, taken bool) {
 	}
 	// Its files after the tables: a socket that began to listen meanwhile is in them.
 	own := map[string]bool{}
-	folder := fmt.Sprintf("/proc/%d/fd/", pid)
-	files, _ := os.ReadDir(folder)
-	for _, f := range files {
-		if target, err := os.Readlink(folder + f.Name()); err == nil {
-			own[target] = true
+	for _, pid := range pids {
+		folder := filepath.Join(root, "proc", pid, "fd")
+		files, _ := os.ReadDir(folder)
+		for _, f := range files {
+			if target, err := os.Readlink(filepath.Join(folder, f.Name())); err == nil {
+				own[target] = true
+			}
 		}
 	}
 	others := slices.ContainsFunc(sockets, func(socket string) bool { return !own[socket] })
 	return len(sockets) > 0 && !others, len(sockets) > 0
+}
+
+// socketAddress reads an address of the kernel's table, which writes each four bytes of it backwards.
+func socketAddress(text string) netip.Addr {
+	raw, err := hex.DecodeString(text)
+	if err != nil || len(raw)%4 != 0 {
+		return netip.Addr{}
+	}
+	for i := 0; i < len(raw); i += 4 {
+		slices.Reverse(raw[i : i+4])
+	}
+	address, _ := netip.AddrFromSlice(raw)
+	return address
 }
 
 // FreePort is a port of the loopback address that nothing listens on now.

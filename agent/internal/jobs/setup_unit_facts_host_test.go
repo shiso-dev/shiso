@@ -51,6 +51,8 @@ func standingIn(t *testing.T) statement.Setup {
 	})
 	// A backup of this service that was allowed by hand says no environment, and would refuse the setup.
 	command("yes", "job", "remove", "backup", "--name", "acme")
+	// A typed removal of an earlier test left the number of the clock and 10 minutes: orders signed now would be old.
+	os.Remove("/var/lib/shiso-deploy/41/state.json")
 	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
 		t.Fatal(err, out)
 	}

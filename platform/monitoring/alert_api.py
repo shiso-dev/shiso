@@ -211,6 +211,7 @@ def audited_delete(self: Any, instance: MaintenanceWindow) -> None:
 
 ALERT_RULE_API = ModelAPI(
     model="monitoring.AlertRule",
+    no_new="Alert rules come with SHISO and its modules. Open one to change it.",
     list_serializer=AlertRuleSerializer,
     detail_serializer=AlertRuleSerializer,
     patch_only=True,

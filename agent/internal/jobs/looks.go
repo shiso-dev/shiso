@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -78,6 +79,26 @@ func (s server) dropInAsNow(ctx context.Context, l List) error {
 	}
 	if unread, err := s.unread(ctx, l.systemd()); err != nil || unread {
 		return errors.Join(fmt.Errorf("systemd has not read %s as it stands on the disk", path), err)
+	}
+	return s.conditionKept(ctx, l.systemd())
+}
+
+var emptyCondition = regexp.MustCompile(`(?m)^[ \t]*Condition\w*[ \t]*=[ \t\r]*$`)
+
+// conditionKept is an error when a drop-in that systemd reads after ours, by its name, empties the conditions: any empty
+// Condition line clears all of them, the one that keeps a closed Odoo closed too.
+func (s server) conditionKept(ctx context.Context, unit string) error {
+	units, err := s.units(ctx, unit)
+	if err != nil {
+		return err
+	}
+	for _, path := range strings.Fields(units[0].one("DropInPaths")) {
+		if filepath.Base(path) <= filepath.Base(dropInPath(unit)) {
+			continue
+		}
+		if text, _, err := s.readSmall(path, 0); err != nil || emptyCondition.Match(text) {
+			return errors.Join(fmt.Errorf("%s empties the conditions of %s, or cannot be read: take its empty Condition line out", path, unit), err)
+		}
 	}
 	return nil
 }

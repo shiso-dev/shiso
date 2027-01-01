@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -57,7 +58,7 @@ func TestATypedRemovalUsesUpTheOrdersBeforeIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, err := w.s.readState(List{Environment: 41})
-	if err != nil || st.LastNumber != w.s.now().UnixMilli() {
+	if err != nil || st.LastNumber != w.s.now().Add(10*time.Minute).UnixMilli() {
 		t.Fatal(st.LastNumber, err)
 	}
 	if r := w.orders(spare); result(r) == "done" {

@@ -351,6 +351,7 @@ InvitationViewSet = model_viewset(INVITATION_API, standalone=True, create=create
 
 ROLE_API = ModelAPI(
     model="accounts.Role",
+    no_new="SHISO comes with its roles. Open one to choose its permissions.",
     prepare=lambda rows, ctx, action: rows.prefetch_related("capabilities"),
     list_serializer=RoleSettingsSerializer,
     detail_serializer=RoleSettingsSerializer,

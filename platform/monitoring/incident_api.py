@@ -157,6 +157,7 @@ def prepare(
 
 INCIDENT_API = ModelAPI(
     model="monitoring.Incident",
+    no_new="SHISO opens an incident when the condition of an alert rule is met.",
     prepare=prepare,
     list_serializer=IncidentSerializer,
     detail_serializer=IncidentSerializer,

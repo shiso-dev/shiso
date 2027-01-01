@@ -55,7 +55,8 @@ def test_the_menu_offers_new_only_to_a_person_who_may_use_it(ui_world):
 @pytest.mark.parametrize("model", ["roles", "alert-rules"])
 def test_a_model_nobody_creates_does_not_blame_the_role(ui_world, model):
     views = web(ui_world["users"]["administrator"]).get(f"/api/v1/views/{model}").json()
-    assert views["create"] == {"allowed": False}
+    assert views["create"]["allowed"] is False
+    assert "role" not in views["create"]["reason"].lower().split()
 
 
 def test_a_role_that_may_not_create_is_still_told_so(ui_world):

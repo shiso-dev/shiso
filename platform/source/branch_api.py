@@ -328,6 +328,7 @@ def _with_branches(
 
 BRANCH_API = ModelAPI(
     model="source.Branch",
+    no_new="Branches are read from the repository. Push one there and it appears here.",
     grouped=False,
     prepare=_with_newest_and_users,
     list_serializer=BranchSerializer,
@@ -347,6 +348,7 @@ def _branch_holds(request: Request, word: str) -> Q:
 
 COMMIT_API = ModelAPI(
     model="source.Commit",
+    no_new="Commits are read from the repository after they are pushed there.",
     prepare=_with_branches,
     list_serializer=CommitSerializer,
     detail_serializer=CommitContentsSerializer,

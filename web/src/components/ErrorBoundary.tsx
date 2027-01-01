@@ -40,7 +40,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   return up ? (
     <CrashPanel retry={() => window.location.reload()} />
   ) : (
-    <RequestState error={new NetworkError()} retry={reset} />
+    <RequestState page error={new NetworkError()} retry={reset} />
   );
 }
 
