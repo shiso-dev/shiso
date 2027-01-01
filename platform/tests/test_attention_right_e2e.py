@@ -24,7 +24,7 @@ def test_number_page_chip_and_dealt_with(page: Page, live_server, ui_world):
     page.goto(live_server.url + "/")
     table = page.locator("main table")
     chip = page.get_by_role("button", name="Remove filter: Urgent and mine")
-    number = page.get_by_role("link", name="Attention, 3")  # one failed, two to approve
+    number = page.get_by_role("link", name="Attention, 3", exact=True)  # one failed, two to approve
 
     number.click()
     expect(chip).to_be_visible()
@@ -41,6 +41,6 @@ def test_number_page_chip_and_dealt_with(page: Page, live_server, ui_world):
     dialog.get_by_role("button", name="Dealt with", exact=True).click()
     expect(dialog).to_have_count(0)
     page.goto(live_server.url + "/attention")
-    expect(page.get_by_role("link", name="Attention, 2")).to_be_visible()
+    expect(page.get_by_role("link", name="Attention, 2", exact=True)).to_be_visible()
     expect(table).to_contain_text("spare-server")
     expect(table.get_by_role("row").filter(has_text="Failed")).to_have_count(0)

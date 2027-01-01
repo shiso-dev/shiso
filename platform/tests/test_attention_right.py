@@ -2,7 +2,7 @@
 the header (`mine=true`): urgent rows and the approvals this person may decide."""
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from base.accounts.models import Grant, PersonCapability, Role, User
+from base.accounts.permission_keys import RESTART_SERVICE
 from base.audit.models import AuditEvent
 from base.configuration.values import forget
 from base.shell_parts import URGENT
@@ -18,6 +19,7 @@ from base.tenancy.models import Environment
 from base.tests.approvals_helpers import allow
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from fleet.operations import services
 from fleet.operations.models import Operation, OperationTarget, PlanRevision, ResourceLease
 from fleet.tests.agents_helpers import make_host
 from fleet.tests.operations_helpers import set_state
@@ -71,6 +73,14 @@ def operation(
     )
     made.refresh_from_db()
     return made
+
+
+def incident_of(failed: Operation, env: Environment, **fields: Any) -> Any:
+    """The "operation failed" incident as the evaluator dates it: from the failure on."""
+    at = failed.updated_at
+    return make_incident(
+        environment=env, event_type="operation_failed", opened_at=at, last_seen_at=at, **fields
+    )
 
 
 def answer(user: User, **query: Any) -> dict[str, Any]:
@@ -145,14 +155,14 @@ def test_an_incident_of_failed_operations_stands_instead_of_their_rows(world):  
     boss = make_admin()
     envs = world.envs
     before = numbers(boss)
-    incident = make_incident(environment=envs["A1-stg"], event_type="operation_failed")
-    make_incident(environment=envs["A2-stg"], event_type="operation_failed", state="acknowledged")
-    make_incident(environment=envs["B1-stg"], event_type="operation_failed", state="recovered")
-    down = make_incident(environment=envs["B1-prod"])  # another rule
     failed = {
         key: operation("failed", envs[key])
         for key in ("A1-stg", "A2-stg", "B1-stg", "B1-prod", "A1-prod")
     }
+    incident = incident_of(failed["A1-stg"], envs["A1-stg"])
+    incident_of(failed["A2-stg"], envs["A2-stg"], state="acknowledged")
+    incident_of(failed["B1-stg"], envs["B1-stg"], state="recovered")
+    down = make_incident(environment=envs["B1-prod"])  # another rule
     assert of(boss, "failed_operation", "open_incident") == {
         row("open_incident", incident),
         row("open_incident", down),
@@ -161,6 +171,14 @@ def test_an_incident_of_failed_operations_stands_instead_of_their_rows(world):  
     # the numbers on the clients leave out the same rows
     added = {client: number - before[client] for client, number in numbers(boss).items()}
     assert added == {world.a.pk: 2, world.b.pk: 3}
+    # who sees the operations of an environment but not its incidents keeps their rows
+    blind = make_user("no-incidents")
+    Grant.objects.create(user=blind, role=Role.objects.get(key="developer"), client=world.a)
+    for capability in ("view_inventory", "receive_alerts"):
+        PersonCapability.objects.create(user=blind, capability=capability, level="none")
+    assert of(blind, "failed_operation", "open_incident") == {
+        row("failed_operation", failed[key]) for key in ("A1-stg", "A2-stg", "A1-prod")
+    }
 
 
 # --- the end of a failed operation ---------------------------------------------------------------
@@ -236,7 +254,7 @@ def test_dealt_with_takes_it_off_the_list_and_changes_nothing_else(world, state)
 
 def test_dealt_with_is_for_whoever_may_request_the_operation_there(world):  # noqa: F811
     people = {"administrator": make_admin()}
-    for role in ("developer", "operations"):
+    for role in ("developer", "operations", "functional_consultant"):
         people[role] = make_user(role)
         Grant.objects.create(user=people[role], role=Role.objects.get(key=role), client=world.a)
     stranger = make_user("of-b")
@@ -244,12 +262,14 @@ def test_dealt_with_is_for_whoever_may_request_the_operation_there(world):  # no
     # a developer restarts outside production only
     for who, user in people.items():
         for key in ("A1-stg", "A1-prod"):
-            may = not (who == "developer" and key == "A1-prod")
             made = operation("failed", world.envs[key], action=RESTART)
+            may = not (who == "developer" and key == "A1-prod")
+            if who == "functional_consultant":  # as the role stands when this runs
+                may = services.holds_capability(user, RESTART_SERVICE, RESTART, made.targets)
             assert detail(user, made)["actions"]["deal_with"]["allowed"] is may, (who, key)
             assert deal_with(stranger, made).status_code == 404
             status = deal_with(user, made).status_code
-            assert status == 200 if may else status in (403, 409), (who, key, status)
+            assert status == (200 if may else 403), (who, key, status)
             assert (detail(people["administrator"], made)["dealt_with_at"] is not None) is may
     for state in ("waiting_for_approval", "succeeded"):
         made = operation(state, world.envs["A1-stg"])
@@ -263,17 +283,17 @@ def test_dealt_with_ends_the_incident_and_it_stays_ended(world):  # noqa: F811
     boss = make_admin()
     made = operation("failed", world.envs["A1-stg"], ago=0.05)
 
-    def judge(after: int) -> None:
-        # the evaluator at `after` minutes from now (`evaluate_at` counts from the samples' start)
-        evaluate_at(int((timezone.now() - T0) / timedelta(minutes=1)) + after)
+    def judge(at: datetime) -> None:  # `evaluate_at` counts minutes from `T0`
+        evaluate_at(int((at - T0) / timedelta(minutes=1)))
 
-    judge(0)
+    judge(made.updated_at)  # a rule of one failed sample opens in the minute of the failure
     incident = incidents("operation_failed").get()
-    assert of(boss, "failed_operation", "open_incident") == {row("open_incident", incident)}
+    ours = {row("failed_operation", made), row("open_incident", incident)}
+    assert rows(boss) & ours == {row("open_incident", incident)}
     assert deal_with(boss, made).status_code == 200
-    judge(1)
+    judge(timezone.now() + timedelta(minutes=1))  # and it does not open again
     assert [found.state for found in incidents("operation_failed")] == ["recovered"]
-    assert of(boss, "failed_operation", "open_incident") == set()
+    assert not rows(boss) & ours
 
 
 # --- the number ----------------------------------------------------------------------------------
@@ -330,8 +350,7 @@ def test_the_number_costs_no_more_queries_with_more_rows(world):  # noqa: F811
             operation("waiting_for_approval", env)
             operation("failed", env, ago=3)
             operation("succeeded", env, ago=2)
-            operation("failed", env, ago=1)
-            make_incident(environment=env, event_type="operation_failed")
+            incident_of(operation("failed", env, ago=1), env)
             made += 1
         answer(boss, mine="true")  # the settings are read once for many requests
         with CaptureQueriesContext(connection) as captured:
