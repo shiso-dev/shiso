@@ -316,7 +316,6 @@ def resource_shape(found: QuerySet[Resource], adopt: AuthorityContext) -> QueryS
 
 RESOURCE_API = ModelAPI(
     model="discovery.Resource",
-    no_new="Resources are found when a server is scanned.",
     list_serializer=ResourceSerializer,
     detail_serializer=ResourceDetailSerializer,
     actions=(

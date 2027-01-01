@@ -8,8 +8,23 @@ from allauth.mfa.base.forms import AuthenticateForm as AllauthAuthenticateForm
 from allauth.mfa.base.forms import ReauthenticateForm as AllauthCodeForm
 from allauth.mfa.totp.forms import ActivateTOTPForm as AllauthActivateTOTPForm
 from django import forms
+from django.contrib.auth.forms import SetPasswordForm
 
 from base.accounts import trusted_browsers
+from base.accounts.password_checks import password_rules
+
+
+class NewPasswordForm(SetPasswordForm):  # type: ignore[type-arg]
+    """The password of a setup or invitation link."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].help_text = password_rules()
+
+    def validate_password_for_user(self, user: Any, *args: Any, **kwargs: Any) -> None:
+        """A rule's refusal stands under the password; only Django's "do not match" under its
+        repetition."""
+        super().validate_password_for_user(user, "new_password1")
 
 
 class _LabelOnly:

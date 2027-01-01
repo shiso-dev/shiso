@@ -15,12 +15,15 @@ export function NotFound({
   list?: { route: string; label: string };
   children?: ReactNode;
 }) {
-  const back = list ?? { route: "/attention", label: "Attention" };
+  // "/" opens the start page the person chose (StartPage).
+  const back = list ?? { route: "/", label: "start page" };
   return (
     <section className={styles.sheet} data-not-found="">
       <h1 className={title ? shell.srOnly : undefined}>
         {title ?? "Page not found"}
       </h1>
+      {/* Only a New page names itself: what is said first is that it cannot be done. */}
+      {title && <h2 className={styles.cardTitle}>Cannot be created here</h2>}
       <p>{children}</p>
       <Link to={back.route} state={{ navigationKind: "menu" }}>
         Open {back.label}

@@ -101,7 +101,10 @@ export function RequestState({
       ? dialogInfo(shown, "message")
       : null;
   const failure = (
-    <div className={styles.failed} role={offline ? "status" : "alert"}>
+    <div
+      className={page ? `${styles.failed} ${styles.inCard}` : styles.failed}
+      role={offline ? "status" : "alert"}
+    >
       <Icon name="triangle-alert" />
       <div>
         <strong>

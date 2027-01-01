@@ -1,4 +1,5 @@
-from django.contrib.auth.forms import SetPasswordForm
+from datetime import timedelta
+
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
@@ -6,8 +7,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from base.accounts.models import AccountToken, hash_token
-from base.accounts.password_checks import password_rules
+from base.accounts.forms import NewPasswordForm
+from base.accounts.models import SETUP_TOKEN_LIFETIME, AccountToken, hash_token
 from base.tracking import track
 
 _AFTER_ACTIVATION = {"setup": "account-ready", "invite": "account-ready"}
@@ -26,9 +27,12 @@ def activate(request: HttpRequest, token: str, purpose: str) -> HttpResponse:
             .first()
         )
         if found is None or not found.is_valid():
-            return render(request, "accounts/link_expired.html", status=404)
-        form = SetPasswordForm(found.user, request.POST or None)
-        form.fields["new_password1"].help_text = password_rules()
+            context = {
+                "purpose": purpose,
+                "setup_minutes": SETUP_TOKEN_LIFETIME // timedelta(minutes=1),
+            }
+            return render(request, "accounts/link_expired.html", context, status=404)
+        form = NewPasswordForm(found.user, request.POST or None)
         if request.method == "POST" and form.is_valid():
             user = form.save(commit=False)
             user.is_active = True

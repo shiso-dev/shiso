@@ -126,13 +126,10 @@ def state_as_status(node: Any) -> None:
 
 def nothing_is_created(models: dict[str, Any]) -> None:
     """Resources and candidates are found, never typed in: their API takes no new one, and the
-    snapshot still said that everybody may. The page says why there is no New."""
-    for model, reason in (
-        ("discovery.Resource", "Resources are found when a server is scanned."),
-        ("discovery.Candidate", "Scanning a server lists here what can be adopted."),
-    ):
+    snapshot still said that everybody may."""
+    for model in ("discovery.Resource", "discovery.Candidate"):
         if "create" in models.get(model, {}):
-            models[model]["create"] = {"allowed": False, "reason": reason}
+            models[model]["create"] = {"allowed": False}
 
 
 def without_model_words(node: Any) -> Any:

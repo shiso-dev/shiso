@@ -116,13 +116,13 @@ class OwnPasswordRules:
     def get_help_text(self) -> str:
         length = settings_value("base.password_min_length")
         text = (
-            f"Use at least {length} characters, not counting your username, shiso or "
-            "this SHISO's address."
+            f"Use at least {length} characters; your username, shiso and this site's "
+            "address do not count."
         )
         if settings_value("base.password_leak_check"):
             text += (
-                " Passwords from data leaks are refused; SHISO asks a public service without "
-                "sending yours."
+                " Passwords from data leaks are refused; a public service is asked, without "
+                "your password."
             )
         return text
 

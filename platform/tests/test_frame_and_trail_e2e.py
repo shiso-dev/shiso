@@ -273,7 +273,7 @@ def test_every_missing_page_is_the_same_one_inside_the_frame(page, live_server, 
     start(page, live_server, ui_world)
     seen: list[str] = []
     for path, heading, back in (
-        ("/nothing-here", "Page not found", "/attention"),
+        ("/nothing-here", "Page not found", "/"),
         ("/projects/999999", "Page not found", "/projects"),
         ("/resources/999999", "Page not found", None),
         ("/resources/new", "Page not found", None),
@@ -288,6 +288,7 @@ def test_every_missing_page_is_the_same_one_inside_the_frame(page, live_server, 
             expect(link).to_have_attribute("href", back)
         seen.append(page.locator("main").inner_text())
     assert "role does not allow" not in seen[-1]
+    assert "Cannot be created here" in seen[-1]
     page.locator("main [data-not-found] a").click()
     settled(page)
     expect(page).to_have_url(re.compile("/roles$"))
