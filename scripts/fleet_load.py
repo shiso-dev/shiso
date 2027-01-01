@@ -758,10 +758,10 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from base.vault import services as vault
     from deploy.models import Deployment
     from discovery.models import DriftProposal, Resource
-    from fleet.agents.models import Agent
+    from fleet.agents.models import Agent, AgentTask
     from mail.models import PersonSettings
     from monitoring import models as monitoring
-    from server_config.models import EnvironmentSetup, LastNumber
+    from server_config.models import EnvironmentSetup, LastNumber, SignedOrder
     from source.models import (
         Branch,
         Commit,
@@ -873,6 +873,9 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
             part="backup", database_number=database.pk, database=database.name,
             host=database.host, unit="odoo.service", set_up=True, seen_at=now,
         )  # fmt: skip
+    SignedOrder.objects.create(
+        task=AgentTask.objects.order_by("pk")[0], text="{}", signature=hashed()
+    )
     for agent in Agent.objects.all():
         monitoring.LogRequest.objects.create(
             request_id=secrets.token_hex(8), agent=agent, requested_by=admin, params={},
