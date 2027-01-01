@@ -169,7 +169,7 @@ def test_write_access_for_one_client_manages_no_follower_at_another(world):
     person = make_user("two-clients")
     for role, client in (
         (cw.role("onlooker", "view_inventory"), world.a.client),
-        (cw.role("receiver", "view_inventory", "receive_alerts"), world.b.client),
+        (cw.role("receiver", "view_inventory", "take_over_incidents"), world.b.client),
     ):
         Grant.objects.create(user=person, role=role, client=client)
     api, body = api_as(person), {"person": world.admin.pk}

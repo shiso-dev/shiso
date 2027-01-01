@@ -256,7 +256,8 @@ class ProjectSerializer(ActionSerializer[Project]):
     def _lock_client(self, user: Any, pk: int) -> None:
         """The client as it is now: still seen by the person and still active."""
         seen = visible_clients(AuthorityContext.for_user(user)).filter(pk=pk)
-        client = seen.select_for_update().first()
+        # no_key: a project saved in another way at the same moment needs the client's key as well
+        client = seen.select_for_update(no_key=True).first()
         if client is None:
             gone = cast(Any, self.fields["client"]).error_messages["does_not_exist"]
             raise serializers.ValidationError({"client": [gone.format(pk_value=pk)]})
@@ -359,7 +360,7 @@ class EnvironmentDetailSerializer(EnvironmentWriteSerializer):
 
 
 def check_add(ctx: AuthorityContext, obj: None) -> str | None:
-    return None if may_add_clients(ctx.user()) else reasons.missing(ADD_CLIENTS, "add one")
+    return None if may_add_clients(ctx.user(), ctx) else reasons.missing(ADD_CLIENTS, "add one")
 
 
 # Who may read and write inventory is `security/ir.model.access.csv`, what each person sees is

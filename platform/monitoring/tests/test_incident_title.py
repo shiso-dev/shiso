@@ -84,4 +84,5 @@ def test_the_list_is_still_searched_by_the_kinds_words(world):
     answer = api.get("/api/v1/models/monitoring.incident/", {"search": found.rule.label})
     assert answer.json()["count"] == 1, answer.content
     options = views("incidents")["list"]["search_options"]
-    assert [option["label"] for option in options] == ["Incident", "Kind", "Client"]
+    labels = [option["label"] for option in options]
+    assert labels == ["Incident", "Kind", "Client", "Acknowledged by"]

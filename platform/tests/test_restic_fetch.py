@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
+from django.db import connections
 from rest_framework.test import APIClient
 
 from fleet import shell
@@ -230,7 +231,12 @@ def test_a_failure_is_tried_again_after_growing_pauses(publisher: Publisher) -> 
 def test_two_at_once_make_one_good_file(publisher: Publisher) -> None:
     publisher.slow = 0.3
     found: list[str] = []
-    both = [threading.Thread(target=lambda: found.append(tools.fetch())) for _ in range(2)]
+
+    def fetch() -> None:
+        found.append(tools.fetch())
+        connections.close_all()  # a thread has its own
+
+    both = [threading.Thread(target=fetch) for _ in range(2)]
     for thread in both:
         thread.start()
     for thread in both:
