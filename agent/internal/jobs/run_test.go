@@ -439,7 +439,7 @@ func TestTheDeployUnitTriesAgainUntilOdooIsOpen(t *testing.T) {
 	unit := allowed(t).read(unit41)
 	for section, lines := range map[string][]string{
 		"Unit":    {"StartLimitIntervalSec=0"},
-		"Service": {"Restart=on-abnormal", "RestartForceExitStatus=75", "RestartSec=1min"},
+		"Service": {"Restart=on-abnormal", "RestartForceExitStatus=2 75 226", "RestartSec=1min"},
 	} {
 		for _, line := range lines {
 			if !strings.Contains(part(unit, section), "\n"+line+"\n") {
