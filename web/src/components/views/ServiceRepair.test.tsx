@@ -341,3 +341,11 @@ it("names the environment that Assign again confirms", async () => {
   const dialog = await screen.findByRole("dialog", {}, { timeout: 3000 });
   expect(within(dialog).getByText("A1-prod")).toBeTruthy();
 });
+
+it("has no line for an environment without an Odoo", async () => {
+  record.odoo_state = null;
+  mount();
+  await screen.findByRole("button", { name: "Restart" });
+  expect(screen.queryByRole("status", { name: "" })).toBeNull();
+  expect(sent.filter((call) => call.path.includes("operation"))).toEqual([]);
+});

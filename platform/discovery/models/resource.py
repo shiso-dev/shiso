@@ -124,7 +124,8 @@ class Resource(Trackable, models.Model):
 
     def runs(self) -> bool | None:
         """Whether this Odoo service ran when last seen; None: nothing seen says."""
-        if "active_state" not in self.status and "state" not in self.status:
+        seen = self.status.get("active_state", self.status.get("state"))
+        if seen in (None, "unknown"):  # "unknown": an operation could not read it
             return None
         return not is_stopped(self.status)
 

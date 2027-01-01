@@ -11,7 +11,7 @@ from base.tests.invitations_grants_helpers import api_as, make_admin
 from discovery.models import Relation, Resource
 from discovery.models.resource import UNCONFIRMED
 from fleet.operations.models import Operation
-from tests.test_planned_stops import Odoo
+from tests.test_planned_stops import BAD, Odoo
 from tests.test_service_buttons import (
     ENVIRONMENTS,
     MODELS,
@@ -19,6 +19,7 @@ from tests.test_service_buttons import (
     buttons,
     get,
     now_minute,
+    sample,
     stopped,
 )
 from workflows.tests.service_control_helpers import one_connection as one_connection
@@ -54,6 +55,26 @@ def test_one_of_two_stopped_is_named(world: Any) -> None:
     seen(odoo, "odoo-web.service", "active")
     seen(odoo, "odoo-jobs.service", "inactive")
     assert state_of(make_admin(), odoo)["text"] == "1 of 2 services stopped: odoo-jobs.service"
+
+
+def test_a_probe_that_fails_still_names_the_one_that_is_down(world: Any) -> None:
+    odoo = Odoo(world, "odoo-web.service", "odoo-jobs.service")
+    answering(odoo)
+    seen(odoo, "odoo-web.service", "active")
+    seen(odoo, "odoo-jobs.service", "inactive")
+    sample(odoo.env, **BAD)
+    assert state_of(make_admin(), odoo)["text"] == "1 of 2 services stopped: odoo-jobs.service"
+
+
+def test_a_good_restart_of_the_other_service_mends_nothing(world: Any) -> None:
+    odoo = Odoo(world, "odoo-web.service", "odoo-jobs.service")
+    answering(odoo)
+    boss = make_admin()
+    odoo.did("restart", now_minute() - 9, "odoo-web.service", end=Operation.State.FAILED)
+    odoo.did("restart", now_minute() - 5, "odoo-jobs.service")
+    assert state_of(boss, odoo)["text"] == "Restart failed"
+    odoo.did("stop", now_minute() - 2, "odoo-web.service", end=Operation.State.NEEDS_ATTENTION)
+    assert state_of(boss, odoo)["text"] == "Stop needs attention"
 
 
 def test_a_failed_restart_stays_until_the_next_good_one(world: Any) -> None:

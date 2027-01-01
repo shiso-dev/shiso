@@ -197,16 +197,16 @@ def _services(
     verb: str, effects: list[dict[str, Any]], servers: dict[int, str]
 ) -> list[dict[str, str]]:
     """Each service of the window; of several, also what happens to it."""
-    down = {(r.host_id, _named_value(r)) for r in _runtimes_of(effects) if r.runs() is False}
+    runs = {(r.host_id, _named_value(r)): r.runs() for r in _runtimes_of(effects)}
     found = []
     for effect in effects:
         row = {"name": service_name(effect)}
         if server := servers.get(effect["host_id"]):
             row["server"] = server
-        if len(effects) > 1:
-            stopped = (effect["host_id"], row["name"]) in down
+        running = runs.get((effect["host_id"], row["name"]))
+        if len(effects) > 1 and running is not None:
             started = "" if verb == "stop" else ", will be started"
-            row["state"] = f"stopped{started}" if stopped else "running"
+            row["state"] = "running" if running else f"stopped{started}"
         found.append(row)
     return found
 
@@ -299,12 +299,19 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
     if not verb or operation.state != Operation.State.FAILED:
         return None
     effects = services.latest_effects(operation)
-    ended = dict(AgentTask.objects.filter(operation=operation).values_list("step_id", "state"))
+    tasks = AgentTask.objects.filter(operation=operation)
+    ended = dict(tasks.values_list("step_id", "state"))
+    # a step the agent never asked for did not happen; one it took and left open may have
+    offered = set(tasks.exclude(last_offered_at=None).values_list("step_id", flat=True))
     bad: set[str] = {AgentTask.State.FAILED, AgentTask.State.REJECTED}
     failed = [e for e in effects if ended.get(e["step_id"]) in bad]
-    untouched = [
-        e for e in effects if ended.get(e["step_id"]) not in {*bad, AgentTask.State.SUCCEEDED}
-    ]
+    untouched, open_ = [], []
+    for effect in effects:
+        state = ended.get(effect["step_id"])
+        if state is None or (state == AgentTask.State.PENDING and effect["step_id"] not in offered):
+            untouched.append(effect)
+        elif state not in {*bad, AgentTask.State.SUCCEEDED}:
+            open_.append(effect)
     ctx = AuthorityContext.for_user(viewer)
     seen = access.load().scoped("discovery.Resource", ctx)
     runtimes = _runtimes_of(failed)
@@ -328,6 +335,9 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
     if untouched:
         were = "was" if len(untouched) == 1 else "were"
         parts.append(f"{_listed_services(untouched)} {were} not touched.")
+    if open_:
+        names = _listed_services(open_)
+        parts.append(f"SHISO does not know what happened to {names}.")
     log = f"Read the log of {_listed_services(failed)}, then " if failed else ""
     where = "the environment" if own else "the page of the service"
     parts.append(f"{log}{verb} again from {where}.")

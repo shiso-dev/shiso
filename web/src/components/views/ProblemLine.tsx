@@ -23,7 +23,9 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
     /** The way to where it is put right, where that is another record. */
     link?: { label: string; href: string } | null;
   } | null;
-  if (!line) return null;
+  // said once: where the state line under it has the same words, that line says them
+  const state = record.odoo_state as { text: string } | null | undefined;
+  if (!line || state?.text === line.text) return null;
   return (
     <p className={styles.problemLine} data-tone={line.tone}>
       <Icon name={line.icon} />
@@ -61,11 +63,13 @@ const ServiceLine = lazy(later(() => import("./ServiceLine")));
 const waiting = <p className={styles.serviceLine} />;
 
 /** Whether the Odoo of an environment runs: the one line under its name. */
-view_widgets.add("odoo_state", ({ record }) => (
-  <Suspense fallback={waiting}>
-    <ServiceLine model="tenancy.Environment" record={record} />
-  </Suspense>
-));
+view_widgets.add("odoo_state", ({ record }) =>
+  record.odoo_state ? (
+    <Suspense fallback={waiting}>
+      <ServiceLine model="tenancy.Environment" record={record} />
+    </Suspense>
+  ) : null,
+);
 
 /** What a failed restart, start or stop left behind, and what to do next. */
 view_widgets.add("failure_note", ({ node, record }) => {

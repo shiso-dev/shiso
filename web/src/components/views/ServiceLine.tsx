@@ -92,18 +92,24 @@ export default function ServiceLine({
       ),
   );
   const state = record.odoo_state ? (record.odoo_state as State) : null;
-  // the warning above may say the same already
-  const said = state && state.text !== object(record.alert).text;
+  const alert = object(record.alert);
+  // in the warning's colour where the words are the warning's
+  const tone =
+    state?.text === alert.text
+      ? text(alert.tone)
+      : state?.kind === "failed"
+        ? "danger"
+        : undefined;
   return (
     <p
       role="status"
       className={styles.serviceLine}
-      data-tone={!found && state?.kind === "failed" ? "danger" : undefined}
+      data-tone={found ? undefined : tone}
     >
       {found ? (
         <RecordLink to={`/operations/${found.id}`} label={serviceWord(found)} />
       ) : (
-        said && <Resting state={state} />
+        state && <Resting state={state} />
       )}
     </p>
   );

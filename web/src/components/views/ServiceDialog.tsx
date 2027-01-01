@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { writeJSON } from "../../api/client";
+import { ApiError, writeJSON } from "../../api/client";
 import { modelRoute, recordPath } from "../../api/model-path";
 import { createIntent } from "../../lib/intent";
 import { useServices } from "../../lib/services";
@@ -146,9 +146,12 @@ export default function ServiceDialog({
         startData.csrf_token,
         { reason: ABANDONED },
       );
-    } catch {
+    } catch (error) {
+      // 409: it moved on meanwhile, and the server says how
       notify(
-        `The ${word.toLowerCase()} still waits for approval. Cancel it on its page.`,
+        error instanceof ApiError && error.status === 409
+          ? error.message
+          : `The ${word.toLowerCase()} still waits for approval. Cancel it on its page.`,
         "error",
       );
     }

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db.models import Q, QuerySet
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.request import Request
 
@@ -17,8 +18,10 @@ from base.view_engine import access
 from base.view_engine.looks import look
 from discovery import workspace
 from fleet.operations import record_filters
+from fleet.operations import services as operations
 from fleet.operations.models import Operation
 from fleet.operations.read_api import display_name
+from fleet.operations.service_buttons import service_name
 from monitoring import health, readings
 from monitoring.models import AlertRule, Incident
 from monitoring.models.incident import ACTIVE
@@ -162,6 +165,7 @@ def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
     return once(request, ("environment_states", *(r.pk for r in records)), read)
 
 
+RECENT = 20  # ended operations looked at for one that nothing mended
 ENDED = (Operation.State.SUCCEEDED, Operation.State.FAILED, Operation.State.NEEDS_ATTENTION)
 BAD_ENDS: dict[str, str] = {
     Operation.State.FAILED: "failed",
@@ -173,44 +177,41 @@ def _line(kind: str, text: str, operation: Operation | None = None) -> dict[str,
     return {"kind": kind, "text": text, "at": None, "by": None, "href": None, "op": operation}
 
 
-def _last_ended(environment_id: int, services: Sequence[Any]) -> Operation | None:
-    """The newest restart, start or stop of its Odoo that ran to an end: from the environment, or
-    from the page of one of its services. A cancelled or rejected one changed nothing."""
+def _unmended(environment_id: int, services: Sequence[Any]) -> Operation | None:
+    """The newest restart, start or stop that went wrong with no later success on each of its
+    services: from the environment, or from the page of one service. A cancelled or rejected one
+    changed nothing."""
     own = Q(target_rows__target_environment_id=environment_id)
-    found = Operation.objects.filter(
+    ended = Operation.objects.filter(
         own | record_filters.on_services(services),
         action_type__startswith="core.service.",
         state__in=ENDED,
-        finished_at__isnull=False,
     )
-    return found.select_related("principal").order_by("-finished_at").first()
+    ordered = ended.order_by(Coalesce("finished_at", "updated_at").desc())
+    mended: set[tuple[int, str]] = set()
+    for operation in ordered.select_related("principal")[:RECENT]:
+        effects = operations.latest_effects(operation)
+        on = {(effect["host_id"], service_name(effect)) for effect in effects}
+        if operation.state == Operation.State.SUCCEEDED:
+            mended |= on
+        elif not on <= mended:
+            return operation
+    return None
 
 
-def _runs(service: Any, last: Operation | None) -> bool | None:
-    """As last seen: by the scan, or by a restart or start that succeeded after it."""
-    if (
-        last is not None
-        and last.state == Operation.State.SUCCEEDED
-        and last.action_type != "core.service.stop"
-        and last.finished_at is not None
-        and last.finished_at > service.last_seen
-    ):
-        return True
-    ran: bool | None = service.runs()
-    return ran
-
-
-def _resting(one: health.Judged, last: Operation | None, named: set[int]) -> dict[str, Any]:
+def _resting(one: health.Judged, bad: Operation | None, named: set[int]) -> dict[str, Any]:
     """The state of an Odoo with no operation under way, the worst first."""
-    if last and (how := BAD_ENDS.get(last.state)):
-        verb = last.action_type.rpartition(".")[2].capitalize()
-        return _line("failed", f"{verb} {how}", last)
+    if bad:
+        verb = bad.action_type.rpartition(".")[2].capitalize()
+        return _line("failed", f"{verb} {BAD_ENDS[bad.state]}", bad)
     if one.stop:
         return _line("stopped_on_purpose", health.STATUS_WORDS["stopped"])
-    if one.status == "agent_gone" or one.status in health.FAILED:
-        return _line("problem", health.STATUS_WORDS[one.status])
-    runs = {service: _runs(service, last) for service in one.services}
+    runs = {service: service.runs() for service in one.services}
     down = [service for service, running in runs.items() if running is False]
+    # a check cannot say which of several services is down, the scan can
+    unnamed = one.status == "service_stopped" and down and len(runs) > 1
+    if not unnamed and (one.status == "agent_gone" or one.status in health.FAILED):
+        return _line("problem", health.STATUS_WORDS[one.status])
     # with one service, a check that just answered is newer than the last scan
     if down and not (len(runs) == 1 and one.status == "healthy"):
         if len(down) == len(runs):
@@ -238,7 +239,7 @@ def odoo_states(request: Request, records: Sequence[Any]) -> dict[int, dict[str,
         if not one.services:
             result[pk] = None
             continue
-        line = _resting(one, _last_ended(pk, one.services), named)
+        line = _resting(one, _unmended(pk, one.services), named)
         if line["kind"] == "stopped_on_purpose":
             line["op"] = (
                 Operation.objects.select_related("principal").filter(pk__in=[one.stop]).first()
