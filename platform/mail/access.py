@@ -5,18 +5,17 @@ A client or project, and a record of one (`chatter_of`), takes a grant that cove
 Every route goes through `readable`; the mention list, adding a follower and every notification
 through `readers`, the same question about many people."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import Any
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db.models import QuerySet, Value
 
-from base.accounts.authority import TARGET_MODELS, AuthorityContext, covers_targets
-from base.accounts.level_sets import LEVELS
+from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.tenancy.models import Client, Project
-from base.view_engine import access
+from base.view_engine.access import covered, owner_of
 from base.view_engine.declarations import Chatter
 from base.view_engine.registry import declarations
 
@@ -45,19 +44,13 @@ def readable_rows(api: Any, user: Any, ctx: AuthorityContext | None = None) -> Q
     return rows
 
 
-def _owner(record: Any) -> Any:
-    """The record whose grants open the chatter: itself, or what `chatter_of` names."""
-    field = getattr(record, "chatter_of", "")
-    return getattr(record, field) if field else record
-
-
 def has_chatter(ctx: AuthorityContext, record: Any) -> bool:
     """A person of one environment sees its client and project as the way there: their notes, which
     may be about other projects, stay closed. A model whose records people of several clients can
     open says itself whose notes they are (`chatter_open_to`)."""
     if hasattr(record, "chatter_open_to"):
         return bool(record.chatter_open_to(ctx))
-    return not isinstance(_owner(record), (Client, Project)) or covered(ctx, record)
+    return not isinstance(owner_of(record), (Client, Project)) or covered(ctx, record)
 
 
 def readable(
@@ -82,7 +75,7 @@ def readable_ids(api: Any, user: Any, ids: Iterable[str]) -> set[str]:
     if hasattr(rows.model, "chatter_open_to"):
         return {str(row.pk) for row in rows.filter(pk__in=ids) if has_chatter(ctx, row)}
     reached = {Client: ctx.granted_client_ids, Project: ctx.granted_project_ids}
-    if rows.model in reached and not ctx.is_administrator:  # `has_chatter`
+    if rows.model in reached and not ctx.everywhere:  # `has_chatter`
         rows = rows.filter(pk__in=reached[rows.model])
     return {str(pk) for pk in rows.filter(pk__in=ids).values_list("pk", flat=True)}
 
@@ -93,34 +86,6 @@ def people() -> QuerySet[User]:
     return User.objects.filter(
         is_active=True, is_archived=False, is_service_account=False
     ).order_by("username")
-
-
-def covered(held: AuthorityContext, record: Any) -> bool:
-    """True if the grants `held` was built from reach the record itself. The client or project a
-    person sees only as the parent of an assigned environment is read, not covered."""
-    record = _owner(record)
-    for name, model in TARGET_MODELS.items():
-        if isinstance(record, model):
-            return covers_targets(held, [{"type": name, "id": record.pk}])
-    return access.load().scoped(record._meta.label, held).filter(pk=record.pk).exists()
-
-
-def may_write(
-    ctx: AuthorityContext, record: Any, held_of: Callable[[str | None], AuthorityContext]
-) -> bool:
-    """Write access to this record: a grant that gives the model's write row must itself cover the
-    record, so writing for one client changes nothing at another's. `held_of` is the person's
-    authority for a permission."""
-    rules = access.load()
-    if ctx.is_administrator:
-        return rules.refusal(record._meta.label, "write", ctx) is None
-    for row in rules.rows.get(record._meta.label, ()):
-        if "write" in row.flags and row.permission:  # a row for everyone makes nobody a manager
-            permission = row.permission if row.permission in LEVELS else None
-            held = held_of(permission)
-            if access.who_passes(row.permission, row.level, held) and covered(held, record):
-                return True
-    return False
 
 
 def readers(api: Any, record_id: str, among: Iterable[int] | None = None) -> list[User]:

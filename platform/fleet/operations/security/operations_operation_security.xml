@@ -16,6 +16,6 @@
     <field name="name">Operations: administrators see all</field>
     <field name="model_id" ref="fleet.model_operations_operation"/>
     <field name="domain_force">[(1, '=', 1)]</field>
-    <field name="groups">administrator</field>
+    <field name="groups">everywhere</field>
   </record>
 </odoo>

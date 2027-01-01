@@ -1,6 +1,7 @@
 """A person's rights are read once per request, with the same answer as reading them each time."""
 
 import traceback
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -49,13 +50,27 @@ def old_of(user: User, live: Any) -> AuthorityContext:
             *(f"lv{n}" for n in range(len(keys))),
         )
     )  # fmt: skip
-    if any(g[0] == ADMINISTRATOR and not (g[1] or g[2] or g[3]) for g in grants):
-        return AuthorityContext(user_id=user.pk, is_administrator=True)
     if not grants:
         return AuthorityContext(user_id=user.pk)
     sees = 4 + keys.index(permission_keys.VIEW_INVENTORY)
     reaching = [g for g in grants if g[sees] in CAPABILITY_LEVELS]
     cids, pids, eids = ({g[n] for g in reaching if g[n]} for n in (1, 2, 3))
+    ranks = {
+        # some permissions count only on a line that views projects
+        k: max(
+            (
+                order.index(g[4 + n])
+                for g in (reaching if permissions[k].needs_view_projects else grants)
+                if g[4 + n] in order
+            ),
+            default=-1,
+        )
+        for n, k in enumerate(keys)
+    }
+    if any(g[0] == ADMINISTRATOR and not (g[1] or g[2] or g[3]) for g in grants):
+        return AuthorityContext(
+            user_id=user.pk, is_administrator=True, everywhere=True, ranks=ranks
+        )
     projects = list(
         Project.objects.filter(Q(client_id__in=cids) | Q(id__in=pids)).values_list(
             "id", "client_id"
@@ -73,18 +88,7 @@ def old_of(user: User, live: Any) -> AuthorityContext:
         environment_ids=frozenset(e for e, _, _ in envs),
         granted_client_ids=frozenset(cids),
         granted_project_ids=frozenset(p for p, _ in projects),
-        ranks={
-            # some permissions count only on a line that views projects
-            k: max(
-                (
-                    order.index(g[4 + n])
-                    for g in (reaching if permissions[k].needs_view_projects else grants)
-                    if g[4 + n] in order
-                ),
-                default=-1,
-            )
-            for n, k in enumerate(keys)
-        },
+        ranks=ranks,
     )
 
 
@@ -92,7 +96,13 @@ def old_for_user(user: Any, capability: str | None, levels: Any) -> AuthorityCon
     if not user.is_authenticated:
         return AuthorityContext(user_id=None)
     if services.is_system_actor(user):
-        return AuthorityContext(user_id=user.pk, is_administrator=True)
+        top = len(permission_files.catalogue().level_labels) - 1
+        return AuthorityContext(
+            user_id=user.pk,
+            is_administrator=True,
+            everywhere=True,
+            ranks=dict.fromkeys(permission_files.catalogue().permissions, top),
+        )
 
     def of(person: User) -> AuthorityContext:
         live = services.active_grants(person)
@@ -104,8 +114,9 @@ def old_for_user(user: Any, capability: str | None, levels: Any) -> AuthorityCon
     owner = of(user.service_account_owner)
     if own.is_administrator:
         return AuthorityContext(user_id=user.pk)
-    if owner.is_administrator:
-        return own
+    ranks = {k: min(r, owner.ranks[k]) for k, r in own.ranks.items() if k in owner.ranks}
+    if owner.everywhere:
+        return replace(own, ranks=ranks)
     sets = (
         "client_ids",
         "project_ids",
@@ -116,7 +127,7 @@ def old_for_user(user: Any, capability: str | None, levels: Any) -> AuthorityCon
     return AuthorityContext(
         user_id=user.pk,
         **{name: getattr(own, name) & getattr(owner, name) for name in sets},
-        ranks={k: min(r, owner.ranks[k]) for k, r in own.ranks.items() if k in owner.ranks},
+        ranks=ranks,
     )
 
 

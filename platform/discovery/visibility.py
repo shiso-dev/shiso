@@ -34,7 +34,7 @@ def attributes_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     """`resource.attributes` as this caller may see it: a runtime's database selection is for
     administrators; everyone else has their own databases in `derived_for`."""
     attributes: dict[str, Any] = resource.attributes
-    if ctx.is_administrator or resource.kind != Resource.Kind.RUNTIME:
+    if ctx.everywhere or resource.kind != Resource.Kind.RUNTIME:
         return attributes
     return {k: v for k, v in attributes.items() if k not in _RUNTIME_DATABASE_KEYS}
 
@@ -42,7 +42,7 @@ def attributes_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
 def members_for(ctx: AuthorityContext, resource: Resource) -> list[dict[str, Any]]:
     """The environments sharing `resource` that this caller sees; it asks the database nothing."""
     members: list[dict[str, Any]] = resource.derived.get("members", [])
-    if ctx.is_administrator:
+    if ctx.everywhere:
         return members
     return [m for m in members if m["environment"] in ctx.environment_ids]
 
@@ -61,7 +61,7 @@ def _derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     runtimes (`shared_by`) the caller could open (decision 0095). `shared` and `isolation` are not
     secrets: they say that something is shared, not with whom."""
     derived: dict[str, Any] = resource.derived
-    if ctx.is_administrator:
+    if ctx.everywhere:
         return derived
     members = members_for(ctx, resource)
     if resource.kind == Resource.Kind.POSTGRES_SERVER:

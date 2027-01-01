@@ -8,8 +8,12 @@ from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
-from base.accounts import level_sets, permission_files, permission_keys, services
-from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
+from base.accounts import level_sets, permission_keys, services
+from base.accounts.authority import (
+    CAPABILITY_LEVELS,
+    AuthorityContext,
+    counts_without_view_projects,
+)
 from base.accounts.level_sets import SAME_CHOICE, choices
 from base.accounts.models import Grant, PersonCapability, RoleCapability, User
 from base.audit import services as audit
@@ -69,12 +73,12 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
     views = {g.pk: held(g, permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS for g in grants}
     rows = []
     for capability in capabilities():
-        needs_view = permission_files.catalogue().permissions[capability].needs_view_projects
         override = overrides.get(capability)
         lines = []
         for g in grants:
             level = held(g, capability)
-            lost = needs_view and level != "none" and not views[g.pk]
+            lost = level != "none" and not views[g.pk]
+            lost = lost and not counts_without_view_projects(capability, level)
             lines.append(
                 {
                     "grant": g.pk,

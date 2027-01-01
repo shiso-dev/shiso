@@ -65,6 +65,7 @@ SEGMENT_KIND = {
     "messages": "chatter_message",
     "attachments": "chatter_file",
     "followers": "user",
+    "git": "trigger_secret",  # a trigger link names no record; the sweep calls it with a wrong one
     "settings": "settings_section",  # the values of one settings page
     "modules": "module_name",  # the description page of a module
     "description": "module_file",  # an image or style sheet of that page

@@ -1196,7 +1196,7 @@
      "value": "assigned"
     },
     {
-     "description": "Everything the person has access to.",
+     "description": "Everything the person has access to, and the history of servers.",
      "label": "All",
      "value": "all"
     }

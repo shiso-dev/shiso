@@ -24,6 +24,7 @@ from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.db.models import Q, QuerySet
 
 from base.accounts import action_reasons as reasons
+from base.accounts.authority import TARGET_MODELS, at_least, covers_targets
 from base.accounts.level_sets import LEVELS
 from base.accounts.models import ADMINISTRATOR
 from base.view_engine import domains, xml_views
@@ -40,6 +41,7 @@ VALUES = (
     "granted_project_ids",
 )
 EVERYONE = "user"  # a rule group: every signed-in person, like Odoo's base.group_user
+EVERYWHERE = "everywhere"  # a "who" without a level: where the person reaches, not what they may do
 COLUMNS = (
     "id",
     "name",
@@ -60,7 +62,7 @@ class Row:
     where: str  # "module/path:line"
     id: str
     model: str
-    permission: str  # "", "administrator" or a permission name
+    permission: str  # "", "administrator", "everywhere" or a permission name
     level: str  # the minimum level of a permission name, else ""
     flags: frozenset[str]  # the operations this row grants
 
@@ -109,14 +111,16 @@ def who_passes(permission: str, level: str, ctx: Any) -> bool:
         return True  # every signed-in person
     if permission == ADMINISTRATOR:
         return bool(ctx.is_administrator)
+    if permission == EVERYWHERE:
+        return bool(ctx.everywhere)
     return bool(ctx.holds(permission, level))
 
 
 def who_error(permission: str, level: str) -> str | None:
     """Why a "who" value (the `permission` and `level` columns) is not allowed, or None."""
-    if permission == "" or permission == ADMINISTRATOR:
+    if permission in ("", ADMINISTRATOR, EVERYWHERE):
         if level:
-            what = "administrator" if permission else "no permission"
+            what = permission or "no permission"
             return f"a level needs a permission name, not {what}"
     elif permission not in LEVELS:
         return f"unknown permission {permission!r}"
@@ -141,6 +145,21 @@ class Access:
             return reasons.ADMINISTRATOR
         return reasons.not_allowed(operation, model)
 
+    def line_refusal(self, model: str, operation: str, ctx: Any, record: Any) -> str | None:
+        """For a write or delete of a record of a client that only a named permission opens: one
+        access line must give it and cover the record. `refusal` has passed. An open row stays
+        open, and a model with no record rule belongs to no client."""
+        key = canonical(model)
+        if record is None or operation not in ("write", "unlink") or not self.rules.get(key):
+            return None
+        rows = (row for row in self.rows.get(key, ()) if operation in row.flags)
+        if any(
+            row.permission not in LEVELS and who_passes(row.permission, row.level, ctx)
+            for row in rows
+        ):
+            return None
+        return None if may_write(ctx, record, operation) else reasons.not_allowed(operation, model)
+
     def scoped(self, model: str, ctx: Any) -> QuerySet[Any]:
         """The rows `ctx` may see, as in Odoo: every global rule narrows (AND); the group rules
         of the person's groups widen each other (OR); the two results are ANDed. A person in none
@@ -159,6 +178,40 @@ class Access:
             found &= reduce(or_, (rule_q(r, ctx) for r in mine))
         queryset: QuerySet[Any] = apps.get_model(key)._default_manager.filter(found)
         return queryset.order_by("pk")
+
+
+def owner_of(record: Any) -> Any:
+    """The record whose grants count for this one: itself, or what `chatter_of` names."""
+    field = getattr(record, "chatter_of", "")
+    return getattr(record, field) if field else record
+
+
+def covered(held: Any, record: Any) -> bool:
+    """True if the grants `held` was built from reach the record itself. The client or project a
+    person sees only as the parent of an assigned environment is read, not covered."""
+    record = owner_of(record)
+    if held.everywhere:
+        return True
+    for name, model in TARGET_MODELS.items():
+        if isinstance(record, model):
+            return covers_targets(held, [{"type": name, "id": record.pk}])
+    return load().scoped(record._meta.label, held).filter(pk=record.pk).exists()
+
+
+def may_write(ctx: Any, record: Any, operation: str = "write") -> bool:
+    """Write access to this record: a grant that gives the model's write row must itself cover the
+    record, so writing for one client changes nothing at another's. A row for everyone makes nobody
+    a manager, except who reaches everything."""
+    rows = [r for r in load().rows.get(record._meta.label, ()) if operation in r.flags]
+    for row in rows:
+        if not row.permission:
+            continue
+        held = ctx
+        if row.permission in LEVELS:
+            held = ctx.holding(row.permission, at_least(row.level))
+        if who_passes(row.permission, row.level, held) and covered(held, record):
+            return True
+    return bool(ctx.everywhere) and any(not row.permission for row in rows)
 
 
 def bind(value: Any, ctx: Any) -> Any:
@@ -318,7 +371,7 @@ def check_fields(tree: Any, model: Any) -> None:
 
 
 def who_of(groups: str, where: str) -> tuple[tuple[str, str], ...]:
-    """A rule's `groups`: blank is a global rule; else `user`, `administrator` or
+    """A rule's `groups`: blank is a global rule; else `user`, `administrator`, `everywhere` or
     `permission:level`, separated by commas."""
     result = []
     for item in (g.strip() for g in groups.split(",") if g.strip()):

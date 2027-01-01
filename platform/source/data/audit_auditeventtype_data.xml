@@ -16,6 +16,14 @@
       <field name="action">repository.key_replaced</field>
       <field name="detail_keys" eval="[]"/>
     </record>
+    <record id="audit_auditeventtype_repository_trigger_link_created" model="audit.AuditEventType">
+      <field name="action">repository.trigger_link_created</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_repository_trigger_link_removed" model="audit.AuditEventType">
+      <field name="action">repository.trigger_link_removed</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
     <record id="audit_auditeventtype_repository_host_confirmed" model="audit.AuditEventType">
       <field name="action">repository.host_confirmed</field>
       <field name="detail_keys" eval="['fingerprint', 'before']"/>
