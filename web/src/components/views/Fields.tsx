@@ -340,6 +340,25 @@ fields.add("observed", Observed);
 fields.add("environment_type", EnvironmentType);
 fields.add("reference", Reference);
 fields.add("time", Time);
+/** When a repository's trigger link was made and last called; its secret is never sent. */
+fields.add("trigger_link", ({ record }) => {
+  if (!record.trigger_link) return <span>None</span>;
+  const made = new Date(text(record.trigger_created_at));
+  const used = record.trigger_used_at
+    ? new Date(text(record.trigger_used_at))
+    : null;
+  return (
+    <span className={styles.lines}>
+      <span>
+        Created {made.toLocaleDateString("en-GB", { dateStyle: "medium" })}
+      </span>
+      <br />
+      <span className={styles.muted}>
+        {used ? `Last used ${exactTime(used)}` : "Not used yet"}
+      </span>
+    </span>
+  );
+});
 fields.add("person", Person);
 fields.add("timeline", Timeline);
 fields.add("mono", ({ value }) => <code>{text(value)}</code>);

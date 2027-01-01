@@ -84,6 +84,10 @@ class Repository(Trackable, models.Model):
     reached_at = models.DateTimeField(null=True, editable=False)
     left_out = models.PositiveIntegerField(default=0, editable=False)  # branches SHISO cannot name
     read_digest = models.CharField(max_length=64, blank=True, editable=False)  # what was read last
+    # The trigger link (`source/trigger_links.py`): the hash of its secret, never the secret.
+    trigger_hash = models.CharField(max_length=64, null=True, unique=True, editable=False)  # noqa: DJ001
+    trigger_created_at = models.DateTimeField(null=True, editable=False)
+    trigger_used_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         verbose_name_plural = "repositories"
