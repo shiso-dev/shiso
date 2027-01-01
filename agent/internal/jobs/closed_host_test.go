@@ -8,7 +8,6 @@ package jobs
 import (
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -39,32 +38,22 @@ func probeUnit(t *testing.T, name, text string) {
 	})
 }
 
-// The restart lines are those of the deploy unit, with a shorter wait.
+// A job that ends with 75 is started again until it ends well, and then it rests.
 func TestRealSystemdStartsAJobAgainAfter75(t *testing.T) {
 	const name, flag = "shiso-probe-again.service", "/run/shiso-probe-again"
-	unit := List{Name: "probe", Environment: 4199, Service: "systemd:odoo.service"}.render("")
-	lines := func(key string) string {
-		found := regexp.MustCompile(`(?m)^(?:`+key+`)=.*$`).FindAllString(unit, -1)
-		if len(found) == 0 {
-			t.Fatalf("the deploy unit has no %s", key)
-		}
-		return strings.Join(found, "\n") + "\n"
-	}
-	os.Remove(flag)
-	t.Cleanup(func() { os.Remove(flag) })
-	probeUnit(t, name, "[Unit]\n"+lines("StartLimitIntervalSec")+"[Service]\nType=oneshot\n"+
-		"ExecStart=/bin/sh -c '[ -e "+flag+".2 ] && exit 0; [ -e "+flag+" ] && touch "+flag+".2; touch "+flag+"; exit 75'\n"+
-		lines("Restart|RestartForceExitStatus")+"RestartSec=1s\n")
-	t.Cleanup(func() { os.Remove(flag + ".2") })
+	remove := func() { os.Remove(flag); os.Remove(flag + ".2"); os.Remove(flag + ".3") }
+	remove()
+	t.Cleanup(remove)
+	unit, service := restarts(t)
+	probeUnit(t, name, unit+service+
+		"ExecStart=/bin/sh -c '[ -e "+flag+".2 ] && { touch "+flag+".3; exit 0; }; [ -e "+flag+" ] && touch "+flag+".2; touch "+flag+"; exit 75'\n")
 	systemd(t, "daemon-reload")
 	exec.Command("systemctl", "start", "--no-block", name).Run()
-	for range 100 {
-		if _, err := os.Stat(flag + ".2"); err == nil {
-			return
-		}
-		time.Sleep(200 * time.Millisecond)
+	comes(t, flag+".3", "the job was not started a third time, after it ended with 75 twice")
+	time.Sleep(3 * time.Second) // more than RestartSec: a job that is started again is "activating" meanwhile
+	if state := systemd(t, "show", "--property=ActiveState", "--value", name); state != "inactive" {
+		t.Errorf("after it ended well the job is %s", state)
 	}
-	t.Error("the job was not started again until it ended well")
 }
 
 func TestRealSystemdDoesNotStartAClosedServiceThatIsEnabled(t *testing.T) {
