@@ -141,23 +141,23 @@ func (c *copying) copy(ctx context.Context) (string, string) {
 func (c *copying) putBack() (string, string) {
 	c.t.Helper()
 	f, ok := any(c.s).(interface {
-		putDatabasesBack(context.Context, List, int) (string, string)
+		putDatabasesBack(context.Context, List, string, int) (string, string)
 	})
 	if !ok {
-		c.t.Fatal("not built: want func (s server) putDatabasesBack(ctx, l List, minutes int) (word, database string)")
+		c.t.Fatal("not built: want func (s server) putDatabasesBack(ctx, l List, order string, minutes int) (word, database string)")
 	}
-	return f.putDatabasesBack(context.Background(), c.l, 7)
+	return f.putDatabasesBack(context.Background(), c.l, orderHash, 7)
 }
 
 func (c *copying) drop() (string, string) {
 	c.t.Helper()
 	f, ok := any(c.s).(interface {
-		dropCopies(context.Context, List) (string, string)
+		dropCopies(context.Context, List, string, bool) (string, string)
 	})
 	if !ok {
-		c.t.Fatal("not built: want func (s server) dropCopies(ctx, l List) (word, database string)")
+		c.t.Fatal("not built: want func (s server) dropCopies(ctx, l List, order string, wentBack bool) (word, database string)")
 	}
-	return f.dropCopies(context.Background(), c.l)
+	return f.dropCopies(context.Background(), c.l, orderHash, false)
 }
 
 func (c *copying) wantNames() (all []copyNames) {

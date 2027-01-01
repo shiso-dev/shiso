@@ -126,6 +126,11 @@ func TestRootStartsNoDropForADatabaseThatIsNotThereOrUnclear(t *testing.T) {
 			c.write(copies41, strings.Replace(c.read(copies41), d.Old+`"`, d.Old+`","back":true`, 1))
 		}
 		before, record := maps.Clone(c.there), c.read(copies41)
+		// The end of a way back: the first database has no mark in any row, so nothing is started.
+		if word, database := c.s.dropCopies(context.Background(), c.l, orderHash, true); word != "database_unclear" ||
+			database != c.l.Databases[0] || len(c.ran) != 0 || !maps.Equal(c.there, before) || c.read(copies41) != record {
+			t.Errorf("%+v, way back: %q %q, ran %v, %v", r, word, database, c.verbs(), c.there)
+		}
 		word, database := c.drop()
 		if !r.name || r.closed || r.old && !r.back {
 			if word != "database_unclear" || database != d.Name || len(c.ran) != 0 || !maps.Equal(c.there, before) || c.read(copies41) != record {
