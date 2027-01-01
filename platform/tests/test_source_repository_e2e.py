@@ -70,7 +70,7 @@ def test_a_repository_from_its_project_to_a_check(page, live_server, ui_world):
         Repository.objects.update(state=state)
         page.reload()
         settled(page)
-        expect(page.get_by_text("Last checked", exact=True)).to_be_visible()
+        expect(page.get_by_text("Trigger link", exact=True)).to_be_visible()
         for value in (key, host):
             expect(value).to_have_count(1 if value in shown else 0)
     Repository.objects.update(state="works")
