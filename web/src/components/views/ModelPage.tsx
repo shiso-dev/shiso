@@ -98,7 +98,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     !parented &&
       (Boolean(metadata.data) ||
         (Boolean(metadata.error) && !refused(metadata.error))),
-    // a refused list still shows a way back: the landing page is the parent
+    // a list that did not load still shows a way back: the landing page is the parent
     (inMenu ? undefined : metadata.data?.workspace_parent) ??
       (metadata.error
         ? { label: "Attention", route: "/attention" }

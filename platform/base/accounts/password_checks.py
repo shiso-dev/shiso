@@ -142,5 +142,5 @@ def password_rules() -> str:
         for validator in password_validation.get_default_password_validators()
         if not isinstance(validator, _SAID_HERE)
     ]
-    common = "Common passwords, and ones like your name, username or e-mail, are refused."
+    common = "Common passwords, and ones like your name, username or email, are refused."
     return " ".join([*rules, common])
