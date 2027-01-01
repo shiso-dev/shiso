@@ -5,9 +5,11 @@ For whoever manages the source of a project. SHISO checks for new commits by its
 ## Make the link
 
 1. Open the repository and choose **New trigger link** in its gear menu.
-2. Copy the link. It is shown only now; SHISO keeps no copy it could show again.
+2. Copy the link. It is shown only now. SHISO may keep an encrypted copy for up to 24 hours, as it does for invitations and API tokens.
 
-The group **Access** of the repository then says when the link was made and last used. **New trigger link** makes another one and ends the old one; **Remove trigger link** ends it. Anyone who has the link can start a fetch, and nothing else.
+The group **Access** of the repository then says when the link was made and last used. **New trigger link** makes another one and ends the old one; **Remove trigger link** ends it. Anyone who has the link can start a fetch, and nothing else. One link starts at most 12 fetches an hour; a later push is found at SHISO's next check.
+
+If you restore SHISO from a backup, a link you removed since that backup works again. Remove it again.
 
 ## GitHub
 
@@ -27,7 +29,7 @@ curl -X POST 'https://shiso.example.com/api/v1/hooks/git/<your secret>'
 
 | Answer | Meaning |
 |--------|---------|
-| 202 | The link is right. SHISO fetches now, or, when a fetch or a verification already waits or runs or too many are open, finds the push at its next check. While the repository waits for a person (not verified yet, for example), nothing is fetched. |
+| 202 | The link is right. SHISO fetches now, or, when a fetch or a verification already waits or runs, too many are open or the link has had its 12 this hour, finds the push at its next check. While the repository waits for a person (not verified yet, for example), nothing is fetched. |
 | 404 | No such link: removed, replaced or mistyped, or the client is not active. |
 | 429 | Too many calls from one address (300 in a minute). |
 

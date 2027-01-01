@@ -171,7 +171,7 @@ def plan_content(
     action_type: str, targets: list[dict[str, Any]], arguments: Any, viewer: User
 ) -> dict[str, Any]:
     """The immutable content of a plan revision; `arguments` must already be validated. A refusal is
-    worded for `viewer`; the content does not depend on them."""
+    worded for `viewer`; the content depends on them only where who asks is part of the plan."""
     return {
         "targets": targets,
         "arguments": arguments,

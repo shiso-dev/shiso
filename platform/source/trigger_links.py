@@ -1,6 +1,7 @@
 """The trigger link of a repository: a secret address that a Git host or a script calls after a
-push, and SHISO looks for new commits at once. The secret is shown once, and only its hash is kept.
-It stands in the address, so it has the form of SHISO's tokens, which no log or error record shows.
+push, and SHISO looks for new commits at once. The secret is shown once; the link's own record keeps
+its hash, and the answer that showed it can stay, encrypted, for up to 24 hours. It stands in the
+address, so it has the form of SHISO's tokens, which no log or error record shows.
 """
 
 import logging
@@ -13,14 +14,18 @@ from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from base.accounts.models import User
 from base.accounts.models.common import hash_token, new_token
 from base.accounts.scoping import Conflict
 from base.accounts.services import system_actor
+from fleet.operations.models import Operation
 from source.models import Repository
 from source.operations import FETCH, start
 
 PATH = "api/v1/hooks/git"
 USED_EVERY = timedelta(minutes=1)  # "Last used" is written at most this often
+# fetches of one link; enough for pushes, and kind to the database and the Git host
+MOST_AN_HOUR = 12
 logger = logging.getLogger(__name__)
 
 
@@ -43,20 +48,32 @@ def _store(repository: Repository, digest: str | None) -> None:
 
 
 def follow(secret: str) -> bool:
-    """What "Fetch now" does, with no person. False when no repository has this link. When a check
-    cannot start now (one waits or runs, a limit is reached, or a person has to look at the
-    repository first) the call still counts: the scheduled look finds the push."""
+    """What "Fetch now" does, with no person. False when no repository has this link. When no fetch
+    starts now (one waits or runs, a limit is reached, the repository is held, or a person has to
+    look at it first) the call still counts: the scheduled look finds the push."""
     with transaction.atomic():
         live = Repository.objects.filter(
             trigger_hash=hash_token(secret), project__client__is_active=True
         )
-        repository = live.select_for_update(of=("self",)).first()
+        # no waiting: of two calls at once, the one that holds the row starts the fetch
+        repository = live.select_for_update(of=("self",), skip_locked=True).first()
         if repository is None:
-            return False
+            return live.exists()
         _used(repository)
-        with suppress(Conflict):
-            start(system_actor(), FETCH, repository)
+        actor = system_actor()
+        if _started_this_hour(actor, repository) < MOST_AN_HOUR:
+            with suppress(Conflict):
+                start(actor, FETCH, repository)
     return True
+
+
+def _started_this_hour(actor: User, repository: Repository) -> int:
+    return Operation.objects.filter(
+        action_type=FETCH,
+        principal=actor,
+        created_at__gt=timezone.now() - timedelta(hours=1),
+        plan_revisions__content__arguments__repository=repository.pk,
+    ).count()
 
 
 def _used(repository: Repository) -> None:
