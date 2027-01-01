@@ -115,7 +115,7 @@ rm -f /run/docker.sock
 systemd-run -q --unit=listen-tcp socat TCP-LISTEN:8099,fork,reuseaddr /dev/null
 systemd-run -q --unit=listen-docker socat UNIX-LISTEN:/run/docker.sock,mode=666,fork /dev/null
 SETUP
-docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run "${BACKUP_UNIT_RUN:-^Test(Host|Server)[0-9]}" -test.timeout 12m
+docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run "${BACKUP_UNIT_RUN:-^Test((Host|Server)[0-9]|RealSystemd)}" -test.timeout 12m
 # A mount and another owner need root and a host of its own.
 if [ -e "$bin/place.test" ]; then
   docker exec "$name" /usr/local/bin/place.test -test.v -test.run '^Test(AMountInside|Host)' -test.timeout 2m
