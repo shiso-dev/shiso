@@ -1146,6 +1146,22 @@
        "href": "/hosts/2",
        "name": "zzbravo-TAG-host"
       },
+      "servers": [
+       {
+        "href": "/hosts/1",
+        "name": "alpha-TAG-host",
+        "service": "alpha-TAG-runtime",
+        "tiles": [],
+        "values": []
+       },
+       {
+        "href": "/hosts/2",
+        "name": "zzbravo-TAG-host",
+        "service": "zzbravo-TAG-runtime",
+        "tiles": [],
+        "values": []
+       }
+      ],
       "status": "agent_gone",
       "status_label": "Server offline",
       "tiles": [],
