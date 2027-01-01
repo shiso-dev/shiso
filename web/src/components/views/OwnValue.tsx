@@ -76,6 +76,12 @@ export function SettingBox({
   );
 }
 
+/** "2,000" for the digits of a number; a year or a text keeps its own. */
+export const grouped = (inputmode: string | undefined, value: string) =>
+  inputmode === "numeric" && /^\d+$/.test(value)
+    ? Number(value).toLocaleString("en-US")
+    : value;
+
 /** A stored value as it is read: Yes, the label of a choice, "No limit", "10,000". */
 function wordsOf(node: ViewNode, value: string) {
   const { type, choices, inputmode } = node.input!;
@@ -84,9 +90,7 @@ function wordsOf(node: ViewNode, value: string) {
   const choice = choices?.find((each) => each.value === value);
   if (choice) return choice.label;
   if (value === "0" && node.setting!.zero_word) return node.setting!.zero_word;
-  return inputmode === "numeric" && /^\d+$/.test(value)
-    ? Number(value).toLocaleString("en-US")
-    : value;
+  return grouped(inputmode, value);
 }
 
 export function holdsSettings(node: ViewNode): boolean {
@@ -175,7 +179,7 @@ export function OwnValue({
   const room = info.note ? `${longest}\n${info.note}` : longest;
   const under = (line: ReactNode, tone: "hint" | "issue", id?: string) =>
     (line || serverFirst) && (
-      <div>
+      <div className={line ? undefined : styles.noteAlone}>
         {line && (
           <FieldHelp id={id} tone={tone}>
             {line}

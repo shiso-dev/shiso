@@ -262,6 +262,10 @@ function GroupFields({
     </>
   );
 }
+/** A tab that holds one table of the same name, without a help text that would get lost. */
+const namesItsTable = ({ label, children }: ViewNode) =>
+  children?.length === 1 && children[0].label === label && !children[0].help;
+
 /** A button the role may never use is not drawn; one the state forbids is, with its reason. */
 function offered(record: RecordData, node: ViewNode) {
   const state = record.actions?.[node.action ?? ""];
@@ -600,13 +604,15 @@ export function FormView({
               key: tab.key,
               label: tab.label!,
               content: (
-                <GroupFields
-                  addLine={addLine}
-                  node={tab}
-                  record={record}
-                  form={form}
-                  creating={creating}
-                />
+                <div className={namesItsTable(tab) ? styles.namedByTab : ""}>
+                  <GroupFields
+                    addLine={addLine}
+                    node={tab}
+                    record={record}
+                    form={form}
+                    creating={creating}
+                  />
+                </div>
               ),
             }))}
           />

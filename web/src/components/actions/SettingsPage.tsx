@@ -16,6 +16,7 @@ import {
 import {
   choiceOf,
   outsideRange,
+  grouped,
   SettingBox,
   useRecordRoute,
   YES_NO,
@@ -208,9 +209,9 @@ function useNamedField(form: RecordForm) {
 /** Where the records with a value of their own are listed, by the model's menu entry. */
 function DifferentFor({ data }: { data: Section }) {
   const routeOf = useRecordRoute();
-  const labels = new Map(
+  const fields = new Map(
     data.form.flatMap((group) =>
-      group.fields.map((field) => [field.name, field.label]),
+      group.fields.map((field) => [field.name, field]),
     ),
   );
   if (!data.different_for.length) return null;
@@ -240,8 +241,9 @@ function DifferentFor({ data }: { data: Section }) {
               <span>
                 {own.settings.map((name) => (
                   <span key={name}>
-                    {labels.get(name)}
-                    {own.values && `: ${own.values[name]}`}
+                    {fields.get(name)?.label}
+                    {own.values &&
+                      `: ${grouped(fields.get(name)?.value_input.inputmode, own.values[name])}`}
                   </span>
                 ))}
               </span>
