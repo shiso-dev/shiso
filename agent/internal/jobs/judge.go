@@ -700,6 +700,7 @@ SELECT json_build_object(
     AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid))
    OR d.datistemplate AND EXISTS (SELECT FROM pg_roles p WHERE p.rolcreatedb AND pg_has_role(r.oid, p.oid, 'MEMBER')), d.datdba = r.oid, d.datistemplate, pg_get_userbyid(d.datdba)) ORDER BY d.datname)
   FROM r, pg_database d WHERE d.datname NOT IN ('postgres', 'template0', 'template1')), '[]'::json),
+ 'broken', coalesce((SELECT json_agg(datname) FROM pg_database WHERE datconnlimit = -2), '[]'::json),
  'doors', coalesce((SELECT json_agg(json_build_array(d.datname, has_database_privilege(r.oid, d.oid, 'CONNECT'), EXISTS (
    SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT')), EXISTS (
    SELECT FROM pg_locks k WHERE k.locktype = 'object' AND k.classid = 'pg_database'::regclass AND k.objid = d.oid
@@ -751,12 +752,13 @@ func (s server) roleOf(ctx context.Context, owner int, set odooSettings, role st
 	var answer struct {
 		Found, Strong, Super bool
 		Databases            [][5]any
+		Broken               []string
 		Doors                [][4]any
 	}
 	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, role), &answer); err != nil {
 		return pg, err
 	}
-	pg.owner, pg.found, pg.super = owner, answer.Found, answer.Super
+	pg.owner, pg.found, pg.super, pg.broken = owner, answer.Found, answer.Super, answer.Broken
 	for _, d := range answer.Databases {
 		name, _ := d[0].(string)
 		of, _ := d[4].(string)

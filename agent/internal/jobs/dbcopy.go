@@ -7,6 +7,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -80,8 +81,9 @@ func (s server) records(l List) (*deploy.Environment, error) {
 
 // databaseNow is what PostgreSQL holds of one database.
 type databaseNow struct {
-	owner string
-	open  bool // takes connections
+	owner  string
+	open   bool // takes connections
+	broken bool // what an interrupted DROP DATABASE leaves
 }
 
 // held is what root itself sees. seen is false for a PostgreSQL on another server, which root cannot ask.
@@ -104,9 +106,45 @@ func (s server) held(ctx context.Context, l List) (there map[string]databaseNow,
 	}
 	there = map[string]databaseNow{}
 	for _, d := range pg.databases {
-		there[d.name] = databaseNow{owner: d.owner, open: slices.ContainsFunc(pg.doors, func(o doorOf) bool { return o.name == d.name })}
+		there[d.name] = databaseNow{owner: d.owner, open: slices.ContainsFunc(pg.doors, func(o doorOf) bool { return o.name == d.name }),
+			broken: slices.Contains(pg.broken, d.name)}
 	}
 	return there, true, nil
+}
+
+// tell writes into the journal what root found of one database. It writes nothing when root could not look.
+func tell(there map[string]databaseNow, d deploy.CopyNames) {
+	if there == nil {
+		return
+	}
+	var found []string
+	for _, name := range []string{d.Name, d.Copy, d.Old} {
+		now, ok := there[name]
+		state := "closed"
+		switch {
+		case !ok:
+			found = append(found, fmt.Sprintf("%q not there", name))
+			continue
+		case now.broken:
+			state = "broken"
+		case now.open:
+			state = "open"
+		}
+		found = append(found, fmt.Sprintf("%q %s, owner %q", name, state, now.owner))
+	}
+	fmt.Fprintln(os.Stderr, "database copy:", strings.Join(found, "; "))
+}
+
+// recordOf is copies.json for this order. The copies of another order are left for whoever decides about them.
+func (s server) recordOf(l List, order string) (record deploy.Copies, found bool, word string) {
+	record, found, err := s.readCopies(l)
+	switch {
+	case err != nil:
+		return record, false, "bad_state"
+	case found && record.Order != order:
+		return record, false, "copy_kept"
+	}
+	return record, found, ""
 }
 
 // copyRun has the unit do one verb for these databases, and returns "" for done, else one word and the database.
@@ -181,7 +219,9 @@ func (s server) copyDatabases(ctx context.Context, l List, order string, minutes
 		if _, old := there[d.Old]; copied || old {
 			return "copy_in_the_way", d.Name
 		}
-		if _, ok := there[d.Name]; seen && !ok {
+		// A database that takes no connections would never let its copy be dropped.
+		if seen && !there[d.Name].open {
+			tell(there, d.CopyNames)
 			return "database_unclear", d.Name
 		}
 	}
@@ -208,7 +248,7 @@ func (s server) copyDatabases(ctx context.Context, l List, order string, minutes
 	for _, d := range record.Databases {
 		original, ok := there[d.Name]
 		copied, made := there[d.Copy]
-		if !ok || !made || copied.open || copied.owner != original.owner {
+		if !ok || !made || copied.open || copied.broken || copied.owner != original.owner {
 			return "copy_not_equal", d.Name
 		}
 	}
@@ -216,12 +256,12 @@ func (s server) copyDatabases(ctx context.Context, l List, order string, minutes
 }
 
 // putDatabasesBack puts back what the record holds, not what the list says today. Nothing is dropped here: the record
-// stays, and root marks in it each database that it saw back.
-func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word, database string) {
-	record, found, err := s.readCopies(l)
+// stays, and root marks in it each database that it saw back. order is the one that the copies were made for.
+func (s server) putDatabasesBack(ctx context.Context, l List, order string, minutes int) (word, database string) {
+	record, found, word := s.recordOf(l, order)
 	switch {
-	case err != nil:
-		return "bad_state", ""
+	case word != "":
+		return word, ""
 	case !found:
 		return "no_copy", ""
 	}
@@ -233,6 +273,7 @@ func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word
 	for _, d := range record.Databases {
 		_, copied := there[d.Copy]
 		if _, old := there[d.Old]; seen && !d.Back && !copied && !old {
+			tell(there, d.CopyNames)
 			return "database_unclear", d.Name
 		}
 	}
@@ -264,6 +305,7 @@ func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word
 		case back && !d.Back:
 			record.Databases[i].Back, marked = true, true
 		case !back && word == "":
+			tell(there, d.CopyNames)
 			word, database = "database_unclear", d.Name
 		}
 	}
@@ -276,15 +318,20 @@ func (s server) putDatabasesBack(ctx context.Context, l List, minutes int) (word
 }
 
 // dropCopies drops the copies and old databases of the record, and takes the record away once none is left. With no
-// record there is nothing to do. It starts nothing while a database is not there and open, or has an old one that
-// root has not marked: what would be dropped can be all that is left of it.
-func (s server) dropCopies(ctx context.Context, l List) (word, database string) {
-	record, found, err := s.readCopies(l)
-	switch {
-	case err != nil:
-		return "bad_state", ""
-	case !found:
-		return "", ""
+// record there is nothing to do. order is the one that the copies were made for, and wentBack says that this drop
+// ends a way back. Only the caller knows that: a finished deploy and a way back that never began look the same. It
+// starts nothing on a way back before every database is marked, nor while a database is not there and open, or has
+// an old one that root has not marked: what would be dropped can be all that is left of it.
+func (s server) dropCopies(ctx context.Context, l List, order string, wentBack bool) (word, database string) {
+	record, found, word := s.recordOf(l, order)
+	if word != "" || !found {
+		return word, ""
+	}
+	// Before root looks: this holds for a server elsewhere too.
+	if i := slices.IndexFunc(record.Databases, func(d deploy.Copied) bool { return !d.Back }); wentBack && i >= 0 {
+		there, _, _ := s.held(ctx, l)
+		tell(there, record.Databases[i].CopyNames)
+		return "database_unclear", record.Databases[i].Name
 	}
 	there, seen, err := s.held(ctx, l)
 	if err != nil {
@@ -293,6 +340,7 @@ func (s server) dropCopies(ctx context.Context, l List) (word, database string) 
 	for _, d := range record.Databases {
 		// A broken database takes no connections, so it is not "open" either.
 		if _, old := there[d.Old]; seen && (!there[d.Name].open || old && !d.Back) {
+			tell(there, d.CopyNames)
 			return "database_unclear", d.Name
 		}
 	}

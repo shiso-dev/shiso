@@ -78,13 +78,13 @@ def reason(error):
     return f"{primary} ({error.pgcode or '-'})"
 
 
-def word_for(error, otherwise="copy_failed"):
+def word_for(error):
     return {
         "55006": "database_in_use",
         "42P04": "copy_in_the_way",
         "42501": "no_right_to_copy",
         "57014": "time_limit",
-    }.get(error.pgcode, otherwise)
+    }.get(error.pgcode, "copy_failed")
 
 
 def rows(cursor, query, *values):
@@ -106,6 +106,20 @@ def databases(cursor):
         " FROM pg_catalog.pg_database",
     )
     return {name: tuple(rest) for name, *rest in found}
+
+
+def unclear(i, d, there, said):
+    """A person has to look: say what was found of the database, its copy and the old one."""
+    found = []
+    for name in (d["name"], d["copy"], d["old"]):
+        if name not in there:
+            found.append(f"{name!r} not there")
+            continue
+        opened, limit, owner = there[name]
+        state = "broken" if limit == BROKEN else "open" if opened else "closed"
+        found.append(f"{name!r} {state}, owner {owner!r}")
+    said.append("; ".join(found))
+    return Stop("database_unclear", i)
 
 
 def wait_until_gone(cursor, query, *values):
@@ -136,13 +150,15 @@ def in_use(said, name, others):
 
 
 def look(cursor, order, said):
-    """The databases are there and no name of ours is taken."""
+    """The databases are there and take connections, and no name of ours is taken.
+    A closed or broken one would never let its copy be dropped."""
     there = databases(cursor)
     for i, d in enumerate(order):
         if d["copy"] in there or d["old"] in there:
             raise Stop("copy_in_the_way", i)
-        if d["name"] not in there:
-            raise Stop("database_unclear", i)
+        found = there.get(d["name"])
+        if not found or not found[0] or found[1] == BROKEN:
+            raise unclear(i, d, there, said)
     return there
 
 
@@ -200,7 +216,8 @@ def rights(cursor, name):
     of = " FROM pg_catalog.pg_database d WHERE d.datname = %s"
     basic = rows(
         cursor,
-        "SELECT pg_catalog.pg_get_userbyid(d.datdba), d.datconnlimit" + of,
+        # PostgreSQL drops no template, so a copy of one is not equal to it.
+        "SELECT pg_catalog.pg_get_userbyid(d.datdba), d.datconnlimit, d.datistemplate" + of,
         name,
     )
     granted = rows(
@@ -272,7 +289,7 @@ def put_back(cursor, order, said):
             exchange(cursor, i, d, said)
         except psycopg2.Error as error:
             said.append(reason(error))
-            raise Stop(word_for(error, "database_unclear"), i) from None
+            raise Stop(word_for(error), i) from None
 
 
 def exchange(cursor, i, d, said):
@@ -285,7 +302,7 @@ def exchange(cursor, i, d, said):
     whole = copied not in there or (not there[copied][0] and there[copied][1] != BROKEN)
     # A database that stays as it is has to be whole itself.
     if has in ((True, False, True), (True, False, False)) and there[name][1] == BROKEN:
-        raise Stop("database_unclear", i)
+        raise unclear(i, d, there, said)
     if has == (True, True, False) and whole and not back:
         # Closed first, so that nobody comes back; an old database is never open.
         statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS false", name)
@@ -299,7 +316,7 @@ def exchange(cursor, i, d, said):
         statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS true", name)
     # Alone and without the mark, its copy was lost.
     elif not (has == (True, False, False) and back):
-        raise Stop("database_unclear", i)
+        raise unclear(i, d, there, said)
 
 
 def end_connections(cursor, i, name, said):
@@ -327,14 +344,14 @@ def drop(cursor, order, said):
     """Copies and old databases go; each is tried, and the first that stays is named."""
     kept = []
     for i, d in enumerate(order):
-        word = drop_one(cursor, d, said)
+        word = drop_one(cursor, i, d, said)
         if word:
             kept.append((word, i))
     if kept:
         raise Stop(*kept[0])
 
 
-def drop_one(cursor, d, said):
+def drop_one(cursor, i, d, said):
     """-> nothing, or why something of this database stays"""
     import psycopg2
 
@@ -342,10 +359,9 @@ def drop_one(cursor, d, said):
     name = d["name"]
     # The copy and the old database can be all that is left of it: they go only beside
     # a database that is whole and open, and an old one only once root has seen it.
-    if name not in there or not there[name][0] or there[name][1] == BROKEN:
-        return "database_unclear"
-    if d["old"] in there and not d.get("back"):
-        return "database_unclear"
+    whole = name in there and there[name][0] and there[name][1] != BROKEN
+    if not whole or d["old"] in there and not d.get("back"):
+        return unclear(i, d, there, said).word
     word = None
     for target in (d["copy"], d["old"]):
         if target not in there:
