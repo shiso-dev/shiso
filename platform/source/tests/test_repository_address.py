@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from source import addresses
-from source.addresses import AddressRefused, ip_of, parse, place
+from source.addresses import AddressRefused, ip_of, not_a_page, parse, place
 
 HOST = "git.example.com"
 
@@ -61,6 +61,39 @@ def resolver(monkeypatch: pytest.MonkeyPatch, *answers: list[str]) -> list[str]:
 def test_an_address_of_another_form_is_refused(address: str) -> None:
     with pytest.raises(AddressRefused):
         parse(address)
+
+
+@pytest.mark.parametrize(
+    ("page", "https", "ssh"),
+    [
+        ("github.com/acme/x/tree/19.0", "github.com/acme/x", "github.com:acme/x"),
+        ("github.com/acme/x.git/tree/19.0", "github.com/acme/x", "github.com:acme/x"),
+        ("GitHub.com/acme/x/blob/19.0/a/b.py", "github.com/acme/x", "github.com:acme/x"),
+        ("bitbucket.org/acme/x/src/main/", "bitbucket.org/acme/x", "bitbucket.org:acme/x"),
+        ("git.example.com/a/b/x/-/tree/19.0", "git.example.com/a/b/x", "git.example.com:a/b/x"),
+        ("git.example.com:8443/a/x/-/tree/1", "git.example.com:8443/a/x", "git.example.com:a/x"),
+    ],
+)
+def test_a_page_of_the_git_host_is_refused_with_the_addresses_to_use(
+    page: str, https: str, ssh: str
+) -> None:
+    with pytest.raises(AddressRefused) as refused:
+        not_a_page(parse(f"https://{page}"))
+    assert f"https://{https}, or git@{ssh} " in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://github.com/acme/x",
+        "https://github.com/acme/x.git",
+        "https://github.com/acme/x/",
+        "https://git.example.com/a/b/c/tree/x",  # groups in groups, and one is called tree
+        "git@github.com:acme/x.git",
+    ],
+)
+def test_the_address_of_a_repository_is_not_taken_for_a_page(address: str) -> None:
+    not_a_page(parse(address))
 
 
 @pytest.mark.parametrize(
