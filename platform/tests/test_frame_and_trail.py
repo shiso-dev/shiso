@@ -22,15 +22,22 @@ def web(user: User) -> WebClient:
     return client
 
 
-def reader(ui_world) -> User:
-    """Sees one project and may add nothing."""
-    user = User.objects.create(username="frame-operations")
+def one_project(ui_world, role: str) -> User:
+    user = User.objects.create(username=f"frame-{role}")
     Grant.objects.create(
-        user=user,
-        role=Role.objects.get(key="operations"),
-        project=ui_world["prod"].project,
+        user=user, role=Role.objects.get(key=role), project=ui_world["prod"].project
     )
     return user
+
+
+def reader(ui_world) -> User:
+    """Sees one project and may add nothing."""
+    return one_project(ui_world, "operations")
+
+
+def consultant(ui_world) -> User:
+    """Sees one project and may add clients and projects."""
+    return one_project(ui_world, "functional_consultant")
 
 
 def offered(user: User) -> dict[str, bool]:
