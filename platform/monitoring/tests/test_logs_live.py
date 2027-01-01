@@ -91,7 +91,9 @@ def test_a_request_published_between_polls_is_picked_up_on_the_next_poll():
     agent, client = make_agent()
     got: list[Any] = []
     asker = threading.Thread(
-        target=lambda: got.append(transport.BusTransport(timeout=8).read(agent.pk, REQUEST))
+        target=_then_close(
+            lambda: got.append(transport.BusTransport(timeout=8).read(agent.pk, REQUEST))
+        )
     )
     asker.start()
     time.sleep(0.6)  # the agent is between polls: nothing is listening for the request
@@ -123,7 +125,9 @@ def test_a_request_row_holds_only_parameters_and_lives_20_seconds():
     }
     agent, _ = make_agent()
     asker = threading.Thread(
-        target=lambda: _quiet(transport.BusTransport(timeout=1.5).read, agent.pk, REQUEST)
+        target=_then_close(
+            lambda: _quiet(transport.BusTransport(timeout=1.5).read, agent.pk, REQUEST)
+        )
     )
     asker.start()
     time.sleep(0.5)
@@ -132,6 +136,16 @@ def test_a_request_row_holds_only_parameters_and_lives_20_seconds():
     assert timedelta(seconds=15) < row.expires_at - timezone.now() <= timedelta(seconds=20)
     asker.join(5)
     assert not LogRequest.objects.exists()  # the person gave up: the row went with them
+
+
+def _then_close(work: Any) -> Any:
+    def run() -> None:
+        try:
+            work()
+        finally:
+            connection.close()  # the thread's own, which nothing else gives back
+
+    return run
 
 
 def _quiet(fn: Any, *args: Any) -> None:
