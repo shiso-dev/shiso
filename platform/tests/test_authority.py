@@ -1,5 +1,6 @@
 """P09: AuthorityContext, scoped viewsets and the cross-client denial suite (A01)."""
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -56,6 +57,7 @@ from shiso.interface_preferences import (
 from shiso.navigation import NavigationView
 from shiso.search import SearchView
 from shiso.server_errors import ServerErrorView
+from source.controllers.trigger_link import follow
 
 pytestmark = pytest.mark.django_db
 
@@ -360,6 +362,10 @@ def test_admin_sees_all_and_can_create_update_and_delete(users, world):
 
 # Views that expose no client-owned data. Each entry needs a reason.
 ALLOWLIST = {
+    follow: (
+        "a trigger link: the secret in the address is the whole right, and it allows one thing, a "
+        "look for new commits; all else is 404 (test_trigger_link)"
+    ),
     NotificationPreferenceView: (
         "own choice only: the address names no person, other fields are ignored "
         "(test_notification_choice)"
@@ -426,13 +432,13 @@ ALLOWLIST = {
 }
 
 
-def api_view_classes(patterns=None, prefix="") -> list[type]:
+def api_view_classes(patterns=None, prefix="") -> list[Any]:
     found = []
     for p in patterns if patterns is not None else get_resolver().url_patterns:
         if isinstance(p, URLResolver):
             found += api_view_classes(p.url_patterns, prefix + str(p.pattern))
         elif isinstance(p, URLPattern) and (prefix + str(p.pattern)).startswith("api/"):
-            found.append(p.callback.cls)  # type: ignore[attr-defined]
+            found.append(getattr(p.callback, "cls", p.callback))  # a function stands for itself
     return found
 
 
@@ -442,12 +448,12 @@ def test_every_api_view_is_scoped_administrator_only_or_allowlisted():
     unprotected = [
         v.__name__
         for v in views
-        if not issubclass(v, ScopedViewSet)
+        if v not in ALLOWLIST
+        and not issubclass(v, ScopedViewSet)
         and not (
             IsAdministrator in getattr(v, "permission_classes", [])
             and "get_permissions" not in vars(v)
         )
-        and v not in ALLOWLIST
     ]
     assert unprotected == [], f"unscoped API views: {unprotected}"
     assert set(ALLOWLIST) <= views  # no stale allowlist entries

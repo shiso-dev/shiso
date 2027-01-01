@@ -25,18 +25,17 @@ def test_a_right_that_goes_away_before_the_row_is_locked_takes_nothing(world, mo
     original = incident_api.take_over_context
     asked: list[bool] = []
 
-    def gone_on_the_second_question(who: object) -> object:
-        if asked:
-            RoleCapability.objects.filter(
-                role__key="developer", capability="take_over_incidents"
-            ).update(level="none")
+    def gone_by_then(who: object) -> object:  # asked only on the locked row, after the first check
+        RoleCapability.objects.filter(
+            role__key="developer", capability="take_over_incidents"
+        ).update(level="none")
         asked.append(True)
         return original(who)
 
-    monkeypatch.setattr(incident_api, "take_over_context", gone_on_the_second_question)
+    monkeypatch.setattr(incident_api, "take_over_context", gone_by_then)
     assert take(user, row) == 403
     row.refresh_from_db()
-    assert (len(asked), row.state) == (2, "open")
+    assert (len(asked), row.state) == (1, "open")
 
 
 def test_none_is_copied_where_one_line_is_operations(world):

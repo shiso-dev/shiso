@@ -27,4 +27,5 @@ def follow(request: HttpRequest, secret: str) -> HttpResponse:
 
 
 class TriggerLink(Controller):
-    trigger_link = route(f"{trigger_links.PATH}/<str:secret>", name="trigger_link", view=follow)
+    # written out: who reads a module before it is installed sees the address (`trigger_links.PATH`)
+    trigger_link = route("api/v1/hooks/git/<str:secret>", name="trigger_link", view=follow)
