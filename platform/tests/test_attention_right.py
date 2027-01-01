@@ -171,14 +171,13 @@ def test_an_incident_of_failed_operations_stands_instead_of_their_rows(world):  
     # the numbers on the clients leave out the same rows
     added = {client: number - before[client] for client, number in numbers(boss).items()}
     assert added == {world.a.pk: 2, world.b.pk: 3}
-    # who sees the operations of an environment but not its incidents keeps their rows
+    # no permission shows the operations of an environment without its incidents: without
+    # "view_inventory" neither is there (a server above has the person who sees no incidents)
     blind = make_user("no-incidents")
     Grant.objects.create(user=blind, role=Role.objects.get(key="developer"), client=world.a)
     for capability in ("view_inventory", "receive_alerts"):
         PersonCapability.objects.create(user=blind, capability=capability, level="none")
-    assert of(blind, "failed_operation", "open_incident") == {
-        row("failed_operation", failed[key]) for key in ("A1-stg", "A2-stg", "A1-prod")
-    }
+    assert of(blind, "failed_operation", "open_incident") == set()
 
 
 # --- the end of a failed operation ---------------------------------------------------------------
