@@ -112,7 +112,11 @@ function ConfirmFacts({
     .split(",")
     .map((name) => nodes.find((node) => node.field === name))
     .filter((node) => node !== undefined)
-    .filter((node) => text(record[node.field!]) && shows(node, record));
+    // a link to one record is a list
+    .filter((node) => {
+      const value = record[node.field!];
+      return (Array.isArray(value) ? value.length : text(value)) && shows(node, record);
+    });
   return (
     <FieldGroup>
       {facts.map((node) => (

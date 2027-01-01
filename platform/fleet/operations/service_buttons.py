@@ -5,33 +5,35 @@ the operation is then made at the operations address, where the same rules refus
 from collections.abc import Sequence
 from typing import Any
 
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from rest_framework.request import Request
 
 from base.accounts import permission_keys
 from base.accounts.action_reasons import NotAllowed
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import AuthorityContext, visible_clients, visible_environments
 from base.accounts.models import User
 from base.tenancy.models import Environment
+from base.view_engine import access
 from base.view_engine.model_api import ModelAction
-from fleet.agents.models import Host
+from fleet.agents.models import AgentTask, Host
 from fleet.agents.services import host_status
 from fleet.operations import approvals, record_filters, services
-from fleet.operations.actions import ACTIONS, Targets, needs_approval
+from fleet.operations.actions import ACTIONS, Targets, needs_approval, reach
 from fleet.operations.models import Operation
 from fleet.permission_keys import DISCOVER_HOSTS
 from fleet.service_control import planning
 
-VERBS = {"restart": "restarted", "start": "started", "stop": "stopped"}  # with what each does
+VERBS = ("restart", "start", "stop")
 NOT_OFFERED = "Offered in another place."
 OFFLINE = "The server is offline."
 S = Operation.State
 UNDER_WAY: dict[str, str] = {
-    S.REQUESTED: "waiting to start",
-    S.PLANNING: "waiting to start",
+    S.REQUESTED: "queued",
+    S.PLANNING: "queued",
     S.WAITING_FOR_APPROVAL: "waiting for approval",
-    S.QUEUED: "waiting to start",
+    S.QUEUED: "queued",
     S.RUNNING: "running",
     S.CANCELING: "running",
     S.VERIFYING: "running",
@@ -123,13 +125,16 @@ def check_service(ctx: AuthorityContext, resource: Any, verb: str) -> str | None
     return _blocked(verb, targets, _named(resource), person, [resource], record_filters.NONE)
 
 
-def _consequence(verb: str, services_count: int, *, waits: bool, code: bool) -> str:
-    what = "The service is" if services_count == 1 else "The services are"
-    if code:
-        when = "after you approve it with your two-step code"
-    else:
-        when = "once somebody else has approved it" if waits else "now"
-    return f"{what} {VERBS[verb]} {when}."
+NOBODY_WORKS = "Nobody can work in this Odoo"
+EFFECT = {  # what the people in that Odoo notice
+    "restart": f"{NOBODY_WORKS} until it answers again.",
+    "start": "People can work in this Odoo again once it answers.",
+    "stop": f"{NOBODY_WORKS}, and its scheduled actions do not run, until somebody starts it. "
+    "PostgreSQL keeps running. It may start again when the server restarts.",
+}
+ON_APPROVAL = " This happens once somebody else has approved it."
+UNKNOWN_USERS = "SHISO does not know which environments use it."
+OTHERS_USE = "Other environments also use it."
 
 
 def _serves_production(runtime: Any) -> bool:
@@ -137,6 +142,78 @@ def _serves_production(runtime: Any) -> bool:
     environments = runtime.certain_environments()
     production = Environment.objects.filter(pk__in=environments, kind=Environment.Kind.PRODUCTION)
     return None in environments or production.exists()
+
+
+def whose(targets: Targets, effects: list[dict[str, Any]], viewer: User) -> dict[str, Any]:
+    """The client and environments a window names, each only for who may see it, and a sentence for
+    what else the service serves: never whose, never how many."""
+    ctx = AuthorityContext.for_user(viewer)
+    own = {t["id"] for t in targets if t["type"] == "environment"}
+    shared, unknown = reach(effects)
+    served: set[int | None] = set(shared)
+    if not own:
+        for runtime in _runtimes_of(effects):
+            served |= runtime.certain_environments()
+    ids = own or {pk for pk in served if pk is not None}
+    names, _ = planning.affected_each(ids, viewer)
+    client = (
+        visible_clients(ctx)
+        .filter(environments__pk__in=own)
+        .values_list("name", flat=True)
+        .first()
+    )
+    hidden = len(ids) - len(names) if not own else len(set(shared) - own)
+    if unknown or None in served:
+        also = UNKNOWN_USERS
+    else:
+        also = OTHERS_USE if hidden else ""
+    return {
+        "client": client or "",
+        "environments": [{"name": name, "production": prod} for name, prod in names],
+        "also": also,
+    }
+
+
+def _runtimes_of(effects: list[dict[str, Any]]) -> list[Any]:
+    """The adopted Odoo service of each effect of a service plan, in their order."""
+    resources = apps.get_model("discovery", "Resource")
+    adopted = resources.objects.filter(kind="runtime", state="adopted")
+    on_hosts = list(adopted.filter(host_id__in=[e["host_id"] for e in effects]))
+    return [
+        runtime
+        for effect in effects
+        for runtime in on_hosts
+        if runtime.host_id == effect["host_id"]
+        and _named(runtime).items() <= effect["args"].items()
+    ]
+
+
+def service_name(effect: dict[str, Any]) -> str:
+    return effect["args"].get("unit") or effect["args"].get("container")
+
+
+def _named_value(runtime: Any) -> str:
+    return next(iter(_named(runtime).values()))
+
+
+def _services(
+    verb: str, effects: list[dict[str, Any]], servers: dict[int, str]
+) -> list[dict[str, str]]:
+    """Each service of the window; of several, also what happens to it."""
+    down = {
+        (r.host_id, _named_value(r)) for r in _runtimes_of(effects) if r.runs() is False
+    }
+    found = []
+    for effect in effects:
+        row = {"name": service_name(effect)}
+        if server := servers.get(effect["host_id"]):
+            row["server"] = server
+        if len(effects) > 1:
+            stopped = (effect["host_id"], row["name"]) in down
+            started = "" if verb == "stop" else ", will be started"
+            row["state"] = f"stopped{started}" if stopped else "running"
+        found.append(row)
+    return found
 
 
 def answer(
@@ -164,17 +241,12 @@ def answer(
         answered_by = approvals.waits_words(ask, kind, targets, effects, excluded, person)
     return {
         "request": ask,
-        "services": [
-            {
-                "name": e["args"].get("unit") or e["args"].get("container"),
-                **({"server": servers[e["host_id"]]} if servers else {}),
-            }
-            for e in effects
-        ],
+        "services": _services(verb, effects, servers),
+        **whose(targets, effects, person),
         "production": production,
         "code": code,
         "answered_by": answered_by,
-        "consequence": _consequence(verb, len(effects), waits=waits, code=code),
+        "consequence": EFFECT[verb] + (ON_APPROVAL if waits and not code else ""),
     }
 
 
@@ -201,3 +273,71 @@ def service_button(verb: str) -> ModelAction:
         return answer(request, verb, targets, _named(resource), ask=False, production=production)
 
     return ModelAction(key=verb, check=check, run=run, operation="read", shows_reason=True)
+
+
+def _service_verb(operation: Operation) -> str:
+    """"restart" of a restart, start or stop; "" of any other operation."""
+    verb = operation.action_type.rpartition(".")[2]
+    return verb if operation.action_type == action_type(verb) and verb in VERBS else ""
+
+
+def window_of(operation: Operation, viewer: User) -> dict[str, Any] | None:
+    """What the window Approve says about a restart, start or stop."""
+    if not (verb := _service_verb(operation)):
+        return None
+    effects = services.latest_effects(operation)
+    return {
+        "consequence": EFFECT[verb],
+        "services": [service_name(effect) for effect in effects],
+        **whose(operation.targets, effects, viewer),
+    }
+
+
+def _listed_services(effects: list[dict[str, Any]]) -> str:
+    return " and ".join(service_name(effect) for effect in effects)
+
+
+def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
+    """What a failed restart, start or stop did and did not do, and what to do next. `{time}` in
+    the text is `at`, in the reader's own clock."""
+    verb = _service_verb(operation)
+    if not verb or operation.state != Operation.State.FAILED:
+        return None
+    effects = services.latest_effects(operation)
+    ended = dict(
+        AgentTask.objects.filter(operation=operation).values_list("step_id", "state")
+    )
+    bad = {AgentTask.State.FAILED, AgentTask.State.REJECTED}
+    failed = [e for e in effects if ended.get(e.get("step_id")) in bad]
+    untouched = [
+        e
+        for e in effects
+        if ended.get(e.get("step_id")) not in {*bad, AgentTask.State.SUCCEEDED}
+    ]
+    ctx = AuthorityContext.for_user(viewer)
+    seen = access.load().scoped("discovery.Resource", ctx)
+    runtimes = _runtimes_of(failed)
+    links = [
+        {"label": _named_value(r), "href": f"/resources/{r.pk}"}
+        for r in runtimes
+        if seen.filter(pk=r.pk).exists()
+    ]
+    own = [t["id"] for t in operation.targets if t["type"] == "environment"]
+    links += [
+        {"label": env.name, "href": f"/environments/{env.pk}"}
+        for env in visible_environments(ctx).filter(pk__in=own)
+    ]
+    parts, at = [], None
+    if failed:
+        part = f"{_listed_services(failed)} did not {verb}"
+        if len(runtimes) == 1 and (running := runtimes[0].runs()) is not None:
+            part += f"; last seen {'running' if running else 'stopped'}, {{time}}"
+            at = runtimes[0].last_seen.isoformat()
+        parts.append(f"{part}.")
+    if untouched:
+        were = "was" if len(untouched) == 1 else "were"
+        parts.append(f"{_listed_services(untouched)} {were} not touched.")
+    log = f"Read the log of {_listed_services(failed)}, then " if failed else ""
+    where = "the environment" if own else "the page of the service"
+    parts.append(f"{log}{verb} again from {where}.")
+    return {"text": " ".join(parts), "at": at, "links": links}

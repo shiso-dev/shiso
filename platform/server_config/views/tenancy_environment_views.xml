@@ -14,7 +14,7 @@
                  help="Whether the server is prepared for what SHISO does here, such as backups. An administrator sets it up with Set up on server, later in the gear menu.&#10;Things of others: databases, services and folders of other environments that this Odoo's code can reach."/>
         </xpath>
         <xpath expr="//button[@name='delete']" position="before">
-          <button name="set_up_server" string="Set up on server" dialog="server_setup"/>
+          <button name="set_up_server" string="Set up on server" dialog="server_setup" phone_menu="1"/>
           <button name="change_server_setup" string="Server setup…" class="btn-menu"
                   dialog="server_setup"/>
         </xpath>

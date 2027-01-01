@@ -53,7 +53,7 @@
     <field name="arch" type="xml">
       <xpath expr="//header" position="inside">
         <field name="alert" readonly="1" widget="problem_line"/>
-        <field name="stopped_on_purpose" readonly="1" widget="stopped_line"/>
+        <field name="odoo_state" readonly="1" widget="odoo_state"/>
       </xpath>
     </field>
   </record>

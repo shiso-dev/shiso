@@ -3400,6 +3400,17 @@ textarea.secret {
   min-block-size: 1lh;
   margin-block: var(--space-2) 0;
 }
+/* under the name, in a row of its own */
+.recordTitle .serviceLine {
+  flex-basis: 100%;
+  margin: 0;
+}
+.serviceLine a {
+  white-space: nowrap;
+}
+.serviceLine[data-tone="danger"] {
+  color: var(--danger);
+}
 .serviceName {
   display: block;
 }

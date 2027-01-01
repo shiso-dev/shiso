@@ -49,7 +49,9 @@ export function actionWords(
       toast: `${name} was ${verb}d.`,
       subject: "",
     };
-  const [first, ...rest] = label.trim().split(/\s+/);
+  const [first, ...words] = label.trim().split(/\s+/);
+  // "Accept this change" is said afterwards as "Change accepted."
+  const rest = words[0] === "this" ? words.slice(1) : words;
   const phrasal = rest.length > 0 && PARTICLES.has(rest[0].toLowerCase());
   const said = past(first);
   const toast =

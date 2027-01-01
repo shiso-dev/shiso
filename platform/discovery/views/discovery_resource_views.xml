@@ -39,7 +39,7 @@
                   confirm="You confirm that this is still the same Odoo service."
                   confirm_fields="open_change"/>
           <button name="assign_again" string="Assign again"
-                  confirm="Its Odoo service then counts as this environment's."
+                  confirm="SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment."
                   confirm_fields="environment_link"/>
           <field name="service_doubt" readonly="1" widget="problem_line"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"

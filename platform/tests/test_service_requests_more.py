@@ -18,7 +18,7 @@ from fleet.operations import approvals, services
 from fleet.operations.models import Operation
 from monitoring import planned_stops
 from monitoring.tests.alerts_helpers import evaluate_at, incidents, minute, put_platform
-from monitoring.tests.test_planned_stops import BAD, Odoo
+from tests.test_planned_stops import BAD, Odoo
 from tests.test_service_control_ends import nothing_starts
 from tests.test_service_requests import RUNS, Team, outcome, page, state
 from workflows import activities

@@ -23,12 +23,18 @@ import styles from "./Views.module.css";
 
 const OPERATIONS = modelRoute("operations.operation");
 const REASON_LENGTH = 500; // the server's limit
+const ABANDONED = "Closed without a valid code."; // the reason of the cancel
 const BLANK = "\u00a0"; // keeps the height of a line until the facts are there
 
 /** What the server says before the operation is made. */
 interface Facts {
   request: boolean;
-  services: { name: string; server?: string }[];
+  services: { name: string; server?: string; state?: string }[];
+  client?: string;
+  /** Whom a service serves, on its own page. */
+  environments?: { name: string; production: boolean }[];
+  /** That it serves more, without saying whose. */
+  also?: string;
   production: boolean;
   code: boolean;
   /** Who can answer, where somebody else has to. */
@@ -84,13 +90,12 @@ export default function ServiceDialog({
   );
   const facts = asking.data;
   const waits = Boolean(facts && (facts.request || facts.answered_by));
-  const waiting = `${word} requested. Waiting for approval.`;
   const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
   // kept after a wrong code: the next try approves this same operation
   const made = useRef<Made | null>(null);
   const intent = useRef(createIntent());
-  const write = useSend(close, () => (waits ? waiting : `${word} started.`));
+  const write = useSend(close, () => (waits ? "" : `${word} queued.`));
   const body = useRef<HTMLDivElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   // In the only field, else on the button; a stop without a field starts on Cancel.
@@ -132,12 +137,25 @@ export default function ServiceDialog({
         { plan_revision: made.current.plan_revision, code: code.trim() },
       );
   }
-  /** Closing after the operation was made leaves it waiting, and says so. */
-  function leave() {
-    if (made.current) {
-      notify(waiting);
-      void write.reread();
+  /** Closing after a wrong code cancels the operation this window made. */
+  async function cancel(id: string) {
+    try {
+      await writeJSON(
+        recordPath(OPERATIONS, id, "cancel"),
+        "POST",
+        startData.csrf_token,
+        { reason: ABANDONED },
+      );
+    } catch {
+      notify(
+        `The ${word.toLowerCase()} still waits for approval. Cancel it on its page.`,
+        "error",
+      );
     }
+    void write.reread();
+  }
+  function leave() {
+    if (made.current) void cancel(made.current.id);
     close();
   }
   return (
@@ -152,6 +170,11 @@ export default function ServiceDialog({
         <DialogBody>
           <div ref={body}>
             <FieldGroup>
+              {facts?.client && (
+                <FieldRow label="Client" field={false}>
+                  <span>{facts.client}</span>
+                </FieldRow>
+              )}
               {!service && (
                 <FieldRow label="Environment" field={false}>
                   <span>
@@ -160,9 +183,20 @@ export default function ServiceDialog({
                   </span>
                 </FieldRow>
               )}
+              {service && Boolean(facts?.environments?.length) && (
+                <FieldRow label="Environment" field={false}>
+                  <span>
+                    {facts!.environments!.map((one) => (
+                      <span key={one.name} className={styles.serviceName}>
+                        {one.production && <ProductionSign />}
+                        {one.name}
+                      </span>
+                    ))}
+                  </span>
+                </FieldRow>
+              )}
               <FieldRow label="Service" field={false}>
                 <span>
-                  {service && facts?.production && <ProductionSign />}
                   {facts
                     ? facts.services.map((one) => (
                         <span
@@ -171,6 +205,7 @@ export default function ServiceDialog({
                         >
                           {one.name}
                           {one.server && <small> on {one.server}</small>}
+                          {one.state && <small>: {one.state}</small>}
                         </span>
                       ))
                     : BLANK}
@@ -187,7 +222,7 @@ export default function ServiceDialog({
                     onChange={(event) => setReason(event.target.value)}
                   />
                   <FieldHelp id="service-answered-by">
-                    {facts?.answered_by || BLANK}
+                    The approver reads this.
                   </FieldHelp>
                 </FieldRow>
               )}
@@ -208,9 +243,9 @@ export default function ServiceDialog({
             {!facts && !request && record.kind === "production" && (
               <div className={styles.serviceReserved} />
             )}
+            {facts?.also && <p>{facts.also}</p>}
             <p>{facts?.consequence ?? BLANK}</p>
-            {stop && <p>It may start again when the server restarts.</p>}
-            {!request && !facts?.code && facts?.answered_by && (
+            {!facts?.code && facts?.answered_by && (
               <p>{facts.answered_by}</p>
             )}
             <RequestState error={asking.error} retry={() => asking.mutate()} />

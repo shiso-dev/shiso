@@ -3,13 +3,56 @@ import { waitPoll } from "../../lib/limits";
 import { UNDER_WAY } from "../../lib/services";
 import { useUnderWay } from "../../lib/use-scan-running";
 import type { RecordData } from "../../lib/view-types";
-import { serviceWord } from "./service-words";
+import { clock, serviceWord } from "./service-words";
 import { RecordLink } from "./RecordLink";
-import { text } from "./Fields";
+import { object, Status, text } from "./Fields";
 import styles from "./Views.module.css";
 
-/** Where the restart, start or stop of this record stands, while there is one. The line keeps its
- * place, so nothing on the page moves when it comes and goes. */
+interface State {
+  kind: string;
+  text: string;
+  at: string | null;
+  by: string | null;
+  href: string | null;
+}
+
+/** Today's time alone; of another day, the date too. */
+function when(at: string): string {
+  const day = new Date(at);
+  return day.toDateString() === new Date().toDateString()
+    ? clock(at)
+    : day.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** The state of an Odoo with nothing under way, as the server words it. */
+function Resting({ state }: { state: State }) {
+  const onPurpose = state.kind === "stopped_on_purpose";
+  const time = state.at && when(state.at);
+  const link = time && state.href && (
+    <RecordLink to={state.href} label={time} />
+  );
+  if (onPurpose)
+    return (
+      <>
+        <Status
+          value=""
+          look={{ label: state.text, tone: "neutral", icon: "circle-stop" }}
+        />
+        {state.by ? ` by ${state.by}` : ""}, {link || time}
+      </>
+    );
+  if (state.href)
+    return (
+      <RecordLink
+        to={state.href}
+        label={time ? `${state.text} ${time}` : state.text}
+      />
+    );
+  return <>{time ? `${state.text} ${time}` : state.text}</>;
+}
+
+/** Where the Odoo of this record stands: the operation under way, else what the server last saw.
+ * The line keeps its place, so nothing on the page moves when it changes. */
 export default function ServiceLine({
   model,
   record,
@@ -48,10 +91,19 @@ export default function ServiceLine({
         Date.parse(text((operation as { created_at?: unknown }).created_at)),
       ),
   );
+  const state = record.odoo_state ? (record.odoo_state as State) : null;
+  // the warning above may say the same already
+  const said = state && state.text !== object(record.alert).text;
   return (
-    <p className={styles.serviceLine}>
-      {found && (
+    <p
+      role="status"
+      className={styles.serviceLine}
+      data-tone={!found && state?.kind === "failed" ? "danger" : undefined}
+    >
+      {found ? (
         <RecordLink to={`/operations/${found.id}`} label={serviceWord(found)} />
+      ) : (
+        said && <Resting state={state} />
       )}
     </p>
   );

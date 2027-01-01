@@ -21,7 +21,7 @@ from fleet.operations import approvals, services
 from fleet.operations.models import Operation
 from monitoring import planned_stops
 from monitoring.tests.alerts_helpers import evaluate_at, incidents, minute, put_env
-from monitoring.tests.test_planned_stops import BAD, DOWN_ALARMS, UP, Odoo
+from tests.test_planned_stops import BAD, DOWN_ALARMS, UP, Odoo
 from tests.test_service_requests import URL, Team
 from workflows.tests.service_control_helpers import make_runtime
 from workflows.tests.service_control_helpers import one_connection as one_connection

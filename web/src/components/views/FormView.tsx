@@ -592,6 +592,7 @@ export function FormView({
           </Columns>
         )}
         {!(form || creating) &&
+          model === "discovery.Resource" &&
           header?.children?.some(
             (child) => child.dialog === "service" && offered(record, child),
           ) && (

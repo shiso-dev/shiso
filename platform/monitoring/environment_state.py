@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.request import Request
 
@@ -16,6 +16,9 @@ from base.inheritance import compute, once
 from base.view_engine import access
 from base.view_engine.looks import look
 from discovery import workspace
+from fleet.operations import record_filters
+from fleet.operations.models import Operation
+from fleet.operations.read_api import display_name
 from monitoring import health, readings
 from monitoring.models import AlertRule, Incident
 from monitoring.models.incident import ACTIVE
@@ -129,6 +132,11 @@ def _state(one: health.Judged, problem: Problem | None) -> State:
     return State(problem.short, shown, problem, one.stop)
 
 
+def _judged(request: Request, records: Sequence[Any]) -> dict[int, health.Judged]:
+    key = ("environment_judged", *(r.pk for r in records))
+    return once(request, key, lambda: health.judged(records, timezone.now()))
+
+
 def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
     """The one answer for the line, the mark, the order of the table and Status. Worst first: an
     incident the person may read, a failed status, the agent gone, the disk of the server at the
@@ -137,7 +145,7 @@ def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
     def read() -> dict[int, State]:
         now = timezone.now()
         incidents = active_incidents(request, records)
-        found = health.judged(records, now)
+        found = _judged(request, records)
         values = health.server_values(found, now)
         seen = compute(records, request, "observation")["observation"]
         disk = AlertRule.objects.get(event_type="disk_usage_high")
@@ -152,6 +160,89 @@ def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
         }
 
     return once(request, ("environment_states", *(r.pk for r in records)), read)
+
+
+ENDED = (Operation.State.SUCCEEDED, Operation.State.FAILED, Operation.State.NEEDS_ATTENTION)
+BAD_ENDS = {
+    Operation.State.FAILED: "failed",
+    Operation.State.NEEDS_ATTENTION: "needs attention",
+}
+
+
+def _line(kind: str, text: str, operation: Operation | None = None) -> dict[str, Any]:
+    return {"kind": kind, "text": text, "at": None, "by": None, "href": None, "op": operation}
+
+
+def _last_ended(environment_id: int, services: Sequence[Any]) -> Operation | None:
+    """The newest restart, start or stop of its Odoo that ran to an end: from the environment, or
+    from the page of one of its services. A cancelled or rejected one changed nothing."""
+    own = Q(target_rows__target_environment_id=environment_id)
+    found = Operation.objects.filter(
+        own | record_filters.on_services(services),
+        action_type__startswith="core.service.",
+        state__in=ENDED,
+        finished_at__isnull=False,
+    )
+    return found.select_related("principal").order_by("-finished_at").first()
+
+
+def _runs(service: Any, last: Operation | None) -> bool | None:
+    """As last seen: by the scan, or by a restart or start that succeeded after it."""
+    seen_since = last and last.state == Operation.State.SUCCEEDED and last.finished_at
+    if seen_since and seen_since > service.last_seen and last.action_type != "core.service.stop":
+        return True
+    return service.runs()
+
+
+def _resting(one: health.Judged, last: Operation | None, named: set[int]) -> dict[str, Any]:
+    """The state of an Odoo with no operation under way, the worst first."""
+    if last and (how := BAD_ENDS.get(last.state)):
+        verb = last.action_type.rpartition(".")[2].capitalize()
+        return _line("failed", f"{verb} {how}", last)
+    if one.stop:
+        return _line("stopped_on_purpose", health.STATUS_WORDS["stopped"])
+    if one.status == "agent_gone" or one.status in health.FAILED:
+        return _line("problem", health.STATUS_WORDS[one.status])
+    runs = {service: _runs(service, last) for service in one.services}
+    down = [service for service, running in runs.items() if running is False]
+    # with one service, a check that just answered is newer than the last scan
+    if down and not (len(runs) == 1 and one.status == "healthy"):
+        if len(down) == len(runs):
+            return _line("stopped", health.STATUS_WORDS["service_stopped"])
+        names = ", ".join(s.name for s in down if s.pk in named)
+        text = f"{len(down)} of {len(runs)} services stopped"
+        return _line("stopped", f"{text}: {names}" if names else text)
+    if all(runs.values()) or one.status in ("healthy", "business_failed"):
+        return _line("running", "Running")
+    return _line("unchecked", "Not checked yet")
+
+
+def odoo_states(request: Request, records: Sequence[Any]) -> dict[int, dict[str, Any] | None]:
+    """The line under the name of each environment that has an Odoo. Who did it, and the way to the
+    operation, only for who may read that operation."""
+    judged = _judged(request, records)
+    ctx = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
+    rules = access.load()
+    services = [service.pk for one in judged.values() for service in one.services]
+    named = set(
+        rules.scoped("discovery.Resource", ctx).filter(pk__in=services).values_list("pk", flat=True)
+    )
+    result: dict[int, dict[str, Any] | None] = {}
+    for pk, one in judged.items():
+        if not one.services:
+            result[pk] = None
+            continue
+        line = _resting(one, _last_ended(pk, one.services), named)
+        if line["kind"] == "stopped_on_purpose":
+            line["op"] = Operation.objects.select_related("principal").filter(pk=one.stop).first()
+        if operation := line.pop("op"):
+            line["at"] = (operation.finished_at or operation.created_at).isoformat()
+            readable = rules.scoped("operations.Operation", ctx).filter(pk=operation.pk)
+            if readable.exists():
+                line["href"] = f"/operations/{operation.pk}"
+                line["by"] = display_name(operation.principal)
+        result[pk] = line
+    return result
 
 
 def summary(found: Sequence[State]) -> tuple[str, dict[str, str] | None]:

@@ -36,7 +36,14 @@ from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents import steps as agent_steps
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
-from fleet.operations import approvals, decisions, plan_view, record_filters, services
+from fleet.operations import (
+    approvals,
+    decisions,
+    plan_view,
+    record_filters,
+    service_buttons,
+    services,
+)
 from fleet.operations.actions import (
     ACTIONS,
     ATTENTION_WORDS,
@@ -52,6 +59,29 @@ UNREAD_REASON = "You do not see the reason: that needs full access to the logs."
 OLDER_SOFTWARE = (
     "The {} on {} is too old for this setting: the memory of the job. "
     "The limit in the job's own unit applies."
+)
+
+
+def _nullable_object(**properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "nullable": True,
+        "required": list(properties),
+        "properties": properties,
+    }
+
+
+_TEXT = {"type": "string"}
+_LIST = {"type": "array", "items": {"type": "object", "additionalProperties": True}}
+SERVICE_WINDOW = _nullable_object(
+    consequence=_TEXT,
+    services={"type": "array", "items": _TEXT},
+    client=_TEXT,
+    environments=_LIST,
+    also=_TEXT,
+)
+FAILURE_NOTE = _nullable_object(
+    text=_TEXT, at={"type": "string", "format": "date-time", "nullable": True}, links=_LIST
 )
 
 
@@ -369,6 +399,18 @@ class OperationDetailSerializer(OperationSerializer):
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
     skips_approval = serializers.SerializerMethodField()
+    service_window = serializers.SerializerMethodField()
+    failure_note = serializers.SerializerMethodField()
+
+    @extend_schema_field(SERVICE_WINDOW)
+    def get_service_window(self, obj: Operation) -> dict[str, Any] | None:
+        viewer = self.context["request"].user
+        return service_buttons.window_of(obj, viewer) if self.reads_plan(obj) else None
+
+    @extend_schema_field(FAILURE_NOTE)
+    def get_failure_note(self, obj: Operation) -> dict[str, Any] | None:
+        viewer = self.context["request"].user
+        return service_buttons.failure_note(obj, viewer) if self.reads_plan(obj) else None
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -737,7 +779,7 @@ class OperationDetailSerializer(OperationSerializer):
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
             "approval_note", "has_steps", "run_seconds", "skips_approval",
-            "is_request", "reason",
+            "is_request", "reason", "service_window", "failure_note",
         ]  # fmt: skip
 
 

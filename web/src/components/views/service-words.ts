@@ -4,13 +4,26 @@ export function verbWord(name: string): string {
   return verb.charAt(0).toUpperCase() + verb.slice(1);
 }
 
-const HOW: Record<string, string> = {
-  waiting_for_approval: "waiting for approval",
-  running: "running",
-  canceling: "running",
-  verifying: "running",
+const DOING: Record<string, string> = {
+  Restart: "Restarting",
+  Start: "Starting",
+  Stop: "Stopping",
 };
+const STARTED = new Set(["running", "canceling", "verifying"]);
 
-/** "Restart: running", the words of the page's line about an operation. */
-export const serviceWord = (operation: Record<string, unknown>) =>
-  `${verbWord(String(operation.action_type))}: ${HOW[String(operation.state)] ?? "waiting to start"}`;
+export const clock = (value: string) =>
+  new Date(value).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** "Stop queued", "Stopping since 14:02", "Restart waits for approval": the page's line about an
+ * operation under way. */
+export function serviceWord(operation: Record<string, unknown>): string {
+  const verb = verbWord(String(operation.action_type));
+  const state = String(operation.state);
+  if (state === "waiting_for_approval") return `${verb} waits for approval`;
+  return STARTED.has(state)
+    ? `${DOING[verb]} since ${clock(String(operation.updated_at))}`
+    : `${verb} queued`;
+}

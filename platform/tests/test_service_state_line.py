@@ -8,9 +8,9 @@ import pytest
 
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin
-from discovery.models import Resource
+from discovery.models import Relation, Resource
+from discovery.models.resource import UNCONFIRMED
 from fleet.operations.models import Operation
-from monitoring.tests.test_planned_stops import BAD
 from tests.test_service_buttons import (
     ENVIRONMENTS,
     MODELS,
@@ -124,6 +124,15 @@ def test_a_halfway_restart_says_what_did_not_restart_and_what_was_not_touched(wo
     assert "a.service did not restart" in note["text"]
     assert "b.service was not touched." in note["text"]
     assert {"a.service"} <= {link["label"] for link in note["links"]}
+
+
+def test_a_database_with_assign_again_says_why(world: Any) -> None:
+    odoo = Odoo(world, "odoo-hr.service")
+    serves = Relation.objects.filter(source__name="odoo-hr.service", kind="serves")
+    serves.update(basis=UNCONFIRMED)
+    database = serves.get().target
+    line = get(make_admin(), f"{MODELS}/discovery.resource/{database.pk}")["service_doubt"]
+    assert "odoo-hr.service belongs to" in line["text"] and odoo.env.name in line["text"]
 
 
 def test_set_up_on_server_is_in_the_gear_on_a_phone() -> None:

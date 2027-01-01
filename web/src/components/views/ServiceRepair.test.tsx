@@ -12,7 +12,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
 import { dismiss, getNotifications } from "../../lib/notifications";
-import OperationDialog from "./OperationDialogs";
 import { RecordPage } from "./RecordPage";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -133,6 +132,28 @@ const metadata = {
           button("request_restart", "Request restart"),
           button("request_start", "Request start"),
           button("request_stop", "Request stop...", stop),
+          {
+            key: "assign_again",
+            type: "button",
+            action: "assign_again",
+            label: "Assign again",
+            confirm: "Assign again confirms it.",
+            confirm_fields: "environment_link",
+          },
+          {
+            key: "environment_link",
+            type: "field",
+            field: "environment_link",
+            widget: "reference",
+            label: "Environment",
+          },
+          {
+            key: "odoo_state",
+            type: "field",
+            field: "odoo_state",
+            widget: "odoo_state",
+            label: "Odoo",
+          },
         ],
       },
     ],
@@ -144,12 +165,6 @@ const environments = {
   endpoint: "/api/v1/models/tenancy.environment/",
   route: "/environments",
   label: "Environments",
-};
-const resources = {
-  model: "discovery.Resource",
-  endpoint: "/api/v1/models/discovery.resource/",
-  route: "/resources",
-  label: "Resources",
 };
 
 const offered = (...verbs: string[]) =>
@@ -185,12 +200,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(config = environments) {
+function mount() {
   const services = createServices(startData);
   render(
     <ServicesContext.Provider value={services}>
       <QueryClientProvider client={services.queryClient}>
-        <RecordPage config={config} id="7" metadata={metadata} />
+        <RecordPage config={environments} id="7" metadata={metadata} />
       </QueryClientProvider>
     </ServicesContext.Provider>,
   );
@@ -221,7 +236,6 @@ const press = (user: User, dialog: HTMLElement, name: string) =>
   user.click(within(dialog).getByRole("button", { name }));
 const posted = (end: string) =>
   sent.filter((call) => call.method === "POST" && call.path.endsWith(end));
-const operationsPosted = () => posted("/operations.operation/");
 const said = () => getNotifications().items.map((item) => item.message);
 const closed = () =>
   waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -317,4 +331,13 @@ it("shows the state of the Odoo while nothing is under way", async () => {
   expect(found.querySelector("a")?.getAttribute("href")).toBe(
     "/operations/op-9",
   );
+});
+
+it("names the environment that Assign again confirms", async () => {
+  record.actions = { assign_again: { allowed: true } };
+  record.environment_link = [{ type: "environment", id: 7, name: "A1-prod" }];
+  const user = mount();
+  await user.click(await screen.findByRole("button", { name: "Assign again" }));
+  const dialog = await screen.findByRole("dialog", {}, { timeout: 3000 });
+  expect(within(dialog).getByText("A1-prod")).toBeTruthy();
 });

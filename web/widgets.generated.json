@@ -32,9 +32,10 @@
   ],
   "view_widgets": [
     "chatter",
+    "failure_note",
     "notice",
-    "problem_line",
-    "stopped_line"
+    "odoo_state",
+    "problem_line"
   ],
   "icons": [
     "activity",

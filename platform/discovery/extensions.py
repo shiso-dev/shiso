@@ -391,13 +391,7 @@ def check_assign_again(ctx: AuthorityContext, resource: Any) -> str | None:
     """A database whose service is "replaced". Only an administrator's word repairs that."""
     if resource.kind != "database" or resource.environment_id is None or not ctx.is_administrator:
         return NOTHING_TO_REPAIR
-    serving = Resource.objects.filter(
-        kind="runtime",
-        state="adopted",
-        relations_out__kind="serves",
-        relations_out__target=resource,
-    ).distinct()
-    if all(service.judged()[1] != "replaced" for service in serving):
+    if not _replaced_serving(resource):
         return NOTHING_TO_REPAIR
     return adoption.check_edit(adoption.adopt_context(ctx.user()), resource)
 
@@ -408,6 +402,39 @@ def _assign_again(request: Request, resource: Any, data: dict[str, Any]) -> dict
     same = {"environment": resource.environment_id}
     run_service(lambda: adoption.change_resource(request.user, resource.pk, "edit", same))
     return {}
+
+
+def _replaced_serving(database: Any) -> list[Any]:
+    """The Odoo services of this database that are "replaced"."""
+    serving = Resource.objects.filter(
+        kind="runtime",
+        state="adopted",
+        relations_out__kind="serves",
+        relations_out__target=database,
+    ).distinct()
+    return [service for service in serving if service.judged()[1] == "replaced"]
+
+
+def _warning(text: str, link: dict[str, str] | None = None) -> dict[str, Any]:
+    return {
+        "tone": "warning",
+        "icon": "triangle-alert",
+        "text": text,
+        "href": None,
+        "more": 0,
+        "tab": "",
+        "link": link,
+    }
+
+
+def _unsure_database(database: Any) -> dict[str, Any]:
+    """Why a database has "Assign again": what SHISO doubts, named."""
+    services = " and ".join(service.name for service in _replaced_serving(database))
+    environment = database.environment
+    return _warning(
+        f"SHISO is not certain that {services} belongs to "
+        f"{environment.project.name} / {environment.name}."
+    )
 
 
 DOUBT_LINE = {
@@ -469,6 +496,8 @@ class ResourceRepair(Extends):
 
     @staticmethod
     def _doubt(ctx: AuthorityContext, resource: Any) -> dict[str, Any] | None:
+        if check_assign_again(ctx, resource) is None:
+            return _unsure_database(resource)
         if resource.kind != "runtime" or resource.state != "adopted":
             return None
         doubt = resource.judged()[1]
@@ -480,15 +509,8 @@ class ResourceRepair(Extends):
             database = (
                 visibility.visible_resources(ctx).filter(pk__in=served).order_by("pk").first()
             )
-        return {
-            "tone": "warning",
-            "icon": "triangle-alert",
-            "text": planning.DOUBTS[doubt],
-            "href": None,
-            "more": 0,
-            "tab": "",
-            "link": database and {"label": database.name, "href": f"/resources/{database.pk}"},
-        }
+        link = database and {"label": database.name, "href": f"/resources/{database.pk}"}
+        return _warning(planning.DOUBTS[doubt], link)
 
 
 class ResourceThread(MailThread):

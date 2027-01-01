@@ -249,10 +249,40 @@ export function CodeRow({
         onChange={(event) => change(event.target.value)}
       />
       <FieldHelp id={`${id}-help`} tone={problem ? "error" : "hint"}>
-        {problem || "Approving this always asks for a fresh code."}
+        {problem || "From your authenticator app."}
       </FieldHelp>
     </FieldRow>
   );
+}
+
+interface ServiceWindow {
+  consequence: string;
+  services: string[];
+  client: string;
+  environments: { name: string }[];
+  also: string;
+}
+
+/** Who asks and what for, before somebody approves a restart, start or stop. */
+function ServiceFacts({ record }: { record: RecordData }) {
+  const { client, environments, services, also } =
+    record.service_window as ServiceWindow;
+  // from a service's page the target is a server, which says nothing about whom it serves
+  const server = object((record.targets as unknown[])?.[0]).type === "host";
+  const rows = [
+    ["Requested by", text(object(record.requester).display_name)],
+    ["Client", client],
+    ["Environment", server ? environments.map((one) => one.name).join(", ") : ""],
+    ["Service", services.join(", ")],
+    ["Also", also],
+  ];
+  return rows
+    .filter(([, value]) => value)
+    .map(([label, value]) => (
+      <FieldRow key={label} label={label} field={false}>
+        <span>{value}</span>
+      </FieldRow>
+    ));
 }
 
 /** Approve, reject, revise, cancel and close as failed: the target first, then the one text the
@@ -303,6 +333,10 @@ export default function OperationDialog({
     return void write.send(path, { [config.field]: value.trim() });
   }
   const id = `operation-${verb}`;
+  const service =
+    verb === "approve" && record.service_window
+      ? (record.service_window as ServiceWindow)
+      : null;
   return (
     <DialogShell
       swipeable={false}
@@ -346,6 +380,7 @@ export default function OperationDialog({
                 )}
               </FieldRow>
             )}
+            {service && <ServiceFacts record={record} />}
             {verb === "approve" && text(record.reason) && (
               <FieldRow label="Reason" field={false}>
                 <span className={styles.reasonGiven}>
@@ -373,6 +408,7 @@ export default function OperationDialog({
               onRead={onRead}
             />
           )}
+          {service && <p>{service.consequence}</p>}
           {config.says && <p>{config.says}</p>}
           {write.problem && (
             <p role="alert" className={styles.notice}>

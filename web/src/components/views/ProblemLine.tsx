@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { Fragment, lazy, Suspense } from "react";
+import { later } from "../../lib/error-routing";
+import { clock } from "./service-words";
 import { usePageLocation } from "../../lib/use-page-location";
 import type { RecordData, ViewNode } from "../../lib/view-types";
-import { Status, view_widgets } from "./Fields";
+import { view_widgets } from "./Fields";
 import { Icon } from "./Icon";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
@@ -54,31 +57,34 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
 }
 view_widgets.add("problem_line", ProblemLine);
 
-/** By whom and when the Odoo was stopped: a state of its own, not a problem. */
-view_widgets.add("stopped_line", ({ node, record }) => {
-  const stop = record[node.field!] as {
-    at: string;
-    by: string | null;
-    href: string | null;
+const ServiceLine = lazy(later(() => import("./ServiceLine")));
+const waiting = <p className={styles.serviceLine} />;
+
+/** Whether the Odoo of an environment runs: the one line under its name. */
+view_widgets.add("odoo_state", ({ record }) => (
+  <Suspense fallback={waiting}>
+    <ServiceLine model="tenancy.Environment" record={record} />
+  </Suspense>
+));
+
+/** What a failed restart, start or stop left behind, and what to do next. */
+view_widgets.add("failure_note", ({ node, record }) => {
+  const note = record[node.field!] as {
+    text: string;
+    at: string | null;
+    links: { label: string; href: string }[];
   } | null;
-  if (!stop) return null;
-  const when = new Date(stop.at).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  if (!note) return null;
   return (
-    <p className={styles.problemLine}>
-      <Status
-        value=""
-        look={{
-          label: "Stopped on purpose",
-          tone: "neutral",
-          icon: "circle-stop",
-        }}
-      />
-      {stop.by ? ` by ${stop.by}` : ""}
-      {", "}
-      {stop.href ? <RecordLink to={stop.href} label={when} /> : when}
+    <p className={styles.problemLine} data-tone="danger">
+      <Icon name="circle-x" />
+      {note.text.replace("{time}", note.at ? clock(note.at) : "")}
+      {note.links.map((link) => (
+        <Fragment key={link.href}>
+          {" "}
+          <RecordLink to={link.href} label={link.label} />
+        </Fragment>
+      ))}
     </p>
   );
 });
