@@ -17,7 +17,6 @@ NAMED = {
     "accounts.Role",
     "audit.AuditEvent",
     "configuration.Setting",
-    "discovery.Resource",
     "mail.Notification",
     "modules.Module",
     "monitoring.Delivery",
@@ -26,6 +25,8 @@ NAMED = {
     "source.Branch",
     "source.Commit",
 }
+# Their New address is no page (Discovery is where they are found), so no sentence would be seen.
+NO_NEW_PAGE = {"discovery.Candidate", "discovery.Resource"}
 GENERIC = ("A new record cannot be created here.", "This form is not available.")
 
 
@@ -42,7 +43,7 @@ def test_every_kind_nobody_adds_says_why(ui_world):
     silent: list[str] = []
     for model, declaration in sorted(paged().items()):
         response = client.get(f"/api/v1/views/{declaration.route[1:]}")
-        if response.status_code != 200:
+        if response.status_code != 200 or model in NO_NEW_PAGE:
             continue
         create = response.json()["create"]
         if create["allowed"] and any(isinstance(n, Input) for n in walk(declaration.form)):
