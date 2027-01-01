@@ -3,22 +3,59 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
+# The keep rule (decision 0182 point 3; base.audit 0005): an order goes with its operation, which it
+# finds through its task. With the rule the prune role may delete it.
+FORWARD = r"""
+CREATE FUNCTION shiso_keep_signed_order() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    IF session_user = 'shiso_prune' THEN
+        PERFORM shiso_require_old_operation(
+            (SELECT operation_id FROM agents_agenttask WHERE id = OLD.task_id), TG_TABLE_NAME);
+    END IF;
+    RETURN OLD;
+END $$;
+
+CREATE TRIGGER shiso_keep BEFORE DELETE ON server_config_signedorder
+    FOR EACH ROW EXECUTE FUNCTION shiso_keep_signed_order();
+
+REVOKE ALL ON FUNCTION shiso_keep_signed_order() FROM PUBLIC;
+"""
+
+BACKWARD = """
+DROP TRIGGER shiso_keep ON server_config_signedorder;
+SELECT shiso_prune_grants();
+DROP FUNCTION shiso_keep_signed_order();
+"""
+
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('agents', '0012_agent_server_yes_date'),
-        ('server_config', '0005_environmentsetup'),
+        ("agents", "0012_agent_server_yes_date"),
+        ("server_config", "0005_environmentsetup"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='SignedOrder',
+            name="SignedOrder",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('text', models.TextField()),
-                ('signature', models.CharField(max_length=88)),
-                ('task', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='agents.agenttask')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
+                    ),
+                ),
+                ("text", models.TextField()),
+                ("signature", models.CharField(max_length=88)),
+                (
+                    "task",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="+",
+                        to="agents.agenttask",
+                    ),
+                ),
             ],
         ),
+        migrations.RunSQL(FORWARD, BACKWARD),
     ]
