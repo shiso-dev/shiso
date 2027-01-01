@@ -18,6 +18,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ### Added
 
+- Two permissions. **Take over incidents** says who may acknowledge an incident: developers may now, where their access reaches. **Add clients and projects** lets developers and functional consultants add a client or a project, and they get their role on it. Who had Receive alerts changed keeps the right to acknowledge as before. A line of access can be for **Only what they add**, for a person who has no client yet.
 - Clients, projects, environments and servers have a tab **Settings**. It shows the settings that may differ there. An empty field shows the value it takes over in grey; a value typed in counts for that record and what belongs to it.
 - SHISO downloads restic, the program that sends backups, from its publisher once, and the servers get it from SHISO. The SHISO server needs https to GitHub for it; without internet, add the file with `manage.py get_programs --file`. See [the program restic](docs/admin/allow-backups.md#the-program-restic).
 - A bell in the header: who mentioned you, and what happened on the records you follow. "View all" opens your inbox. Opening a record marks what you were told about it as read.

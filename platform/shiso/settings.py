@@ -262,7 +262,10 @@ LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "/"
 ACCOUNT_LOGOUT_REDIRECT_URL = "account_login"
 ACCOUNT_ADAPTER = "base.accounts.adapters.AccountAdapter"  # closes public sign-up
-ACCOUNT_FORMS = {"login": "base.accounts.forms.LoginForm"}
+ACCOUNT_FORMS = {
+    "login": "base.accounts.forms.LoginForm",
+    "reauthenticate": "base.accounts.forms.ReauthenticateForm",
+}
 ACCOUNT_SESSION_REMEMBER = (
     True  # every session survives a browser close; session_timeout.py ends it
 )
@@ -281,7 +284,11 @@ MFA_ALLOW_UNVERIFIED_EMAIL = True
 # Whether and for how long is a setting (base.mfa_trust_enabled, base.mfa_trust_days).
 MFA_TRUST_COOKIE_HTTPONLY = True
 MFA_TRUST_COOKIE_SAMESITE = "Lax"
-MFA_FORMS = {"authenticate": "base.accounts.forms.AuthenticateForm"}
+MFA_FORMS = {
+    "authenticate": "base.accounts.forms.AuthenticateForm",
+    "reauthenticate": "base.accounts.forms.CodeReauthenticateForm",
+    "activate_totp": "base.accounts.forms.ActivateTOTPForm",
+}
 MFA_ADAPTER = "base.accounts.adapters.MFAAdapter"  # encrypts TOTP secrets at rest
 
 

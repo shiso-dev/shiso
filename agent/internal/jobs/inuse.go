@@ -68,14 +68,37 @@ func (s server) readInUse(l List) (string, error) {
 // saveInUse writes that record when it says something else than the one that is there. The lock is held. A record that
 // is there and cannot be read is left as it is, for a person to look at.
 func (s server) saveInUse(l List, e *deploy.Environment) error {
+	return s.writeInUse(l, e, "")
+}
+
+// saveBack writes into that record that the release which runs now is the one to go back to.
+func (s server) saveBack(l List, e *deploy.Environment) error {
+	if e.State.Current == nil {
+		return nil
+	}
+	return s.writeInUse(l, e, e.State.Current.Name)
+}
+
+// writeInUse is saveInUse; back, when there is one, is written also when odoo.conf cannot say which releases it names.
+func (s server) writeInUse(l List, e *deploy.Environment, back string) error {
 	old, err := deploy.ReadRecord(e.Records, deploy.InUseFile, e.UID)
+	var used deploy.InUse
 	if err == nil {
-		_, err = deploy.ParseInUse(old)
+		used, err = deploy.ParseInUse(old)
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("%s/%s cannot be read: %w", l.stateFolder(), deploy.InUseFile, err)
 	}
 	text, known := s.inUseNow(l)
+	if back != "" {
+		if known {
+			if used, err = deploy.ParseInUse([]byte(text)); err != nil {
+				return err
+			}
+		}
+		used.Version, used.Back = 1, &back
+		text, known = used.Text(), true
+	}
 	if !known || string(old) == text {
 		return nil
 	}

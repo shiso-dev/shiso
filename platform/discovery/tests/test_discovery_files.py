@@ -124,12 +124,29 @@ def state_as_status(node: Any) -> None:
         state_as_status(value)
 
 
+WHO_ADDS = "Only people with the permission Add clients and projects can add one."
+
+
 def nothing_is_created(models: dict[str, Any]) -> None:
     """Resources and candidates are found, never typed in: their API takes no new one, and the
     snapshot still said that everybody may."""
     for model in ("discovery.Resource", "discovery.Candidate"):
         if "create" in models.get(model, {}):
             models[model]["create"] = {"allowed": False}
+
+
+def projects_are_added_by_permission(expected: dict[str, Any]) -> None:
+    """Adding a project is a permission, no longer the administrator's alone: developers and
+    consultants hold it, and whoever was refused before reads who may."""
+    for person, models in expected.items():
+        create = models.get("tenancy.Project", {}).get("create", {})
+        if create.get("reason") != "Your role does not allow adding projects.":
+            continue
+        models["tenancy.Project"]["create"] = (
+            {"allowed": True}
+            if person in ("developer", "functional_consultant")
+            else {"allowed": False, "quiet": True, "reason": WHO_ADDS}
+        )
 
 
 def without_model_words(node: Any) -> Any:
@@ -176,6 +193,7 @@ def test_every_person_is_sent_the_same_screens_after_the_rename_map(world):  # n
     for models in expected.values():
         settle_cards(models)
         nothing_is_created(models)
+    projects_are_added_by_permission(expected)
     taken = without_model_words(taken)
     # `weight="2"` is 2.0 in XML and 2 in Python: the same number on the wire.
     assert dump(same_kinds(whole_numbers(taken))) == dump(same_kinds(whole_numbers(expected)))

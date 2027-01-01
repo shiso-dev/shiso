@@ -314,8 +314,8 @@ def test_a_consultant_sees_no_foreign_names(page, live_server, found, ui_world, 
     page.get_by_role("button", name="Adopt…", exact=True).click()
     box = dialog(page)
     box.get_by_role("button", name="Next", exact=True).click()
-    # Only existing projects of their own client; creating one is not offered.
-    expect(box.get_by_role("radio", name="A new project")).to_have_count(0)
+    # An existing project of their own client is the first choice.
+    expect(box.get_by_role("radio", name="An existing project")).to_be_checked()
 
     # a slow environment list: the Select does not open while it is empty, so the test waits for it
     def slow(route):

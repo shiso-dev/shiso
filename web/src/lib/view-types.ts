@@ -2,7 +2,7 @@ export interface RecordData {
   id: string | number;
   actions?: Record<
     string,
-    { allowed: boolean; reason?: string; hidden?: boolean }
+    { allowed: boolean; reason?: string; hidden?: boolean; quiet?: boolean }
   >;
   [field: string]: unknown;
 }
@@ -183,7 +183,7 @@ export interface ViewMetadata {
   form: ViewNode;
   filters: ViewNode;
   actions: ViewAction[];
-  create: { allowed: boolean; reason?: string };
+  create: { allowed: boolean; reason?: string; quiet?: boolean };
   view_mode?: string[];
   card?: {
     title: string;

@@ -24,6 +24,7 @@ type cluster struct {
 	super     bool // the role can do what a superuser can
 	databases []databaseOf
 	doors     []doorOf
+	broken    []string // databases that an interrupted DROP DATABASE left
 }
 
 // doorOf is one database that takes connections, "postgres" and "template1" too.

@@ -181,11 +181,7 @@ def test_related_fields_use_scope_before_writes_and_fail_closed_without_request(
         body[field] = own
         assert serializer(data=body, context=context).is_valid()
         assert not serializer(data=body).is_valid()
-    assert (
-        api_as(user)
-        .post(
-            "/api/v1/models/tenancy.project/", {"client": world.a.pk, "name": "New"}, format="json"
-        )
-        .status_code
-        == 403
-    )
+    for client, status in ((world.a, 201), (world.b, 400)):  # a developer adds where they reach
+        body = {"client": client.pk, "name": "New"}
+        answer = api_as(user).post("/api/v1/models/tenancy.project/", body, format="json")
+        assert answer.status_code == status

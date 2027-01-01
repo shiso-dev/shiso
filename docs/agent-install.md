@@ -84,7 +84,7 @@ If somebody else had root on the server, `--replace` is not enough: rebuild the 
 
 **Versions and updates**
 
-- **A running update is waited for**, up to 10 minutes. If an earlier update did not finish, the installer stops and names the command that settles it, `systemctl start shiso-agent-update.service`. If the updater cannot settle it (its log says why), remove `/var/lib/shiso-agent-update/pending.json` and run the installer again.
+- **A running update is waited for**, up to 10 minutes. If an earlier update did not finish, the installer stops and names the command that settles it, `systemctl start shiso-agent-update.service`. If the updater cannot settle it (its log says why), remove `/var/lib/shiso-agent-update/pending.json` and run the installer again. While a deploy keeps Odoo closed, waiting does not help: see [When a deploy could not be put back](admin/allow-deploys.md#when-a-deploy-could-not-be-put-back).
 - **An older version is refused.** When the platform offers an older version than the installed one, the installer names both and stops. Nothing is changed and the token is not spent. `--allow-older` installs it all the same. `--replace` does not include it. The same version can be installed again. An installed program that cannot tell its version does not stop the installer, which says so and replaces it.
 - **At the end it compares** the version of the installed program with the one it installed, and says `done` only if they are the same.
 

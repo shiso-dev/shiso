@@ -333,7 +333,10 @@ sudo ip link set veth-host up
 sudo ip netns exec other ip addr add 192.0.2.2/24 dev veth-other
 sudo ip netns exec other ip link set veth-other up
 sudo ip netns exec other ip route add default via 192.0.2.1
-sudo ip netns exec other python3 -m http.server 8099 --bind 192.0.2.2 >"$WORK/listener.log" 2>&1 &
+# Not "python3 -m http.server": that looks up the name of its address before it listens, and no name server answers here.
+sudo ip netns exec other python3 -c 'import http.server, socketserver
+socketserver.TCPServer(("192.0.2.2", 8099), http.server.SimpleHTTPRequestHandler).serve_forever()' \
+  >"$WORK/listener.log" 2>&1 &
 LISTENER=$!
 # The runner's own network service may take the address or the route of a new device away: both are set again until
 # the listener answers.

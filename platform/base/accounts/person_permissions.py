@@ -8,13 +8,14 @@ from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
-from base.accounts import level_sets, services
-from base.accounts.authority import AuthorityContext
+from base.accounts import level_sets, permission_files, permission_keys, services
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
 from base.accounts.level_sets import SAME_CHOICE, choices
 from base.accounts.models import Grant, PersonCapability, RoleCapability, User
 from base.audit import services as audit
 
 SAME_AS_ROLE = "Same as role"
+NEEDS_VIEW = "Does not count without View projects."
 # Hidden until its feature ships (0148); the stored level is kept and the API still sets it.
 
 
@@ -59,19 +60,28 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
         (c.role_id, c.capability): c.level
         for c in RoleCapability.objects.filter(role_id__in={g.role_id for g in grants})
     }
+
+    def held(g: Any, capability: str) -> str:
+        """The line's level, as `authority.Reading` reads it."""
+        role_level = role_levels.get((g.role_id, capability), "none")
+        return role_level if g.fixed else overrides.get(capability) or role_level
+
+    views = {g.pk: held(g, permission_keys.VIEW_INVENTORY) in CAPABILITY_LEVELS for g in grants}
     rows = []
     for capability in capabilities():
+        needs_view = permission_files.catalogue().permissions[capability].needs_view_projects
         override = overrides.get(capability)
         lines = []
         for g in grants:
-            role_level = role_levels.get((g.role_id, capability), "none")
+            level = held(g, capability)
+            lost = needs_view and level != "none" and not views[g.pk]
             lines.append(
                 {
                     "grant": g.pk,
                     "role": g.role.name,
-                    "role_level": role_level,
-                    # as `authority.Reading` reads this line
-                    "effective_level": role_level if g.fixed else override or role_level,
+                    "role_level": role_levels.get((g.role_id, capability), "none"),
+                    "effective_level": "none" if lost else level,
+                    **({"reason": NEEDS_VIEW} if lost else {}),
                 }
             )
         rows.append(

@@ -28,7 +28,7 @@ from fleet.tests.agents_helpers import make_host, make_operation
 from fleet.tests.operations_helpers import set_state
 from mail.access import chatter_api, readers
 from mail.models import Message, Notification
-from monitoring import recipients
+from monitoring import incident_api, recipients
 from source.models import Repository
 from tests.chatter_world import build, incident, url
 
@@ -409,6 +409,12 @@ def reads(user: User, model: str) -> bool:
 # Each shown permission: whether the person still has what its help names.
 CASES: dict[str, Callable[[User, Any], bool]] = {
     "view_inventory": lambda u, w: reads(u, "tenancy.client"),
+    "add_clients": lambda u, w: (
+        api_as(u).post(f"{MODELS}/tenancy.client/", {}, format="json").status_code != 403
+    ),
+    "take_over_incidents": lambda u, w: (
+        incident_api.judge_acknowledge(incident_api.take_over_context(u), w.a.incident) is None
+    ),
     "approve_prod_change": lambda u, w: covers_targets(
         approvals.approval_context(u), [{"type": "environment", "id": w.a.env.pk}]
     ),
@@ -498,5 +504,6 @@ def test_all_says_how_far_it_reaches(world):
         if c["value"] == "all"
     }
     everywhere = {"discover_hosts", "add_servers", "manage_servers"}
-    assert said == {key: EVERYWHERE if key in everywhere else OWN for key in said}
+    own = {"add_clients": "Add them. This gives no right to change or delete any."}
+    assert said == {key: EVERYWHERE if key in everywhere else own.get(key, OWN) for key in said}
     assert everywhere < set(said)

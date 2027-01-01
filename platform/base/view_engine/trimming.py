@@ -368,12 +368,18 @@ def views_offered(declaration: ModelViews, request: Request) -> list[str]:
 
 
 def _create(declaration: ModelViews, request: Request) -> dict[str, Any]:
-    if may_use_list(request, declaration.view, "POST"):
-        return {"allowed": True}
+    allowed = may_use_list(request, declaration.view, "POST")
     api = getattr(declaration.view, "api", None)
+    if api and api.no_new:  # nobody's role, so it is what every person reads
+        return {"allowed": allowed, "reason": api.no_new}
+    if allowed:
+        return {"allowed": True}
     # A model nobody creates through its page is not the role's doing, so no reason is given.
     if api and (api.read_only or not api.creates):
         return {"allowed": False}
+    if api and api.adds_with:
+        reason = reasons.missing(api.adds_with, "add one")
+        return {"allowed": False, "reason": reason, "quiet": True}
     return {"allowed": False, "reason": reasons.not_allowed("create", declaration.model)}
 
 

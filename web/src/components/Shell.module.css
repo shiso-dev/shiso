@@ -489,6 +489,10 @@
 .panelTop > .recordPager {
   margin-inline-start: auto;
 }
+/* As tall as a button with and without one, so the sheet stays put when the last one goes. */
+.panelBottom {
+  min-block-size: var(--control-height);
+}
 .panelBottom > .recordButtons {
   flex: 0 1 auto;
   min-inline-size: 0;

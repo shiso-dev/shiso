@@ -29,7 +29,17 @@ MODELS = (LEVEL, GROUP, PERMISSION)
 FIELDS = {
     LEVEL: {"key", "name", "help"},
     GROUP: {"name", "sequence"},
-    PERMISSION: {"key", "name", "group", "sequence", "help", "levels", "shown", "all_help"},
+    PERMISSION: {
+        "key",
+        "name",
+        "group",
+        "sequence",
+        "help",
+        "levels",
+        "shown",
+        "all_help",
+        "needs_view_projects",
+    },
 }
 NONE = "none"  # every permission can be switched off; modules do not list it
 # The level keys code compares with. The level records stay the only list: `build` refuses a
@@ -52,6 +62,9 @@ class Permission:
     levels: frozenset[str]
     shown: bool  # a built feature reads it (decision 0148); hidden ones stay stored and in the API
     all_help: str = ""  # the words of the level "All" where they differ from the level's own
+    # Counts only on a line that also views projects: it opens something to read, which without
+    # that would show to somebody who may not view any.
+    needs_view_projects: bool = False
 
 
 @dataclass(frozen=True)
@@ -227,6 +240,7 @@ def build(raw: dict[str, list[Raw]], whole: bool = True) -> Catalogue:
                 levels=frozenset({NONE, *levels}),
                 shown=r.values.get("shown", False) is True,
                 all_help=str(r.values.get("all_help", "")),
+                needs_view_projects=r.values.get("needs_view_projects", False) is True,
             ),
         )
     ordered = sorted(permissions.values(), key=lambda t: t[:3])

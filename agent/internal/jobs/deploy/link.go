@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -266,11 +267,7 @@ func (e *Environment) Restore() error {
 	if e.State.Change == nil {
 		return e.forget()
 	}
-	var err error
-	if e.State.Change.Phase == phaseConf {
-		err = e.foldersBack()
-	}
-	if err := errors.Join(err, written(e.point(e.State.Current))); err != nil { // each is tried, and both again at the next start
+	if err := e.PutBack(); err != nil {
 		return err
 	}
 	old := e.State
@@ -281,6 +278,37 @@ func (e *Environment) Restore() error {
 	}
 	e.State = old
 	return e.forget()
+}
+
+// PutBack is Restore of the files alone: the state still names the change.
+func (e *Environment) PutBack() error {
+	if e.State.Change == nil {
+		return nil
+	}
+	var err error
+	if e.State.Change.Phase == phaseConf {
+		err = e.foldersBack()
+	}
+	return errors.Join(err, written(e.point(e.State.Current))) // each is tried, and both again at the next start
+}
+
+// LeadsBack says whether the link leads to the release that ran before an unfinished change.
+func (e *Environment) LeadsBack() bool { return e.pointsAt(e.State.Current) }
+
+// Restored says whether the link and odoo.conf are as before an unfinished change, whether or not the state says so.
+func (e *Environment) Restored() bool {
+	if !e.pointsAt(e.State.Current) {
+		return false
+	}
+	if e.State.Change == nil || e.State.Change.Phase != phaseConf {
+		return true
+	}
+	c, text, err := e.foldersBefore()
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	return bytes.Equal(text, c.text)
 }
 
 // point moves the link in one step; for nil it takes the link away. The link is relative, so it is right inside a

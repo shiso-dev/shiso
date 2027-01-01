@@ -45,7 +45,9 @@ export default function PermissionsSection({ value, record }: FieldProps) {
         text(g.id),
         scope === "Everything"
           ? text(g.role_name)
-          : `${text(g.role_name)} on ${scope}`,
+          : g.only_added === true
+            ? `${text(g.role_name)}, ${scope.toLowerCase()}`
+            : `${text(g.role_name)} on ${scope}`,
       ];
     }),
   );
@@ -123,12 +125,11 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                               const capability = text(row.capability);
                               const label = text(row.label);
                               const choices = choicesOf(row);
-                              const role = single
-                                ? text(
-                                    object((row.lines as unknown[])[0])
-                                      .role_level,
-                                  )
-                                : "";
+                              const only = single
+                                ? object((row.lines as unknown[])[0])
+                                : {};
+                              const role = text(only.role_level);
+                              const lost = text(only.reason);
                               // stored on the person, not counting now
                               const waiting = row.differs
                                 ? ""
@@ -160,6 +161,13 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                     {single && (
                                       <span className={styles.muted}>
                                         Role: {levelName(row, role)}
+                                      </span>
+                                    )}
+                                    {lost && (
+                                      <span
+                                        className={`${styles.muted} ${layout.waiting}`}
+                                      >
+                                        {`${levelName(row, text(only.effective_level))}. ${lost}`}
                                       </span>
                                     )}
                                     {waiting && (
@@ -212,7 +220,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                     {(row.lines as unknown[]).map(object).map((line) => {
                       // a level that waits is said once, in its row above
                       const level = text(
-                        row.override && !row.differs
+                        row.override && !row.differs && !line.reason
                           ? line.role_level
                           : line.effective_level,
                       );
@@ -223,6 +231,11 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                             <span className={styles.muted}>
                               {" "}
                               (role: {levelName(row, text(line.role_level))})
+                            </span>
+                          )}
+                          {text(line.reason) && (
+                            <span className={styles.muted}>
+                              . {text(line.reason)}
                             </span>
                           )}
                         </td>

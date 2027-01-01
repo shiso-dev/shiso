@@ -36,7 +36,7 @@ func (p properties) one(key string) string { return strings.Join(p[key], " ") }
 // Every command of a unit, with its flags: the properties without Ex leave out "+", "!" and "!!".
 var commands = []string{"ExecConditionEx", "ExecStartPreEx", "ExecStartEx", "ExecStartPostEx", "ExecReloadEx", "ExecStopEx", "ExecStopPostEx"}
 
-var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
+var asked = "Id,LoadState,ActiveState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
 
 // units asks systemd about several services at once.
 func (s server) units(ctx context.Context, names ...string) ([]properties, error) {
@@ -113,8 +113,13 @@ func checkConf(path string) error {
 	return nil
 }
 
-// readConf reads the odoo.conf: a file that has this one name, reached without a link.
+// readConf reads the odoo.conf: a file that has this one name, reached without a link. It has an end: a folder on the
+// way can be on a disk that does not answer.
 func (s server) readConf(path string) ([]byte, error) {
+	return within(readLimit, func() ([]byte, error) { return s.readConfNow(path) })
+}
+
+func (s server) readConfNow(path string) ([]byte, error) {
 	if err := checkConf(path); err != nil {
 		return nil, err
 	}
@@ -623,11 +628,11 @@ func (s server) oneServer(l List, other odooSettings) bool {
 	return other.Port == l.Port && (err1 != nil || err2 != nil || os.SameFile(a, b))
 }
 
-// ownJob: the unit is the facts job, its question about modules, or the check job of this environment, which a setup runs as Odoo's user. Its text is not
+// ownJob: the unit is the facts job, its question about modules, the check job or the database copy of this environment, which a setup runs as Odoo's user. Its text is not
 // compared: a unit of an older setup would then refuse the setup that writes it anew.
 func (s server) ownJob(unit string, environment int64, p properties) bool {
 	path := unitDir + "/" + unit
-	if !slices.Contains([]string{factsName(environment), pendingName(environment), tryName(environment)}, strings.TrimSuffix(unit, ".service")) || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+	if !slices.Contains([]string{factsName(environment), pendingName(environment), tryName(environment), copyUnitName(environment)}, strings.TrimSuffix(unit, ".service")) || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
 		return false
 	}
 	_, err := s.readOwn(path)
@@ -700,6 +705,7 @@ SELECT json_build_object(
     AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid))
    OR d.datistemplate AND EXISTS (SELECT FROM pg_roles p WHERE p.rolcreatedb AND pg_has_role(r.oid, p.oid, 'MEMBER')), d.datdba = r.oid, d.datistemplate, pg_get_userbyid(d.datdba)) ORDER BY d.datname)
   FROM r, pg_database d WHERE d.datname NOT IN ('postgres', 'template0', 'template1')), '[]'::json),
+ 'broken', coalesce((SELECT json_agg(datname) FROM pg_database WHERE datconnlimit = -2), '[]'::json),
  'doors', coalesce((SELECT json_agg(json_build_array(d.datname, has_database_privilege(r.oid, d.oid, 'CONNECT'), EXISTS (
    SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT')), EXISTS (
    SELECT FROM pg_locks k WHERE k.locktype = 'object' AND k.classid = 'pg_database'::regclass AND k.objid = d.oid
@@ -751,12 +757,13 @@ func (s server) roleOf(ctx context.Context, owner int, set odooSettings, role st
 	var answer struct {
 		Found, Strong, Super bool
 		Databases            [][5]any
+		Broken               []string
 		Doors                [][4]any
 	}
 	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, role), &answer); err != nil {
 		return pg, err
 	}
-	pg.owner, pg.found, pg.super = owner, answer.Found, answer.Super
+	pg.owner, pg.found, pg.super, pg.broken = owner, answer.Found, answer.Super, answer.Broken
 	for _, d := range answer.Databases {
 		name, _ := d[0].(string)
 		of, _ := d[4].(string)
@@ -885,6 +892,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		return []reached{{what: "unknown", text: "the database server or its port is not the one that the administrator said yes to, so it was not asked"}}, nil
 	}
 	pg, asking := s.databasesOf(ctx, set, who)
+	pg.databases = s.withoutCopies(*l, pg.databases)
 	all := pg.databases
 	l.Databases = slices.Clone(set.Databases)
 	if asking != nil {

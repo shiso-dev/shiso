@@ -53,18 +53,14 @@ def test_project_environment_create_parity_and_edit(world, model, endpoint, role
         else {"name": "Related record", "project": world.a1.pk, "kind": "staging"}
     )
     response = api.post(model_url(endpoint), body, format="json")
-    assert (
-        metadata["create"]["allowed"] == (response.status_code == 201) == (role == "administrator")
-    )
-    if response.status_code == 201:
-        pk = response.json()["id"]
-        assert (
-            api.patch(
-                model_url(f"{endpoint}/{pk}"), {"name": "Edited related"}, format="json"
-            ).status_code
-            == 200
-        )
-        assert api.delete(model_url(f"{endpoint}/{pk}")).status_code == 204
+    adds = role == "administrator" or model == "Project"
+    assert metadata["create"]["allowed"] == (response.status_code == 201) == adds
+    if adds:  # who may add one sees it, and only an administrator changes or deletes it
+        one = model_url(f"{endpoint}/{response.json()['id']}")
+        changes = role == "administrator"
+        edited = api.patch(one, {"name": "Edited related"}, format="json").status_code
+        assert edited == (200 if changes else 403)
+        assert api.delete(one).status_code == (204 if changes else 403)
 
 
 def test_route_alias_obeys_the_same_metadata_gate(world):
@@ -75,7 +71,9 @@ def test_route_alias_obeys_the_same_metadata_gate(world):
     )
 
 
-@pytest.mark.parametrize("role", ["administrator", "developer", "functional_consultant"])
+@pytest.mark.parametrize(
+    "role", ["administrator", "developer", "functional_consultant", "operations"]
+)
 def test_create_payload_matches_forged_valid_post_without_auditing_metadata(world, role):
     user = make_admin("forms-admin") if role == "administrator" else principal(world, role)
     api = api_as(user)
@@ -88,7 +86,7 @@ def test_create_payload_matches_forged_valid_post_without_auditing_metadata(worl
         {"name": "Created client", "slug": "created"},
         format="json",
     )
-    assert allowed == (forged.status_code == 201) == (role == "administrator")
+    assert allowed == (forged.status_code == 201) == (role != "operations")
     assert Client.objects.filter(slug="created").exists() == allowed
     if not allowed:
         assert AuditEvent.objects.count() == before + 1

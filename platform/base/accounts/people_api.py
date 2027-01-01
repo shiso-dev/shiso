@@ -42,6 +42,7 @@ from base.accounts.api import (
 from base.accounts.authority import visible_clients, visible_environments, visible_projects
 from base.accounts.idempotency import idempotent
 from base.accounts.models import AccountToken, ApiToken, Grant, User, hash_token
+from base.accounts.models.grant import ONLY_ADDED
 from base.accounts.read_api import (
     NO_ACCESS,
     STATUS_ROWS,
@@ -142,8 +143,8 @@ def _person_holds(request: Request, word: str) -> Q:
 
 
 def _access_holds(request: Request, word: str) -> Q:
-    """The Access column reads "<role>" or "<role> on <name> (<kind>)" for each live grant. A name
-    is matched only where the reader may see the record."""
+    """The Access column reads "<role>", "<role> on <name> (<kind>)" or "<role>, only what they
+    add" for each live grant. A name is matched only where the reader may see the record."""
     ctx = authority_of(request)
     live = Grant.objects.filter(
         Q(expires_at=None) | Q(expires_at__gt=timezone.now()), user=OuterRef("pk")
@@ -160,6 +161,10 @@ def _access_holds(request: Request, word: str) -> Q:
         )  # fmt: skip
         named = live.filter(**{f"{kind}__in": rows}).annotate(shown=shown)
         found |= Q(Exists(named.filter(shown__icontains=word)))
+    added = live.filter(only_added=True).annotate(
+        shown=Concat("role__name", Value(f", {ONLY_ADDED.lower()}"), output_field=CharField())
+    )
+    found |= Q(Exists(added.filter(shown__icontains=word)))
     if word.casefold() in NO_ACCESS.casefold():
         found |= Q(~Exists(live))
     return found
@@ -276,6 +281,7 @@ def create_grant(self: Any, request: Request, **kwargs: Any) -> Response:
         v["role"],
         v.get("client") or v.get("project") or v.get("environment"),
         v.get("expires_at"),
+        v.get("only_added", False),
     )
     return Response(
         GrantSerializer(grant, context={"request": request}).data, status=status.HTTP_201_CREATED
@@ -345,6 +351,7 @@ InvitationViewSet = model_viewset(INVITATION_API, standalone=True, create=create
 
 ROLE_API = ModelAPI(
     model="accounts.Role",
+    no_new="SHISO comes with its roles. Open one to choose its permissions.",
     prepare=lambda rows, ctx, action: rows.prefetch_related("capabilities"),
     list_serializer=RoleSettingsSerializer,
     detail_serializer=RoleSettingsSerializer,

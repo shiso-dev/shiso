@@ -14,11 +14,14 @@ from base.accounts import inventory_actions
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import (
     AuthorityContext,
+    may_add_clients,
     visible_clients,
     visible_environments,
     visible_projects,
 )
-from base.accounts.scoping import authority_of
+from base.accounts.permission_keys import ADD_CLIENTS
+from base.accounts.scoping import authority_of, forget_authority
+from base.accounts.services import line_for_added
 from base.configuration.record_settings import RecordSettings
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
@@ -99,9 +102,12 @@ class ClientSerializer(ActionSerializer[Client]):
 
     def create(self, validated_data: dict[str, Any]) -> Client:
         lines = validated_data.pop("contacts", [])
+        request = self.context["request"]
         with transaction.atomic():
             client = super().create(validated_data)
             self.audit_lines = self.save_contacts(client, lines)
+            line_for_added(request.user, client)
+        forget_authority(request)
         return client
 
     def update(self, instance: Client, validated_data: dict[str, Any]) -> Client:
@@ -238,6 +244,26 @@ class ProjectSerializer(ActionSerializer[Project]):
             raise serializers.ValidationError(INACTIVE_CLIENT)
         return value
 
+    def create(self, validated_data: dict[str, Any]) -> Project:
+        request = self.context["request"]
+        with transaction.atomic():
+            self._lock_client(request.user, validated_data["client"].pk)
+            project = super().create(validated_data)
+            line_for_added(request.user, project)
+        forget_authority(request)
+        return project
+
+    def _lock_client(self, user: Any, pk: int) -> None:
+        """The client as it is now: still seen by the person and still active."""
+        seen = visible_clients(AuthorityContext.for_user(user)).filter(pk=pk)
+        # no_key: a project saved in another way at the same moment needs the client's key as well
+        client = seen.select_for_update(no_key=True).first()
+        if client is None:
+            gone = cast(Any, self.fields["client"]).error_messages["does_not_exist"]
+            raise serializers.ValidationError({"client": [gone.format(pk_value=pk)]})
+        if not client.is_active:
+            raise serializers.ValidationError({"client": [INACTIVE_CLIENT]})
+
 
 class ProjectDetailSerializer(RecordSettings, ProjectSerializer):
     """The project's own page and what saves it."""
@@ -333,6 +359,10 @@ class EnvironmentDetailSerializer(EnvironmentWriteSerializer):
     pass  # the same fields; what discovery adds to the detail comes from `extensions`
 
 
+def check_add(ctx: AuthorityContext, obj: None) -> str | None:
+    return None if may_add_clients(ctx.user(), ctx) else reasons.missing(ADD_CLIENTS, "add one")
+
+
 # Who may read and write inventory is `security/ir.model.access.csv`, what each person sees is
 # `security/<model>_security.xml` (decision 0161).
 def _client_check(active: bool) -> Any:
@@ -359,6 +389,8 @@ def _client_run(active: bool) -> Any:
 
 CLIENT_API = ModelAPI(
     model="tenancy.Client",
+    create=check_add,
+    adds_with=ADD_CLIENTS,
     prepare=prepare_clients,
     list_serializer=ClientListSerializer,
     detail_serializer=ClientDetailSerializer,
@@ -386,6 +418,8 @@ CLIENT_API = ModelAPI(
 )
 PROJECT_API = ModelAPI(
     model="tenancy.Project",
+    create=check_add,
+    adds_with=ADD_CLIENTS,
     prepare=prepare_projects,
     audited=True,
     list_serializer=ProjectSerializer,

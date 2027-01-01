@@ -562,7 +562,8 @@ func TestTheStateHasOneForm(t *testing.T) {
 	}
 }
 
-// Rule 11: nothing that SHISO or the agent can ask for reaches a change. The job's own repair may call Restore.
+// Rule 11: nothing that SHISO or the agent can ask for reaches a change. The job's own repair, in run.go or
+// closing.go, may call Restore, and Finish for a run that was opened.
 func TestNothingReachesAChange(t *testing.T) {
 	calls := map[string][]string{}
 	files := 0
@@ -583,10 +584,18 @@ func TestNothingReachesAChange(t *testing.T) {
 	if files < 100 {
 		t.Fatalf("only %d files looked at", files)
 	}
+	const closing = "../../../internal/jobs/closing.go"
+	repaired := func(path string) bool { return path == repair || path == closing }
+	if !slices.ContainsFunc(calls[".Restore("], repaired) {
+		t.Error("the repair puts nothing back")
+	}
+	for _, call := range []string{".Finish(", ".Restore("} {
+		calls[call] = slices.DeleteFunc(calls[call], repaired)
+	}
 	// Two sockets and the journal of the tasks have an Accept, the program's own update an Apply, and the journal a Finish.
 	// A run of a signed deploy order takes it (runorder.go). Every other call is a new way in.
-	engine, run := "../../../internal/taskrun/engine.go", "../../../internal/jobs/runorder.go"
-	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", run, "../../../internal/jobs/secrets/secrets.go", engine}, ".Apply(": {"../../../internal/agentcmd/update.go"}, ".Finish(": {engine, engine}, ".Restore(": {change, repair}}
+	engine, run, update := "../../../internal/taskrun/engine.go", "../../../internal/jobs/runorder.go", "../../../internal/update/apply.go"
+	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", run, "../../../internal/jobs/secrets/secrets.go", engine}, ".Apply(": {update, update}, ".Finish(": {engine, engine}, ".Restore(": {change}}
 	if fmt.Sprint(calls) != fmt.Sprint(want) {
 		t.Errorf("called in %v, want %v", calls, want)
 	}

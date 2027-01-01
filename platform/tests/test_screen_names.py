@@ -32,6 +32,8 @@ def test_the_settings_lists_hide_at_first_what_does_not_fit_beside_their_names()
             "manage_servers_label",
             "discover_hosts_label",
             "adopt_inventory_label",
+            "add_clients_label",
+            "take_over_incidents_label",
             "mail_clear_history_label",
             "manage_connections_label",
             "manage_source_label",
