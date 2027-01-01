@@ -18,6 +18,8 @@ MAX_BODY_BYTES = 256 * 1024
 # A view class that sets this to True takes a multipart form over Django's
 # DATA_UPLOAD_MAX_MEMORY_SIZE, and limits its files itself.
 LARGE_FORM = "takes_large_form"
+# A view function marked `unread_body` never reads the body, so none is refused for its size.
+UNREAD_BODY = "never_reads_body"
 
 
 def no_session[T: Callable[..., Any]](view: T) -> T:
@@ -25,6 +27,13 @@ def no_session[T: Callable[..., Any]](view: T) -> T:
     `auth=` does per route. A class view (DRF or plain Django) sets the class attribute
     `no_session = True`."""
     setattr(view, NO_SESSION, True)
+    return view
+
+
+def unread_body[T: Callable[..., Any]](view: T) -> T:
+    """Mark a function view that never reads the body: a call from another machine whose body says
+    nothing SHISO needs, such as a push of a Git host."""
+    setattr(view, UNREAD_BODY, True)
     return view
 
 

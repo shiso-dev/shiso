@@ -35,6 +35,7 @@ from base.accounts.models import (
     ServiceAccount,
     User,
     hash_token,
+    new_token,
 )
 from base.accounts.models.api_token import token_lifetimes
 from base.audit import services as audit
@@ -520,7 +521,7 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope, only_added:
         Project: owner.project_ids,
         Environment: owner.environment_ids,
     }
-    if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
+    if scope is not None and not owner.everywhere and scope.pk not in visible[type(scope)]:
         message = (
             f"The owner, {display_name(sa.service_account_owner)}, has no access to "  # type: ignore[arg-type]
             f"{scope.name}. Give the owner access there first, or choose something the owner "
@@ -582,7 +583,7 @@ def issue_api_token(
     prefix = secrets.token_hex(4)
     while ApiToken.objects.filter(prefix=prefix).exists():
         prefix = secrets.token_hex(4)
-    raw = f"shiso_{prefix}_{secrets.token_urlsafe(32)}"
+    raw = new_token(prefix)
     fields = {"expires_at": expires_at} if expires_at else {}
     token = ApiToken.objects.create(
         service_account=sa, prefix=prefix, token_hash=hash_token(raw), created_by=actor, **fields

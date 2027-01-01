@@ -87,9 +87,12 @@ function namesItself(group: ViewNode, record: RecordData, form?: RecordForm) {
 /** The groups of a form, one beside the other: above the tabs, and inside one. */
 function Columns({
   groups,
+  titled,
   children,
 }: {
   groups: ViewNode[];
+  /** A group under a heading of its own is named by it. */
+  titled?: (group: ViewNode) => boolean;
   children: (group: ViewNode) => ReactNode;
 }) {
   return (
@@ -101,7 +104,14 @@ function Columns({
               {groups.map(
                 (group, index) =>
                   index % 2 === side && (
-                    <div key={group.key} style={{ order: index }}>
+                    <div
+                      key={group.key}
+                      style={{ order: index }}
+                      {...(titled?.(group) && {
+                        role: "group",
+                        "aria-label": group.label,
+                      })}
+                    >
                       {children(group)}
                     </div>
                   ),
@@ -339,6 +349,12 @@ export function FormView({
     .filter((group) =>
       group.children?.some((field) => present(field, record, form)),
     );
+  // a group stands under a heading of its own when it has one that says something new
+  const titled = (group: ViewNode) =>
+    Boolean(group.label) &&
+    group.label !== node.label &&
+    groups.length > 1 &&
+    !namesItself(group, record, form);
   const titleHelp = children
     .filter((child) => child.type === "group")
     .flatMap((group) => group.children ?? [])
@@ -561,22 +577,19 @@ export function FormView({
           )}
         </section>
         {groups.length > 0 && (
-          <Columns groups={groups}>
+          <Columns groups={groups} titled={titled}>
             {(group) => (
               <>
-                {group.label &&
-                  group.label !== node.label &&
-                  groups.length > 1 &&
-                  !namesItself(group, record, form) && (
-                    <h2>
-                      <LabelUnit
-                        label={group.label}
-                        reading
-                        // a block has no label of its own: its help stands here
-                        help={group.children?.find((one) => one.block)?.help}
-                      />
-                    </h2>
-                  )}
+                {titled(group) && (
+                  <h2>
+                    <LabelUnit
+                      label={group.label}
+                      reading
+                      // a block has no label of its own: its help stands here
+                      help={group.children?.find((one) => one.block)?.help}
+                    />
+                  </h2>
+                )}
                 <GroupFields
                   addLine={addLine}
                   node={group}

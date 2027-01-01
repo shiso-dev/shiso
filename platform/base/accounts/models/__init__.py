@@ -4,7 +4,7 @@ from base.accounts.models.api_token import (
     _default_token_expiry,
 )
 from base.accounts.models.column_preference import ColumnPreference
-from base.accounts.models.common import ADMINISTRATOR, hash_token
+from base.accounts.models.common import ADMINISTRATOR, hash_token, new_token
 from base.accounts.models.external_id import ExternalId
 from base.accounts.models.grant import Grant
 from base.accounts.models.idempotency_record import IdempotencyRecord
@@ -41,4 +41,5 @@ __all__ = [
     "_default_expiry",
     "_default_token_expiry",
     "hash_token",
+    "new_token",
 ]

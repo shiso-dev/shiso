@@ -507,14 +507,14 @@ class OperationDetailSerializer(OperationSerializer):
         fields = super().visible_fields()
         full, sanitized = self.log_contexts
         if not (
-            full.is_administrator
+            full.everywhere
             or full.environment_ids
             or full.granted_client_ids
             or full.granted_project_ids
         ):
             fields -= {"result"}  # the plan stays: this may be who asked for an operation
         if not (
-            sanitized.is_administrator
+            sanitized.everywhere
             or sanitized.environment_ids
             or sanitized.granted_client_ids
             or sanitized.granted_project_ids

@@ -51,8 +51,20 @@
           <button name="new_key" string="Create new key" class="btn-menu"
                   invisible="[('state', 'in', ['no_key', 'key_writes'])]"
                   confirm="SHISO makes a new key and forgets the old one. Add the new one at your Git host, and delete the old key there as well."/>
+          <button name="new_trigger_link" string="New trigger link" class="btn-menu"
+                  invisible="[('trigger_link', '=', True)]"/>
+          <button name="new_trigger_link" string="New trigger link" class="btn-menu"
+                  invisible="[('trigger_link', '=', False)]"
+                  confirm="SHISO makes a new link. The old one stops working: enter the new one at your Git host or in your script."/>
+          <button name="remove_trigger_link" string="Remove trigger link" class="btn-menu" destructive="1"
+                  invisible="[('trigger_link', '=', False)]" confirm_fields="checks_by_itself"
+                  confirm="Your Git host's calls stop working. Remove the link at your Git host or in your script."/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  invisible="[('trigger_link', '=', True)]"
                   confirm="SHISO forgets this repository and its key. Nothing changes at your Git host; delete the key there as well."/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  invisible="[('trigger_link', '=', False)]"
+                  confirm="SHISO forgets this repository and its key. Nothing changes at your Git host; delete the key there as well, and the webhook that calls the link."/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
@@ -86,6 +98,9 @@
           <field name="offered_fingerprint" readonly="1" string="New fingerprint" widget="mono"
                  invisible="[('offered_fingerprint', '=', '')]"
                  help="The Git host shows this one, and nobody has confirmed it yet."/>
+          <field name="trigger_link" readonly="1" string="Trigger link" widget="trigger_link"
+                 help="A push starts a fetch: enter the link at GitHub or GitLab (Settings &gt; Webhooks) or in your script; the Git host must be able to reach this SHISO address."/>
+          <field name="checks_by_itself" readonly="1" string="New commits"/>
         </group>
         <notebook>
           <page name="branches" string="Branches">

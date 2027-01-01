@@ -9075,6 +9075,8 @@
                                 "confirm_host",
                                 "fetch",
                                 "new_key",
+                                "new_trigger_link",
+                                "remove_trigger_link",
                                 "verify"
                             ]
                         },
@@ -24520,6 +24522,26 @@
                         "description": "Until the key was tried, for whoever can go on from here; after a limit of the\nsettings, what to do about it.",
                         "readOnly": true
                     },
+                    "trigger_link": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "trigger_created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "trigger_used_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "checks_by_itself": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -24583,6 +24605,7 @@
                     "actions",
                     "address",
                     "checked_at",
+                    "checks_by_itself",
                     "client",
                     "client_name",
                     "fetching",
@@ -24598,6 +24621,9 @@
                     "reached_at",
                     "state",
                     "state_label",
+                    "trigger_created_at",
+                    "trigger_link",
+                    "trigger_used_at",
                     "use_label",
                     "verifying"
                 ]

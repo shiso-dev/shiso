@@ -504,6 +504,9 @@ def test_all_says_how_far_it_reaches(world):
         if c["value"] == "all"
     }
     everywhere = {"discover_hosts", "add_servers", "manage_servers"}
-    own = {"add_clients": "Add them. This gives no right to change or delete any."}
+    own = {
+        "add_clients": "Add them. This gives no right to change or delete any.",
+        "mail_clear_history": "Everything the person has access to, and the history of servers.",
+    }
     assert said == {key: EVERYWHERE if key in everywhere else own.get(key, OWN) for key in said}
     assert everywhere < set(said)

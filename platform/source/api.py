@@ -3,7 +3,6 @@ that very project: the access row alone counts the best level a person holds any
 
 from collections.abc import Callable
 from typing import Any, cast
-from uuid import uuid4
 
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, QuerySet
@@ -11,24 +10,25 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import Throttled
 from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
-from base.accounts.authority import AuthorityContext, has_capability
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext, covers_targets
 from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.api import ScopedProjectField
 from base.tenancy.models import Project
+from base.tracking import log
 from base.unique_words import rule_sentence
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
-from fleet.operations.services import create_operation
-from source import services
+from source import checking, services, trigger_links
 from source.addresses import AddressRefused, ip_of, parse, place
 from source.git_service.rules import read_address
 from source.models import EnvironmentBranch, Repository
-from source.operations import FETCH, VERIFY, VERIFY_FIRST, busy, with_open_check
+from source.operations import FETCH, VERIFY, VERIFY_FIRST, busy, start, with_open_check
 from source.permission_keys import MANAGE_SOURCE
 
 NOT_YOURS = reasons.NotAllowed("Your role does not allow managing the source of this project.")
@@ -46,12 +46,15 @@ ANOTHER_MAIN = rule_sentence(Repository, "repository_one_main_per_project")
 ADD_KEY = "Add the public key at your Git host as a read-only key, then choose Verify."
 KEY_WRITES = "This key can write, so SHISO does not use it. Create a new one first."
 TOO_MANY_NEW = "You have added as many repositories as one person may in one day."
+NO_TRIGGER_LINK = "This repository has no trigger link."
 
 
 def manages(ctx: AuthorityContext, project: int) -> bool:
-    return ctx.is_administrator or has_capability(
-        ctx.user(), MANAGE_SOURCE, [{"type": "project", "id": project}]
-    )
+    held = ctx.holding(MANAGE_SOURCE, CAPABILITY_LEVELS)
+    if held.everywhere:
+        return True  # never a service account
+    target = [{"type": "project", "id": project}]
+    return covers_targets(held, target) and not ctx.user().is_service_account
 
 
 def _check(ctx: AuthorityContext, repository: Any) -> str | None:
@@ -99,6 +102,12 @@ def _fetch_check(ctx: AuthorityContext, repository: Repository) -> str | None:
     return VERIFY_FIRST if repository.state in Repository.NEEDS_PERSON else None
 
 
+def _remove_link_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _check(ctx, repository):
+        return refused
+    return None if repository.trigger_hash else NO_TRIGGER_LINK
+
+
 def _with_open(repository: Repository) -> Any:
     if hasattr(repository, "verifying"):  # set by `with_open_check`, with `fetching`
         return repository
@@ -132,13 +141,27 @@ def _confirm_host(request: Request, repository: Repository, data: dict[str, Any]
     return {"id": repository.pk}
 
 
+def _new_trigger_link(request: Request, repository: Repository, data: dict[str, Any]) -> Response:
+    """The link is shown in this answer only: SHISO keeps the hash of its secret."""
+    repository = _locked(repository)
+    done = "replaced" if repository.trigger_hash else "created"
+    url = trigger_links.create(repository)
+    log(repository, request.user, f"Trigger link {done}")
+    return Response({"trigger_url": url}, status=201, headers={"Cache-Control": "no-store"})
+
+
+def _remove_trigger_link(
+    request: Request, repository: Repository, data: dict[str, Any]
+) -> dict[str, Any]:
+    repository = _locked(repository)
+    trigger_links.remove(repository)
+    log(repository, request.user, "Trigger link removed")
+    return {"id": repository.pk}
+
+
 def _start(action: str) -> Callable[[Request, Repository, dict[str, Any]], dict[str, Any]]:
     def run(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
-        create_operation(
-            cast(Any, request.user), action_type=action, action_version=1,
-            targets=[{"type": "project", "id": repository.project_id}],
-            arguments={"repository": repository.pk}, idempotency_key=f"{action}:{uuid4()}",
-        )  # fmt: skip
+        start(cast(Any, request.user), action, repository)
         return {"id": repository.pk}
 
     return run
@@ -156,6 +179,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
     verifying = serializers.SerializerMethodField()
     fetching = serializers.SerializerMethodField()
     next_step = serializers.SerializerMethodField()
+    trigger_link = serializers.SerializerMethodField()
+    checks_by_itself = serializers.SerializerMethodField()
 
     def get_fields(self) -> dict[str, serializers.Field[Any, Any, Any, Any]]:
         """The form draws the tick as an input for administrators only. The API itself (a request
@@ -183,6 +208,12 @@ class RepositorySerializer(ActionSerializer[Repository]):
         waits = obj.state == "new" and obj.public_key and not _verify_check(self.authority, obj)
         return ADD_KEY if waits else services.limit_reached(obj)
 
+    def get_trigger_link(self, obj: Repository) -> bool:
+        return bool(obj.trigger_hash)
+
+    def get_checks_by_itself(self, obj: Repository) -> str:
+        return checking.how_often(obj)
+
     def get_actions(self, obj: Repository) -> dict[str, dict[str, Any]]:
         return actions(
             edit=REPOSITORY_API.edit(self.authority, obj),
@@ -191,6 +222,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
             fetch=_fetch_check(self.authority, obj),
             new_key=_new_key_check(self.authority, obj),
             confirm_host=_confirm_check(self.authority, obj),
+            new_trigger_link=_check(self.authority, obj),
+            remove_trigger_link=_remove_link_check(self.authority, obj),
         )
 
     class Meta:
@@ -199,9 +232,13 @@ class RepositorySerializer(ActionSerializer[Repository]):
             "id", "project", "project_name", "client", "client_name", "address", "use", "use_label",
             "allow_internal", "public_key", "host_fingerprint", "offered_fingerprint", "state",
             "state_label", "checked_at", "reached_at", "left_out", "verifying", "fetching",
-            "next_step", "actions",
+            "next_step", "trigger_link", "trigger_created_at", "trigger_used_at",
+            "checks_by_itself", "actions",
         ]  # fmt: skip
-        read_only_fields = ["id", "public_key", "state", "checked_at", "reached_at", "left_out"]
+        read_only_fields = [
+            "id", "public_key", "state", "checked_at", "reached_at", "left_out",
+            "trigger_created_at", "trigger_used_at",
+        ]  # fmt: skip
         validators: list[Any] = []  # `_once` and `_one_main` say it at the field it is about
         judged_with = {"allow_internal": ["address"], "address": ["allow_internal"]}
 
@@ -333,6 +370,18 @@ REPOSITORY_API = ModelAPI(
             check=_confirm_check,
             run=_confirm_host,
             arguments=FingerprintSerializer,
+        ),
+        ModelAction(
+            key="new_trigger_link",
+            check=_check,
+            run=_new_trigger_link,
+            audit="repository.trigger_link_created",
+        ),
+        ModelAction(
+            key="remove_trigger_link",
+            check=_remove_link_check,
+            run=_remove_trigger_link,
+            audit="repository.trigger_link_removed",
         ),
     ),
     filter_params={"project": "project_id"},

@@ -107,7 +107,7 @@ def authorize(user: Any, kind: str, pk: int) -> Subject:
         levels = PRODUCTION_LEVELS if env.kind == Environment.Kind.PRODUCTION else OTHER_LEVELS
         ctx = AuthorityContext.for_user(user, VIEW_LOGS, levels)
         if (
-            not (ctx.is_administrator or pk in ctx.environment_ids)
+            not (ctx.everywhere or pk in ctx.environment_ids)
             or not visible_environments(ctx).filter(pk=pk).exists()
         ):
             raise Http404

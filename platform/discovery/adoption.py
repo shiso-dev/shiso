@@ -54,7 +54,7 @@ def adopt_context(user: object) -> AuthorityContext:
 
 
 def may_adopt(ctx: AuthorityContext) -> bool:
-    return ctx.is_administrator or bool(ctx.client_ids)  # a live grant of a capable role
+    return ctx.everywhere or bool(ctx.client_ids)  # a live grant of a capable role
 
 
 def with_action_visibility(qs: QuerySet[Resource], ctx: AuthorityContext) -> QuerySet[Resource]:

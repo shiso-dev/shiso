@@ -28,7 +28,8 @@
     "status",
     "text",
     "time",
-    "timeline"
+    "timeline",
+    "trigger_link"
   ],
   "view_widgets": [
     "chatter",
