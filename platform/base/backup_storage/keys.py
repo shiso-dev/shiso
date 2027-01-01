@@ -28,11 +28,14 @@ class NoRecoveryKey(Exception):
     """This process does not hold the key with that fingerprint."""
 
 
-def store_path(destination: Destination, environment_id: int, key: str, period: str) -> str:
+def store_path(
+    destination: Destination, environment_id: int, key: str, period: str, number: int = 1
+) -> str:
     """The part that the password belongs to; `in_folder` puts the destination's folder in front.
     Keep the finished path with the store: the installation's id is made anew with its row."""
     installation = PartnerInstallation.objects.values_list("pk", flat=True).get()
-    return f"shiso-{installation}/{destination.code}/e{environment_id}/{key}/{period}"
+    path = f"shiso-{installation}/{destination.code}/e{environment_id}/{key}/{period}"
+    return path if number == 1 else f"{path}-{number}"  # the ones before it are closed
 
 
 def in_folder(destination: Destination, path: str) -> str:

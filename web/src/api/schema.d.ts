@@ -2549,11 +2549,12 @@ export interface components {
          *     * `captured` - On its own server only
          *     * `unsure` - May be deleted
          *     * `usable` - Usable
+         *     * `lost` - No copy left
          *     * `failed` - Failed
          *     * `expired` - Expired
          * @enum {string}
          */
-        BackupStateEnum: "running" | "captured" | "unsure" | "usable" | "failed" | "expired";
+        BackupStateEnum: "running" | "captured" | "unsure" | "usable" | "lost" | "failed" | "expired";
         /**
          * @description * `manual` - Manual
          *     * `scheduled` - Scheduled
@@ -2903,9 +2904,10 @@ export interface components {
          *     * `stored` - Stored
          *     * `failed` - Failed
          *     * `unheard` - Not heard
+         *     * `missing` - Missing
          * @enum {string}
          */
-        CopyStateEnum: "waiting" | "sending" | "stored" | "failed" | "unheard";
+        CopyStateEnum: "waiting" | "sending" | "stored" | "failed" | "unheard" | "missing";
         Delivery: {
             readonly id: number;
             readonly channel: number;
@@ -7013,7 +7015,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -7288,7 +7290,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 is_active?: number;
                 /** @description Which field to use when ordering the results. */
@@ -7490,7 +7492,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 inactive?: number;
                 is_active?: number;
@@ -7652,7 +7654,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -7816,7 +7818,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 occurred_at?: string;
                 /** @description Which field to use when ordering the results. */
@@ -8128,7 +8130,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -8354,7 +8356,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -8759,7 +8761,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -8898,7 +8900,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -9103,7 +9105,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -9305,7 +9307,7 @@ export interface operations {
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
                 environment?: number;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -9454,7 +9456,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -9536,7 +9538,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 kind?: string;
                 /** @description Which field to use when ordering the results. */
@@ -9738,7 +9740,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 message_kind?: string;
                 /** @description Which field to use when ordering the results. */
@@ -9798,7 +9800,7 @@ export interface operations {
                 domain?: string;
                 environment?: number;
                 event_type?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -9914,7 +9916,7 @@ export interface operations {
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
                 environment?: number;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -10068,7 +10070,7 @@ export interface operations {
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
                 environment?: number;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -10240,7 +10242,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 gone_since?: number;
                 /** @description Which field to use when ordering the results. */
@@ -10300,7 +10302,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -10508,7 +10510,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -10715,7 +10717,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 id?: number;
                 is_active?: number;
@@ -10918,7 +10920,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -11126,7 +11128,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Group key; dates accept :day, :week, :month (default), :year. */
                 group_by?: string;
@@ -11330,7 +11332,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;

@@ -90,6 +90,7 @@
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="problems" string="Has problems" domain="[('state', '=', 'problems')]"/>
         <filter name="waiting" string="Waiting for a submodule" domain="[('state', '=', 'waiting')]"/>
+        <separator/>
         <filter name="on_branch" string="On a branch" domain="[('on_branch', '=', True)]"/>
         <filter name="off_branch" string="On no branch" domain="[('on_branch', '=', False)]"/>
       </search>

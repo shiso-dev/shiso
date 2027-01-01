@@ -582,7 +582,7 @@ jobs:
           timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 2; done'
           for script in deploy/dev/postgres-init/*.sh; do bash "$script"; done
       - name: Look at a store with the real restic
-        run: uv run python -m pytest -q platform/backup/tests/test_look_real_storage.py
+        run: uv run python -m pytest -q platform/backup/tests/test_look_real_storage.py platform/backup/tests/test_night_real_storage.py platform/backup/tests/test_lock_real_storage.py
       # A name that matches no test passes `go test`, so the line that says it passed is looked for.
       - name: Send and test with restic against the storage server, and into a small disk
         working-directory: agent

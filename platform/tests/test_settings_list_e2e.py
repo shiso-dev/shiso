@@ -214,7 +214,7 @@ def test_the_arrows_move_and_enter_opens(page, live_server, admin):
     expect(tab(page, "Security")).to_have_attribute("aria-selected", "true")
     # the arrows go past the headings "Projects" and "Alerts" as if they were not there
     tab(page, "Security").focus()
-    for _ in range(5):
+    for _ in range(6):
         page.keyboard.press("ArrowDown")
     expect(tab(page, "Alert rules")).to_be_focused()
     expect(tab(page, "Alert rules")).to_have_accessible_description("Alerts")
