@@ -23,6 +23,7 @@ from django.db import models
 from lxml import etree
 
 from base.accounts import permission_files
+from base.configurable import CLIENT, PROJECT, SERVER
 from base.view_engine.declarations import (
     Action,
     Bulk,
@@ -40,6 +41,7 @@ from base.view_engine.declarations import (
     List,
     ModelViews,
     Node,
+    SettingInput,
     SmartButton,
     Statusbar,
     Tab,
@@ -213,6 +215,12 @@ class Registry:
     def permissions(self) -> permission_files.Catalogue:
         return permission_files.read(self.modules)
 
+    @cached_property
+    def settings_pages(self) -> tuple[tuple[str, str], ...]:
+        from base.configuration.declarations import pages  # it imports this module
+
+        return pages(self)
+
     def ref(self, module: str, ref: str, el: etree._Element) -> tuple[str, str]:
         key = tuple(ref.split(".", 1)) if "." in ref else (module, ref)
         if key not in self.records and key not in self.menus:
@@ -356,6 +364,10 @@ def inherited(registry: Registry) -> dict[tuple[str, str], etree._Element]:
     return primary
 
 
+SETTINGS_TAB = "settings"  # the name of the last tab of a record with own values
+SERVER_FIRST = "A server's own value counts first."
+
+
 # Building nodes ----------------------------------------------------------------------------------
 
 
@@ -366,6 +378,7 @@ class Context:
     detail_fields: set[str]
     search_fields: tuple[str, ...]
     permissions: permission_files.Catalogue | None = None
+    settings_pages: tuple[tuple[str, str], ...] = ()  # section and name, in the menu order
     in_form: bool = False
     seen: dict[str, str] = field(default_factory=dict)  # node key -> where it was first used
 
@@ -531,12 +544,58 @@ def permission_nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
         yield Group(key=claim(el, ctx, f"levels.{n}"), label=heading, children=tuple(inputs))
 
 
+def setting_nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
+    """`<settings/>`: the record's own value of every setting of its level, one group per page of
+    Settings, with a group per heading where the form has two or more of one page."""
+    # it reads the data files through this module
+    from base.configuration import declarations as settings_files
+    from base.configuration.record_settings import field_name
+
+    level = getattr(apps.get_model(ctx.model), "settings_level", "")
+    if len(el) or set(el.attrib) - {SRC} or not level:
+        raise fail(el, "<settings/> takes nothing, and only in the form of a model with own values")
+    sections: dict[str, dict[str, list[Node]]] = {}
+    for setting in sorted(settings_files.installed().values(), key=lambda s: (s.sequence, s.key)):
+        if level not in setting.levels or setting.environment_types:
+            continue
+        name = field_name(setting.key)
+        if name not in ctx.detail_fields:
+            raise fail(el, f"model {ctx.model} has no field {name!r} here")
+        note = SERVER_FIRST if SERVER in setting.levels and level in (CLIENT, PROJECT) else ""
+        help_text = f"{setting.help} {note}".rstrip()
+        sections.setdefault(setting.section, {}).setdefault(setting.heading, []).append(
+            SettingInput(
+                key=claim(el, ctx, name),
+                field=name,
+                label=setting.label,
+                help=help_text,
+                setting={"key": setting.key, "note": note},
+            )
+        )
+    for section, page in ctx.settings_pages:
+        if not (headings := sections.get(section)):
+            continue
+        children: tuple[Node, ...] = tuple(n for group in headings.values() for n in group)
+        if len(headings) > 1:
+            children = tuple(
+                Group(
+                    key=claim(el, ctx, f"settings.{section}.{n}"),
+                    label=heading,
+                    children=tuple(group),
+                )
+                for n, (heading, group) in enumerate(headings.items())
+            )
+        yield Group(key=claim(el, ctx, f"settings.{section}"), label=page, children=children)
+
+
 def nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
     from base.view_engine.widgets import field_widgets, view_widgets
 
     tag = el.tag
     if tag == "permissions" and ctx.in_form:
         yield from permission_nodes(el, ctx)
+    elif tag == "settings" and ctx.in_form:
+        yield from setting_nodes(el, ctx)
     elif tag == "notebook":
         yield from notebook_nodes(el, ctx)
     elif tag in ("group", "header", "page"):
@@ -748,9 +807,17 @@ def list_and_form(
         if "key" not in attrs:
             raise fail(root, f"<{root.tag}> needs a name")
     form_children = tuple(n for child in form_el for n in nodes(child, ctx))
-    # The chatter comes last, whatever an add-on appended to the form after it.
-    form_children = tuple(sorted(form_children, key=lambda node: isinstance(node, Chatter)))
-    return list_attrs, list_children, form_attrs, form_children
+    return list_attrs, list_children, form_attrs, last_parts(form_children)
+
+
+def last_parts(children: tuple[Node, ...]) -> tuple[Node, ...]:
+    """The tab Settings behind the other tabs and the chatter at the end, whatever an add-on
+    appended to the form after them. A level without any setting has no tab."""
+    own = [n for n in children if n.key == SETTINGS_TAB and isinstance(n, Group) and n.children]
+    rest = [n for n in children if n.key != SETTINGS_TAB]
+    after_tabs = max((i + 1 for i, n in enumerate(rest) if isinstance(n, Tab)), default=len(rest))
+    rest[after_tabs:after_tabs] = own
+    return tuple(sorted(rest, key=lambda n: isinstance(n, Chatter)))
 
 
 def window_of(model: str, rec: Registry, first: etree._Element) -> Record:
@@ -836,6 +903,7 @@ def model_views(model: str, views: dict[str, etree._Element], rec: Registry) -> 
         set(api.detail_serializer().fields),
         tuple(api.search_fields),
         rec.permissions,
+        rec.settings_pages,
     )
     missing = [t for t in ("list", "form", "search") if t not in views]
     if missing:

@@ -268,7 +268,7 @@ def test_the_views_name_their_pages() -> None:
     models = declarations()
     environment_form = models["tenancy.Environment"].form
     tabs = [node.key for node in environment_form.children if type(node).__name__ == "Tab"]
-    assert tabs[-2:] == ["code", "operations"]
+    assert tabs[-3:] == ["code", "operations", "settings"]
     repository = models["source.Repository"].form
     assert [n.key for n in repository.children if type(n).__name__ == "Tab"] == ["branches"]
     assert (models["source.Commit"].route, models["source.Branch"].route) == (
