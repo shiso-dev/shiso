@@ -16,7 +16,7 @@ from .test_web_e2e import page as page
 pytestmark = [pytest.mark.e2e, committed]
 __all__ = ["patient"]
 
-FIVE = f"{TERMS}&filter=production,staging&group_by=client"
+FIVE = f"{TERMS}&filter=production,not_checked&group_by=client"
 
 
 @pytest.mark.parametrize("key", ["Enter", " "])

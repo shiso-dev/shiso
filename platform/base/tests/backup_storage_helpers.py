@@ -109,6 +109,7 @@ class Storage:
         self.lies = False  # says it locks, and deletes all the same
         self.garbles = False  # gives back something else than it was given
         self.refuses = ""  # the code of an error for every request
+        self.refuses_lists = False
         self.redirects = ""
         self.asked: list[tuple[str, str]] = []
         self.port = 0
@@ -134,9 +135,24 @@ class Storage:
             return 403, {}, f"<Error><Code>{self.refuses}</Code><M>{sent}</M></Error>".encode()
         if "versioning" in query:
             return 200, {}, f"<V><Status>{self.versioning}</Status></V>".encode()
+        if "versions" in query:
+            return self._versions_answer(query["prefix"][0])
         if "object-lock" in query:
             return self._lock_answer()
         return self._object(method, key, query, headers, data)
+
+    def _versions_answer(self, prefix: str) -> tuple[int, dict[str, str], bytes]:
+        if self.refuses_lists:
+            return 403, {}, b"<Error><Code>AccessDenied</Code></Error>"
+        rows = "".join(
+            f"<Version><Key>{key}</Key><VersionId>{one[0]}</VersionId>"
+            "<LastModified>2026-01-01T00:00:00.000Z</LastModified></Version>"
+            for key, kept in self.objects.items()
+            if key.startswith(prefix)
+            for one in kept
+        )
+        text = f"<ListVersionsResult><IsTruncated>false</IsTruncated>{rows}</ListVersionsResult>"
+        return 200, {}, text.encode()
 
     def _lock_answer(self) -> tuple[int, dict[str, str], bytes]:
         if not self.mode:

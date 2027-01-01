@@ -58,6 +58,7 @@
         <filter name="sent" string="Sent" domain="[('state', '=', 'sent')]"/>
         <filter name="failed" string="Failed" domain="[('state', 'in', ['failed', 'gave_up'])]"/>
         <filter name="skipped" string="Skipped" domain="[('state', '=', 'skipped')]"/>
+        <separator/>
         <filter name="opened" string="Opened" domain="[('message_kind', '=', 'opened')]"/>
         <filter name="reminder" string="Reminder" domain="[('message_kind', '=', 'reminder')]"/>
         <filter name="recovered" string="Recovered" domain="[('message_kind', '=', 'recovered')]"/>

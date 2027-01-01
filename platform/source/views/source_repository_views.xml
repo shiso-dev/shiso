@@ -112,6 +112,7 @@
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="main" string="Main" domain="[('use', '=', 'main')]"/>
         <filter name="submodule" string="Submodule" domain="[('use', '=', 'submodule')]"/>
+        <separator/>
         <filter name="works" string="Works" domain="[('state', '=', 'works')]"/>
         <filter name="not_verified" string="Not verified yet" domain="[('state', '=', 'new')]"/>
         <filter name="needs_attention" string="Needs attention"
