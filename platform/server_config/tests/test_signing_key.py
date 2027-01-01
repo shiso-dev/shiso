@@ -124,6 +124,7 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
         "mail_server.0005_outgoingmail_caused_by",
         "monitoring.0013_secrets_reserved_names",
         "monitoring.0014_alter_alertmute_alertmute_user_environment_uniq_and_more",
+        "monitoring.0015_take_over_incidents",
         "server_config.0003_signing_key_name",
         "server_config.0004_last_number_of_a_server",
         "server_config.0005_environmentsetup",

@@ -12,9 +12,8 @@ from base.tests.invitations_grants_helpers import api_as, make_admin
 from mail.access import chatter_api
 from mail.models import TrackingValue
 from mail.rendering import HIDDEN, Renderer
+from monitoring.tests.test_take_over_incidents import LIST, incidents, person, take
 from tests import chatter_world as cw
-
-from .test_take_over_incidents import LIST, incidents, person, take
 
 pytestmark = pytest.mark.django_db
 

@@ -15,7 +15,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
-from base.accounts.read_api import display_name
+from base.accounts.read_api import display_name, shown_name
 from base.accounts.scoping import Conflict, authority_of
 from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
@@ -147,7 +147,10 @@ def prepare(
         rows.select_related(
             "rule", "environment__project", "environment__client", "host", "acknowledged_by"
         )
-        .annotate(event_label=F("rule__label"))
+        .annotate(
+            event_label=F("rule__label"),
+            acknowledged_by_name=shown_name("acknowledged_by__"),
+        )
         .order_by("worst", "-id")
     )
 
@@ -181,6 +184,12 @@ INCIDENT_API = ModelAPI(
     },
     ordering=("worst", "-id"),
     ordering_fields=("id", "state", "severity", "worst", "count", "opened_at", "last_seen_at"),
-    search_fields=("subject", "event_label", "rule__event_type", "environment__client__name"),
+    search_fields=(
+        "subject",
+        "event_label",
+        "rule__event_type",
+        "environment__client__name",
+        "acknowledged_by_name",
+    ),
 )
 IncidentViewSet = model_viewset(INCIDENT_API)

@@ -8,11 +8,10 @@ import pytest
 from django.utils import timezone
 
 from base.accounts.models import Grant, Role
+from base.tests.authority_helpers import world as world  # noqa: F401
+from base.tests.invitations_grants_helpers import make_user
+from base.tests.test_add_clients_and_projects import lines_of, made_since, post_project
 from mail.models import Message
-
-from .authority_helpers import world as world  # noqa: F401
-from .invitations_grants_helpers import make_user
-from .test_add_clients_and_projects import lines_of, made_since, post_project
 
 pytestmark = pytest.mark.django_db
 SOON, LATER = timedelta(days=3), timedelta(days=30)
