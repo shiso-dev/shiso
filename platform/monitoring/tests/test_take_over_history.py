@@ -3,15 +3,26 @@
 import json
 
 import pytest
+from rest_framework.request import Request
+from rest_framework.test import APIRequestFactory
 
 from base.accounts.models import User
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin
+from mail.access import chatter_api
+from mail.models import TrackingValue
+from mail.rendering import HIDDEN, Renderer
 from tests import chatter_world as cw
 
 from .test_take_over_incidents import LIST, incidents, person, take
 
 pytestmark = pytest.mark.django_db
+
+
+def request_of(user: User) -> Request:
+    request = Request(APIRequestFactory().get("/"))
+    request.user = user
+    return request
 
 
 @pytest.mark.parametrize("reader", ("who-took-it", "colleague"))
@@ -38,3 +49,13 @@ def test_the_list_and_the_form_show_who_took_it_and_when():
     shown = api_as(make_admin()).get("/api/v1/views/monitoring.incident").json()
     assert "acknowledged_by_name" in [n["field"] for n in shown["list"]["children"]]
     assert '"field": "acknowledged_at"' in json.dumps(shown["form"])
+
+
+def test_a_reader_who_is_not_sent_the_name_reads_their_own_only(world):
+    taker = person("omar", "developer", client=world.a)
+    colleague = person("colleague", "developer", client=world.a)
+    value = TrackingValue(field="acknowledged_by", field_type="link", new=str(taker.pk))
+    for reader, read in ((colleague, HIDDEN), (taker, "omar")):
+        renderer = Renderer(chatter_api("monitoring.Incident"), request_of(reader), [])
+        renderer.readable = set()  # as if this reader were not sent `acknowledged_by_name`
+        assert renderer.linked_names([value], reader) == {("acknowledged_by", str(taker.pk)): read}

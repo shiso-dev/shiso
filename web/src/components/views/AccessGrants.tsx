@@ -148,11 +148,11 @@ function RevokeLine({
             ? "This access has already expired. Revoke removes it from the list."
             : `${text(grant.user_display_name)} ${
                 !grant.only_added
-                  ? `loses the ${text(grant.role_name)} role for ${text(grant.scope_label)}`
+                  ? `loses the ${text(grant.role_name)} role for ${text(grant.scope_label)} straight away`
                   : adds
                     ? "can no longer add clients and projects through this line"
-                    : `loses the ${text(grant.role_name)} role on this line`
-              } straight away. You can grant it again later.`}
+                    : `loses the ${text(grant.role_name)} role on this line straight away`
+              }. You can grant it again later.`}
         </p>
         {adds && (
           <p className={styles.muted}>

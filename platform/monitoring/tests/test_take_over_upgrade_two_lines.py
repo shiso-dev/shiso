@@ -3,7 +3,6 @@ acknowledge loses it, nobody else gains it."""
 
 import pytest
 
-from base.accounts.authority import AuthorityContext
 from base.accounts.models import PersonCapability, RoleCapability
 from base.tests.invitations_grants_helpers import make_user
 from base.view_engine.data_files import load_data
@@ -14,14 +13,14 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.mark.parametrize(
-    "roles,consultants,own,after",
+    "roles,consultants,own",
     [
-        (("developer", "functional_consultant"), "none", "assigned", "assigned"),
-        (("functional_consultant",), "assigned", "none", "none"),
+        (("developer", "functional_consultant"), "none", "assigned"),
+        (("functional_consultant",), "assigned", "none"),
     ],
     ids=["developer-and-consultant", "consultant-set-to-none"],
 )
-def test_a_consultants_own_value_counts_both_ways(roles, consultants, own, after):
+def test_a_consultants_own_value_counts_both_ways(roles, consultants, own):
     try:
         old = as_before()
         RoleCapability.objects.filter(
@@ -33,7 +32,8 @@ def test_a_consultants_own_value_counts_both_ways(roles, consultants, own, after
         PersonCapability.objects.create(user=user, capability="receive_alerts", level=own)
         forwards()
         load_data()
-        ctx = AuthorityContext.for_user(user)
-        assert ctx.holds("take_over_incidents", "assigned") is (after != "none")
+        # their own value, so it counts on every line of theirs as the old one did
+        copied = PersonCapability.objects.filter(user=user, capability="take_over_incidents")
+        assert list(copied.values_list("level", flat=True)) == [own]
     finally:
         forwards()

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -44,6 +44,27 @@ async function revoke(level: string, more: Record<string, unknown> = {}) {
   await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
   return screen.getByRole("dialog").textContent;
 }
+
+it("explains the place for only what they add where it is chosen", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ results: [] }))),
+  );
+  const services = createServices(startData);
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <AccessGrants value={[]} record={{ id: 3 }} node={{} as never} />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Grant access" }));
+  await user.click(screen.getByRole("button", { name: /Limited to$/ }));
+  const help = await screen.findByText(/^Reaches no client or project until/);
+  expect(help.textContent!.length).toBeLessThanOrEqual(160);
+  vi.unstubAllGlobals();
+});
 
 it("says that what was added stays", async () => {
   const words = await revoke("all");
