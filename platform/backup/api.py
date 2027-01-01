@@ -39,6 +39,7 @@ class CopySerializer(serializers.ModelSerializer[BackupCopy]):
             BackupCopy.State.WAITING: texts.COPY_WAITING,
             BackupCopy.State.SENDING: texts.COPY_SENDING,
             BackupCopy.State.STORED: texts.STORED,
+            BackupCopy.State.MISSING: texts.COPY_MISSING,
         }.get(BackupCopy.State(obj.state), texts.COPY_UNHEARD)
 
     class Meta:
@@ -85,6 +86,8 @@ class BackupSerializer(ActionSerializer[Backup]):
             return texts.UNSURE
         if obj.state == Backup.State.EXPIRED:
             return texts.EXPIRED
+        if obj.state == Backup.State.LOST:
+            return texts.LOST
         return texts.COMPLETE if obj.complete else texts.NOT_COMPLETE
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))

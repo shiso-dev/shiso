@@ -52,7 +52,7 @@ type Send struct {
 	Limit    int64  `json:"limit_kbs,omitempty"` // upload speed in KB/s; 0 is none
 }
 
-var storeRe = regexp.MustCompile(`^shiso-[0-9a-f-]{1,40}/[a-z0-9]{1,16}/e([1-9][0-9]{0,17})/[0-9a-f]{16}/([0-9]{4}-[0-9]{2}|all)$`)
+var storeRe = regexp.MustCompile(`^shiso-[0-9a-f-]{1,40}/[a-z0-9]{1,16}/e([1-9][0-9]{0,17})/[0-9a-f]{16}/([0-9]{4}-[0-9]{2}|all)(-[1-9][0-9]{0,8})?$`)
 
 // valid: the store is one of this environment's, so no request can name another's.
 func (s Send) valid(environment int64) bool {
