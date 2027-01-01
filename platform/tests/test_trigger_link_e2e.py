@@ -70,9 +70,7 @@ def test_a_trigger_link_is_made_copied_used_and_removed(page, live_server, ui_wo
     page.get_by_role("button", name="Record actions").click()
     page.get_by_role("menuitem", name="Remove trigger link").click()
     expect(page.get_by_role("dialog")).to_contain_text("Your Git host's calls stop working.")
-    expect(page.get_by_role("dialog")).to_contain_text(
-        "Checked every 5 minutes"
-    )
+    expect(page.get_by_role("dialog")).to_contain_text("Checked every 5 minutes")
     page.get_by_role("dialog").get_by_role("button", name="Remove trigger link").click()
     expect(access.get_by_text("None", exact=True)).to_be_visible()
     assert page.request.post(live_server.url + urlsplit(link).path).status == 404
