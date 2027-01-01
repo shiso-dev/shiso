@@ -2980,6 +2980,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -3013,6 +3015,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly plan: {

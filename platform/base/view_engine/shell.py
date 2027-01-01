@@ -1,4 +1,4 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from django.conf import settings
@@ -50,7 +50,9 @@ def _render_shell(
     theme = preference.theme if preference else "system"
     authority = {
         key: sorted(value) if isinstance(value, frozenset) else value
-        for key, value in asdict(authority_of(api_request)).items()
+        # `narrow` is the server's own way back to the grants, not a fact about the person
+        for key, value in asdict(replace(authority_of(api_request), narrow=None)).items()
+        if key != "narrow"
     }
     start_data = {
         "user": {
