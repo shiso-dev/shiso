@@ -25,7 +25,7 @@ from base.tracking import log
 from base.unique_words import rule_sentence
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
 from source import checking, services, trigger_links
-from source.addresses import AddressRefused, ip_of, parse, place
+from source.addresses import AddressRefused, ip_of, not_a_page, parse, place
 from source.git_service.rules import read_address
 from source.models import EnvironmentBranch, Repository
 from source.operations import FETCH, VERIFY, VERIFY_FIRST, busy, start, with_open_check
@@ -258,6 +258,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
             private = attrs.get("allow_internal", old.allow_internal if old else False)
             try:
                 parsed = parse(address)
+                if moved:
+                    not_a_page(parsed)
                 person = self.context["request"].user.pk
                 ip_of(parsed, allow_internal=private, person=person)
             except AddressRefused as error:

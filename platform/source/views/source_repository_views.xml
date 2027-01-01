@@ -89,11 +89,11 @@
                  invisible="[('left_out', '=', 0)]"
                  help="Branches at the Git host whose names contain characters that SHISO does not accept. They are not in the list below; rename them there to use them."/>
           <field name="public_key" readonly="1" string="Public key" widget="copy_clipboard"
-                 invisible="[('public_key', '=', '')]"
+                 invisible="['|', ('public_key', '=', ''), ('state', 'not in', ['new', 'key_refused', 'key_writes', 'write_unknown', 'not_found'])]"
                  help="GitHub calls it a deploy key, Bitbucket an access key. SHISO does not use a key that can write."/>
           <field name="next_step" readonly="1" string="Next step"/>
           <field name="host_fingerprint" readonly="1" string="Confirmed fingerprint" widget="mono"
-                 invisible="[('host_fingerprint', '=', '')]"
+                 invisible="['|', ('host_fingerprint', '=', ''), ('state', '!=', 'host_changed')]"
                  help="How SHISO recognises the Git host. A host that shows another one is not trusted."/>
           <field name="offered_fingerprint" readonly="1" string="New fingerprint" widget="mono"
                  invisible="[('offered_fingerprint', '=', '')]"

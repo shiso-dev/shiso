@@ -151,7 +151,7 @@ KINDS: dict[str, tuple[bool, str, str]] = {
     "package_unnamed": (
         False,
         "{modules} needs the Python package {package}, and no requirements.txt names it.",
-        "Name it in requirements.txt, unless Odoo itself needs it.",
+        "Name it in requirements.txt, because Odoo does not always bring it.",
     ),
     "line_unpinned": (
         False, "{package} has no exact version.", "Write the exact version, for example ==1.2.",
@@ -187,6 +187,15 @@ OLD_MANIFEST = (
     "The manifest is __openerp__.py, which Odoo {version} does not read: {names}. " + RUNS_ON
 )
 OTHER_VERSION = "Use the module's branch for Odoo {version}."
+# What the official images of Odoo 17, 18, 19 and 20 all bring; a module that names one of these
+# needs nothing more. To be looked at again for each new Odoo.
+ODOO_BRINGS = frozenset(
+    "babel chardet cryptography docutils freezegun geoip2 gevent greenlet idna "
+    "jinja2 libsass lxml markupsafe num2words ofxparse passlib pillow "
+    "polib psutil psycopg2 pyopenssl pyserial python-dateutil python-ldap python-stdnum "
+    "pyusb qrcode reportlab requests rjsmin urllib3 vobject werkzeug xlrd xlsxwriter "
+    "zeep".split()
+)
 RENAME = "Rename it to __manifest__.py."
 SERIES = re.compile(
     r"(\d{1,2}\.0)\.\d+\.\d+(?:\.\d+)?"

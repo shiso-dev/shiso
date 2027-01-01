@@ -51,12 +51,29 @@ def test_a_repository_from_its_project_to_a_check(page, live_server, ui_world):
     expect(page.get_by_role("status").get_by_text("Verification started.")).to_be_visible()
     button = page.get_by_role("button", name="Verify", exact=True)
     expect(button).to_have_attribute("aria-disabled", "true")
+    # Why it is refused shows to who comes to the button, not to who has just pressed it.
+    hint = button.locator("xpath=following-sibling::p")
+    expect(hint).to_be_hidden()
+    page.mouse.move(0, 0)
+    expect(hint).to_be_hidden()
+    button.hover()
+    expect(hint).to_be_visible()
     assert Operation.objects.filter(action_type="source.repository.verify").count() == 1
     # The worker is done: the page follows without a reload.
     Operation.objects.filter(action_type="source.repository.verify").update(state="succeeded")
     Repository.objects.update(state="works")
     expect(button).to_have_attribute("aria-disabled", "false", timeout=15_000)
     expect(page.locator("main").get_by_text("Works", exact=True)).to_be_visible()
+    # What was only for setting it up is gone, and comes back when a person needs it again.
+    key, host = page.get_by_text(repository.public_key), page.get_by_text(fingerprint(HOST_KEY))
+    for state, shown in (("works", ()), ("key_refused", (key,)), ("host_changed", (host,))):
+        Repository.objects.update(state=state)
+        page.reload()
+        settled(page)
+        expect(page.get_by_text("Trigger link", exact=True)).to_be_visible()
+        for value in (key, host):
+            expect(value).to_have_count(1 if value in shown else 0)
+    Repository.objects.update(state="works")
 
     page.get_by_role("link", name=project.name).first.click()
     expect(page).to_have_url(re.compile(rf"/projects/{project.pk}\b"))

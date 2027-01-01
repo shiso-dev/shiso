@@ -20,6 +20,7 @@ PRIVATE = (
     "This address leads into a private network. An administrator can tick 'Private address "
     "allowed'."
 )
+OWNER_AND_NAME = ("github.com", "bitbucket.org")  # where nothing stands below a repository
 # "This network": 0.0.0.0/8 reaches the own machine on Linux.
 THIS_NETWORK = ipaddress.ip_network("0.0.0.0/8")
 LOOKUP_SECONDS = 5  # a person waits, and so does a thread of the web process
@@ -48,6 +49,24 @@ def parse(text: str) -> Address:
     except (Refused, ValueError):
         raise AddressRefused(OTHER_FORM) from None
     return address
+
+
+def not_a_page(address: Address) -> None:
+    """Refuse what a browser shows for a page of a repository, such as one of its branches, with the
+    addresses to use. GitLab keeps `/-/` for its own pages."""
+    if address.ssh:
+        return
+    host, path = place(address)
+    name = path.partition("/-/")[0]
+    if host in OWNER_AND_NAME:
+        name = "/".join(name.split("/")[:2])
+    if name != path:
+        name = name.removesuffix(".git")
+        port = "" if address.port == 443 else f":{address.port}"
+        raise AddressRefused(
+            f"This is a page of the repository. Use https://{host}{port}/{name}, or "
+            f"git@{host}:{name} if it is private."
+        )
 
 
 def place(address: Address) -> tuple[str, str]:

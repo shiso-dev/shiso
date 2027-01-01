@@ -1369,8 +1369,8 @@ section + section > .detailTitle {
   color: var(--text);
   visibility: hidden;
 }
-.action:hover .reason,
-.action:focus-within .reason {
+.action:hover .reason:not([data-just-pressed]),
+.action:has(:focus-visible) .reason:not([data-just-pressed]) {
   visibility: visible;
 }
 /* Below a desktop a tooltip of an action far along the row would go past the screen edge: it sits
