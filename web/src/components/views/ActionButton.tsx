@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { registry } from "../../lib/registry";
 import type { Services } from "../../lib/services";
@@ -144,6 +144,8 @@ export function ActionButton({
   run: (verb: string) => void;
 }) {
   const reasonId = useId();
+  // who has just pressed the button knows why it waits
+  const [justPressed, setJustPressed] = useState(false);
   const state = node.open_action
     ? { allowed: true }
     : record.actions?.[node.action ?? ""];
@@ -153,7 +155,11 @@ export function ActionButton({
   if (!state || state.hidden) return null;
   const allowed = state.allowed;
   return (
-    <div className={styles.action}>
+    <div
+      className={styles.action}
+      onMouseEnter={() => setJustPressed(false)}
+      onBlur={() => setJustPressed(false)}
+    >
       <button
         ref={node.action === "edit" ? takeFocus : undefined}
         type="button"
@@ -163,6 +169,7 @@ export function ActionButton({
         aria-disabled={!allowed}
         aria-describedby={!allowed ? reasonId : undefined}
         onClick={() => {
+          setJustPressed(allowed);
           if (allowed) run(node.action ?? "");
         }}
       >
@@ -171,7 +178,12 @@ export function ActionButton({
           : node.label}
       </button>
       {!allowed && (
-        <p className={styles.reason} id={reasonId} role="tooltip">
+        <p
+          className={styles.reason}
+          id={reasonId}
+          role="tooltip"
+          data-just-pressed={justPressed || undefined}
+        >
           {state.reason ?? "This action is not available."}
         </p>
       )}
