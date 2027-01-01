@@ -14,7 +14,7 @@ from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
 from workflows.tests.service_control_helpers import host, make_runtime, verb_op
 
-from .alerts_helpers import (
+from monitoring.tests.alerts_helpers import (
     HEALTHY,
     evaluate_at,
     incidents,

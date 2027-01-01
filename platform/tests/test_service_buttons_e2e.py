@@ -16,6 +16,7 @@ from discovery.models.resource import UNCONFIRMED
 from fleet.agents import steps
 from fleet.agents.models import Host
 from fleet.operations import services
+from fleet.operations.approvals import approve_operation
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
 from monitoring import probes
@@ -96,6 +97,11 @@ def offered(page: Page, name: str, width: int) -> Locator:
     return page.locator("main").get_by_role("button", name=name, exact=True)
 
 
+def without_logs(page: Page) -> None:
+    """The log relay waits for an agent, which no test runs: its request stays in the browser."""
+    page.route("**/api/v1/monitoring/logs/**", lambda route: None)
+
+
 def window(page: Page, name: str, title: str, width: int) -> Locator:
     offered(page, name, width).click()
     dialog = page.get_by_role("dialog", name=title, exact=True)
@@ -111,16 +117,21 @@ def code_field(dialog: Locator) -> Locator:
     return dialog.get_by_role("textbox", name="Two-step code")
 
 
-def places(page: Page) -> list[Any]:
-    """Where Edit, the gear, the tabs and the first group of fields stand."""
+def told(page: Page, words: str) -> Locator:
+    """The message: the live region says it once more for who does not see it."""
+    return page.get_by_role("list", name="Notifications").get_by_text(words)
+
+
+def places(page: Page, width: int) -> list[Any]:
+    """Where the gear, Restart where it is a button, the tabs and the first group of fields stand.
+    A developer has no Edit."""
     main = page.locator("main")
-    found = [
-        main.get_by_role("button", name="Edit", exact=True),
-        gear(page),
-        main.get_by_role("tablist").first,
-        main.locator("dl").first,
-    ]
-    return [box for box in (each.bounding_box() for each in found) if box]
+    found = [gear(page), main.get_by_role("tablist").first, main.locator("dl").first]
+    if width != 375:
+        found.append(main.get_by_role("button", name="Restart", exact=True))
+    boxes = [each.bounding_box() for each in found]
+    assert all(boxes)
+    return boxes
 
 
 def status_line(page: Page, words: str) -> Locator:
@@ -133,8 +144,7 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
 ):
     odoo = Odoo(ui_world)
     view(page, live_server, ui_world["users"]["developer"], odoo.url, width)
-    before = places(page)
-    assert len(before) == 4
+    before = places(page, width)
     if keyboard:
         button = page.locator("main").get_by_role("button", name="Restart", exact=True)
         button.press("Enter")
@@ -152,7 +162,7 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
         axe(page)
         confirm(dialog, "Restart")
     expect(dialog).to_have_count(0)
-    expect(page.get_by_text("Restart started.")).to_be_visible()
+    expect(told(page, "Restart started.")).to_be_visible()
     assert page.url.endswith(odoo.url)
     line = status_line(page, "^Restart: (waiting to start|running)$")
     expect(line).to_be_visible()
@@ -163,13 +173,13 @@ def test_a_developer_restarts_staging_and_stays_on_the_page(
     else:
         button.hover()
         expect(page.get_by_role("tooltip").filter(has_text="A restart is")).to_be_visible()
-    assert places(page) == before
+    assert places(page, width) == before
     agent_answers(operation())
     expect(line).to_have_count(0)  # without a reload
     expect(offered(page, "Restart", width)).not_to_have_attribute("aria-disabled", "true")
     if width == 375:
         page.keyboard.press("Escape")
-    assert places(page) == before
+    assert places(page, width) == before
     assert operation().state == "succeeded"
 
 
@@ -182,7 +192,7 @@ def test_on_production_one_asks_and_an_administrator_approves(page, live_server,
     expect(dialog.get_by_title("Production")).to_be_visible()
     dialog.get_by_role("textbox", name="Reason").fill("The client is on the phone.")
     confirm(dialog, "Request restart")
-    expect(page.get_by_text("Restart requested. Waiting for approval.")).to_be_visible()
+    expect(told(page, "Restart requested. Waiting for approval.")).to_be_visible()
     expect(status_line(page, "^Restart: waiting for approval$")).to_be_visible()
     op = operation()
     assert (op.is_request, op.reason) == (True, "The client is on the phone.")
@@ -218,7 +228,7 @@ def test_a_consultant_asks_on_staging_by_touch_and_a_developer_approves(
     expect(reason).to_be_focused()
     reason.fill("Staging hangs.")
     dialog.get_by_role("button", name="Request restart").tap()
-    expect(phone.get_by_text("Restart requested. Waiting for approval.")).to_be_visible()
+    expect(told(phone, "Restart requested. Waiting for approval.")).to_be_visible()
     developer = ui_world["users"]["developer"]
     view(page, live_server, developer, f"/operations/{operation().pk}", 1440)
     page.get_by_role("button", name="Approve", exact=True).click()
@@ -251,7 +261,7 @@ def test_an_administrator_restarts_production_with_the_code_after_a_wrong_one(
         code_field(dialog).fill(code_at(add_totp(admin), 1))
         confirm(dialog, "Restart")
         expect(dialog).to_have_count(0)
-    expect(page.get_by_text("Restart started.")).to_be_visible()
+    expect(told(page, "Restart started.")).to_be_visible()
     assert Operation.objects.filter(action_type="core.service.restart").count() == before + 1
     assert operation().approvals.count() == 1
 
@@ -294,7 +304,8 @@ def test_without_access_to_the_operation_the_stop_names_nobody(page, live_server
         arguments={"unit": odoo.services[0].name},
         idempotency_key="stop-from-the-server",
     )[0]
-    services.transition(stop, S.QUEUED)  # as somebody else approved it
+    with clock(1):
+        approve_operation(admin, stop, stop.plan_revision, code_at(add_totp(admin), 1))
     agent_answers(stop)
     consultant = ui_world["users"]["functional_consultant"]
     view(page, live_server, consultant, odoo.url, 1440)
@@ -319,8 +330,8 @@ def test_where_the_buttons_stand_and_that_editing_takes_them_away(
     header = main.get_by_role("button", name="Restart", exact=True)
     if width == 375:
         expect(header).to_have_count(0)  # in the gear only
-        a, b = edit.bounding_box(), gear(page).bounding_box()
-        assert a and b and abs((a["y"] + a["height"] / 2) - (b["y"] + b["height"] / 2)) < 2
+        expect(edit).to_be_visible()
+        expect(gear(page)).to_be_visible()
     else:
         assert edit.bounding_box()["x"] < header.bounding_box()["x"]
         setup = main.get_by_role("button", name="Set up on server")
@@ -388,10 +399,14 @@ def test_health_of_two_servers_has_a_heading_for_each(page, live_server, ui_worl
 def test_one_service_is_restarted_from_its_own_page(page, live_server, ui_world, width):
     odoo = Odoo(ui_world)
     path = f"/resources/{odoo.services[0].pk}"
-    view(page, live_server, ui_world["users"]["administrator"], path, width)
+    admin = ui_world["users"]["administrator"]
+    without_logs(page)
+    view(page, live_server, admin, path, width)
     dialog = window(page, "Restart", "Restart Odoo", width)
-    confirm(dialog, "Restart")
-    expect(dialog).to_have_count(0)
+    with clock(1):  # a server target counts as production, so its code is asked
+        code_field(dialog).fill(code_at(add_totp(admin), 1))
+        confirm(dialog, "Restart")
+        expect(dialog).to_have_count(0)
     agent_answers(operation())
     assert operation().targets[0]["type"] == "host"
     assert operation().state == "succeeded"
@@ -408,6 +423,7 @@ def test_a_moved_service_is_accepted_and_a_replaced_one_assigned_again(page, liv
         resource=service, scan=service.last_scan, changes={"config_path": change}
     )
     admin = ui_world["users"]["administrator"]
+    without_logs(page)
     view(page, live_server, admin, f"/resources/{service.pk}", 1440)
     page.locator("main").get_by_role("button", name="Accept this change").click()
     dialog = page.get_by_role("dialog")

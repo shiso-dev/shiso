@@ -7,7 +7,7 @@ import pytest
 from base.tests.authority_helpers import world as world  # noqa: F401
 from monitoring.planned_stops import planned_stops
 
-from .alerts_helpers import evaluate_at, minute
+from monitoring.tests.alerts_helpers import evaluate_at, minute
 from .test_planned_stops import BAD, DOWN_ALARMS, UP, Odoo
 
 pytestmark = pytest.mark.django_db

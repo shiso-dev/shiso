@@ -8,6 +8,8 @@ from base.view_engine.registry import declarations
 
 DESTRUCTIVE = {
     "delete",
+    "stop",
+    "request_stop",
     "revoke",
     "deactivate",
     "archive",
