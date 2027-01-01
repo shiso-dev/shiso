@@ -64,6 +64,14 @@ class Input(Field):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SettingInput(Input):
+    """A record's own value of a setting, as `<settings/>` draws it. `setting` holds its key, and
+    in the views answer what the page in Settings says of it."""
+
+    setting: dict[str, Any] = data_field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
 class Button(Node):
     action: str
     kind: str = "secondary"

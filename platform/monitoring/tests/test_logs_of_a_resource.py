@@ -228,9 +228,9 @@ def test_every_page_has_the_tabs_of_its_own_things_and_a_place_for_notes(people)
         assert "chatter" in {n["type"] for n in form["children"]}, model
         return [n["label"] for n in form["children"] if n["type"] == "tab"]
 
-    assert tabs("agents.Host") == ["Health", "Incidents", "Operations"]
+    assert tabs("agents.Host") == ["Health", "Incidents", "Operations", "Settings"]
     assert tabs("discovery.Resource") == ["Logs", "Operations", "Capabilities"]
-    environment = ["Summary", "Health", "Logs", "Incidents", "Code", "Operations"]
+    environment = ["Summary", "Health", "Logs", "Incidents", "Code", "Operations", "Settings"]
     assert tabs("tenancy.Environment") == environment
     assert "Operations" in tabs("tenancy.Project")
 

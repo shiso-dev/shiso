@@ -64,7 +64,10 @@ SHOWN = {
             "items": {
                 "type": "object",
                 "properties": {
-                    **{name: {"type": "string"} for name in ("model", "level", "id", "name")},
+                    **{
+                        name: {"type": "string"}
+                        for name in ("model", "level", "id", "name", "parent")
+                    },
                     "settings": {"type": "array", "items": {"type": "string"}},
                     "values": {"type": "object", "additionalProperties": {"type": "string"}},
                 },
@@ -90,6 +93,11 @@ class SectionSerializer(SettingFields):
         return values.Explained(setting.chosen(kind), setting.unchosen(kind), None)
 
 
+def _parent(record: Any) -> list[tuple[str, str]]:
+    """The key and the foreign key of the record directly above, where there is one."""
+    return [("parent", up) for up in record.settings_parents[:1]]
+
+
 def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list[dict[str, Any]]:
     """Each record with a value of its own for one of `fields`, by name, for which, and that
     value as the screen says it."""
@@ -111,7 +119,9 @@ def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list
     records = [
         (record, found[label, str(record.pk)])
         for label, model in models.items()
-        for record in model._base_manager.filter(pk__in=[pk for own, pk in found if own == label])
+        for record in model._base_manager.prefetch_related(*model.settings_parents[:1]).filter(
+            pk__in=[pk for own, pk in found if own == label]
+        )
     ]
     return [
         {
@@ -119,6 +129,8 @@ def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list
             "level": record.settings_level,
             "id": str(record.pk),
             "name": record.name,
+            # two records under different ones are often called the same ("Production")
+            **{level: getattr(record, up).name for level, up in _parent(record)},
             "settings": list(values_of),
             "values": values_of,
         }
@@ -128,13 +140,11 @@ def different_for(fields: dict[str, Name], settings: dict[str, Setting]) -> list
     ]
 
 
-def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
-    """What the page draws one field from. `warning` is for a typed value outside the range, so it
-    is there also while the stored one is inside; `other_warning` is all there is to say about the
-    stored one."""
+def described(setting: Setting, environment_type: str) -> dict[str, Any]:
+    """What a field of a setting is drawn from, on its page and on a record. `warning` is for a
+    typed value outside the range, so it is there also while the stored one is inside."""
     level = setting.range_level
     default = setting.start(environment_type)
-    outside = setting.range_text if setting.outside_range(setting.text(environment_type)) else ""
     return {
         "name": field_name(setting.key, environment_type),
         "label": setting.label,
@@ -146,8 +156,14 @@ def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
         "maximum": setting.maximum,
         "warning": setting.warning_text if level else "",
         "warning_level": level,
-        "other_warning": " ".join(filter(None, [outside, services.other_warning(setting)])),
     }
+
+
+def shown_field(setting: Setting, environment_type: str) -> dict[str, Any]:
+    """`described`, and in `other_warning` all there is to say about the value for everybody."""
+    outside = setting.range_text if setting.outside_range(setting.text(environment_type)) else ""
+    said = " ".join(filter(None, [outside, services.other_warning(setting)]))
+    return {**described(setting, environment_type), "other_warning": said}
 
 
 def form_of(rows: Iterable[Setting], fields: dict[str, Name]) -> list[dict[str, Any]]:
