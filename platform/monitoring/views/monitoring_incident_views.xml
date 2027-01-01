@@ -16,11 +16,11 @@
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
       <list name="monitoring.incident.list" string="Incidents">
-        <field name="subject" string="Incident" weight="4" context="project_name"/>
+        <field name="subject" string="Incident" weight="3" context="project_name"/>
         <field name="event_label" string="Kind" weight="2" phone_priority="2"/>
         <field name="severity" string="Severity" widget="status" ordering="worst"/>
         <field name="state" string="State" widget="status" ordering="state"/>
-        <field name="count" string="Times seen" ordering="count" phone_priority="3"/>
+        <field name="count" string="Times seen" ordering="count" phone_priority="3" optional="hide"/>
         <field name="last_seen_at" string="Last seen" widget="time" ordering="last_seen_at"/>
         <field name="client_name" string="Client" phone_priority="2"/>
         <field name="acknowledged_by_name" string="Acknowledged by" phone_priority="2"/>
