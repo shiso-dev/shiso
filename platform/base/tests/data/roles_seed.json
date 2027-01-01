@@ -2,6 +2,12 @@
  "capabilities": [
   [
    "administrator",
+   "add_clients",
+   "all",
+   "All"
+  ],
+  [
+   "administrator",
    "add_servers",
    "all",
    "Administrator by default; an administrator can raise it (decision 0117)"
@@ -122,6 +128,12 @@
   ],
   [
    "administrator",
+   "take_over_incidents",
+   "all",
+   "Who may acknowledge an incident by default"
+  ],
+  [
+   "administrator",
    "trigger_backup",
    "all",
    "Yes"
@@ -137,6 +149,12 @@
    "view_logs",
    "all",
    "All, sensitive reads controlled"
+  ],
+  [
+   "developer",
+   "add_clients",
+   "all",
+   "All"
   ],
   [
    "developer",
@@ -260,6 +278,12 @@
   ],
   [
    "developer",
+   "take_over_incidents",
+   "assigned",
+   "Who may acknowledge an incident by default"
+  ],
+  [
+   "developer",
    "trigger_backup",
    "assigned_nonprod",
    "Non-production"
@@ -275,6 +299,12 @@
    "view_logs",
    "assigned",
    "Assigned technical logs"
+  ],
+  [
+   "functional_consultant",
+   "add_clients",
+   "all",
+   "All"
   ],
   [
    "functional_consultant",
@@ -398,6 +428,12 @@
   ],
   [
    "functional_consultant",
+   "take_over_incidents",
+   "none",
+   "Who may acknowledge an incident by default"
+  ],
+  [
+   "functional_consultant",
    "trigger_backup",
    "request",
    "Request"
@@ -413,6 +449,12 @@
    "view_logs",
    "sanitized",
    "Assigned sanitized summaries"
+  ],
+  [
+   "operations",
+   "add_clients",
+   "none",
+   "None"
   ],
   [
    "operations",
@@ -533,6 +575,12 @@
    "restore_new_nonprod",
    "assigned",
    "Assigned, with production-data grant where needed"
+  ],
+  [
+   "operations",
+   "take_over_incidents",
+   "assigned",
+   "Who may acknowledge an incident by default"
   ],
   [
    "operations",

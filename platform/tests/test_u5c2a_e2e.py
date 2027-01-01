@@ -209,13 +209,11 @@ def test_environment_record_control_panel_rows(page, live_server, ui_world, widt
     capture(page, "panel-environment-record", width)
 
 
-def test_new_is_absent_where_the_consultant_cannot_create(page, live_server, ui_world):
-    consultant = User.objects.create(username="u5c2a-panel-consultant")
+def test_new_is_absent_where_the_person_cannot_create(page, live_server, ui_world):
+    person = User.objects.create(username="u5c2a-panel-operations")
     client = Environment.objects.get(pk=ui_world["envs"][0].pk).client
-    Grant.objects.create(
-        user=consultant, role=Role.objects.get(key="functional_consultant"), client=client
-    )
-    authenticate(page, live_server, consultant)
+    Grant.objects.create(user=person, role=Role.objects.get(key="operations"), client=client)
+    authenticate(page, live_server, person)
     page.goto(f"{live_server.url}/environments/{ui_world['envs'][0].pk}")
     settled(page)
     allowed = page.evaluate(
