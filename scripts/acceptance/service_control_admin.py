@@ -100,6 +100,8 @@ def wait(pk: str) -> None:
 def approve(pk: str) -> None:
     device = Authenticator.objects.get(user__username=USERNAME, type=Authenticator.Type.TOTP)
     secret = decrypt(device.data["secret"])
+    if (left := 30 - time.time() % 30) < 10:  # a code that ends before it is checked is refused
+        time.sleep(left)
     code = format_hotp_value(hotp_value(secret, int(time.time()) // 30))
     body = {"plan_revision": 1, "code": code}
     print(checked(post(f"operations.operation/{pk}/actions/approve", body))["state"])
