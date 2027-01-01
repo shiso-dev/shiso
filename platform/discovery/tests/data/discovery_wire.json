@@ -1244,6 +1244,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -1337,6 +1418,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -1807,6 +1915,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -1815,6 +1989,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -3888,6 +4081,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -3981,6 +4255,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -4452,6 +4753,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -4460,6 +4827,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -6534,6 +6920,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -6627,6 +7094,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -7098,6 +7592,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -7106,6 +7666,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -8078,6 +8657,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -8152,6 +8812,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -8571,6 +9258,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -8579,6 +9332,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -10629,6 +11401,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -10722,6 +11575,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -11193,6 +12073,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -11201,6 +12147,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -12153,6 +13118,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -12227,6 +13273,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -12646,6 +13719,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -12654,6 +13793,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",
@@ -13606,6 +14764,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -13680,6 +14919,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -14154,6 +15420,87 @@
      {
       "children": [
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "accept_change",
+        "confirm": "You confirm that this is still the same Odoo service.",
+        "confirm_fields": "open_change",
+        "destructive": false,
+        "dialog": "",
+        "key": "accept_change",
+        "kind": "secondary",
+        "label": "Accept this change",
+        "type": "button"
+       },
+       {
+        "action": "assign_again",
+        "confirm": "SHISO is not certain that its Odoo service belongs to this environment. Assign again confirms it. Restart, Start and Stop then work on the environment.",
+        "confirm_fields": "environment_link",
+        "destructive": false,
+        "dialog": "",
+        "key": "assign_again",
+        "kind": "secondary",
+        "label": "Assign again",
+        "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "service_doubt",
+        "help": "",
+        "key": "service_doubt",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "problem_line"
+       }
+      ],
+      "key": "header",
+      "label": "",
+      "type": "header"
+     },
+     {
+      "children": [
+       {
         "block": false,
         "context": "",
         "display_field": "",
@@ -14228,6 +15575,33 @@
         "target_filter": "",
         "type": "field",
         "widget": "reference"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "open_change",
+        "help": "",
+        "key": "open_change",
+        "label": "Changed",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "visible": [
+         "!",
+         [
+          "open_change",
+          "=",
+          ""
+         ]
+        ],
+        "widget": "text"
        },
        {
         "block": false,
@@ -14647,6 +16021,72 @@
         "type": "button"
        },
        {
+        "action": "restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "restart",
+        "kind": "secondary",
+        "label": "Restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "start",
+        "kind": "secondary",
+        "label": "Start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "stop",
+        "confirm": "Odoo stops until somebody starts it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "stop",
+        "kind": "menu",
+        "label": "Stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_restart",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_restart",
+        "kind": "secondary",
+        "label": "Request restart",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_start",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "service",
+        "key": "request_start",
+        "kind": "secondary",
+        "label": "Request start",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
+        "action": "request_stop",
+        "confirm": "Odoo stops once somebody else has approved it.",
+        "destructive": true,
+        "dialog": "service",
+        "key": "request_stop",
+        "kind": "menu",
+        "label": "Request stop...",
+        "phone_menu": "1",
+        "type": "button"
+       },
+       {
         "action": "delete",
         "confirm": "This permanently deletes the environment. It cannot be undone.",
         "destructive": true,
@@ -14655,6 +16095,25 @@
         "kind": "menu",
         "label": "Delete",
         "type": "button"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "odoo_state",
+        "help": "",
+        "key": "odoo_state",
+        "label": "",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "odoo_state"
        }
       ],
       "key": "header",

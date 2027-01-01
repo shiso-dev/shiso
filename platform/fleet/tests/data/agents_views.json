@@ -95,6 +95,7 @@
        "kind": "primary",
        "label": "Edit server",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -107,6 +108,7 @@
        "kind": "primary",
        "label": "Scan this server",
        "permission": "",
+       "phone_menu": "",
        "visible": [
         "!",
         "|",
@@ -132,6 +134,7 @@
        "kind": "secondary",
        "label": "Scan this server",
        "permission": "",
+       "phone_menu": "",
        "visible": [
         "!",
         "|",
@@ -157,6 +160,7 @@
        "kind": "menu",
        "label": "Revoke",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       }
      ],

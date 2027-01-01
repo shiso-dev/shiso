@@ -883,6 +883,13 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_state": {
+      "at": null,
+      "by": null,
+      "href": null,
+      "kind": "problem",
+      "text": "Server offline"
+     },
      "odoo_version": "",
      "open_incidents": null,
      "probed": false,
@@ -912,7 +919,6 @@
        "type": "resource"
       }
      ],
-     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -1195,6 +1201,13 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_state": {
+      "at": null,
+      "by": null,
+      "href": null,
+      "kind": "problem",
+      "text": "Server offline"
+     },
      "odoo_version": "",
      "open_incidents": null,
      "probed": false,
@@ -1230,7 +1243,6 @@
        "type": "resource"
       }
      ],
-     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -2078,6 +2090,13 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_state": {
+      "at": null,
+      "by": null,
+      "href": null,
+      "kind": "problem",
+      "text": "Server offline"
+     },
      "odoo_version": "",
      "open_incidents": null,
      "probed": false,
@@ -2100,7 +2119,6 @@
        "type": "resource"
       }
      ],
-     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -2517,6 +2535,13 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_state": {
+      "at": null,
+      "by": null,
+      "href": null,
+      "kind": "problem",
+      "text": "Server offline"
+     },
      "odoo_version": "",
      "open_incidents": null,
      "probed": false,
@@ -2539,7 +2564,6 @@
        "type": "resource"
       }
      ],
-     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {
@@ -3015,6 +3039,13 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_state": {
+      "at": null,
+      "by": null,
+      "href": null,
+      "kind": "problem",
+      "text": "Server offline"
+     },
      "odoo_version": "",
      "open_incidents": null,
      "probed": false,
@@ -3037,7 +3068,6 @@
        "type": "resource"
       }
      ],
-     "stopped_on_purpose": null,
      "summary": {
       "databases": [
        {

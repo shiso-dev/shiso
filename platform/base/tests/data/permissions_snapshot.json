@@ -1014,6 +1014,53 @@
    "override": null
   },
   {
+   "capability": "restart_service",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Can ask for it; someone allowed must approve.",
+     "label": "Can request",
+     "value": "request"
+    },
+    {
+     "description": "Only on the clients, projects and environments the person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Only on their test and staging environments, never production.",
+     "label": "Assigned non-production",
+     "value": "assigned_nonprod"
+    },
+    {
+     "description": "Everything the person has access to.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Backups and servers",
+   "help": "Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.",
+   "label": "Control services",
+   "lines": [
+    {
+     "effective_level": "assigned_nonprod",
+     "role": "Developer",
+     "role_level": "assigned_nonprod"
+    }
+   ],
+   "override": null
+  },
+  {
    "capability": "manage_connections",
    "choices": [
     {

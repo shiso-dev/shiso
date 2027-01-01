@@ -12,6 +12,7 @@
       "key": "edit",
       "kind": "primary",
       "label": "Edit role",
+      "phone_menu": "",
       "visible": null
      },
      {
@@ -23,6 +24,7 @@
       "key": "clear_history",
       "kind": "menu",
       "label": "Clear history",
+      "phone_menu": "",
       "visible": null
      }
     ],

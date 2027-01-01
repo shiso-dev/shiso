@@ -41,6 +41,7 @@
        "kind": "primary",
        "label": "Edit role",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       }
      ],
@@ -397,6 +398,7 @@
        "kind": "primary",
        "label": "Edit person",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -409,6 +411,7 @@
        "kind": "primary",
        "label": "Create invitation link",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -421,6 +424,7 @@
        "kind": "primary",
        "label": "Create new invitation link",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -433,6 +437,7 @@
        "kind": "menu",
        "label": "Deactivate",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -445,6 +450,7 @@
        "kind": "secondary",
        "label": "Reactivate",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -457,6 +463,7 @@
        "kind": "menu",
        "label": "Reset sign-in",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       },
       {
@@ -469,6 +476,7 @@
        "kind": "menu",
        "label": "Sign out everywhere",
        "permission": "",
+       "phone_menu": "",
        "visible": null
       }
      ],
