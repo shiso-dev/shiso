@@ -190,14 +190,6 @@ OPERATION_API = ModelAPI(
             denial="operation.revise_denied",
         ),
         ModelAction(
-            key="deal_with",
-            check=lambda ctx, op: decisions.check_deal_with(actor(ctx), op, True),
-            run=decided(lambda user, op, data: decisions.deal_with(user, op, data.get("note"))),
-            arguments=body("note"),
-            atomic=False,
-            denial="operation.deal_with_denied",
-        ),
-        ModelAction(
             key="cancel",
             check=lambda ctx, op: decisions.check_cancel(ctx, actor(ctx), op, True),
             run=decided(lambda user, op, data: decisions.cancel(user, op, data.get("reason"))),
@@ -219,6 +211,14 @@ OPERATION_API = ModelAPI(
             run=decided(lambda user, op, data: recovery.retry_operation(user, op)),
             atomic=False,
             denial="operation.retry_denied",
+        ),
+        ModelAction(
+            key="deal_with",
+            check=lambda ctx, op: decisions.check_deal_with(actor(ctx), op, True),
+            run=decided(lambda user, op, data: decisions.deal_with(user, op, data.get("note"))),
+            arguments=body("note"),
+            atomic=False,
+            denial="operation.deal_with_denied",
         ),
     ),
     filter_params={
