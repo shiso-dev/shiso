@@ -483,8 +483,8 @@ func TestAStartEndsARunThatWasCutOff(t *testing.T) {
 	}
 	d.mustAllow(changed())
 
-	// The later phases belong to what stops Odoo, which this agent never does: nothing is touched.
-	for _, text := range []string{deploy.RunClosed, deploy.RunOpened, deploy.RunGoingBack, "waiting", ""} {
+	// A phase that is not known, and a record that cannot be read: nothing is touched. The later phases are repaired.
+	for _, text := range []string{"waiting", ""} {
 		d := deployable(t)
 		if text == "" {
 			d.write(run41, "{")

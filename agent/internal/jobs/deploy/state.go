@@ -81,6 +81,14 @@ func (s State) remember(number int64) State {
 	return s
 }
 
+// Keep is the state with a number that never counts again, also when it cannot become the last one.
+func (s State) Keep(number int64) State {
+	if s.Spent(number) {
+		return s
+	}
+	return s.remember(number)
+}
+
 // Use is the state with the number of an order used up: whoever writes the number of an order comes here, under the lock
 // of the records. Without a clock no number is left out.
 func (s State) Use(number int64, now time.Time) (State, error) {

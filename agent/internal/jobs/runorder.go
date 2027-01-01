@@ -29,17 +29,20 @@ import (
 // runStep is called before and after each record that a run writes: a test sees there what a power cut leaves.
 var runStep = func() {}
 
-const runRefused = "refused"
+const (
+	runRefused    = "refused"
+	updatePending = "/var/lib/shiso-agent-update/pending.json" // update.Layout.RootDir, while an update is under way
+)
 
 // runOrder holds the lock from before its first look to its end. name is that of the list.
 func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int {
-	l, e, lock, broken, why := s.repair(name) // again: another may have deployed while the request was taken
+	l, e, lock, broken, why, code := s.repair(name) // again: another may have deployed while the request was taken
 	if lock != nil {
 		defer lock.Close()
 	}
 	if broken != "" {
 		out.FailBecause(broken, why)
-		return 1
+		return code
 	}
 	sum := sha256.Sum256([]byte(sent.Statement))
 	hash := hex.EncodeToString(sum[:])
@@ -53,7 +56,9 @@ func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int 
 		out.Done(answerOf(last, sent))
 		return 0
 	}
-	order, word, err := s.counts(context.Background(), l, e, sent, last.Number)
+	asking, stop := context.WithTimeout(context.Background(), beforeStopLimit)
+	defer stop()
+	order, word, err := s.counts(asking, l, e, sent, last.Number)
 	if word != "" { // an order that does not count changes nothing
 		out.Done(answerOf(deploy.Run{Outcome: runRefused, Reason: word}, sent))
 		toJournal(err)
@@ -140,6 +145,10 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 	if err != nil { // the record of the releases in use is then an old one
 		return order, "bad_state", err
 	}
+	// The job that opens Odoo again is the agent's program: not while that is on probation. Root's own record says so.
+	if _, err := os.Lstat(s.at(updatePending)); !errors.Is(err, fs.ErrNotExist) {
+		return order, "agent_updating", errors.New("the agent is being updated: deploy again when that has ended")
+	}
 	// Before judge, which has a vaguer word for a drop-in that systemd has not read.
 	if err := s.dropInAsNow(ctx, l); err != nil {
 		return order, setUpAgain, err
@@ -202,7 +211,7 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 	if word, database := s.pending(ctx, l); word != "" {
 		return word, database, nil
 	}
-	if err := e.CheckLink(); err != nil {
+	if err := inTime(ctx, e.CheckLink); err != nil {
 		return deploy.ErrLinkChanged.Code, "", err
 	}
 	var after []string
