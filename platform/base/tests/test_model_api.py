@@ -6,7 +6,7 @@ import pytest
 from django.test import override_settings
 from rest_framework.test import APIClient
 
-from base.accounts.models import Grant, User
+from base.accounts.models import Grant, RoleCapability, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client, Project
 
@@ -52,8 +52,15 @@ def test_writes_outside_scope_are_404_and_inside_scope_without_the_level_are_403
     before = denied()
     assert api.patch(f"{PROJECT}/{world.a1.pk}", {"name": "x"}).status_code == 403
     assert api.delete(f"{PROJECT}/{world.a1.pk}").status_code == 403
-    assert api.post(GENERIC["projects"], {"name": "x", "client": world.a.pk}).status_code == 403
+    new = {"name": "x", "client": world.a.pk}
+    adds = RoleCapability.objects.filter(role__key="developer", capability="add_clients")
+    adds.update(level="none")
+    assert api.post(GENERIC["projects"], new).status_code == 403
     assert denied() == before + 3
+    # with "Add clients and projects" (a developer's default) the same person adds one there
+    adds.update(level="all")
+    assert api.post(GENERIC["projects"], new).status_code == 201
+    assert api.post(GENERIC["projects"], {**new, "client": world.b.pk}).status_code == 400
 
 
 @pytest.mark.parametrize("key", [None, "k-1"])

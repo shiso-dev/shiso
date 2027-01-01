@@ -52,6 +52,11 @@ def authority_of(
     return found[key]
 
 
+def forget_authority(request: Request | HttpRequest) -> None:
+    """After a write that changes what the person may see: the next question reads afresh."""
+    getattr(request, "_request", request).__dict__.pop("_authority", None)
+
+
 class AdministratorWritesOnly(IsAdministrator):
     def allows(self, request: Request, view: APIView) -> bool:
         # Detail writes are decided in has_object_permission, after the scoped lookup (404 first).

@@ -31,6 +31,7 @@ from fleet.permission_keys import MANAGE_SERVERS
 from fleet.service_control import planning
 from server_config import checks
 from server_config import services as signing
+from server_config.models import SignedOrder
 
 LOOK, APPLY = "core.setup.look", "core.setup.apply"
 JOB_UNIT = "shiso-job-setup-server.service"
@@ -371,14 +372,17 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
         return {}
     step = content["effects"][0]
     environment = Environment.objects.get(pk=step["args"]["environment"])
-    signed = signing.sign(
-        {
-            **_order(step["order"], environment, step["host_id"]),
-            "approved_by": f"user:{approval.approver_id}",
-            "operation_id": str(operation.pk),
-            "plan_digest": approval.plan_digest,
-        }
-    )
+    signed = SignedOrder.objects.filter(task=task).first()  # the caller holds the task's row
+    if signed is None:
+        fresh = signing.sign(
+            {
+                **_order(step["order"], environment, step["host_id"]),
+                "approved_by": f"user:{approval.approver_id}",
+                "operation_id": str(operation.pk),
+                "plan_digest": approval.plan_digest,
+            }
+        )
+        signed = SignedOrder.objects.create(task=task, text=fresh.text, signature=fresh.signature)
     cut = range(0, len(signed.text), MAX_VALUE)
     return {
         "signature": signed.signature,

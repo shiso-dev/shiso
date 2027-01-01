@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from rest_framework.test import APIClient
 
-from base.accounts.models import Grant, Role, User
+from base.accounts.models import Grant, Role, RoleCapability, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
@@ -196,11 +196,29 @@ def test_an_adopter_cannot_use_an_environment_of_another_client(c: Ctx):
 
 def test_an_adopter_cannot_create_projects_or_environments(c: Ctx):
     api = api_as(c.adopter("create-adopter", c.a))
+    adds = RoleCapability.objects.filter(role__key="developer", capability="add_clients")
+    adds.update(level="none")
     spec = {"project": {"name": "Sneaky", "client": c.a.pk}, "stage": "staging"}
     before = counts()
     for url in (PREVIEW, ADOPT):
         assert post(api, url, resources=ids("acme_main"), environment=spec).status_code == 403
     assert counts() == before
+
+
+def test_an_adopter_who_may_add_projects_gets_one_with_its_first_environment(c: Ctx):
+    api = api_as(c.adopter("add-adopter", c.a))  # a developer adds projects by default
+    elsewhere = {"project": {"name": "Theirs", "client": c.b.pk}, "stage": "staging"}
+    assert post(api, ADOPT, resources=ids("acme_main"), environment=elsewhere).status_code == 400
+    spec = {"project": {"name": "Own", "client": c.a.pk}, "stage": "staging"}
+    assert post(api, PREVIEW, resources=ids("acme_main"), environment=spec).status_code == 200
+    assert not Project.objects.filter(name="Own").exists()
+    assert post(api, ADOPT, resources=ids("acme_main"), environment=spec).status_code == 200
+    [environment] = Environment.objects.filter(project__name="Own")
+    assert (environment.client_id, environment.kind) == (c.a.pk, "staging")
+    # an environment in a project that exists is not part of that right
+    more = {"project": environment.project_id, "stage": "production"}
+    response = post(api, ADOPT, resources=ids("acme_staging"), environment=more)
+    assert response.status_code == 403
 
 
 # --- adopting several, all or nothing ----------------------------------------------------------

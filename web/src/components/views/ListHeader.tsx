@@ -25,16 +25,24 @@ export function ListHeader({
   const create = canCreate(metadata) && (
     <CreateButton primary config={config} metadata={metadata} />
   );
+  // who may add: a line of its own, so it wraps and the bar keeps its name and gear
+  const note = !create && metadata.create.quiet && (
+    <p className={styles.muted}>{metadata.create.reason}</p>
+  );
   return folded ? (
     <>
       {actionsHost && createPortal(gear, actionsHost)}
       {buttonsHost && create && createPortal(create, buttonsHost)}
+      {note}
     </>
   ) : (
-    <div className={styles.titleRow}>
-      {create}
-      <h1 className={styles.title}>{label}</h1>
-      {gear}
-    </div>
+    <>
+      <div className={styles.titleRow}>
+        {create}
+        <h1 className={styles.title}>{label}</h1>
+        {gear}
+      </div>
+      {note}
+    </>
   );
 }

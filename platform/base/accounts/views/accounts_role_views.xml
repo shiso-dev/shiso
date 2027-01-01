@@ -15,6 +15,7 @@
       <list name="roles.list" string="Roles">
         <field name="name" string="Role" ordering="name" weight="2"/>
         <field name="view_inventory_label" string="View projects"/>
+        <field name="add_clients_label" string="Add clients and projects" optional="hide"/>
         <field name="approve_prod_change_label" string="Approve production"/>
         <field name="manage_connections_label" string="Manage connections and secrets" optional="hide"/>
       </list>

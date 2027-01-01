@@ -8,6 +8,7 @@
     <field name="arch" type="xml">
       <xpath expr="//field[@name='adopt_inventory_label']" position="after">
         <field name="receive_alerts_label" string="Receive alerts"/>
+        <field name="take_over_incidents_label" string="Take over incidents" optional="hide"/>
       </xpath>
     </field>
   </record>

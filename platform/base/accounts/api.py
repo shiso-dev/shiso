@@ -104,7 +104,7 @@ class GrantSerializer(ActionSerializer[Grant]):
         model = Grant
         fields = [
             "id", "user", "role", "client", "project", "environment",
-            "expires_at", "created_at", "created_by", "actions", "user_display_name",
+            "only_added", "expires_at", "created_at", "created_by", "actions", "user_display_name",
             "role_name", "scope_label", "expired",
         ]  # fmt: skip
         read_only_fields = ["id", "created_at", "created_by"]
@@ -155,6 +155,7 @@ class PermissionLineSerializer(serializers.Serializer[Any]):
     role = serializers.CharField()
     role_level = serializers.CharField()
     effective_level = serializers.CharField()
+    reason = serializers.CharField(required=False)  # why the role's level does not count here
 
 
 class PermissionChoiceSerializer(serializers.Serializer[Any]):

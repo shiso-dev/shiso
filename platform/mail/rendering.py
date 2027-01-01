@@ -28,6 +28,8 @@ class Renderer:
         serializer = api.detail_serializer(context={"request": request})
         visible = serializer.visible_fields()
         self.sent = sent_by(serializer, visible)
+        # The fields this reader is sent under their own name, `<field>_name` among them.
+        self.readable = {n for n in visible if not serializer.fields[n].write_only}
         self.hidden = set(serializer.fields) - visible
         self.names = self.linked_names(list(values), request.user)
 
@@ -60,6 +62,11 @@ class Renderer:
             if view is not None:
                 rows = access.readable_rows(view.view.api, user).filter(pk__in=ids)
                 seen = {str(r.pk): self.name_of(r, view.form.title) for r in rows}
+            if target is User:
+                # Oneself, and whoever the record itself names to this reader.
+                named = ids if f"{name}_name" in self.readable else ids & {str(user.pk)}
+                people = User.objects.filter(pk__in=named)
+                seen |= {str(p.pk): access.person_name(p) for p in people}
             for pk in ids:
                 found[(name, pk)] = seen.get(pk, HIDDEN) if pk in exist else DELETED
         return found

@@ -723,6 +723,8 @@ func TestRestore9ThroughTheSetupJob(t *testing.T) {
 	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
 		t.Fatal(err, out)
 	}
+	// A typed removal of an earlier test left the number of the clock and 10 minutes: orders signed now would be old.
+	os.Remove("/var/lib/shiso-deploy/41/state.json")
 	t.Cleanup(func() { command("yes", "job", "remove", "server") })
 	const (
 		made = "/etc/systemd/system/shiso-job-restoretest-e41.service"

@@ -132,13 +132,23 @@ def test_a_non_administrator_write_is_refused_even_when_forged(users, world, who
         {"phone": "1", "contacts": people(("Evil", "evil@x.test", ""))},
         format="json",
     )
+    safe = ClientContact.objects.get()
+    taken = [{"id": safe.pk, "name": "Taken", "email": "evil@x.test", "role": ""}]
     post = api.post(
         "/api/v1/models/tenancy.client/",
-        {"name": "N", "slug": "n", "contacts": people(("Evil", "evil@x.test", ""))},
+        {"name": "N", "slug": "n", "contacts": taken},
         format="json",
     )
-    assert patch.status_code == 403 and post.status_code == 403
-    assert list(ClientContact.objects.values_list("email", flat=True)) == ["safe@x.test"]
+    assert patch.status_code == 403 and post.status_code == 400, post.content
+    assert list(ClientContact.objects.values_list("email", "client")) == [
+        ("safe@x.test", world.a.pk)
+    ]
+    assert not Client.objects.filter(name="N").exists()
+    # the New form has People lines: they go to the client they add, never to another
+    own = {"name": "Own", "slug": "own", "contacts": people(("Mine", "mine@x.test", ""))}
+    assert api.post("/api/v1/models/tenancy.client/", own, format="json").status_code == 201
+    assert list(ClientContact.objects.filter(client=world.a)) == [safe]
+    assert ClientContact.objects.get(email="mine@x.test").client.name == "Own"
     assert AuditEvent.objects.filter(action="client.updated").count() == before
 
 
