@@ -28,6 +28,7 @@ from source import submodules as nesting
 from source.addresses import AddressRefused
 from source.commit_problems import (
     MOST_NAMED,
+    ODOO_BRINGS,
     few,
     problem,
     repositories,
@@ -454,7 +455,9 @@ class _Whole:
         for module in modules:
             self._clock()
             for package in module.python:
-                if (name := names[package]) not in named:
+                name = names[package]
+                brought = name in ODOO_BRINGS and not set("<>=!~").intersection(package)
+                if name not in named and not brought:
                     needed.setdefault(name, (module.folder, package, {}))[2][module.name] = None
         for folder, package, asking in needed.values():
             about = {"modules": few(sorted(asking)), "package": package}

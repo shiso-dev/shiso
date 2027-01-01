@@ -483,9 +483,9 @@ def test_requirements_next_to_modules_are_read_with_their_remarks(world: Any, ho
 def test_a_package_that_odoo_itself_needs_is_no_remark(world: Any, holds: Any) -> None:  # noqa: F811
     asked = ["requests", "Cryptography", "python_dateutil", "pyjwt", "lxml>=99"]
     read_with(world, holds, contents(modules=[module("shop", python=asked)]))
-    found = CommitProblem.objects.filter(kind="package_unnamed")
+    found = CommitProblem.objects.filter(kind="package_unnamed").values_list("text", flat=True)
     # one with a version of its own is not surely the one that Odoo brings
-    assert {one.details["package"] for one in found} == {"pyjwt", "lxml>=99"}
+    assert {text.split("package ")[1].split(",")[0] for text in found} == {"pyjwt", "lxml>=99"}
 
 
 def test_requirements_beside_links_count(world: Any, holds: Any) -> None:  # noqa: F811
@@ -501,7 +501,7 @@ def test_a_text_names_a_few_modules_and_rows_have_an_end(
     holds: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    modules = [module(f"m{at:03}", python=["zeep"]) for at in range(200)]
+    modules = [module(f"m{at:03}", python=["pyjwt"]) for at in range(200)]
     commit = read_with(world, holds, contents(modules=modules))
     assert "and 195 more" in CommitProblem.objects.get(commit=commit).text
     monkeypatch.setattr(reading, "MOST_PROBLEMS", 1)
