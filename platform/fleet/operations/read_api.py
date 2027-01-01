@@ -208,6 +208,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             reject=approvals.check_reject(self.approval_authority, obj),
             revise=approvals.check_revise(user, obj, True),
             cancel=decisions.check_cancel(self.authority, user, obj, True),
+            deal_with=decisions.check_deal_with(user, obj, True),
             fail=recovery.check_fail(self.authority, obj),
             retry=recovery.check_retry(self.authority, obj),
             reconcile=recovery.check_reconcile(self.authority, obj, self.blocked_operations),
@@ -361,10 +362,25 @@ class OperationDetailSerializer(OperationSerializer):
     run_seconds = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
+    dealt_with_by = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
     skips_approval = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationDealtWithBy",
+            fields={
+                "id": serializers.IntegerField(),
+                "display_name": serializers.CharField(),
+            },
+            allow_null=True,
+        )
+    )
+    def get_dealt_with_by(self, obj: Operation) -> dict[str, Any] | None:
+        person = obj.dealt_with_by
+        return {"id": person.pk, "display_name": display_name(person)} if person else None
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -720,7 +736,8 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps", "run_seconds", "skips_approval",
+            "approval_note", "has_steps", "run_seconds", "skips_approval", "dealt_with_at",
+            "dealt_with_by",
         ]  # fmt: skip
 
 

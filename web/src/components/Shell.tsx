@@ -76,7 +76,10 @@ function ShellFrame() {
   const attention = useQuery({
     queryKey: ["attention-count"],
     queryFn: () =>
-      data.read<{ count: number }>("/api/v1/attention?page_size=1", true),
+      data.read<{ count: number }>(
+        "/api/v1/attention?page_size=1&mine=true",
+        true,
+      ),
     refetchInterval: () => pollInterval("overview"),
   });
   const items = navigation.apps.flatMap((app) => app.items);
@@ -185,7 +188,11 @@ function ShellFrame() {
       key={item.key}
       to={item.route}
       {...prefetch.onPath(item.route)}
-      search={() => searchOf(item.action)}
+      search={() => ({
+        ...searchOf(item.action),
+        // the number opens what it counts
+        ...(item.action?.tag === "attention" ? { mine: "true" } : {}),
+      })}
       className={styles.navLink}
       aria-label={counted(item)}
       title={counted(item)}

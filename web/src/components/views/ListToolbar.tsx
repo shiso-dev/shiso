@@ -84,10 +84,10 @@ function FacetChip({ facet }: { facet: Facet }) {
 }
 function RecordChip({ facet }: { facet: Facet }) {
   const { of, id } = facet.record!;
-  const record = useQuery({ ...recordQuery(of.endpoint, id), retry: false });
+  const record = useQuery({ ...recordQuery(of.endpoint!, id), retry: false });
   if (record.isPending) return null;
   // a record this person may not read is not named
-  const name = text(record.data?.[of.title]);
+  const name = text(record.data?.[of.title!]);
   return (
     <FacetChip
       facet={{
@@ -292,7 +292,7 @@ export function ListToolbar({
             )[0],
           icon: "filter",
           remove: () => send({ [key]: undefined }),
-          record: of && { of, id: value },
+          record: of?.endpoint ? { of, id: value } : undefined,
         };
       })
     : [];

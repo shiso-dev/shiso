@@ -59,6 +59,12 @@ class AttentionSource:
     something about the installation itself (`administrator`, or a permission that is only "all" or
     "none"; `view` is None), or both, and then both must pass.
 
+    `covers(request, view)` names rows of other sources, as (kind, id), that its own records
+    stand for: one problem has one row, so those are left out. It is asked only of who may see
+    the source.
+
+    A row of `mine: True` waits for this person's decision (`mine=true` on the page).
+
     The number on a client is the number of its rows. `clients(request, view)` gives it without
     building them: the client of each row, once for each pair of row and client. Without it the
     rows are built and counted."""
@@ -68,6 +74,7 @@ class AttentionSource:
     viewset: Any = None
     permission: str = ""
     clients: Callable[[Request, Any], Iterable[int | None]] | None = None
+    covers: Callable[[Request, Any], Iterable[tuple[str, str]]] | None = None
 
 
 def attention_item(
@@ -123,10 +130,30 @@ def _declared_rows(request: Request, source: AttentionSource, view: Any) -> list
     return rows
 
 
+def _covered(request: Request) -> set[tuple[str, str]]:
+    """The rows that another row stands for, for this caller."""
+    cached: set[tuple[str, str]] | None = getattr(request, "attention_covered", None)
+    if cached is None:
+        cached = set()
+        for source in load().attention:
+            if source.covers is not None:
+                allowed, view = _source_view(request, source)
+                cached.update(source.covers(request, view) if allowed else ())
+        request.attention_covered = cached  # type: ignore[attr-defined]
+    return cached
+
+
 def attention_rows(request: Request, source: AttentionSource) -> list[dict[str, Any]]:
     """The rows of one source, or none when the caller may not see it; then it is not asked."""
     allowed, view = _source_view(request, source)
-    return _declared_rows(request, source, view) if allowed else []
+    if not allowed:
+        return []
+    covered = _covered(request)
+    return [
+        row
+        for row in _declared_rows(request, source, view)
+        if (row["kind"], row["id"]) not in covered
+    ]
 
 
 def attention_clients(request: Request, source: AttentionSource) -> Iterable[int | None]:
@@ -134,9 +161,11 @@ def attention_clients(request: Request, source: AttentionSource) -> Iterable[int
     allowed, view = _source_view(request, source)
     if not allowed:
         return ()
-    if source.clients is not None:
+    kinds = {kind.key for kind in source.kinds}
+    # `clients` names no rows, so it cannot leave the covered ones out
+    if source.clients is not None and not any(kind in kinds for kind, _ in _covered(request)):
         return source.clients(request, view)
-    return [client for row in _declared_rows(request, source, view) for client in row["clients"]]
+    return [client for row in attention_rows(request, source) for client in row["clients"]]
 
 
 @dataclass(frozen=True)
@@ -205,6 +234,8 @@ def _source_error(source: AttentionSource) -> str | None:
         return "must declare a viewset or a permission"
     if source.clients is not None and not callable(source.clients):
         return "needs a function as `clients`"
+    if source.covers is not None and not callable(source.covers):
+        return "needs a function as `covers`"
     if source.permission and (error := _permission_error(source.permission)):
         return error
     return None if source.viewset is None else _viewset_error(source.viewset)

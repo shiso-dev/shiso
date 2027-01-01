@@ -42,6 +42,9 @@
                   invisible="[('state', '!=', 'needs_attention')]"/>
           <button name="retry" string="Retry"
                   invisible="[('state', '!=', 'needs_attention')]"/>
+          <button name="deal_with" dialog="operation" string="Dealt with"
+                  invisible="['|', ('state', 'not in', ['failed', 'needs_attention']),
+                             ('dealt_with_at', '!=', None)]"/>
           <field name="status" readonly="1" string="Progress" widget="statusbar"
                  statusbar_visible="Requested Approval Running Finished"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
@@ -56,6 +59,10 @@
           <field name="requester" readonly="1" string="Requested by" widget="person"/>
           <field name="created_at" readonly="1" string="Requested" widget="time"/>
           <field name="updated_at" readonly="1" string="Updated" widget="time"/>
+          <field name="dealt_with_by" readonly="1" string="Dealt with by" widget="person"
+                 invisible="[('dealt_with_at', '=', None)]"/>
+          <field name="dealt_with_at" readonly="1" string="Dealt with" widget="time"
+                 invisible="[('dealt_with_at', '=', None)]"/>
           <field name="rejection_reason" readonly="1" string="Rejection reason"
                  invisible="[('rejection_reason', '=', '')]"/>
           <field name="blocked_resources" readonly="1" string="Blocked resources"

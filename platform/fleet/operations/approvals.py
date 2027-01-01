@@ -102,6 +102,11 @@ def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
     return own_request_reason(operation) if is_own_request(ctx.user_id, operation) else None
 
 
+def may_approve(ctx: AuthorityContext, operation: Operation) -> bool:
+    """`check_approve` without the wording of a refusal, which costs queries for an own request."""
+    return check_decide(ctx, operation) is None and not is_own_request(ctx.user_id, operation)
+
+
 def own_request_reason(operation: Operation) -> str:
     """Why the requester cannot approve, and whether somebody else can."""
     # shortcut: asks every approver in turn, only for the requester's own rows while the setting is

@@ -33,6 +33,14 @@
                     },
                     {
                         "in": "query",
+                        "name": "mine",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only what is urgent and the approvals you may decide."
+                    },
+                    {
+                        "in": "query",
                         "name": "ordering",
                         "schema": {
                             "type": "string",
@@ -8019,6 +8027,7 @@
                                 "approve",
                                 "cancel",
                                 "clear_history",
+                                "deal_with",
                                 "fail",
                                 "reject",
                                 "retry",
@@ -20575,6 +20584,21 @@
                     "targets"
                 ]
             },
+            "OperationDealtWithBy": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "id"
+                ]
+            },
             "OperationDetail": {
                 "type": "object",
                 "description": "Detail view only: the live validity check costs queries per approval.",
@@ -20806,6 +20830,21 @@
                         "description": "It needs no approval and never had one: its page shows no approval step.",
                         "readOnly": true
                     },
+                    "dealt_with_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "dealt_with_by": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OperationDealtWithBy"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -20843,6 +20882,8 @@
                     "can_cancel",
                     "can_revise",
                     "created_at",
+                    "dealt_with_at",
+                    "dealt_with_by",
                     "environment",
                     "has_blocked_resources",
                     "has_steps",

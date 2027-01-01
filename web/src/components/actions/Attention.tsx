@@ -52,6 +52,7 @@ const SEARCH_BOX = {
     { key: "label", label: "Item" },
   ],
   address_filters: [
+    { key: "mine", label: "Urgent and mine" },
     {
       key: "client",
       label: "Client",
@@ -72,7 +73,7 @@ function attentionQuery({ data }: Pick<Services, "data">, address: string) {
 /** The first page for the search, filters and page size in the address. */
 const addressFor = (params: URLSearchParams) =>
   FIRST_PAGE +
-  ["search", "search_field", "filter", "client", "page_size", "cursor"]
+  ["search", "search_field", "filter", "client", "mine", "page_size", "cursor"]
     .filter((key) => params.get(key))
     .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
     .join("");
@@ -229,7 +230,7 @@ export default function Attention() {
                   ...row,
                   id: `${row.kind}:${row.id}`,
                 }))}
-                filtered={["search", "filter", "client"].some((key) =>
+                filtered={["search", "filter", "client", "mine"].some((key) =>
                   params.has(key),
                 )}
                 route=""

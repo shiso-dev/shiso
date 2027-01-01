@@ -33,6 +33,8 @@ const VERBS: Record<
     title: string;
     button: string;
     field?: "reason" | "note";
+    /** The text may stay empty. */
+    optional?: boolean;
     /** What it does, where no field says it. */
     says?: string;
     done: string;
@@ -63,6 +65,14 @@ const VERBS: Record<
     field: "reason",
     done: "Operation cancelled.",
     danger: true,
+  },
+  deal_with: {
+    title: "Dealt with",
+    button: "Dealt with",
+    field: "note",
+    optional: true,
+    says: "This takes it off Attention. It changes nothing on the server.",
+    done: "Taken off Attention.",
   },
   acknowledge: {
     title: "Acknowledge incident",
@@ -260,8 +270,10 @@ export default function OperationDialog({
         plan_revision: Number(record.plan_revision),
         ...(needsCode ? { code: code.trim() } : {}),
       });
-    if (!value.trim()) return setMissing(`Write the ${label.toLowerCase()}.`);
-    return void write.send(path, { [config.field]: value.trim() });
+    const written = value.trim();
+    if (!written && !config.optional)
+      return setMissing(`Write the ${label.toLowerCase()}.`);
+    return void write.send(path, written ? { [config.field]: written } : {});
   }
   const id = `operation-${verb}`;
   return (
@@ -272,7 +284,9 @@ export default function OperationDialog({
       wide={toRead}
       close={close}
       description={
-        config.field || needsCode ? "Fields marked * are required." : undefined
+        (config.field && !config.optional) || needsCode
+          ? "Fields marked * are required."
+          : undefined
       }
     >
       <DialogHeader
@@ -287,7 +301,7 @@ export default function OperationDialog({
               <Targets record={record} verb={verb} />
             )}
             {config.field && (
-              <FieldRow label={label} htmlFor={id} required>
+              <FieldRow label={label} htmlFor={id} required={!config.optional}>
                 <textarea
                   id={id}
                   autoFocus

@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.db import connection
+from django.db.models import QuerySet
 
 from base import scheduling
 from base.configuration.values import settings_value
@@ -370,17 +371,25 @@ def judge_forecast(
     return judged
 
 
+def failed_operations() -> QuerySet[Operation]:
+    """The failed operations the rule counts: those that nothing has ended."""
+    return Operation.objects.filter(state=Operation.State.FAILED).exclude(Operation.ended())
+
+
 def judge_failed_operations(
     rule: AlertRule, minutes: list[datetime], extra: Iterable[Environment]
 ) -> Judged:
     """An environment's minute fails when an operation that targeted it ended failed in it."""
     failed: dict[int, set[datetime]] = defaultdict(set)
-    found = Operation.objects.filter(
-        state=Operation.State.FAILED,
-        updated_at__gte=minutes[0],
-        updated_at__lt=minutes[-1] + MINUTE,
-        target_rows__target_environment__isnull=False,
-    ).values_list("target_rows__target_environment_id", "updated_at")
+    found = (
+        failed_operations()
+        .filter(
+            updated_at__gte=minutes[0],
+            updated_at__lt=minutes[-1] + MINUTE,
+            target_rows__target_environment__isnull=False,
+        )
+        .values_list("target_rows__target_environment_id", "updated_at")
+    )
     for environment_id, at in found:
         failed[environment_id].add(at.replace(second=0, microsecond=0))
     environments = {e.pk: e for e in [*Environment.objects.filter(pk__in=failed), *extra]}

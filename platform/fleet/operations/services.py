@@ -326,6 +326,28 @@ def holds_capability(
     return has_capability(person, capability, targets, levels)
 
 
+def may_request(person: User, operation: Operation) -> bool:
+    """Whether this person could ask for this operation there now: every target within their
+    access, and the permission its action needs."""
+    ctx = AuthorityContext.for_user(person)
+    if ctx.is_administrator:
+        return True
+    try:
+        _resolve_targets(ctx, operation.targets)
+    except ValidationError:
+        return False
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.capability is None:
+        return True
+    return holds_capability(
+        person,
+        action.capability,
+        operation.action_type,
+        operation.targets,
+        latest_effects(operation),
+    )
+
+
 def require_capability(
     principal: User,
     action_type: str,
@@ -392,13 +414,24 @@ def transition(operation: Operation, to_state: str, actor: User | None = None) -
     if to_state not in ALLOWED_TRANSITIONS[locked.state]:
         raise ValidationError(f"An operation cannot go from {locked.state} to {to_state}.")
     was, locked.state = locked.state, to_state
+    if to_state in (S.QUEUED, S.WAITING_FOR_APPROVAL, S.RUNNING):  # a new run can fail again
+        locked.dealt_with_at = locked.dealt_with_by = None
     if to_state in (S.QUEUED, S.WAITING_FOR_APPROVAL):  # a new run: forget the old one
         locked.started_at = locked.finished_at = None
     elif to_state == S.RUNNING:
         locked.started_at, locked.finished_at = timezone.now(), None
     elif to_state in TERMINAL and was in RUNNING_STATES:  # later, nobody knows when it ended
         locked.finished_at = timezone.now()
-    locked.save(update_fields=["state", "started_at", "finished_at", "updated_at"])
+    locked.save(
+        update_fields=[
+            "state",
+            "started_at",
+            "finished_at",
+            "updated_at",
+            "dealt_with_at",
+            "dealt_with_by",
+        ]
+    )
     return locked
 
 

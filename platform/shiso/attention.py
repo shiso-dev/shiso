@@ -128,6 +128,13 @@ def _client(request: Request) -> int | None:
         raise ValidationError({"client": "Must be an integer."}) from None
 
 
+def _mine(request: Request) -> bool:
+    value = request.query_params.get("mine", "false")
+    if value not in ("true", "false"):
+        raise ValidationError({"mine": "Must be true or false."})
+    return value == "true"
+
+
 def _found(row: dict[str, Any], needle: str, field: str) -> bool:
     texts = {"label": [row["label"]], "client": row["client_names"]}
     everything = [row["label"], row.get("detail", ""), _shown(row, "status"), *row["client_names"]]
@@ -145,6 +152,9 @@ def _narrowed(request: Request, rows: list[dict[str, Any]]) -> list[dict[str, An
         rows = [row for row in rows if row["kind"] in chosen]
     if client is not None:
         rows = [row for row in rows if client in row["clients"]]
+    if _mine(request):  # the number in the header: what is urgent, and what this person decides
+        urgent = shell_parts.URGENT
+        rows = [row for row in rows if KIND[row["kind"]].urgency == urgent or row.get("mine")]
     searched = search_terms(request.query_params)
     if terms := [(field, text.strip().lower()) for field, text in searched if text.strip()]:
         for field, texts in by_field(terms).items():
@@ -241,6 +251,9 @@ class AttentionView(APIView):
             ),
             OpenApiParameter("filter", str, description="Kinds, comma-separated (any of them)."),
             OpenApiParameter("ordering", str, enum=["urgency"]),
+            OpenApiParameter(
+                "mine", bool, description="Only what is urgent and the approvals you may decide."
+            ),
         ],
         responses=inline_serializer(
             "AttentionPage",

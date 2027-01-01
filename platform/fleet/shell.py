@@ -27,7 +27,7 @@ from fleet.agents import services as agent_services
 from fleet.agents import tools
 from fleet.agents.api import HostViewSet, latest_agent
 from fleet.controllers import agent_views
-from fleet.operations import decisions, record_filters
+from fleet.operations import approvals, decisions, record_filters
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import Operation, OperationTarget
 
@@ -67,7 +67,7 @@ def _waiting_operations(request: Request, view: Any) -> QuerySet[Operation]:
         Q(state__in=["waiting_for_approval", "failed", "needs_attention"])
         | Q(state="rejected", principal=request.user)  # the requester must act
     )
-    return found
+    return found.exclude(Operation.ended())
 
 
 def _operation_clients(request: Request, view: Any) -> Iterable[int | None]:
@@ -84,21 +84,22 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
         clients.setdefault(operation, set()).add(client)
     titles = _operation_names(request, operations)
     reasons = decisions.rejection_reasons(operations)
+    approver = approvals.approval_context(request.user, request)  # type: ignore[arg-type]
     items = []
     for obj, title in zip(operations, titles, strict=True):
         reason = reasons.get(str(obj.pk))
-        items.append(
-            attention_item(
-                _OPERATION_KINDS.get(obj.state, obj.state),
-                obj,
-                title,
-                obj.updated_at,
-                f"/operations/{obj.pk}",
-                clients.get(obj.pk, set()),
-                obj.pk in production,
-                detail=f"Reason: {reason}" if reason else "",
-            )
+        item = attention_item(
+            _OPERATION_KINDS.get(obj.state, obj.state),
+            obj,
+            title,
+            obj.updated_at,
+            f"/operations/{obj.pk}",
+            clients.get(obj.pk, set()),
+            obj.pk in production,
+            detail=f"Reason: {reason}" if reason else "",
         )
+        waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
+        items.append({**item, "mine": waits and approvals.may_approve(approver, obj)})
     return items
 
 

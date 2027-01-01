@@ -13,6 +13,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
 from base.accounts.authority import AuthorityContext
@@ -35,6 +36,15 @@ def written(value: Any, field: str) -> str:
     if not 1 <= len(text) <= MAX_TEXT:
         raise ValidationError({field: [f"Write 1 to {MAX_TEXT} characters."]})
     return text
+
+
+def check_deal_with(actor: User, operation: Operation, in_scope: bool) -> str | None:
+    """The state first, so that a list asks for nobody's rights on the rows that went well."""
+    if operation.state not in (S.FAILED, S.NEEDS_ATTENTION) or operation.dealt_with_at:
+        return reasons.DEAL_WITH_STATE
+    if not (in_scope and services.may_request(actor, operation)):
+        return reasons.DEAL_WITH_RIGHT
+    return None
 
 
 def stops_a_job(operation: Operation) -> bool:
@@ -137,3 +147,29 @@ def rejection_reasons(operations: list[Operation]) -> dict[str, str]:
         for event in events
         if event.target_id not in since or event.occurred_at > since[event.target_id]
     }
+
+
+@audit.audit_denial("operation.deal_with_denied", "operations.operation")
+@transaction.atomic
+def deal_with(actor: User, operation: Operation, note: Any) -> Operation:
+    """Take a failed operation, or one that needs attention, off Attention. Nothing else changes:
+    no state, no lock, no turn."""
+    operation = Operation.objects.select_for_update().get(pk=operation.pk)
+    ctx = AuthorityContext.for_user(actor)
+    in_scope = services.visible_operations(ctx).filter(pk=operation.pk).exists()
+    if why := check_deal_with(actor, operation, in_scope):
+        if why == reasons.DEAL_WITH_RIGHT:
+            raise PermissionDenied(why)
+        raise approvals.OperationConflict(why)
+    note = written(note, "note") if note else ""
+    operation.dealt_with_at, operation.dealt_with_by = timezone.now(), actor
+    # not `updated_at`: it says when the operation failed
+    operation.save(update_fields=["dealt_with_at", "dealt_with_by"])
+    audit.record(
+        actor,
+        "operation.dealt_with",
+        operation,
+        client=services.audit_client(operation),
+        detail={"note": note},
+    )
+    return operation

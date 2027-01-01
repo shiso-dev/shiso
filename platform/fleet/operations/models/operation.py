@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 from base.inheritance import computed
@@ -68,8 +69,26 @@ class Operation(models.Model):
     turn_asked_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Written once by the workflow's run_action activity, which skips the effect when it is set.
     result = models.JSONField(null=True, blank=True)
+    # Somebody took a failed one off Attention (`decisions.deal_with`); a new run empties both.
+    dealt_with_at = models.DateTimeField(null=True, blank=True, editable=False)
+    dealt_with_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     class Meta:
+        indexes = [  # for `ended`: the succeeded ones that hold all targets of a failed one
+            GinIndex(
+                fields=["targets"],
+                opclasses=["jsonb_path_ops"],
+                condition=models.Q(state="succeeded"),
+                name="operation_succeeded_targets",
+            )
+        ]
         constraints = [
             # Keys are kept for as long as the operation exists. The only deletion is
             # `fleet.operations.retention` (decisions 0059, 0170), which frees an operation's key
@@ -81,6 +100,19 @@ class Operation(models.Model):
                 violation_error_message="This operation was already requested.",
             )
         ]
+
+    @classmethod
+    def ended(cls) -> models.Q:
+        """The failed ones, and those that need attention, that nobody has to look at any more:
+        dealt with, or followed by one of the same kind that succeeded on all of their targets."""
+        good = cls.objects.filter(
+            state=cls.State.SUCCEEDED,
+            action_type=models.OuterRef("action_type"),
+            targets__contains=models.OuterRef("targets"),
+            finished_at__gt=models.OuterRef("updated_at"),
+        )
+        broken = models.Q(state__in=[cls.State.FAILED, cls.State.NEEDS_ATTENTION])
+        return broken & (models.Q(dealt_with_at__isnull=False) | models.Q(models.Exists(good)))
 
     @property
     def waits_for_turn(self) -> bool:

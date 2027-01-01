@@ -110,6 +110,8 @@ CANCEL_PRINCIPAL = NotAllowed(
     "Only the person who asked for this operation can cancel it. "
     "Once it is rejected, an administrator can too."
 )
+DEAL_WITH_STATE = "Only a failed operation, or one that needs attention, can be dealt with once."
+DEAL_WITH_RIGHT = NotAllowed("Your role does not allow requesting this operation.")
 CANCEL_RIGHT = NotAllowed("Your role does not allow stopping this operation.")
 CANCEL_STATE = "This operation can only be cancelled before its work starts."
 REVISE_STATE = "The plan of this operation can no longer be changed."

@@ -49,12 +49,13 @@ export interface ViewNode {
   /** Row selection with one action for the selected rows (the list declares it). */
   bulk?: { key: string; label: string };
   filter_options?: FilterOption[];
-  /** The records the list's address can narrow it to, and the field that names each. */
+  /** What the list's address can narrow it to: records, with the field that names each, or
+   * (without an endpoint) a plain condition. */
   address_filters?: {
     key: string;
     label: string;
-    endpoint: string;
-    title: string;
+    endpoint?: string;
+    title?: string;
   }[];
   /** `in_box`: a kind of search, not a field (a regular expression): it stays in the box. */
   search_options?: { key: string; label: string; in_box?: boolean }[];

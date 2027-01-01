@@ -4271,6 +4271,10 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        OperationDealtWithBy: {
+            id: number;
+            display_name: string;
+        };
         /** @description Detail view only: the live validity check costs queries per approval. */
         OperationDetail: {
             /** Format: uuid */
@@ -4330,6 +4334,9 @@ export interface components {
             readonly run_seconds: number | null;
             /** @description It needs no approval and never had one: its page shows no approval step. */
             readonly skips_approval: boolean;
+            /** Format: date-time */
+            readonly dealt_with_at: string | null;
+            readonly dealt_with_by: components["schemas"]["OperationDealtWithBy"] | null;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
@@ -6271,6 +6278,8 @@ export interface operations {
                 cursor?: string;
                 /** @description Kinds, comma-separated (any of them). */
                 filter?: string;
+                /** @description Only what is urgent and the approvals you may decide. */
+                mine?: boolean;
                 ordering?: "urgency";
                 page_size?: number;
                 search?: string;
@@ -10199,7 +10208,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "approve" | "cancel" | "clear_history" | "fail" | "reject" | "retry" | "revise";
+                action: "approve" | "cancel" | "clear_history" | "deal_with" | "fail" | "reject" | "retry" | "revise";
                 id: string;
             };
             cookie?: never;
