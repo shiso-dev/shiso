@@ -1,4 +1,11 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { later } from "../../lib/error-routing";
 import { createPortal } from "react-dom";
 import { HashTabs, useHashTabs, useOpenTab } from "./HashTabs";

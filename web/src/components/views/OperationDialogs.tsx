@@ -272,7 +272,10 @@ function ServiceFacts({ record }: { record: RecordData }) {
   const rows = [
     ["Requested by", text(object(record.requester).display_name)],
     ["Client", client],
-    ["Environment", server ? environments.map((one) => one.name).join(", ") : ""],
+    [
+      "Environment",
+      server ? environments.map((one) => one.name).join(", ") : "",
+    ],
     ["Service", services.join(", ")],
     ["Also", also],
   ];

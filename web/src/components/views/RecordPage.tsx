@@ -115,7 +115,10 @@ function ConfirmFacts({
     // a link to one record is a list
     .filter((node) => {
       const value = record[node.field!];
-      return (Array.isArray(value) ? value.length : text(value)) && shows(node, record);
+      return (
+        (Array.isArray(value) ? value.length : text(value)) &&
+        shows(node, record)
+      );
     });
   return (
     <FieldGroup>

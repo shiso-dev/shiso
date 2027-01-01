@@ -245,9 +245,7 @@ export default function ServiceDialog({
             )}
             {facts?.also && <p>{facts.also}</p>}
             <p>{facts?.consequence ?? BLANK}</p>
-            {!facts?.code && facts?.answered_by && (
-              <p>{facts.answered_by}</p>
-            )}
+            {!facts?.code && facts?.answered_by && <p>{facts.answered_by}</p>}
             <RequestState error={asking.error} retry={() => asking.mutate()} />
             {write.problem && (
               <p role="alert" className={styles.notice}>

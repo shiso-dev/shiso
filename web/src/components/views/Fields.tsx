@@ -278,7 +278,9 @@ function Timeline({ value, node, detail, record }: FieldProps) {
               <Time value={time} detail={detail} />
             ) : (
               // empty once the operation has ended: the step never will start
-              <span>{ENDED.has(text(record.state)) ? "" : "Not started yet"}</span>
+              <span>
+                {ENDED.has(text(record.state)) ? "" : "Not started yet"}
+              </span>
             )}
             <div>
               <strong>
