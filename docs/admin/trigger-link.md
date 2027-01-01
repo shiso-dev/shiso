@@ -11,11 +11,11 @@ The group **Access** of the repository then says when the link was made and last
 
 ## GitHub
 
-In the repository: **Settings**, **Webhooks**, **Add webhook**. Paste the link as **Payload URL**, leave **Secret** empty and choose **Just the push event**.
+In the repository: "Settings", "Webhooks", "Add webhook". Paste the link as "Payload URL", leave "Secret" empty and choose "Just the push event".
 
 ## GitLab
 
-In the project: **Settings**, **Webhooks**, **Add new webhook**. Paste the link as **URL** and choose **Push events**.
+In the project: "Settings", "Webhooks", "Add new webhook". Paste the link as "URL" and choose "Push events".
 
 ## A script
 

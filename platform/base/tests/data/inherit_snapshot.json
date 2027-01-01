@@ -458,7 +458,7 @@
    "fingerprint"
   ],
   "repository.key_replaced": [],
-  "repository.trigger_link_created": [],
+  "repository.trigger_link_created": "<time>",
   "repository.trigger_link_removed": [],
   "repository.updated": [
    "fields",

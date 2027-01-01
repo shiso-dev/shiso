@@ -91,7 +91,7 @@ function Columns({
   children,
 }: {
   groups: ViewNode[];
-  /** A group under a heading of its own is a named part of the page. */
+  /** A group under a heading of its own is named by it. */
   titled?: (group: ViewNode) => boolean;
   children: (group: ViewNode) => ReactNode;
 }) {
@@ -108,7 +108,7 @@ function Columns({
                       key={group.key}
                       style={{ order: index }}
                       {...(titled?.(group) && {
-                        role: "region",
+                        role: "group",
                         "aria-label": group.label,
                       })}
                     >
