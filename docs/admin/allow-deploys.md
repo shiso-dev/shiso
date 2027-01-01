@@ -178,7 +178,7 @@ sudo systemctl start shiso-job-deploy-e41
 The job found the file that keeps Odoo closed, and no record of an unfinished deploy, for example because `run.json` was moved away or the disk lost it. It does not start Odoo. Look, then open it yourself:
 
 1. `sudo cat /var/lib/shiso-deploy/<environment>/state.json`: `change` has to be `null`, and there has to be no `copies.json` beside that file. If one of the two is not so, leave Odoo closed: a deploy was half way.
-2. `ls -l /opt/shiso/envs/<environment>/current` has to lead to the release that `state.json` names as `current`, and `addons_path` in `odoo.conf` has to name the folders that you expect.
+2. `ls -l /opt/shiso/envs/<environment>/current` has to lead to the release that `state.json` names as `current` (when that is `null`, there has to be no such link), and `addons_path` in `odoo.conf` has to name the folders that you expect.
 3. Remove the file that keeps Odoo closed, and start Odoo:
 
 ```

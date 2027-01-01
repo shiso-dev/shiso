@@ -183,6 +183,9 @@ func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.Fil
 	// What the record of the last run says comes before anything else. A record that is not known is left to a person.
 	run, ran, err := e.ReadRun()
 	phases := []string{deploy.RunAccepted, deploy.RunClosed, deploy.RunOpened, deploy.RunGoingBack, deploy.RunDone}
+	if diskFault(err) {
+		return fail("bad_state", said(err), err)
+	}
 	if err != nil || ran && !slices.Contains(phases, run.Phase) {
 		return fail("bad_state", "the record of the last deploy, "+deploy.RunFile+", needs a person", err)
 	}

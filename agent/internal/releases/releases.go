@@ -254,7 +254,7 @@ func (u until) Read(p []byte) (int, error) {
 func Open(dir *os.Root, name string, info os.FileInfo, uid int) (*os.File, error) {
 	f, err := dir.OpenFile(name, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, refuse("%v", err)
+		return nil, fmt.Errorf("%w: %w", ErrBadRelease, err) // the cause stays: a disk can give the file later
 	}
 	now, err := f.Stat()
 	if err != nil || !os.SameFile(info, now) || !now.Mode().IsRegular() || !Owned(now, uid) {

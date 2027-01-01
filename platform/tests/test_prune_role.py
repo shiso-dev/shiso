@@ -50,6 +50,7 @@ from fleet.operations.models import (
 from fleet.tests.agents_helpers import make_agent
 from monitoring.models import Channel, Delivery, Incident
 from monitoring.tests.channel_helpers import make_incident
+from server_config.models import SignedOrder
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -67,6 +68,7 @@ PROTECTED = {
     "operations_resourcelease": "id",
     "agents_agenttask": "id",
     "agents_agenttaskresult": "id",
+    "server_config_signedorder": "id",
     "discovery_scan": "id",
     "monitoring_delivery": "id",
 }
@@ -201,6 +203,7 @@ def family(age: int, *, rescan: bool = False, state: str = "succeeded") -> dict[
         "operations_outboxevent": OutboxEvent.objects.get(operation=op).pk,
         "operations_resourcelease": ResourceLease.objects.get(operation=op).pk,
         "agents_agenttask": task.pk,
+        "server_config_signedorder": SignedOrder.objects.create(task=task, text="{}").pk,
         "agents_agenttaskresult": AgentTaskResult.objects.filter(task=task)[0].pk,
         "discovery_scan": scan.pk,
     }
