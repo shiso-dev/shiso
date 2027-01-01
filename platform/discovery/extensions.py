@@ -509,7 +509,9 @@ class ResourceRepair(Extends):
             database = (
                 visibility.visible_resources(ctx).filter(pk__in=served).order_by("pk").first()
             )
-        link = database and {"label": database.name, "href": f"/resources/{database.pk}"}
+        link = None
+        if database is not None:
+            link = {"label": database.name, "href": f"/resources/{database.pk}"}
         return _warning(planning.DOUBTS[doubt], link)
 
 

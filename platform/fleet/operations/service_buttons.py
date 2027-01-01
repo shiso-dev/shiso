@@ -157,10 +157,7 @@ def whose(targets: Targets, effects: list[dict[str, Any]], viewer: User) -> dict
     ids = own or {pk for pk in served if pk is not None}
     names, _ = planning.affected_each(ids, viewer)
     client = (
-        visible_clients(ctx)
-        .filter(environments__pk__in=own)
-        .values_list("name", flat=True)
-        .first()
+        visible_clients(ctx).filter(environments__pk__in=own).values_list("name", flat=True).first()
     )
     hidden = len(ids) - len(names) if not own else len(set(shared) - own)
     if unknown or None in served:
@@ -189,7 +186,7 @@ def _runtimes_of(effects: list[dict[str, Any]]) -> list[Any]:
 
 
 def service_name(effect: dict[str, Any]) -> str:
-    return effect["args"].get("unit") or effect["args"].get("container")
+    return str(effect["args"].get("unit") or effect["args"].get("container"))
 
 
 def _named_value(runtime: Any) -> str:
@@ -200,9 +197,7 @@ def _services(
     verb: str, effects: list[dict[str, Any]], servers: dict[int, str]
 ) -> list[dict[str, str]]:
     """Each service of the window; of several, also what happens to it."""
-    down = {
-        (r.host_id, _named_value(r)) for r in _runtimes_of(effects) if r.runs() is False
-    }
+    down = {(r.host_id, _named_value(r)) for r in _runtimes_of(effects) if r.runs() is False}
     found = []
     for effect in effects:
         row = {"name": service_name(effect)}
@@ -276,7 +271,7 @@ def service_button(verb: str) -> ModelAction:
 
 
 def _service_verb(operation: Operation) -> str:
-    """"restart" of a restart, start or stop; "" of any other operation."""
+    """ "restart" of a restart, start or stop; "" of any other operation."""
     verb = operation.action_type.rpartition(".")[2]
     return verb if operation.action_type == action_type(verb) and verb in VERBS else ""
 
@@ -304,15 +299,11 @@ def failure_note(operation: Operation, viewer: User) -> dict[str, Any] | None:
     if not verb or operation.state != Operation.State.FAILED:
         return None
     effects = services.latest_effects(operation)
-    ended = dict(
-        AgentTask.objects.filter(operation=operation).values_list("step_id", "state")
-    )
-    bad = {AgentTask.State.FAILED, AgentTask.State.REJECTED}
-    failed = [e for e in effects if ended.get(e.get("step_id")) in bad]
+    ended = dict(AgentTask.objects.filter(operation=operation).values_list("step_id", "state"))
+    bad: set[str] = {AgentTask.State.FAILED, AgentTask.State.REJECTED}
+    failed = [e for e in effects if ended.get(e["step_id"]) in bad]
     untouched = [
-        e
-        for e in effects
-        if ended.get(e.get("step_id")) not in {*bad, AgentTask.State.SUCCEEDED}
+        e for e in effects if ended.get(e["step_id"]) not in {*bad, AgentTask.State.SUCCEEDED}
     ]
     ctx = AuthorityContext.for_user(viewer)
     seen = access.load().scoped("discovery.Resource", ctx)

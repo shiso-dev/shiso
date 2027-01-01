@@ -11,6 +11,7 @@ from base.tests.invitations_grants_helpers import api_as, make_admin
 from discovery.models import Relation, Resource
 from discovery.models.resource import UNCONFIRMED
 from fleet.operations.models import Operation
+from tests.test_planned_stops import Odoo
 from tests.test_service_buttons import (
     ENVIRONMENTS,
     MODELS,
@@ -18,10 +19,8 @@ from tests.test_service_buttons import (
     buttons,
     get,
     now_minute,
-    sample,
     stopped,
 )
-from tests.test_planned_stops import Odoo
 from workflows.tests.service_control_helpers import one_connection as one_connection
 
 pytestmark = pytest.mark.django_db

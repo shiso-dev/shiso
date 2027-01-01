@@ -3309,9 +3309,11 @@ export interface components {
                     unit: string;
                 }[];
             };
-            readonly stopped_on_purpose: {
+            readonly odoo_state: {
+                kind: string;
+                text: string;
                 /** Format: date-time */
-                at: string;
+                at: string | null;
                 by: string | null;
                 href: string | null;
             } | null;
@@ -4364,6 +4366,23 @@ export interface components {
             readonly skips_approval: boolean;
             readonly is_request: boolean;
             readonly reason: string;
+            readonly service_window: {
+                consequence: string;
+                services: string[];
+                client: string;
+                environments: {
+                    [key: string]: unknown;
+                }[];
+                also: string;
+            } | null;
+            readonly failure_note: {
+                text: string;
+                /** Format: date-time */
+                at: string | null;
+                links: {
+                    [key: string]: unknown;
+                }[];
+            } | null;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;

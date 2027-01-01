@@ -163,7 +163,7 @@ def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
 
 
 ENDED = (Operation.State.SUCCEEDED, Operation.State.FAILED, Operation.State.NEEDS_ATTENTION)
-BAD_ENDS = {
+BAD_ENDS: dict[str, str] = {
     Operation.State.FAILED: "failed",
     Operation.State.NEEDS_ATTENTION: "needs attention",
 }
@@ -188,10 +188,16 @@ def _last_ended(environment_id: int, services: Sequence[Any]) -> Operation | Non
 
 def _runs(service: Any, last: Operation | None) -> bool | None:
     """As last seen: by the scan, or by a restart or start that succeeded after it."""
-    seen_since = last and last.state == Operation.State.SUCCEEDED and last.finished_at
-    if seen_since and seen_since > service.last_seen and last.action_type != "core.service.stop":
+    if (
+        last is not None
+        and last.state == Operation.State.SUCCEEDED
+        and last.action_type != "core.service.stop"
+        and last.finished_at is not None
+        and last.finished_at > service.last_seen
+    ):
         return True
-    return service.runs()
+    ran: bool | None = service.runs()
+    return ran
 
 
 def _resting(one: health.Judged, last: Operation | None, named: set[int]) -> dict[str, Any]:
@@ -234,7 +240,9 @@ def odoo_states(request: Request, records: Sequence[Any]) -> dict[int, dict[str,
             continue
         line = _resting(one, _last_ended(pk, one.services), named)
         if line["kind"] == "stopped_on_purpose":
-            line["op"] = Operation.objects.select_related("principal").filter(pk=one.stop).first()
+            line["op"] = (
+                Operation.objects.select_related("principal").filter(pk__in=[one.stop]).first()
+            )
         if operation := line.pop("op"):
             line["at"] = (operation.finished_at or operation.created_at).isoformat()
             readable = rules.scoped("operations.Operation", ctx).filter(pk=operation.pk)

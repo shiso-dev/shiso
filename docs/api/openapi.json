@@ -16781,18 +16781,27 @@
                         },
                         "readOnly": true
                     },
-                    "stopped_on_purpose": {
+                    "odoo_state": {
                         "type": "object",
                         "nullable": true,
                         "required": [
+                            "kind",
+                            "text",
                             "at",
                             "by",
                             "href"
                         ],
                         "properties": {
+                            "kind": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
                             "at": {
                                 "type": "string",
-                                "format": "date-time"
+                                "format": "date-time",
+                                "nullable": true
                             },
                             "by": {
                                 "type": "string",
@@ -17069,6 +17078,7 @@
                     "newest_commit",
                     "newest_commit_state",
                     "observation",
+                    "odoo_state",
                     "odoo_version",
                     "open_incidents",
                     "probed",
@@ -17080,7 +17090,6 @@
                     "server_setup_operation",
                     "server_sharing",
                     "sharing_resources",
-                    "stopped_on_purpose",
                     "summary"
                 ]
             },
@@ -20965,6 +20974,69 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "service_window": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "consequence",
+                            "services",
+                            "client",
+                            "environments",
+                            "also"
+                        ],
+                        "properties": {
+                            "consequence": {
+                                "type": "string"
+                            },
+                            "services": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "client": {
+                                "type": "string"
+                            },
+                            "environments": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            },
+                            "also": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "failure_note": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "text",
+                            "at",
+                            "links"
+                        ],
+                        "properties": {
+                            "text": {
+                                "type": "string"
+                            },
+                            "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "links": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            }
+                        },
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -21003,6 +21075,7 @@
                     "can_revise",
                     "created_at",
                     "environment",
+                    "failure_note",
                     "has_blocked_resources",
                     "has_steps",
                     "id",
@@ -21017,6 +21090,7 @@
                     "repository_status",
                     "run_seconds",
                     "server_answer",
+                    "service_window",
                     "skips_approval",
                     "status",
                     "status_look",
