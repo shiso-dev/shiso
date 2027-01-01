@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
@@ -30,6 +31,7 @@ type Layout struct {
 	AgentBin, HelperBin string
 	Tool                string // restic, which comes after the agent (tool.go); empty: none is handled
 	Units               string // where systemd's units are: a transfer unit says that backups are set up
+	Deploys, Closed     string // the records of the deploys, and the marks that keep a service from starting
 }
 
 func DefaultLayout(stateDir string) Layout {
@@ -40,6 +42,8 @@ func DefaultLayout(stateDir string) Layout {
 		HelperBin: "/usr/local/bin/shiso-agent-helper",
 		Tool:      parts.Restic,
 		Units:     "/etc/systemd/system",
+		Deploys:   "/var/lib/shiso-deploy",
+		Closed:    helper.ClosedDir,
 	}
 }
 

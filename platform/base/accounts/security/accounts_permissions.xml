@@ -56,7 +56,7 @@
     <field name="sequence" eval="30"/>
   </record>
 
-  <!-- The 19 permissions. `shown` marks the ones a built feature reads (decision 0148); the others stay stored and in the API. -->
+  <!-- The permissions. `shown` marks the ones a built feature reads (decision 0148); the others stay stored and in the API. -->
   <record id="shiso_permission_view_inventory" model="shiso.permission">
     <field name="key">view_inventory</field>
     <field name="name">View projects</field>
@@ -64,6 +64,16 @@
     <field name="help">See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.</field>
     <field name="levels" eval="['assigned', 'all']"/>
     <field name="shown" eval="True"/>
+  </record>
+  <record id="shiso_permission_add_clients" model="shiso.permission">
+    <field name="key">add_clients</field>
+    <field name="name">Add clients and projects</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Add new clients and projects. Whoever adds one gets the same role on it.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="all_help">Add them. This gives no right to change or delete any.</field>
+    <field name="shown" eval="True"/>
+    <field name="needs_view_projects" eval="True"/>
   </record>
   <record id="shiso_permission_manage_source" model="shiso.permission">
     <field name="key">manage_source</field>

@@ -149,7 +149,7 @@ it("says under Different for the level and each value", async () => {
   });
   const line = screen.getByRole("link", { name: "Acme" }).closest("li")!;
   expect(line.textContent).toContain("Acme (client)");
-  expect(line.textContent).toContain("Memory (MB): 4096");
+  expect(line.textContent).toContain("Memory (MB): 4,096");
 });
 
 it("is a record's sheet, so the line with Save stays in view", async () => {

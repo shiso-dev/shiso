@@ -38,7 +38,7 @@ MOVED = {
     "discovery": {"adopt_inventory"},
     # fleet reads hosts and logs; manage_servers is new with the setup of a server
     "fleet": {"add_servers", "discover_hosts", "manage_servers", "view_logs"},
-    "monitoring": {"receive_alerts"},  # receive_alerts is new (0170)
+    "monitoring": {"receive_alerts", "take_over_incidents"},  # receive_alerts is new (0170)
     "mail": {"mail_clear_history"},  # new with the chatter
 }
 

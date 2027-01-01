@@ -272,6 +272,7 @@ def run_read_many(request: Request, row: None, data: dict[str, Any]) -> dict[str
 
 NOTIFICATION_API = ModelAPI(
     model="mail.Notification",
+    no_new="SHISO sends you a notification when something that concerns you happens.",
     list_serializer=NotificationSerializer,
     detail_serializer=NotificationSerializer,
     prepare=readable_now,

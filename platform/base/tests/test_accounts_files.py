@@ -51,18 +51,22 @@ def _lists(node: Any) -> Any:
 ROLE_COLUMNS = (
     ("view_inventory_label", "View projects"),
     ("manage_source_label", "Manage source"),
+    ("add_clients_label", "Add clients and projects"),
     ("approve_prod_change_label", "Approve production"),
     ("view_logs_label", "View logs"),
     ("add_servers_label", "Add servers"),
     ("discover_hosts_label", "Run scans"),
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
+    ("take_over_incidents_label", "Take over incidents"),
     ("manage_servers_label", "Manage servers"),
     ("restart_service_label", "Control services"),
     ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
 ROLE_COLUMNS_HIDDEN = (
+    "add_clients_label",
+    "take_over_incidents_label",
     "manage_source_label",
     "add_servers_label",
     "manage_servers_label",
@@ -71,6 +75,22 @@ ROLE_COLUMNS_HIDDEN = (
     "adopt_inventory_label",
     "manage_connections_label",
     "mail_clear_history_label",
+)
+
+
+NEW_PERMISSIONS = (
+    (
+        "view_inventory",
+        "add_clients",
+        "Add clients and projects",
+        "Add new clients and projects. Whoever adds one gets the same role on it.",
+    ),
+    (
+        "receive_alerts",
+        "take_over_incidents",
+        "Take over incidents",
+        "Acknowledge an incident, to tell the others that you are looking into it.",
+    ),
 )
 
 
@@ -127,6 +147,14 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Be told when an environment or server in scope has an incident.",
             )
             children.insert(keys.index("view_logs") + 1, alerts)
+    # Decisions 119 and 120: each new permission follows the one it stands beside.
+    for after, key, label, help_text in NEW_PERMISSIONS:
+        for children in _lists(expected["accounts.Role"]):
+            keys = [c.get("key") for c in children if isinstance(c, dict)]
+            if after in keys and "approve_prod_change" in keys:
+                new = dict(children[keys.index(after)], field=key, key=key, label=label)
+                new["help"] = help_text
+                children.insert(keys.index(after) + 1, new)
     # `manage_source` is shown now that repositories read it; it stands before the approval.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]

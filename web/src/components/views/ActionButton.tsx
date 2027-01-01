@@ -150,6 +150,9 @@ export function ActionButton({
   const state = node.open_action
     ? { allowed: true }
     : record.actions?.[node.action ?? ""];
+  // one quiet line where the button would stand, when the server says who may
+  if (state && "quiet" in state && state.quiet)
+    return <span className={styles.muted}>{state.reason}</span>;
   if (!state || state.hidden) return null;
   const allowed = state.allowed;
   return (

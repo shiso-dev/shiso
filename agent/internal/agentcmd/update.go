@@ -84,6 +84,16 @@ func (u updates) stager(cfg config.Config, j *journal.Journal) *update.Stager {
 	return s
 }
 
+// pause lets the time between two tries pass.
+func pause(ctx context.Context, d time.Duration) error {
+	select {
+	case <-time.After(d):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // ApplyUpdate is `shiso-agent apply-update`, run by shiso-agent-update.service as root. It
 // returns an error (exit status 1) when the new release was rolled back, so that the unit shows
 // as failed; a refusal is a normal answer and exits 0.
@@ -95,7 +105,7 @@ func ApplyUpdate(ctx context.Context, env Env, cfg config.Config, healthTimeout 
 		Layout: update.DefaultLayout(cfg.StateDir), Key: env.ReleaseKey, NextKey: env.NextReleaseKey, Version: env.Version,
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Sys: update.Systemctl{}, HealthTimeout: healthTimeout, Log: env.Log,
 	}
-	res, err := a.Apply(ctx)
+	res, err := a.ApplyWhenFree(ctx, pause)
 	if err != nil {
 		return err
 	}

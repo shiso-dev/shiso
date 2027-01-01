@@ -5,7 +5,6 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
-import { useServices } from "../../lib/services";
 import { usePageLocation } from "../../lib/use-page-location";
 import {
   inputId,
@@ -14,11 +13,20 @@ import {
   FieldRow,
   InputLabel,
 } from "../views/FieldInput";
+import {
+  choiceOf,
+  outsideRange,
+  grouped,
+  SettingBox,
+  useRecordRoute,
+  YES_NO,
+} from "../views/OwnValue";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewMetadata, ViewNode } from "../../lib/view-types";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import { RecordFormHost } from "../views/RecordForm";
+import { targetHref } from "../views/Fields";
 import { RecordLink } from "../views/RecordLink";
 import { RequestState } from "../views/RequestState";
 import { notify } from "../Toasts";
@@ -48,16 +56,13 @@ type Section = RecordData & {
     level: string;
     id: string;
     name: string;
+    parent?: string;
     settings: string[];
     values?: Record<string, string>;
   }[];
 };
 
 const ENDPOINT = "/api/v1/settings/";
-const YES_NO = [
-  { value: "true", label: "Yes" },
-  { value: "false", label: "No" },
-];
 
 /** One section as a record of the record form: it is saved at `<endpoint><section>`. */
 const sectionQuery = (section: string) =>
@@ -83,15 +88,9 @@ export const queries = (
 const chooses = (field: Field) =>
   field.value_input.type === "checkbox" || field.value_input.type === "select";
 
-/** A yes or no is stored as any of its words; the selection has one for each. */
-function choiceOf(field: Field, stored: string) {
-  if (field.value_input.type !== "checkbox" || stored === "") return stored;
-  return ["true", "1"].includes(stored.toLowerCase()) ? "true" : "false";
-}
-
 function node(field: Field): ViewNode {
   const { type, inputmode, choices } = field.value_input;
-  const preset = choiceOf(field, field.default);
+  const preset = choiceOf(type, field.default);
   return {
     type: "field",
     key: field.name,
@@ -119,11 +118,7 @@ function node(field: Field): ViewNode {
  * that is not saved yet the sentence for a value outside the range. */
 function warningOf(field: Field, typed: string, stored: string) {
   if (typed === stored) return field.other_warning;
-  const counts = Number(typed || field.default);
-  const outside =
-    (field.minimum !== null && counts < field.minimum) ||
-    (field.maximum !== null && counts > field.maximum);
-  return outside ? field.warning : "";
+  return outsideRange(field, typed || field.default) ? field.warning : "";
 }
 
 function SettingRow({
@@ -137,18 +132,19 @@ function SettingRow({
 }) {
   const drawn = node(field);
   const typed = String(form.values[field.name] ?? "");
-  const preset = choiceOf(field, field.default);
+  const { type } = field.value_input;
+  const preset = choiceOf(type, field.default);
   const warning = warningOf(field, typed, stored);
   // A selection holds one of its words; choosing the default's puts the default back.
   const shown = chooses(field)
     ? {
         ...form,
-        values: { ...form.values, [field.name]: choiceOf(field, typed) },
+        values: { ...form.values, [field.name]: choiceOf(type, typed) },
         set: (name: string, value: unknown) =>
           form.set(name, value === preset ? "" : value),
       }
     : form;
-  const changed = typed !== "" && choiceOf(field, typed) !== preset;
+  const changed = typed !== "" && choiceOf(type, typed) !== preset;
   // a time box has no grey text to show the default in
   const unsaid = field.value_input.type === "time" && typed === "";
   const reset = changed && (
@@ -170,26 +166,24 @@ function SettingRow({
       : field.other_warning;
   return (
     <FieldRow field={false} label={<InputLabel node={drawn} form={form} />}>
-      <div className={styles.settingField} data-room={room || undefined}>
-        <div>
-          <FieldInput
-            node={drawn}
-            form={shown}
-            issue={issue}
-            placeholder={
-              chooses(field)
-                ? `${field.default_text} (default)`
-                : field.default_text
-            }
-          />
-          {(changed || unsaid) && !issue && !form.errors.fields[field.name] && (
-            <FieldHelp>
-              Default: {field.default_text}
-              {reset}
-            </FieldHelp>
-          )}
-        </div>
-      </div>
+      <SettingBox room={room}>
+        <FieldInput
+          node={drawn}
+          form={shown}
+          issue={issue}
+          placeholder={
+            chooses(field)
+              ? `${field.default_text} (default)`
+              : field.default_text
+          }
+        />
+        {(changed || unsaid) && !issue && !form.errors.fields[field.name] && (
+          <FieldHelp>
+            Default: {field.default_text}
+            {reset}
+          </FieldHelp>
+        )}
+      </SettingBox>
     </FieldRow>
   );
 }
@@ -214,11 +208,10 @@ function useNamedField(form: RecordForm) {
 
 /** Where the records with a value of their own are listed, by the model's menu entry. */
 function DifferentFor({ data }: { data: Section }) {
-  const { navigation } = useServices();
-  const items = navigation.apps.flatMap((app) => app.items);
-  const labels = new Map(
+  const routeOf = useRecordRoute();
+  const fields = new Map(
     data.form.flatMap((group) =>
-      group.fields.map((field) => [field.name, field.label]),
+      group.fields.map((field) => [field.name, field]),
     ),
   );
   if (!data.different_for.length) return null;
@@ -227,26 +220,30 @@ function DifferentFor({ data }: { data: Section }) {
       <h2>Different for</h2>
       <ul className={styles.differentFor}>
         {data.different_for.map((own) => {
-          const route = items.find(
-            (item) =>
-              item.action.type === "window" &&
-              item.action.model?.toLowerCase() === own.model,
-          )?.route;
+          const route = routeOf(own.model);
+          // an environment has no menu entry of its own
+          const href = route
+            ? `${route}/${own.id}`
+            : targetHref({ type: own.level, id: own.id });
           return (
             <li key={`${own.model}/${own.id}`}>
               <span>
-                {route ? (
-                  <RecordLink to={`${route}/${own.id}`} label={own.name} />
+                {href ? (
+                  <RecordLink to={`${href}#tab=settings`} label={own.name} />
                 ) : (
                   own.name
                 )}{" "}
-                <span className={styles.muted}>({own.level})</span>
+                <span className={styles.muted}>
+                  ({own.level}
+                  {own.parent && ` of ${own.parent}`})
+                </span>
               </span>
               <span>
                 {own.settings.map((name) => (
                   <span key={name}>
-                    {labels.get(name)}
-                    {own.values && `: ${own.values[name]}`}
+                    {fields.get(name)?.label}
+                    {own.values &&
+                      `: ${grouped(fields.get(name)?.value_input.inputmode, own.values[name])}`}
                   </span>
                 ))}
               </span>

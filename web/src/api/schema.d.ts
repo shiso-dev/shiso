@@ -2188,6 +2188,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -2228,6 +2230,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -2261,6 +2265,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly status: string;
@@ -2291,6 +2297,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly status: string;
@@ -2470,6 +2478,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly copies: components["schemas"]["Copy"][];
@@ -2526,6 +2536,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly copies: components["schemas"]["Copy"][];
@@ -2616,6 +2628,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -2707,6 +2721,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             /** @default 0 */
@@ -2727,6 +2743,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -2776,6 +2794,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             /** @default 0 */
@@ -2918,6 +2938,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -2960,6 +2982,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -2993,6 +3017,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly plan: {
@@ -3043,6 +3069,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -3095,6 +3123,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -3130,6 +3160,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -3157,6 +3189,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -3334,6 +3368,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3373,6 +3409,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -3400,6 +3438,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3441,6 +3481,7 @@ export interface components {
             client?: number | null;
             project?: number | null;
             environment?: number | null;
+            only_added?: boolean;
             /** Format: date-time */
             expires_at?: string | null;
             /** Format: date-time */
@@ -3456,6 +3497,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly user_display_name: string;
@@ -3469,6 +3512,7 @@ export interface components {
             client?: number | null;
             project?: number | null;
             environment?: number | null;
+            only_added?: boolean;
             /** Format: date-time */
             expires_at?: string | null;
         };
@@ -3517,6 +3561,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly sole_client: number | null;
@@ -3650,6 +3696,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly agent_permissions: string | null;
@@ -3745,6 +3793,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -3801,6 +3851,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly severity_look: components["schemas"]["IncidentSeverityLook"] | null;
@@ -3809,6 +3861,7 @@ export interface components {
              *     starts with the project's name gives that start up.
              */
             readonly title: string;
+            readonly not_taken: string | null;
         };
         IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
         IncidentPage: {
@@ -3941,6 +3994,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -3987,6 +4042,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -4066,6 +4123,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly depends: string;
@@ -4104,6 +4163,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -4162,6 +4223,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -4202,6 +4265,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             /** Format: date-time */
@@ -4258,6 +4323,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             /** Format: date-time */
@@ -5007,27 +5074,29 @@ export interface components {
         /** @description Every capability of the role, as `<capability>` and `<capability>_label`, from LEVELS. */
         PatchedRoleSettingsRequest: {
             view_inventory?: components["schemas"]["PermissionLevel1Enum"];
+            add_clients?: components["schemas"]["PermissionLevel2Enum"];
             manage_source?: components["schemas"]["PermissionLevel1Enum"];
             deploy_nonprod?: components["schemas"]["PermissionLevel1Enum"];
-            initiate_prod_deploy?: components["schemas"]["PermissionLevel2Enum"];
-            approve_prod_change?: components["schemas"]["PermissionLevel3Enum"];
+            initiate_prod_deploy?: components["schemas"]["PermissionLevel3Enum"];
+            approve_prod_change?: components["schemas"]["PermissionLevel2Enum"];
             record_staging_acceptance?: components["schemas"]["PermissionLevel1Enum"];
             view_logs?: components["schemas"]["PermissionLevel4Enum"];
             receive_alerts?: components["schemas"]["PermissionLevel1Enum"];
+            take_over_incidents?: components["schemas"]["PermissionLevel1Enum"];
             trigger_backup?: components["schemas"]["PermissionLevel5Enum"];
             restore_new_nonprod?: components["schemas"]["PermissionLevel5Enum"];
             overwrite_prod?: components["schemas"]["PermissionLevel6Enum"];
-            download_prod_backup?: components["schemas"]["PermissionLevel3Enum"];
+            download_prod_backup?: components["schemas"]["PermissionLevel2Enum"];
             restart_service?: components["schemas"]["PermissionLevel5Enum"];
             container_shell?: components["schemas"]["PermissionLevel7Enum"];
             postgres_console?: components["schemas"]["PermissionLevel8Enum"];
-            host_terminal?: components["schemas"]["PermissionLevel3Enum"];
-            configure_access?: components["schemas"]["PermissionLevel3Enum"];
-            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
-            discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
+            host_terminal?: components["schemas"]["PermissionLevel2Enum"];
+            configure_access?: components["schemas"]["PermissionLevel2Enum"];
+            manage_connections?: components["schemas"]["PermissionLevel2Enum"];
+            discover_hosts?: components["schemas"]["PermissionLevel2Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
-            add_servers?: components["schemas"]["PermissionLevel3Enum"];
-            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
+            add_servers?: components["schemas"]["PermissionLevel2Enum"];
+            manage_servers?: components["schemas"]["PermissionLevel2Enum"];
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
         };
         PatchedSavedFilterRequest: {
@@ -5087,18 +5156,18 @@ export interface components {
         PermissionLevel1Enum: "none" | "assigned" | "all";
         /**
          * @description * `none` - None
+         *     * `all` - All
+         * @enum {string}
+         */
+        PermissionLevel2Enum: "none" | "all";
+        /**
+         * @description * `none` - None
          *     * `request` - Can request
          *     * `assigned` - Assigned only
          *     * `all` - All
          * @enum {string}
          */
-        PermissionLevel2Enum: "none" | "request" | "assigned" | "all";
-        /**
-         * @description * `none` - None
-         *     * `all` - All
-         * @enum {string}
-         */
-        PermissionLevel3Enum: "none" | "all";
+        PermissionLevel3Enum: "none" | "request" | "assigned" | "all";
         /**
          * @description * `none` - None
          *     * `assigned` - Assigned only
@@ -5143,6 +5212,7 @@ export interface components {
             role: string;
             role_level: string;
             effective_level: string;
+            reason?: string;
         };
         PermissionRow: {
             capability: string;
@@ -5196,6 +5266,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             first_name?: string;
@@ -5264,6 +5336,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly environment_count: number;
@@ -5294,6 +5368,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly environment_count: number;
@@ -5321,6 +5397,8 @@ export interface components {
                         id: string;
                         name: string;
                     } | null;
+                    /** @description Why the stored own value is impossible now; absent when it is not. */
+                    problem?: string;
                 };
             };
         };
@@ -5362,6 +5440,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -5408,6 +5488,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -5458,6 +5540,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly has_chatter: boolean;
@@ -5543,6 +5627,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -5609,6 +5695,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -5708,6 +5796,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -5732,17 +5822,21 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             view_inventory?: components["schemas"]["PermissionLevel1Enum"];
             readonly view_inventory_label: string;
+            add_clients?: components["schemas"]["PermissionLevel2Enum"];
+            readonly add_clients_label: string;
             manage_source?: components["schemas"]["PermissionLevel1Enum"];
             readonly manage_source_label: string;
             deploy_nonprod?: components["schemas"]["PermissionLevel1Enum"];
             readonly deploy_nonprod_label: string;
-            initiate_prod_deploy?: components["schemas"]["PermissionLevel2Enum"];
+            initiate_prod_deploy?: components["schemas"]["PermissionLevel3Enum"];
             readonly initiate_prod_deploy_label: string;
-            approve_prod_change?: components["schemas"]["PermissionLevel3Enum"];
+            approve_prod_change?: components["schemas"]["PermissionLevel2Enum"];
             readonly approve_prod_change_label: string;
             record_staging_acceptance?: components["schemas"]["PermissionLevel1Enum"];
             readonly record_staging_acceptance_label: string;
@@ -5750,13 +5844,15 @@ export interface components {
             readonly view_logs_label: string;
             receive_alerts?: components["schemas"]["PermissionLevel1Enum"];
             readonly receive_alerts_label: string;
+            take_over_incidents?: components["schemas"]["PermissionLevel1Enum"];
+            readonly take_over_incidents_label: string;
             trigger_backup?: components["schemas"]["PermissionLevel5Enum"];
             readonly trigger_backup_label: string;
             restore_new_nonprod?: components["schemas"]["PermissionLevel5Enum"];
             readonly restore_new_nonprod_label: string;
             overwrite_prod?: components["schemas"]["PermissionLevel6Enum"];
             readonly overwrite_prod_label: string;
-            download_prod_backup?: components["schemas"]["PermissionLevel3Enum"];
+            download_prod_backup?: components["schemas"]["PermissionLevel2Enum"];
             readonly download_prod_backup_label: string;
             restart_service?: components["schemas"]["PermissionLevel5Enum"];
             readonly restart_service_label: string;
@@ -5764,19 +5860,19 @@ export interface components {
             readonly container_shell_label: string;
             postgres_console?: components["schemas"]["PermissionLevel8Enum"];
             readonly postgres_console_label: string;
-            host_terminal?: components["schemas"]["PermissionLevel3Enum"];
+            host_terminal?: components["schemas"]["PermissionLevel2Enum"];
             readonly host_terminal_label: string;
-            configure_access?: components["schemas"]["PermissionLevel3Enum"];
+            configure_access?: components["schemas"]["PermissionLevel2Enum"];
             readonly configure_access_label: string;
-            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
+            manage_connections?: components["schemas"]["PermissionLevel2Enum"];
             readonly manage_connections_label: string;
-            discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
+            discover_hosts?: components["schemas"]["PermissionLevel2Enum"];
             readonly discover_hosts_label: string;
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             readonly adopt_inventory_label: string;
-            add_servers?: components["schemas"]["PermissionLevel3Enum"];
+            add_servers?: components["schemas"]["PermissionLevel2Enum"];
             readonly add_servers_label: string;
-            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
+            manage_servers?: components["schemas"]["PermissionLevel2Enum"];
             readonly manage_servers_label: string;
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
             readonly mail_clear_history_label: string;
@@ -5833,6 +5929,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -5880,6 +5978,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -5960,6 +6060,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             name: string;
@@ -5995,6 +6097,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             name: string;
@@ -6046,6 +6150,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
             readonly default: string;
@@ -6077,6 +6183,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -6176,6 +6284,8 @@ export interface components {
                     reason: string;
                     /** @enum {boolean} */
                     hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
                 };
             };
         };
@@ -12047,6 +12157,8 @@ export interface operations {
                                     id: string;
                                     name: string;
                                 } | null;
+                                /** @description Why the stored own value is impossible now; absent when it is not. */
+                                problem?: string;
                             };
                         };
                         form: {
@@ -12072,6 +12184,7 @@ export interface operations {
                             level: string;
                             id: string;
                             name: string;
+                            parent?: string;
                             settings: string[];
                             values: {
                                 [key: string]: string;
@@ -12117,6 +12230,8 @@ export interface operations {
                                     id: string;
                                     name: string;
                                 } | null;
+                                /** @description Why the stored own value is impossible now; absent when it is not. */
+                                problem?: string;
                             };
                         };
                         form: {
@@ -12142,6 +12257,7 @@ export interface operations {
                             level: string;
                             id: string;
                             name: string;
+                            parent?: string;
                             settings: string[];
                             values: {
                                 [key: string]: string;

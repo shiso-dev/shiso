@@ -61,6 +61,9 @@
                    route="/environments" target_filter="project" ordering="name" table="1"
                    hide="project_name,client_name"/>
           </page>
+          <page name="settings" string="Settings">
+            <settings/>
+          </page>
         </notebook>
       </form>
     </field>

@@ -111,10 +111,13 @@ def agent_answers(
     """A second worker plays the agent: it takes the request, then publishes the reply chunks."""
 
     def run() -> None:
-        found = next_request(agent_id)
-        parts = chunks.split(json.dumps(reply).encode())
-        for part in parts[:-1] if drop_last else parts:
-            publish(transport.reply_channel(agent_id, found["id"]), part)
+        try:
+            found = next_request(agent_id)
+            parts = chunks.split(json.dumps(reply).encode())
+            for part in parts[:-1] if drop_last else parts:
+                publish(transport.reply_channel(agent_id, found["id"]), part)
+        finally:
+            connection.close()
 
     t = threading.Thread(target=run, daemon=True)
     t.start()
@@ -464,8 +467,11 @@ def test_the_same_through_the_real_transport(world, people, caplog):
 
 
 def _agent_once(agent_id: UUID | str, reply: dict[str, Any]) -> None:
-    found = next_request(agent_id)
-    transport.publish_reply(agent_id, found["id"], json.dumps(reply).encode())
+    try:
+        found = next_request(agent_id)
+        transport.publish_reply(agent_id, found["id"], json.dumps(reply).encode())
+    finally:
+        connection.close()
 
 
 def test_the_only_table_for_logs_is_the_request_row_and_it_has_no_place_for_a_line():

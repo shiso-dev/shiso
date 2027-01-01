@@ -17,7 +17,6 @@ def offers_new(declaration: Any, request: Request) -> bool:
     """The list shows New to this person: the API creates, the form has an input to fill and the
     person may add one. Operations are requested from an environment or a host, so their form has
     none and their list has no New, though the API can create one."""
-    from base.view_engine import access
     from base.view_engine.declarations import Input, walk
 
     api = getattr(getattr(declaration, "view", None), "api", None)
@@ -26,7 +25,7 @@ def offers_new(declaration: Any, request: Request) -> bool:
         and api.creates
         and not api.read_only
         and any(isinstance(node, Input) for node in walk(declaration.form))
-        and access.load().refusal(declaration.model, "create", authority_of(request)) is None
+        and api.create(authority_of(request), None) is None
     )
 
 

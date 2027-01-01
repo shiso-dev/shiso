@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/setup"
 )
@@ -23,7 +24,7 @@ func TestATypedRemovalOfAPlaceJobUsesUpTheOrdersBeforeIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, err := w.s.readState(List{Environment: 41})
-	if err != nil || st.LastNumber != w.s.now().UnixMilli() {
+	if err != nil || st.LastNumber != w.s.now().Add(10*time.Minute).UnixMilli() {
 		t.Error("the number of the last order:", st.LastNumber, err)
 	}
 	if r := w.orders(spare); !strings.Contains(result(r), "old_number") {

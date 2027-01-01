@@ -286,12 +286,18 @@ only_installer() {
     echo $$ >"$LOCK"
 }
 
+# While a deploy keeps a service closed, its job and the updater wait for each other: waiting does not end it.
+closed_hint() {
+    [ -z "$(ls -A /var/lib/shiso-closed 2>/dev/null)" ] ||
+        printf '%s' '. A service is kept closed (see /var/lib/shiso-closed), so this may not end by itself: see "When a deploy could not be put back" in docs/admin/allow-deploys.md'
+}
+
 # No job may run while the agent is replaced: nobody would hear how it ended.
 no_jobs() {
     busy=$(systemctl list-units --no-legend --plain --state=active,activating,deactivating,reloading 'shiso-job-*.service' |
         sed 's/ .*//' | head -n 1)
     [ -z "$busy" ] ||
-        die "$busy is running. Nothing was replaced and the token is not spent: run the installer again when it has ended. Its log: journalctl -u $busy -n 30"
+        die "$busy is running. Nothing was replaced and the token is not spent: run the installer again when it has ended. Its log: journalctl -u $busy -n 30$(closed_hint)"
     [ -z "$MOVE" ] || [ -z "$(ls -A /var/lib/shiso-closed 2>/dev/null)" ] ||
         die "a deploy did not finish and keeps a service from starting (see /var/lib/shiso-closed). Nothing was replaced and the token is not spent: settle it first"
 }
@@ -339,6 +345,9 @@ drop_yes() {
 # Another platform must not inherit what was allowed for the old one: its lists name environments and
 # signing keys of the old one. Everything is copied first, so that nothing is lost when this is cut off.
 set_aside() {
+    # What opens a closed Odoo again is its deploy unit, its list and its records: nothing of them goes while one is closed.
+    [ -z "$(ls -A "${CLOSED_DIR:-/var/lib/shiso-closed}" 2>/dev/null)" ] ||
+        die "a deploy did not finish and keeps a service from starting (see /var/lib/shiso-closed). Nothing was set aside: settle it first, then run the installer again"
     install -d -m 0700 -o root -g root "$OLD_DIR" "$OLD_DIR/etc"
     cp -a --backup=numbered "$CONF_DIR/." "$OLD_DIR/etc/"
     # The yes for the whole server goes first: wherever this is cut off, no order of the old platform counts.
@@ -419,7 +428,7 @@ quiet_agent() {
     while running shiso-agent-update.service; do
         [ "$waited" -gt 0 ] || say "waiting for a running update of the agent to finish"
         [ "$waited" -lt "$UPDATE_WAIT" ] ||
-            die "an update of the agent is still running. Nothing was changed and the token is not spent: try again later. Its log: journalctl -u shiso-agent-update.service -n 30"
+            die "an update of the agent is still running. Nothing was changed and the token is not spent: try again later. Its log: journalctl -u shiso-agent-update.service -n 30$(closed_hint)"
         waited=$((waited + 1))
         sleep 1
     done
@@ -551,9 +560,9 @@ StartLimitIntervalSec=0
 Type=oneshot
 User=root
 ExecStart=/usr/local/bin/shiso-agent apply-update --config /etc/shiso-agent/agent.toml
-# Covers the 90 s health wait, two restarts and a rollback. systemd must never kill the updater
-# between the swap and the rollback.
-TimeoutStartSec=30min
+# systemd must never kill the updater between the swap and the rollback. It also waits, as long as that
+# takes, while a deploy runs or has an Odoo closed.
+TimeoutStartSec=infinity
 UMask=0077
 
 # What it needs, and nothing more. CAP_DAC_OVERRIDE: read the staged files and the journal and

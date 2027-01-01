@@ -261,6 +261,7 @@ def _fresh(request: Request, row: Module) -> dict[str, Any]:
 # gates the actions; PATCH and DELETE stay closed by `read_only`); there is no scope rule.
 MODULE_API = ModelAPI(
     model="modules.Module",
+    no_new="A module appears here when its files are part of this installation.",
     read_only=True,
     actions=(
         ModelAction(

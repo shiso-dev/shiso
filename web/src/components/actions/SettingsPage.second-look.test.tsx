@@ -13,11 +13,11 @@ afterEach(() => vi.unstubAllGlobals());
 const RANGE = "Suggested: 1 to 100.";
 const UNSAVED = `${RANGE} You can still save it.`;
 
-async function open(stored: string) {
+async function open(stored: string, differentFor: object[] = []) {
   const body = {
     widgets__copies: stored,
     inherited_settings: { widgets__copies: { value: "5", source: null } },
-    different_for: [],
+    different_for: differentFor,
     form: [
       {
         heading: "Storage room",
@@ -104,4 +104,18 @@ it("says one can save it only while the typed value is not saved", async () => {
   await user.type(input(), "0");
   expect(screen.getByText(UNSAVED)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+});
+
+it("writes another record's number as that record does", async () => {
+  await open("5", [
+    {
+      model: "widgets.shelf",
+      level: "shelf",
+      id: "1",
+      name: "North",
+      settings: ["widgets__copies"],
+      values: { widgets__copies: "2000" },
+    },
+  ]);
+  expect(screen.getByText("Copies kept: 2,000")).toBeTruthy();
 });

@@ -35,6 +35,10 @@ INHERITED = {
                 },
                 "required": ["level", "id", "name"],
             },
+            "problem": {
+                "type": "string",
+                "description": "Why the stored own value is impossible now; absent when it is not.",
+            },
         },
         "required": ["value", "source"],
     },
@@ -149,6 +153,19 @@ class RecordSettings(SettingFields, ActionSerializer[Any]):
 
     def explained(self, instance: Any, name: Name) -> values.Explained:
         return values.explain(name.key, instance, name.environment_type, for_page=True)
+
+    def get_inherited_settings(self, instance: Any) -> dict[str, dict[str, Any]]:
+        """And why an own value cannot be used, where a later limit leaves it outside."""
+        found = super().get_inherited_settings(instance)
+        for name, which in self.names.items():
+            own = self.explained(instance, which).own
+            if own is None:
+                continue
+            try:
+                services.check(Setting.objects.get(key=which.key), own, instance)
+            except ValueError as exc:
+                found[name]["problem"] = f"The value {exc}."
+        return found
 
     def refuse_new(self, data: Any) -> None:
         """A record that is not saved yet has no settings."""

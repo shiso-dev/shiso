@@ -4,7 +4,8 @@
   border-radius: var(--radius-card);
   padding: var(--sheet-padding);
 }
-.sheet h1 {
+.sheet h1,
+.sheet .cardTitle {
   font-size: var(--title-size);
   font-weight: var(--title-weight);
   letter-spacing: var(--tracking-heading);

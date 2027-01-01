@@ -2,7 +2,7 @@ export interface RecordData {
   id: string | number;
   actions?: Record<
     string,
-    { allowed: boolean; reason?: string; hidden?: boolean }
+    { allowed: boolean; reason?: string; hidden?: boolean; quiet?: boolean }
   >;
   [field: string]: unknown;
 }
@@ -12,7 +12,21 @@ export interface Look {
   tone: string;
   icon: string;
 }
+/** What the page in Settings says of a setting, on a field of a record's own value. */
+export interface ValueInfo {
+  default: string;
+  default_text: string;
+  minimum: number | null;
+  maximum: number | null;
+  warning: string;
+  zero_word?: string;
+  /** What decides over an own value here, said below one. */
+  note?: string;
+  /** A record above this one may hold the value that is inherited. */
+  above?: boolean;
+}
 export interface ViewNode {
+  setting?: ValueInfo;
   /** A list's plural noun, where its label does not make "No <label> yet." */
   items?: string;
   /** The whole sentence of an empty list, where "No <items> yet." reads badly. */
@@ -176,7 +190,7 @@ export interface ViewMetadata {
   form: ViewNode;
   filters: ViewNode;
   actions: ViewAction[];
-  create: { allowed: boolean; reason?: string };
+  create: { allowed: boolean; reason?: string; quiet?: boolean };
   view_mode?: string[];
   card?: {
     title: string;

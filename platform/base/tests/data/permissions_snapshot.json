@@ -1,5 +1,6 @@
 {
  "CAPABILITY_HELP": {
+  "add_clients": "Add new clients and projects. Whoever adds one gets the same role on it.",
   "add_servers": "Connect a new server by installing the SHISO agent on it.",
   "adopt_inventory": "Take databases and Odoo services a scan found under SHISO management.",
   "approve_prod_change": "Approve or reject changes to production environments.",
@@ -20,11 +21,13 @@
   "record_staging_acceptance": "Mark a staging version as accepted and ready for production.",
   "restart_service": "Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.",
   "restore_new_nonprod": "Restore a backup into a new test or staging environment.",
+  "take_over_incidents": "Acknowledge an incident, to tell the others that you are looking into it.",
   "trigger_backup": "Start a backup of an environment's database and files.",
   "view_inventory": "See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.",
   "view_logs": "Read logs from environments, servers and operations."
  },
  "CAPABILITY_LABELS": {
+  "add_clients": "Add clients and projects",
   "add_servers": "Add servers",
   "adopt_inventory": "Adopt databases",
   "approve_prod_change": "Approve production",
@@ -45,6 +48,7 @@
   "record_staging_acceptance": "Record acceptance",
   "restart_service": "Control services",
   "restore_new_nonprod": "Restore a copy",
+  "take_over_incidents": "Take over incidents",
   "trigger_backup": "Take backups",
   "view_inventory": "View projects",
   "view_logs": "View logs"
@@ -71,16 +75,19 @@
   ],
   "Projects and deployments": [
    "view_inventory",
+   "add_clients",
    "manage_source",
    "deploy_nonprod",
    "initiate_prod_deploy",
    "approve_prod_change",
    "record_staging_acceptance",
    "view_logs",
-   "receive_alerts"
+   "receive_alerts",
+   "take_over_incidents"
   ]
  },
  "GROUP_OF": {
+  "add_clients": "Projects and deployments",
   "add_servers": "Administration",
   "adopt_inventory": "Administration",
   "approve_prod_change": "Projects and deployments",
@@ -101,11 +108,16 @@
   "record_staging_acceptance": "Projects and deployments",
   "restart_service": "Backups and servers",
   "restore_new_nonprod": "Backups and servers",
+  "take_over_incidents": "Projects and deployments",
   "trigger_backup": "Backups and servers",
   "view_inventory": "Projects and deployments",
   "view_logs": "Projects and deployments"
  },
  "LEVELS": {
+  "add_clients": [
+   "all",
+   "none"
+  ],
   "add_servers": [
    "all",
    "none"
@@ -204,6 +216,11 @@
    "none",
    "request"
   ],
+  "take_over_incidents": [
+   "all",
+   "assigned",
+   "none"
+  ],
   "trigger_backup": [
    "all",
    "assigned",
@@ -244,6 +261,7 @@
   "sanitized": "Sanitized summaries"
  },
  "SHOWN": [
+  "add_clients",
   "add_servers",
   "adopt_inventory",
   "approve_prod_change",
@@ -254,10 +272,21 @@
   "manage_source",
   "receive_alerts",
   "restart_service",
+  "take_over_incidents",
   "view_inventory",
   "view_logs"
  ],
  "choices": {
+  "add_clients": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
   "add_servers": [
    [
     "none",
@@ -530,6 +559,20 @@
     "All"
    ]
   ],
+  "take_over_incidents": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
   "trigger_backup": [
    [
     "none",
@@ -606,14 +649,6 @@
     "None"
    ],
    [
-    "request",
-    "Can request"
-   ],
-   [
-    "assigned",
-    "Assigned only"
-   ],
-   [
     "all",
     "All"
    ]
@@ -622,6 +657,14 @@
    [
     "none",
     "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
    ],
    [
     "all",
@@ -749,6 +792,38 @@
      "effective_level": "assigned",
      "role": "Developer",
      "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "add_clients",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Add them. This gives no right to change or delete any.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Add new clients and projects. Whoever adds one gets the same role on it.",
+   "label": "Add clients and projects",
+   "lines": [
+    {
+     "effective_level": "all",
+     "role": "Developer",
+     "role_level": "all"
     }
    ],
    "override": null
@@ -897,6 +972,43 @@
      "effective_level": "none",
      "role": "Developer",
      "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "take_over_incidents",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments the person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everything the person has access to.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Acknowledge an incident, to tell the others that you are looking into it.",
+   "label": "Take over incidents",
+   "lines": [
+    {
+     "effective_level": "assigned",
+     "role": "Developer",
+     "role_level": "assigned"
     }
    ],
    "override": null
@@ -1115,6 +1227,8 @@
      "reason": "The Administrator role's permissions are fixed so that someone can always manage access."
     }
    },
+   "add_clients": "all",
+   "add_clients_label": "All",
    "add_servers": "all",
    "add_servers_label": "All",
    "adopt_inventory": "all",
@@ -1157,6 +1271,8 @@
    "restart_service_label": "All",
    "restore_new_nonprod": "all",
    "restore_new_nonprod_label": "All",
+   "take_over_incidents": "all",
+   "take_over_incidents_label": "All",
    "trigger_backup": "all",
    "trigger_backup_label": "All",
    "view_inventory": "all",
@@ -1173,6 +1289,8 @@
      "allowed": true
     }
    },
+   "add_clients": "all",
+   "add_clients_label": "All",
    "add_servers": "none",
    "add_servers_label": "None",
    "adopt_inventory": "none",
@@ -1215,6 +1333,8 @@
    "restart_service_label": "Assigned non-production",
    "restore_new_nonprod": "assigned_nonprod",
    "restore_new_nonprod_label": "Assigned non-production",
+   "take_over_incidents": "assigned",
+   "take_over_incidents_label": "Assigned only",
    "trigger_backup": "assigned_nonprod",
    "trigger_backup_label": "Assigned non-production",
    "view_inventory": "assigned",
@@ -1231,6 +1351,8 @@
      "allowed": true
     }
    },
+   "add_clients": "all",
+   "add_clients_label": "All",
    "add_servers": "none",
    "add_servers_label": "None",
    "adopt_inventory": "none",
@@ -1273,6 +1395,8 @@
    "restart_service_label": "Can request",
    "restore_new_nonprod": "request",
    "restore_new_nonprod_label": "Can request",
+   "take_over_incidents": "none",
+   "take_over_incidents_label": "None",
    "trigger_backup": "request",
    "trigger_backup_label": "Can request",
    "view_inventory": "assigned",
@@ -1289,6 +1413,8 @@
      "allowed": true
     }
    },
+   "add_clients": "none",
+   "add_clients_label": "None",
    "add_servers": "none",
    "add_servers_label": "None",
    "adopt_inventory": "none",
@@ -1331,6 +1457,8 @@
    "restart_service_label": "Assigned only",
    "restore_new_nonprod": "assigned",
    "restore_new_nonprod_label": "Assigned only",
+   "take_over_incidents": "assigned",
+   "take_over_incidents_label": "Assigned only",
    "trigger_backup": "assigned",
    "trigger_backup_label": "Assigned only",
    "view_inventory": "assigned",
