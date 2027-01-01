@@ -7301,7 +7301,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Incident"
+                                    "$ref": "#/components/schemas/IncidentDetail"
                                 }
                             }
                         },
@@ -13025,6 +13025,16 @@
                         "type": "string",
                         "default": "",
                         "description": "What is wrong, or empty."
+                    },
+                    "requested_by": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Of a failed or waiting operation."
+                    },
+                    "requested_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "status": {
                         "type": "string",
@@ -18875,6 +18885,233 @@
                     "title"
                 ]
             },
+            "IncidentDetail": {
+                "type": "object",
+                "description": "The page of one incident also leads to what failed; a list would ask once for each row.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "event_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/IncidentStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "severity": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AlertSeverityEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "subject": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "opened_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "environment_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "project_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "host": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "host_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "acknowledged_by_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "acknowledged_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "acknowledged_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "recovered_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "during_maintenance": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "quiet": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "severity_look": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/IncidentSeverityLook"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "What is wrong and where. The page shows the project before it, so a place that already\nstarts with the project's name gives that start up.",
+                        "readOnly": true
+                    },
+                    "not_taken": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "operations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IncidentOperation"
+                        },
+                        "nullable": true,
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "acknowledged_at",
+                    "acknowledged_by_name",
+                    "acknowledged_note",
+                    "actions",
+                    "client",
+                    "client_name",
+                    "count",
+                    "during_maintenance",
+                    "environment",
+                    "environment_name",
+                    "event_label",
+                    "event_type",
+                    "host",
+                    "host_name",
+                    "id",
+                    "last_seen_at",
+                    "not_taken",
+                    "opened_at",
+                    "operations",
+                    "project",
+                    "project_name",
+                    "recovered_at",
+                    "severity",
+                    "severity_look",
+                    "state",
+                    "subject",
+                    "title"
+                ]
+            },
             "IncidentListResponse": {
                 "oneOf": [
                     {
@@ -18883,6 +19120,21 @@
                     {
                         "$ref": "#/components/schemas/ListGroups"
                     }
+                ]
+            },
+            "IncidentOperation": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "href": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "href",
+                    "name"
                 ]
             },
             "IncidentPage": {
@@ -20845,6 +21097,10 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "dealt_with_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -20884,6 +21140,7 @@
                     "created_at",
                     "dealt_with_at",
                     "dealt_with_by",
+                    "dealt_with_note",
                     "environment",
                     "has_blocked_resources",
                     "has_steps",

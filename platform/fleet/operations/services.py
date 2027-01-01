@@ -417,6 +417,7 @@ def transition(operation: Operation, to_state: str, actor: User | None = None) -
     was, locked.state = locked.state, to_state
     if to_state in (S.QUEUED, S.WAITING_FOR_APPROVAL, S.RUNNING):  # a new run can fail again
         locked.dealt_with_at = locked.dealt_with_by = None
+        locked.dealt_with_note = ""
     if to_state in (S.QUEUED, S.WAITING_FOR_APPROVAL):  # a new run: forget the old one
         locked.started_at = locked.finished_at = None
     elif to_state == S.RUNNING:
@@ -431,6 +432,7 @@ def transition(operation: Operation, to_state: str, actor: User | None = None) -
             "updated_at",
             "dealt_with_at",
             "dealt_with_by",
+            "dealt_with_note",
         ]
     )
     return locked

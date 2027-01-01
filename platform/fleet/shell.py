@@ -11,6 +11,7 @@ from rest_framework.serializers import ListSerializer
 
 from base.accounts.authority import visible_environments
 from base.accounts.models import ADMINISTRATOR
+from base.accounts.read_api import display_name
 from base.accounts.scoping import authority_of
 from base.shell_parts import (
     SOON,
@@ -82,7 +83,7 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
     clients, production = _operation_targets(operations)
     for operation, client in _named_clients(request, operations):
         clients.setdefault(operation, set()).add(client)
-    titles = _operation_names(request, operations)
+    titles = operation_names(request, operations)
     reasons = decisions.rejection_reasons(operations)
     approver = approvals.approval_context(request.user, request)  # type: ignore[arg-type]
     items = []
@@ -99,11 +100,14 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
             detail=f"Reason: {reason}" if reason else "",
         )
         waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
+        if waits or obj.state == Operation.State.FAILED:  # who asked tells two rows apart
+            item["requested_by"] = display_name(obj.principal)
+            item["requested_at"] = obj.created_at
         items.append({**item, "mine": waits and approvals.may_approve(approver, obj)})
     return items
 
 
-def _operation_names(request: Request, operations: list[Any]) -> list[str]:
+def operation_names(request: Request, operations: list[Any]) -> list[str]:
     """The names as the list gives them, with only what the caller may see."""
     many = OperationSerializer(operations, many=True, context={"request": request})
     # the rows' own serializer, whose cached lookups then cover all of them
@@ -184,7 +188,7 @@ SEARCH = [
         "operations",
         OperationViewSet,
         sequence=60,
-        labels=_operation_names,
+        labels=operation_names,
         context=lambda operation: str(operation.status),
         text_id=True,
     ),

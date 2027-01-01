@@ -42,7 +42,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ### Changed
 
-- Attention shows one row for one problem, and a failed operation leaves it after a later one of the same kind succeeds on the same targets, or when somebody presses **Dealt with**. The number in the header counts what is urgent and the approvals you may decide.
+- Attention shows one row for one problem, and a failed operation leaves it after a later one of the same kind succeeds on the same targets, or when somebody presses **Dealt with**; the note is shown on its page. The incident of failed operations links to them. The number in the header counts what is urgent and the approvals you may decide.
 - The passwords of mail servers and the secrets of alert channels are no longer listed under **Settings > Secrets**. You change them on the mail server or the channel itself.
 - Whoever may approve an operation, or asked for it, can read its plan, also without the permission "View logs".
 - An administrator can cancel a rejected operation of somebody else, for example of a person who left. The reason stands in the audit log, and the page keeps the reason of the rejection.

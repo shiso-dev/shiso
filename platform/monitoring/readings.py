@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.db import connection
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from base import scheduling
 from base.configuration.values import settings_value
@@ -374,6 +374,16 @@ def judge_forecast(
 def failed_operations() -> QuerySet[Operation]:
     """The failed operations the rule counts: those that nothing has ended."""
     return Operation.objects.filter(state=Operation.State.FAILED).exclude(Operation.ended())
+
+
+def counted_by(incident: Any) -> Q:
+    """The operations of the minutes in which an "operation failed" incident saw its environment
+    fail. `incident` is a row with its `environment_id`, `opened_at` and `last_seen_at`."""
+    return Q(
+        target_rows__target_environment_id=incident["environment_id"],
+        updated_at__gte=incident["opened_at"],
+        updated_at__lt=incident["last_seen_at"] + MINUTE,  # both are minutes the evaluator judged
+    )
 
 
 def judge_failed_operations(

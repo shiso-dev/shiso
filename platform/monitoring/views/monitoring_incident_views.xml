@@ -56,6 +56,8 @@
           <field name="host" readonly="1" string="Server" widget="reference" route="/hosts"
                  reference_id="host" display_field="host_name"
                  invisible="[('host', '=', None)]"/>
+          <field name="operations" readonly="1" string="Operations" widget="reference"
+                 invisible="[('operations', '=', None)]"/>
           <field name="during_maintenance" readonly="1" string="During maintenance"
                  invisible="[('during_maintenance', '=', False)]"/>
         </group>

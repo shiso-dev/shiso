@@ -1,6 +1,7 @@
 import { signIn } from "../api/client";
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
 import { shortCount } from "../lib/limits";
+import { MINE_HINT } from "../lib/action-words";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -195,7 +196,7 @@ function ShellFrame() {
       })}
       className={styles.navLink}
       aria-label={counted(item)}
-      title={counted(item)}
+      title={counted(item) && MINE_HINT}
       aria-current={current?.key === item.key ? "page" : undefined}
       state={{
         navigationKind: "menu",

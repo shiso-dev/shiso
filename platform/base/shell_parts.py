@@ -130,7 +130,7 @@ def _declared_rows(request: Request, source: AttentionSource, view: Any) -> list
     return rows
 
 
-def _covered(request: Request) -> set[tuple[str, str]]:
+def covered_rows(request: Request) -> set[tuple[str, str]]:
     """The rows that another row stands for, for this caller."""
     cached: set[tuple[str, str]] | None = getattr(request, "attention_covered", None)
     if cached is None:
@@ -148,7 +148,7 @@ def attention_rows(request: Request, source: AttentionSource) -> list[dict[str, 
     allowed, view = _source_view(request, source)
     if not allowed:
         return []
-    covered = _covered(request)
+    covered = covered_rows(request)
     return [
         row
         for row in _declared_rows(request, source, view)
@@ -164,7 +164,7 @@ def attention_clients(request: Request, source: AttentionSource) -> Iterable[int
     kinds = {kind.key for kind in source.kinds}
     # `clients` names no rows, so it cannot leave the covered ones out; `no_clients` has none to
     if source.clients is no_clients or (
-        source.clients is not None and not any(kind in kinds for kind, _ in _covered(request))
+        source.clients is not None and not any(kind in kinds for kind, _ in covered_rows(request))
     ):
         return source.clients(request, view)
     return [client for row in attention_rows(request, source) for client in row["clients"]]

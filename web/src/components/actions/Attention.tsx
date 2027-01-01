@@ -1,4 +1,6 @@
-import { ClearSearch, clearerOf } from "../views/EmptyState";
+import { ClearSearch, clearerOf, EmptyState } from "../views/EmptyState";
+import { MINE_HINT } from "../../lib/action-words";
+import { exactTime } from "../../lib/local-time";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PageLocation, usePageLocation } from "../../lib/use-page-location";
@@ -31,13 +33,27 @@ function AttentionState({ record }: FieldProps) {
 }
 fields.add("attention_state", AttentionState);
 
-/** What is wrong, where the status does not say it. */
-const wrong = (row: RecordData) =>
-  row.detail ? (
-    <small className={`${styles.muted} ${styles.below}`}>
-      {String(row.detail)}
-    </small>
+/** What is wrong, where the status does not say it; else who asked, and when. */
+const wrong = (row: RecordData) => {
+  const said = row.detail
+    ? String(row.detail)
+    : row.requested_by
+      ? `Requested by ${String(row.requested_by)}, ${exactTime(new Date(String(row.requested_at)))}`
+      : "";
+  return said ? (
+    <small className={`${styles.muted} ${styles.below}`}>{said}</small>
   ) : null;
+};
+
+/** The first entry of the filter list. In the address it is `mine=true`, as the header's number
+ * links it; the list bar shows it as a filter of its own group, so it narrows the kinds. */
+const MINE = {
+  type: "filter",
+  key: "mine",
+  label: "Urgent and mine",
+  help: MINE_HINT,
+  group: 1,
+};
 
 /** The kinds this person has rows of now; the Status filter offers them. */
 type Page = ListPage & { filters?: { key: string; label: string }[] };
@@ -52,7 +68,6 @@ const SEARCH_BOX = {
     { key: "label", label: "Item" },
   ],
   address_filters: [
-    { key: "mine", label: "Urgent and mine" },
     {
       key: "client",
       label: "Client",
@@ -70,6 +85,8 @@ function attentionQuery({ data }: Pick<Services, "data">, address: string) {
     refetchInterval: () => pollInterval("overview"),
   });
 }
+const narrowedMore = (params: URLSearchParams) =>
+  ["search", "filter", "client"].some((key) => params.get(key));
 /** The first page for the search, filters and page size in the address. */
 const addressFor = (params: URLSearchParams) =>
   FIRST_PAGE +
@@ -114,10 +131,26 @@ export default function Attention() {
   const data =
     page.data ??
     (page.isPending && page.errorUpdateCount === 0 ? last.current : undefined);
+  const mine = params.get("mine") === "true";
+  const filter = params.get("filter") ?? "";
+  // The list bar's view of the address, and its changes back into the address.
+  const barParams = new URLSearchParams(params);
+  if (mine) {
+    barParams.delete("mine");
+    barParams.set("filter", filter ? `mine,${filter}` : "mine");
+  }
   function change(
     values: Record<string, string | undefined>,
     replace?: boolean,
   ) {
+    if ("filter" in values) {
+      const keys = (values.filter ?? "").split(",").filter(Boolean);
+      values = {
+        ...values,
+        mine: keys.includes("mine") ? "true" : undefined,
+        filter: keys.filter((key) => key !== "mine").join(",") || undefined,
+      };
+    }
     const next = new URLSearchParams(params);
     next.delete("cursor");
     next.delete("start");
@@ -145,12 +178,12 @@ export default function Attention() {
       </p>
       <ListToolbar
         label="Attention"
-        filters={(data?.filters ?? []).map((filter) => ({
-          type: "filter",
-          ...filter,
-        }))}
+        filters={[
+          MINE,
+          ...(data?.filters ?? []).map((one) => ({ type: "filter", ...one })),
+        ]}
         node={SEARCH_BOX}
-        params={params}
+        params={barParams}
         page={data}
         start={start}
         change={change}
@@ -174,7 +207,22 @@ export default function Attention() {
         </ErrorNotice>
       )}
       <div className={data ? styles.card : undefined}>
-        {data ? (
+        {data && mine && data.count === 0 && !narrowedMore(params) ? (
+          <EmptyState>
+            Nothing urgent, and nothing waits for your approval.
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => {
+                change({ mine: undefined });
+                // the button goes with the empty result
+                document.getElementById("list-search")?.focus();
+              }}
+            >
+              Show everything
+            </button>
+          </EmptyState>
+        ) : data ? (
           <ClearSearch value={clearerOf(params, change)}>
             <PageLocation value={here}>
               <ListView

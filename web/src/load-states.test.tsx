@@ -87,7 +87,7 @@ type Kind =
 type Answer = "ok" | 403 | 500 | "offline" | "hang" | Promise<unknown>;
 // The top bar's count and a client page's permission check are not the page's own read.
 const kindOf = ({ pathname: path, search }: URL): Kind =>
-  path.includes("/client-actions/") || search === "?page_size=1"
+  path.includes("/client-actions/") || search === "?page_size=1&mine=true"
     ? "other"
     : path.includes("/view-preferences/")
       ? "columns"

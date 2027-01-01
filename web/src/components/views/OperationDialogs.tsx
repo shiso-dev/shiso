@@ -67,11 +67,11 @@ const VERBS: Record<
     danger: true,
   },
   deal_with: {
-    title: "Dealt with",
+    title: "Mark as dealt with",
     button: "Dealt with",
     field: "note",
     optional: true,
-    says: "This takes it off Attention. It changes nothing on the server.",
+    says: "This takes it off Attention for everybody. The operation keeps its state, and what it blocks stays blocked. Your note is shown on this page.",
     done: "Taken off Attention.",
   },
   acknowledge: {
@@ -248,11 +248,15 @@ export default function OperationDialog({
   const [read, setRead] = useState(false);
   const toRead =
     verb === "approve" && record.action_type === "core.setup.apply";
-  const write = useSend(close, (answer) =>
-    verb === "revise" && object(answer).plan_revision === record.plan_revision
+  const write = useSend(close, (answer) => {
+    // of "Dealt with": an incident's row stands for the operation, and goes at its next check
+    if (object(answer).covered)
+      return "Dealt with. Its incident closes within some minutes.";
+    return verb === "revise" &&
+      object(answer).plan_revision === record.plan_revision
       ? "The plan did not change."
-      : config.done,
-  );
+      : config.done;
+  });
   const onRead = useCallback(() => setRead(true), []);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => {

@@ -742,7 +742,7 @@ class OperationDetailSerializer(OperationSerializer):
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
             "approval_note", "has_steps", "run_seconds", "skips_approval", "dealt_with_at",
-            "dealt_with_by",
+            "dealt_with_by", "dealt_with_note",
         ]  # fmt: skip
 
 

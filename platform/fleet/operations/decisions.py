@@ -39,9 +39,11 @@ def written(value: Any, field: str) -> str:
 
 
 def check_deal_with(actor: User, operation: Operation, in_scope: bool) -> str | None:
-    """The state first, so that a list asks for nobody's rights on the rows that went well."""
+    """The state first: only a failed one is then asked for its end and for the person's right."""
     if operation.state not in (S.FAILED, S.NEEDS_ATTENTION) or operation.dealt_with_at:
         return reasons.DEAL_WITH_STATE
+    if Operation.objects.filter(Operation.ended(), pk=operation.pk).exists():
+        return reasons.DEAL_WITH_ENDED
     if not (in_scope and services.may_request(actor, operation)):
         return reasons.DEAL_WITH_RIGHT
     return None
@@ -164,7 +166,8 @@ def deal_with(actor: User, operation: Operation, note: Any) -> Operation:
     note = written(note, "note") if note else ""
     operation.dealt_with_at, operation.dealt_with_by = timezone.now(), actor
     # not `updated_at`: it says when the operation failed
-    operation.save(update_fields=["dealt_with_at", "dealt_with_by"])
+    operation.dealt_with_note = note
+    operation.save(update_fields=["dealt_with_at", "dealt_with_by", "dealt_with_note"])
     audit.record(
         actor,
         "operation.dealt_with",

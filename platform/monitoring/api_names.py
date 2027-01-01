@@ -7,4 +7,13 @@ def alert_severities() -> list[tuple[str, str]]:
     return AlertRule.Severity.choices
 
 
-ENUM_NAMES = {"AlertSeverityEnum": "monitoring.api_names.alert_severities"}
+def incident_states() -> list[tuple[str, str]]:
+    from monitoring.models import Incident
+
+    return Incident.State.choices
+
+
+ENUM_NAMES = {
+    "AlertSeverityEnum": "monitoring.api_names.alert_severities",
+    "IncidentStateEnum": "monitoring.api_names.incident_states",
+}

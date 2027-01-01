@@ -21,6 +21,7 @@ from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from base import shell_parts
 from base.accounts import action_reasons as reasons
 from base.accounts.authority import (
     AuthorityContext,
@@ -133,6 +134,17 @@ def decided(
     return go
 
 
+_deal_with = decided(lambda user, op, data: decisions.deal_with(user, op, data.get("note")))
+
+
+def run_deal_with(request: Request, operation: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """The new detail, and `covered`: another row of Attention stands for this operation, so that
+    it is that row which goes, later."""
+    # asked before: an ended operation is counted by nothing
+    covered = ("failed_operation", str(operation.pk)) in shell_parts.covered_rows(request)
+    return {**_deal_with(request, operation, data), "covered": covered}
+
+
 def run_approve(request: Request, operation: Any, data: dict[str, Any]) -> dict[str, Any]:
     try:
         approvals.approve_operation(
@@ -215,7 +227,7 @@ OPERATION_API = ModelAPI(
         ModelAction(
             key="deal_with",
             check=lambda ctx, op: decisions.check_deal_with(actor(ctx), op, True),
-            run=decided(lambda user, op, data: decisions.deal_with(user, op, data.get("note"))),
+            run=run_deal_with,
             arguments=body("note"),
             atomic=False,
             denial="operation.deal_with_denied",

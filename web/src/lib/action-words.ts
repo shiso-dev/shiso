@@ -3,6 +3,9 @@
  * other action is a real question and a real sentence, built from the button's own label:
  * "Remove next secret?" and "Next secret removed.", with the record's name in the dialog's text. */
 
+/** What "Urgent and mine" of Attention holds: the tooltip of its number and of its chip. */
+export const MINE_HINT = "Urgent, or waiting for your approval";
+
 const BUILT_IN = new Set([
   "deactivate",
   "reactivate",

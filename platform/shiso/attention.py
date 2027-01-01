@@ -168,6 +168,8 @@ class AttentionSerializer(serializers.Serializer[Any]):
     id = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
     detail = serializers.CharField(default="", help_text="What is wrong, or empty.")
+    requested_by = serializers.CharField(default="", help_text="Of a failed or waiting operation.")
+    requested_at = serializers.DateTimeField(allow_null=True, default=None)
     status = serializers.SerializerMethodField()
     tone = serializers.SerializerMethodField()
     icon = serializers.SerializerMethodField()

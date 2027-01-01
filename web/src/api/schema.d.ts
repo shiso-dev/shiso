@@ -2337,6 +2337,13 @@ export interface components {
              * @default
              */
             detail: string;
+            /**
+             * @description Of a failed or waiting operation.
+             * @default
+             */
+            requested_by: string;
+            /** Format: date-time */
+            requested_at?: string | null;
             readonly status: string;
             readonly tone: string;
             readonly icon: string;
@@ -3833,7 +3840,62 @@ export interface components {
             readonly title: string;
             readonly not_taken: string | null;
         };
+        /** @description The page of one incident also leads to what failed; a list would ask once for each row. */
+        IncidentDetail: {
+            readonly id: number;
+            readonly event_type: string;
+            readonly event_label: string;
+            readonly state: components["schemas"]["IncidentStateEnum"];
+            readonly severity: components["schemas"]["AlertSeverityEnum"];
+            readonly subject: string;
+            readonly count: number;
+            /** Format: date-time */
+            readonly opened_at: string;
+            /** Format: date-time */
+            readonly last_seen_at: string;
+            readonly environment: number | null;
+            readonly environment_name: string | null;
+            readonly project: number | null;
+            readonly project_name: string | null;
+            readonly client: number | null;
+            readonly client_name: string | null;
+            readonly host: number | null;
+            readonly host_name: string | null;
+            readonly acknowledged_by_name: string | null;
+            /** Format: date-time */
+            readonly acknowledged_at: string | null;
+            readonly acknowledged_note: string;
+            /** Format: date-time */
+            readonly recovered_at: string | null;
+            readonly during_maintenance: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                    /** @enum {boolean} */
+                    quiet?: true;
+                };
+            };
+            readonly severity_look: components["schemas"]["IncidentSeverityLook"] | null;
+            /**
+             * @description What is wrong and where. The page shows the project before it, so a place that already
+             *     starts with the project's name gives that start up.
+             */
+            readonly title: string;
+            readonly not_taken: string | null;
+            readonly operations: components["schemas"]["IncidentOperation"][] | null;
+        };
         IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
+        IncidentOperation: {
+            name: string;
+            href: string;
+        };
         IncidentPage: {
             count: number;
             /** Format: uri */
@@ -4337,6 +4399,7 @@ export interface components {
             /** Format: date-time */
             readonly dealt_with_at: string | null;
             readonly dealt_with_by: components["schemas"]["OperationDealtWithBy"] | null;
+            readonly dealt_with_note: string;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
@@ -9870,7 +9933,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Incident"];
+                    "application/json": components["schemas"]["IncidentDetail"];
                 };
             };
         };

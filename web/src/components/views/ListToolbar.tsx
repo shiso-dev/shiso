@@ -54,12 +54,14 @@ interface Facet {
   leaf?: number;
   /** The record that the address narrows the list to: its name follows the label. */
   record?: { of: AddressFilter; id: string };
+  /** The tooltip, where the label needs saying more; else the label. */
+  help?: string;
 }
 function FacetChip({ facet }: { facet: Facet }) {
   return (
     <span className={styles.filterChip}>
       <Icon name={facet.icon} />
-      <span title={facet.label}>{facet.label}</span>
+      <span title={facet.help ?? facet.label}>{facet.label}</span>
       <button
         type="button"
         data-cross=""
@@ -315,6 +317,7 @@ export function ListToolbar({
       key: `filter:${keys[0]}`,
       part: `filter:${keys[0]}`,
       label,
+      help: filters.find((filter) => filter.key === keys[0])?.help,
       icon: "filter",
       remove: () =>
         send({

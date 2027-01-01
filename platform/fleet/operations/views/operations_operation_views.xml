@@ -63,6 +63,8 @@
                  invisible="[('dealt_with_at', '=', None)]"/>
           <field name="dealt_with_at" readonly="1" string="Dealt with" widget="time"
                  invisible="[('dealt_with_at', '=', None)]"/>
+          <field name="dealt_with_note" readonly="1" string="Note"
+                 invisible="[('dealt_with_note', '=', '')]"/>
           <field name="rejection_reason" readonly="1" string="Rejection reason"
                  invisible="[('rejection_reason', '=', '')]"/>
           <field name="blocked_resources" readonly="1" string="Blocked resources"

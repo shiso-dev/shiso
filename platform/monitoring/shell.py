@@ -8,10 +8,11 @@ from rest_framework.request import Request
 
 from base.shell_parts import URGENT, AttentionKind, AttentionSource, attention_item
 from base.view_engine.looks import look
-from monitoring.incident_api import IncidentViewSet
+from fleet.shell import operation_names
+from monitoring.incident_api import IncidentViewSet, counted_operations
 from monitoring.models import Incident
 from monitoring.models.incident import ACTIVE
-from monitoring.readings import MINUTE, failed_operations
+from monitoring.readings import counted_by, failed_operations
 
 
 def _open_incidents(view: Any) -> QuerySet[Incident]:
@@ -54,11 +55,7 @@ def _incident_covers(request: Request, view: Any) -> Iterable[tuple[str, str]]:
         if row["rule__event_type"] == "agent_offline" and row["host_id"] is not None:
             covered.append(("offline_host", str(row["host_id"])))
         elif row["rule__metric"] == "operation.failed" and row["environment_id"] is not None:
-            counted |= Q(  # both times are minutes the evaluator judged
-                target_rows__target_environment_id=row["environment_id"],
-                updated_at__gte=row["opened_at"],
-                updated_at__lt=row["last_seen_at"] + MINUTE,
-            )
+            counted |= counted_by(row)
     if counted:
         found = failed_operations().filter(counted).values_list("pk", flat=True)
         covered += [("failed_operation", str(pk)) for pk in found]
@@ -67,7 +64,11 @@ def _incident_covers(request: Request, view: Any) -> Iterable[tuple[str, str]]:
 
 def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
-    for incident in _open_incidents(view).select_related("environment", "rule"):
+    found = list(_open_incidents(view).select_related("environment", "rule"))
+    counted = counted_operations(request, found)
+    newest = [operations[0] for operations in counted.values()]
+    names = dict(zip((one.pk for one in newest), operation_names(request, newest), strict=True))
+    for incident in found:
         # its severity's word, colour and icon, as in the list of incidents
         shown = look("monitoring.Incident", "severity", incident.severity)
         item = attention_item(
@@ -80,6 +81,9 @@ def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
             incident.environment is not None and incident.environment.kind == "production",
             detail=f"{shown['label']} \u00b7 {incident.rule.label}",
         )
+        if incident.pk in counted:  # the newest one; the row's name already says where
+            name = names[counted[incident.pk][0].pk].removesuffix(f" on {incident.subject}")
+            item["detail"] += f" \u00b7 {name}"
         items.append({**item, "tone": shown["tone"], "icon": shown["icon"]})
     return items
 

@@ -69,7 +69,7 @@ class Operation(models.Model):
     turn_asked_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Written once by the workflow's run_action activity, which skips the effect when it is set.
     result = models.JSONField(null=True, blank=True)
-    # Somebody took a failed one off Attention (`decisions.deal_with`); a new run empties both.
+    # Somebody took a failed one off Attention (`decisions.deal_with`); a new run empties these.
     dealt_with_at = models.DateTimeField(null=True, blank=True, editable=False)
     dealt_with_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -79,6 +79,7 @@ class Operation(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    dealt_with_note = models.CharField(max_length=500, blank=True, default="", editable=False)
 
     class Meta:
         indexes = [  # for `ended`: the succeeded ones that hold all targets of a failed one

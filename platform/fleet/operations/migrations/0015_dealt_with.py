@@ -24,6 +24,11 @@ class Migration(migrations.Migration):
             name='dealt_with_by',
             field=models.ForeignKey(blank=True, editable=False, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL),
         ),
+        migrations.AddField(
+            model_name='operation',
+            name='dealt_with_note',
+            field=models.CharField(blank=True, default='', editable=False, max_length=500),
+        ),
         migrations.AddIndex(
             model_name='operation',
             index=django.contrib.postgres.indexes.GinIndex(condition=models.Q(('state', 'succeeded')), fields=['targets'], name='operation_succeeded_targets', opclasses=['jsonb_path_ops']),

@@ -111,7 +111,8 @@ CANCEL_PRINCIPAL = NotAllowed(
     "Once it is rejected, an administrator can too."
 )
 DEAL_WITH_STATE = "Only a failed operation, or one that needs attention, can be dealt with once."
-DEAL_WITH_RIGHT = NotAllowed("Your role does not allow requesting this operation.")
+DEAL_WITH_ENDED = "A later one succeeded, so it is no longer on Attention."
+DEAL_WITH_RIGHT = NotAllowed("Only who may request this operation can mark it as dealt with.")
 CANCEL_RIGHT = NotAllowed("Your role does not allow stopping this operation.")
 CANCEL_STATE = "This operation can only be cancelled before its work starts."
 REVISE_STATE = "The plan of this operation can no longer be changed."

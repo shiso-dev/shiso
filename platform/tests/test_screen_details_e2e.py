@@ -171,7 +171,7 @@ def test_the_right_end_of_the_header_is_even(page, live_server, ui_world, width,
     answering(page, count)
     go(page, live_server, "/projects?view=list")
     attention = page.locator("header").get_by_role("link", name=f"Attention, {count}")
-    expect(attention).to_have_attribute("title", f"Attention, {count}")
+    expect(attention).to_have_attribute("title", "Urgent, or waiting for your approval")
     pill = attention.locator("span").last
     expect(pill).to_have_text("99+" if count > 99 else str(count))
     expect(pill).to_be_visible()

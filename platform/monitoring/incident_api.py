@@ -2,7 +2,8 @@
 incident is the record rule of `security/monitoring_incident_security.xml`; who may acknowledge is
 the `take_over_incidents` row of the access file."""
 
-from functools import cached_property
+from functools import cached_property, reduce
+from operator import or_
 from typing import Any
 
 from django.db.models import F, QuerySet
@@ -14,14 +15,19 @@ from rest_framework.request import Request
 from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
+from base.accounts.list_permissions import list_view
 from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.read_api import display_name, shown_name
 from base.accounts.scoping import Conflict, authority_of
 from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from fleet.operations.api import OperationViewSet
+from fleet.operations.models import Operation, OperationTarget
+from fleet.shell import operation_names
 from monitoring import incidents
 from monitoring.models import Incident
 from monitoring.permission_keys import TAKE_OVER_INCIDENTS
+from monitoring.readings import MINUTE, counted_by
 
 NOT_TAKEN = "Nobody has taken this yet."
 NOTE: dict[str, Any] = {
@@ -55,6 +61,41 @@ def take_over_context(user: object) -> AuthorityContext:
 
 def check_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
     return judge_acknowledge(take_over_context(ctx.user()), incident)
+
+
+def counted_operations(request: Request, found: list[Incident]) -> dict[int, list[Any]]:
+    """The failed operations that each "operation failed" incident counted, the newest first, of
+    those the person sees. One that somebody dealt with, or that a later run ended, stays."""
+    rows: dict[int, dict[str, Any]] = {
+        incident.pk: {
+            "environment_id": incident.environment_id,
+            "opened_at": incident.opened_at,
+            "last_seen_at": incident.last_seen_at,
+        }
+        for incident in found
+        if incident.rule.metric == "operation.failed" and incident.environment_id is not None
+    }
+    view = list_view(request, OperationViewSet) if rows else None
+    if view is None:
+        return {}
+    wanted = reduce(or_, (counted_by(row) for row in rows.values()))
+    failed = Operation.objects.filter(wanted, state=Operation.State.FAILED)
+    seen = list(view.get_queryset().filter(pk__in=failed.values("pk")).order_by("-updated_at"))
+    targets = set(
+        OperationTarget.objects.filter(operation__in=seen).values_list(
+            "operation_id", "target_environment_id"
+        )
+    )
+    counted = {
+        pk: [
+            operation
+            for operation in seen
+            if (operation.pk, row["environment_id"]) in targets
+            and row["opened_at"] <= operation.updated_at < row["last_seen_at"] + MINUTE
+        ]
+        for pk, row in rows.items()
+    }
+    return {pk: operations for pk, operations in counted.items() if operations}
 
 
 def run_acknowledge(request: Request, incident: Incident, data: dict[str, Any]) -> dict[str, Any]:
@@ -139,6 +180,33 @@ class IncidentSerializer(ActionSerializer[Incident]):
         read_only_fields = fields
 
 
+class IncidentDetailSerializer(IncidentSerializer):
+    """The page of one incident also leads to what failed; a list would ask once for each row."""
+
+    operations = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        inline_serializer(
+            "IncidentOperation",
+            fields={"name": serializers.CharField(), "href": serializers.CharField()},
+            many=True,
+            allow_null=True,
+        )
+    )
+    def get_operations(self, obj: Incident) -> list[dict[str, str]] | None:
+        request = self.context["request"]
+        found = counted_operations(request, [obj]).get(obj.pk, [])
+        names = operation_names(request, found)
+        return [
+            {"name": name, "href": f"/operations/{operation.pk}"}
+            for operation, name in zip(found, names, strict=True)
+        ] or None
+
+    class Meta(IncidentSerializer.Meta):
+        fields = [*IncidentSerializer.Meta.fields, "operations"]
+        read_only_fields = fields
+
+
 def prepare(
     rows: QuerySet[Incident], ctx: AuthorityContext, action: str | None
 ) -> QuerySet[Incident]:
@@ -160,7 +228,7 @@ INCIDENT_API = ModelAPI(
     no_new="SHISO opens an incident when the condition of an alert rule is met.",
     prepare=prepare,
     list_serializer=IncidentSerializer,
-    detail_serializer=IncidentSerializer,
+    detail_serializer=IncidentDetailSerializer,
     read_only=True,
     capability=VIEW_INVENTORY,
     actions=(

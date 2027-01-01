@@ -101,6 +101,7 @@ ADDED_FIELDS = (
     "repository_status",
     "dealt_with_at",
     "dealt_with_by",
+    "dealt_with_note",
 )
 ADDED_FILTERS = ("resource", "within_project")  # the Operations tabs of a resource and a project
 SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
