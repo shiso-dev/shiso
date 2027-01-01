@@ -480,6 +480,14 @@ def test_requirements_next_to_modules_are_read_with_their_remarks(world: Any, ho
     assert asked["zeep"] == "requirements.txt, shop" and asked["xl_rd"] == "shop, web_x"
 
 
+def test_a_package_that_odoo_itself_needs_is_no_remark(world: Any, holds: Any) -> None:  # noqa: F811
+    asked = ["requests", "Cryptography", "python_dateutil", "pyjwt", "lxml>=99"]
+    read_with(world, holds, contents(modules=[module("shop", python=asked)]))
+    found = CommitProblem.objects.filter(kind="package_unnamed")
+    # one with a version of its own is not surely the one that Odoo brings
+    assert {one.details["package"] for one in found} == {"pyjwt", "lxml>=99"}
+
+
 def test_requirements_beside_links_count(world: Any, holds: Any) -> None:  # noqa: F811
     links = [Link("addons/web_x", "", ".repos/web_x", False)]
     line = Requirement("addons/requirements.txt", 1, "xlrd", "==1.2", "", [])
