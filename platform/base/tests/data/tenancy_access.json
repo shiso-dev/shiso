@@ -65,13 +65,13 @@
  "developer": {
   "tenancy.Client": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": null,
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
    },
    "http": {
-    "create": 403,
+    "create": 400,
     "delete": 403,
     "detail": 200,
     "edit": 403,
@@ -103,13 +103,13 @@
   },
   "tenancy.Project": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": null,
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
    },
    "http": {
-    "create": 403,
+    "create": 400,
     "delete": 403,
     "detail": 200,
     "edit": 403,
@@ -124,13 +124,13 @@
  "functional_consultant": {
   "tenancy.Client": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": null,
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
    },
    "http": {
-    "create": 403,
+    "create": 400,
     "delete": 403,
     "detail": 200,
     "edit": 403,
@@ -162,13 +162,13 @@
   },
   "tenancy.Project": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": null,
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
    },
    "http": {
-    "create": 403,
+    "create": 400,
     "delete": 403,
     "detail": 200,
     "edit": 403,
@@ -183,7 +183,7 @@
  "nobody": {
   "tenancy.Client": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": "Only people with the permission Add clients and projects can add one.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": "Your role does not allow viewing clients."
@@ -215,7 +215,7 @@
   },
   "tenancy.Project": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": "Only people with the permission Add clients and projects can add one.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": "Your role does not allow viewing projects."
@@ -233,7 +233,7 @@
  "service_account": {
   "tenancy.Client": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": "Only people with the permission Add clients and projects can add one.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
@@ -271,7 +271,7 @@
   },
   "tenancy.Project": {
    "allows": {
-    "create": "Only an administrator can make this change.",
+    "create": "Only people with the permission Add clients and projects can add one.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
     "read": null
