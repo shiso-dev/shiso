@@ -3413,12 +3413,6 @@ textarea.secret {
   padding-block: 0;
   vertical-align: top;
 }
-.serviceLine[data-tone="danger"] {
-  color: var(--danger);
-}
-.serviceLine[data-tone="warning"] {
-  color: var(--warning);
-}
 .serviceName {
   display: block;
 }
