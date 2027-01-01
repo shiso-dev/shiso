@@ -31,7 +31,7 @@ LEFT = {
     "Severity", "Kind", "Times seen", "Client", "Project", "Environment", "Server",
     "During maintenance",
 }  # fmt: skip
-RIGHT = {"Opened", "Last seen", "Recovered", "Acknowledged by", "Note"}
+RIGHT = {"Opened", "Last seen", "Recovered", "Acknowledged", "Acknowledged by", "Note"}
 LINKS = {
     "Project": ("/projects", "project", "project_name"),
     "Environment": ("/environments", "environment", "environment_name"),

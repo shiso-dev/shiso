@@ -259,7 +259,7 @@ def test_permission_probes_and_view_loads_have_no_audit_side_effects(world, read
         view.action = "create"
         permissions: list[Any] = list(view.get_permissions())
         assert all(p.allows(request, view) for p in permissions) == (
-            role == "administrator" or cls is OperationViewSet
+            role == "administrator" or cls is not EnvironmentViewSet
         )
     assert AuditEvent.objects.count() == before
 
