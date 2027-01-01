@@ -39,7 +39,7 @@ def test_monitoring_loads_after_the_modules_it_depends_on():
 
 
 def test_monitoring_declares_receive_alerts_and_fleet_declares_view_logs():
-    assert declared_by("monitoring") == {"receive_alerts"}
+    assert declared_by("monitoring") == {"receive_alerts", "take_over_incidents"}
     assert "view_logs" in declared_by("fleet")
     assert "view_logs" not in declared_by("base")
     catalogue = permission_files.catalogue().permissions
