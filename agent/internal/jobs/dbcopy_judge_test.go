@@ -18,7 +18,7 @@ func copiesRecord(databases ...string) string {
 		n := string(rune('0' + i))
 		all = append(all, `{"name":"`+name+`","copy":"shiso-copy-e41-`+n+`","old":"shiso-old-e41-`+n+`"}`)
 	}
-	return `{"version":1,"order":"` + strings.Repeat("a", 64) + `","databases":[` + strings.Join(all, ",") + `]}` + "\n"
+	return `{"version":1,"order":"` + orderHash + `","databases":[` + strings.Join(all, ",") + `]}` + "\n"
 }
 
 // roleOwns is PostgreSQL's answer about the role: these databases are its own, and one is somebody else's.
