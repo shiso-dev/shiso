@@ -296,11 +296,12 @@ def counts_without_view_projects(permission: str, level: str) -> bool:
     return level == permission_files.ALL and further
 
 
-def may_add_clients(user: User) -> bool:
-    """True if `user` may add clients and projects (DECISIONS 120). A service account never may."""
+def may_add_clients(user: User, ctx: AuthorityContext | None = None) -> bool:
+    """True if `user` may add clients and projects (DECISIONS 120). A service account never may.
+    `ctx`: the person's authority where it is known already; without it the grants are read."""
     if user.is_service_account:
         return False
-    ctx = AuthorityContext.for_user(user)
+    ctx = ctx or AuthorityContext.for_user(user)
     return ctx.holds(permission_keys.ADD_CLIENTS, permission_files.ALL)
 
 

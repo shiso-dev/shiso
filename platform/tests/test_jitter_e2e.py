@@ -8,6 +8,7 @@ from playwright.sync_api import Page, Route, expect
 
 from base.tests.outbox_helpers import committed
 
+from .test_frame_and_trail import reader
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import settled
@@ -40,7 +41,7 @@ def test_a_person_who_may_not_create_has_no_empty_place_for_new(page, live_serve
     open_page(page, live_server, ui_world, "/projects?view=list")
     assert page.get_by_role("button", name=re.compile("^New")).count() >= 1
     with_new = box(page, "main h1")
-    authenticate(page, live_server, ui_world["users"]["functional_consultant"])
+    authenticate(page, live_server, reader(ui_world))
     page.goto(f"{live_server.url}/projects?view=list")
     settled(page)
     assert page.get_by_role("button", name=re.compile("^New")).count() == 0
