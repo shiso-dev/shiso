@@ -207,7 +207,10 @@ def offered(user: Any, resource: Resource, action: str) -> bool:
 
 def press(user: Any, resource: Resource, action: str) -> None:
     url = f"{RESOURCES}/{resource.pk}/actions/{action}"
-    response = api_as(user).post(url, {}, format="json")
+    body = {}
+    if action == "accept_change":  # it says which change the page showed
+        body = {"change": get(user, f"{RESOURCES}/{resource.pk}")["open_change_id"]}
+    response = api_as(user).post(url, body, format="json")
     assert response.status_code == 200, response.content
 
 
