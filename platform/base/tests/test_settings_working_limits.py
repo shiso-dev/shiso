@@ -24,7 +24,7 @@ BEFORE = [("configuration", "0006_operations_kept_a_year")]
 )
 def test_a_value_that_cannot_work_is_refused(key, refused, accepted):
     row = Setting.objects.get(key=key)
-    with pytest.raises(ValueError, match=rf"at (least|most) {accepted}"):
+    with pytest.raises(ValueError, match=rf"at (least|most) {int(accepted):,}"):
         services.change(make_user("changer"), row, refused)
     services.change(make_user("changer2"), row, accepted)
     assert settings_value(key) == int(accepted)

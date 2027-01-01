@@ -135,7 +135,7 @@ shut() { words "$(for _ in "$@"; do echo closed; done)"; }
 : >"$WORK/sampling"
 ( while [ -e "$WORK/sampling" ]; do
     sudo sh -c 'cat /proc/[0-9]*/cmdline' 2>/dev/null | tr '\0' '\n'
-    sleep 0.5
+    sleep 0.1  # a one-shot lives for less than a second
   done >>"$WORK/cmdlines" ) &
 SAMPLER=$!
 start >>"$LOG" 2>&1
@@ -335,12 +335,14 @@ sudo ip netns exec other ip link set veth-other up
 sudo ip netns exec other ip route add default via 192.0.2.1
 sudo ip netns exec other python3 -m http.server 8099 --bind 192.0.2.2 >"$WORK/listener.log" 2>&1 &
 LISTENER=$!
-# The runner's own network service may take the address of a new device away: it is set again until the listener answers.
+# The runner's own network service may take the address or the route of a new device away: both are set again until
+# the listener answers.
 outside() {
   sudo ip addr replace 192.0.2.1/24 dev veth-host
+  sudo ip route replace 192.0.2.0/24 dev veth-host src 192.0.2.1
   curl -sf -o /dev/null -m 2 http://192.0.2.2:8099/
 }
-wait_for 20 outside || { ip addr show veth-host; sudo ip netns exec other ip addr; cat "$WORK/listener.log"; }
+wait_for 20 outside || { ip addr show veth-host; ip route get 192.0.2.2; curl -sS -o /dev/null -m 2 http://192.0.2.2:8099/; sudo ip netns exec other ip addr; cat "$WORK/listener.log"; }
 check "the listener outside is there" outside
 for s in web worker background prune git; do
   expect "$s can still call out" "$(probe $s 192.0.2.2:8099)" open

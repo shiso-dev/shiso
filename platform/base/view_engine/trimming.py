@@ -130,6 +130,7 @@ class _Trimmer:
                     "route_field",
                     "confirm_fields",
                     "phone_menu",
+                    "group",
                 )
                 and not getattr(node, f.name)
             )

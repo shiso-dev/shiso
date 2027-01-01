@@ -65,6 +65,7 @@ from base.tests.workflow_helpers import start_worker as start_worker
 from base.tests.workflow_helpers import wait_phase as wait_phase
 from base.tests.workflow_helpers import wait_until as wait_until
 from base.vault.models import Secret
+from deploy.models import Deployment
 from discovery.models import Resource
 from discovery.tests.m02_world import world as world
 from fleet.operations import approvals, leases
@@ -148,6 +149,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "repository": side.repository_id,
         "branch": side.branch_id,
         "commit": side.commit_id,
+        "deployment": side.deployment_id,
         "environment_branch": side.environment_branch_id,
         "backup_destination": side.backup_destination_id,
         "saved_filter": side.saved_filter_id,
@@ -336,6 +338,12 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
         side.branch_id = Branch.objects.create(repository_id=side.repository_id, name="main").pk
         side.commit_id = Commit.objects.create(
             repository_id=side.repository_id, number="a" * 40, committed_at=timezone.now()
+        ).pk
+        side.deployment_id = Deployment.objects.create(
+            environment_id=side.envs["staging"]["id"],
+            commit_id=side.commit_id,
+            commit_number="a" * 40,
+            commit_title=side.client["name"],
         ).pk
         side.environment_branch_id = EnvironmentBranch.objects.create(
             environment_id=side.envs["staging"]["id"], branch_id=side.branch_id

@@ -70,7 +70,7 @@ def _store(environment: Environment, destination: Destination) -> Repository | N
         Repository.objects.filter(
             environment=environment, destination=destination, key=key.fingerprint,
             period=stores.period(destination, timezone.now()),
-            ready_at__isnull=False, expires_at=None,
+            ready_at__isnull=False, expires_at=None, closed_at=None,
         ).first()
     )  # fmt: skip
 
@@ -264,9 +264,9 @@ def _send(copy: BackupCopy) -> bool:
             return False  # a person was quicker: this one waits for its turn
         # only one that still waits: another run may have started it, and then `_link` refuses
         with transaction.atomic():
-            waits = BackupCopy.objects.filter(pk=copy.pk, state=S.WAITING, operation=None)
-            if waits.update(state=S.FAILED, error="not_started"):
-                _judge_again(copy)
+            rows = BackupCopy.objects.select_for_update()
+            if rows.filter(pk=copy.pk, state=S.WAITING, operation=None).first():
+                _fail(copy, "not_started")
         return False
     return True
 
@@ -293,21 +293,40 @@ def _judge_again(copy: BackupCopy) -> None:
 
 @transaction.atomic
 def _fail(copy: BackupCopy, error: str, code: str = "") -> None:
-    copy.state, copy.error, copy.code = S.FAILED, error, code
+    """A send that will not arrive. A copy that SHISO saw once was missing before it, and is again:
+    its row is the record of the snapshot."""
+    if _was_seen(copy):
+        copy.state, copy.error, copy.code = S.MISSING, "", ""
+    else:
+        copy.state, copy.error, copy.code = S.FAILED, error, code
     copy.save(update_fields=["state", "error", "code"])
     _judge_again(copy)
 
 
+def _was_seen(copy: BackupCopy) -> bool:
+    return bool(copy.snapshot and copy.seen_at)
+
+
 def _ended(copy: BackupCopy, error: str, code: str) -> None:
     """A server without restic gets it by itself, and what the storage does not hold is sent once
-    more: such a copy waits and is sent by a new operation."""
-    if error not in SENT_AGAIN or copy.retries >= len(RETRY_PAUSES):
+    more: such a copy waits and is sent by a new operation. So is one whose store was closed before
+    its job asked for the password: the next operation takes the next store."""
+    closed = error == "no_secrets" and _store_closed(copy)
+    if not (error in SENT_AGAIN or closed) or copy.retries >= len(RETRY_PAUSES):
         _fail(copy, error, code)
         return
     copy.state, copy.error, copy.code, copy.operation = S.WAITING, error, code, None
     copy.retry_at = timezone.now() + RETRY_PAUSES[copy.retries]
     copy.retries += 1
     copy.save(update_fields=["state", "error", "code", "operation", "retry_at", "retries"])
+
+
+def _store_closed(copy: BackupCopy) -> bool:
+    """Whether the store that this send was planned for is closed: a copy that was seen keeps its
+    old one until the send succeeds."""
+    assert copy.operation is not None  # only a send's own end says `no_secrets`
+    planned = services.latest_effects(copy.operation)[0]["store"]
+    return Repository.objects.filter(pk=planned, closed_at__isnull=False).exists()
 
 
 def start_given(task: AgentTask) -> None:
@@ -324,7 +343,7 @@ def follow(operation: Operation) -> None:
     if copy is None:
         copy = _link(operation)
     # not in the storage: its old operation still says that it succeeded
-    if copy is None or copy.state == S.STORED or copy.error == NOT_IN_STORAGE:
+    if copy is None or copy.state in (S.STORED, S.MISSING) or copy.error == NOT_IN_STORAGE:
         return
     if operation.state == OS.RUNNING and copy.state == S.UNHEARD:
         copy.state = S.SENDING  # else it waits until its job is started (`start_given`)
@@ -355,7 +374,8 @@ def _link(operation: Operation) -> BackupCopy | None:
         raise _refuse(texts.UNDER_WAY)
     copy.operation, copy.state, copy.error, copy.code = operation, S.WAITING, "", ""
     copy.retry_at = None
-    copy.repository_id = services.latest_effects(operation)[0]["store"]
+    if not _was_seen(copy):  # else the old snapshot's store stays until `_stored` has a new one
+        copy.repository_id = services.latest_effects(operation)[0]["store"]
     copy.save(update_fields=["operation", "state", "error", "code", "retry_at", "repository"])
     return copy
 
@@ -378,7 +398,13 @@ def _stored(copy: BackupCopy, operation: Operation) -> None:
     Repository.objects.filter(pk=copy.repository_id, stored_at=None).update(stored_at=now)
     # A send that waited can end after a later run replaced the backup: the row stays, for it is
     # the only record of the snapshot.
-    Backup.objects.filter(pk=copy.backup_id, state=Backup.State.EXPIRED).update(
+    kept_again(copy)
+
+
+def kept_again(copy: BackupCopy) -> None:
+    """The copy is stored: its backup is one that is kept."""
+    gone = (Backup.State.EXPIRED, Backup.State.LOST)
+    Backup.objects.filter(pk=copy.backup_id, state__in=gone).update(
         state=Backup.State.UNSURE, expires_at=None
     )
     use_if_counting(copy)
@@ -391,7 +417,13 @@ def use_if_counting(copy: BackupCopy) -> None:
 
 def not_in_storage(copy: BackupCopy) -> None:
     """SHISO opened the store and the backup is not in it as it was made."""
+    from backup import services as backups  # it imports this module
+
+    # before anything lets go of it: the snapshot's number stays in the history
+    backups.say(copy.backup, "backup.copy_missing", copy.destination, snapshot=copy.snapshot)
     _ended(copy, NOT_IN_STORAGE, "")
+    if copy.backup.state == Backup.State.USABLE:
+        backups.left_without(copy)
 
 
 def _why(operation: Operation) -> tuple[str, str]:

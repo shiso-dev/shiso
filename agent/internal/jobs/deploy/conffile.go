@@ -409,7 +409,32 @@ func (e *Environment) mayName(before, after []string, release string) error {
 		case slices.Contains(after[:i], f):
 			return refused(f, "is there twice")
 		case !holdsModule(folder.FS(), in):
-			return refused(f, "is not in this release, or holds no module")
+			return errors.Join(ErrBadFolder, MissingFolder(i+1))
+		}
+	}
+	return nil
+}
+
+// MissingFolder is an add-ons folder below "current" that the new release does not have, or has without a module. It is
+// named by its place in the list and never by its value, which can be anything of odoo.conf.
+type MissingFolder int
+
+func (n MissingFolder) Error() string {
+	return fmt.Sprintf("add-ons folder %d is not a folder of the new release with a module in it", int(n))
+}
+
+// Holds is a MissingFolder for the first of these folders that lies below "current" and is not in this release.
+func (e *Environment) Holds(release string, folders []string) error {
+	in, err := e.Folder.OpenRoot("releases/" + release)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	current := e.Place + "/" + linkName
+	for i, f := range folders {
+		below, found := strings.CutPrefix(path.Clean(strings.TrimSpace(f))+"/", current+"/")
+		if found && !holdsModule(in.FS(), path.Clean("./"+below)) {
+			return MissingFolder(i + 1)
 		}
 	}
 	return nil

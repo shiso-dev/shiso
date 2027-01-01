@@ -41,7 +41,7 @@ def test_each_side_says_the_others_value_and_what_counts():
     longer = api.patch(url(key), {"value": above}, format="json").json()["warning"]
     row, other = Setting.objects.get(key=key), Setting.objects.get(key=by)
     assert longer.endswith(  # after the one about the suggested range
-        f'Longer than "{other.label}" ({other.current}), so that one counts. '
+        f'Longer than "{other.label}" ({other.current}), so the other one counts. '
         "Shorten this one or lengthen the other."
     )
     shorter = api.get(url(by)).json()["warning"]
@@ -59,7 +59,7 @@ def test_the_warning_about_the_suggested_range_stays_beside_it():
     api = api_as(make_admin("setting-admin"))
     body = api.patch(url("base.api_token_default_days"), {"value": "400"}, format="json").json()
     assert body["warning_level"] == "security"
-    assert "suggested range (30 to 365)" in body["warning"]
+    assert "Suggested: 30 to 365." in body["warning"]
     assert "API tokens last at most (days)" in body["warning"]
 
 

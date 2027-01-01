@@ -16,7 +16,13 @@ from base.tenancy.models import Environment
 from base.vault import services as vault
 from fleet.agents import protocol
 from fleet.agents.models import Host
+from server_config.checks import ONE_ENVIRONMENT as ONE_ENVIRONMENT
+from server_config.checks import TASK as TASK
+from server_config.checks import check_step as check_step
 from server_config.checks import keep_check_result as keep_check_result
+from server_config.checks import no_answer as no_answer
+from server_config.checks import odoo_of as odoo_of
+from server_config.checks import read as read
 from server_config.checks import readiness as readiness
 from server_config.checks import request_check as request_check
 from server_config.effects import plan_effects as plan_effects
@@ -91,7 +97,10 @@ def statement_problem(statement: Any) -> str | None:
 def _deploy_problem(statement: Mapping[str, Any]) -> str | None:
     deploy = statement["deploy"]
     files = [package["file"] for package in deploy["packages"]]
-    return _order_problem("deploy", {**deploy, "packages": files})
+    backed_up = [backup["database"] for backup in deploy["backups"]]
+    if backed_up and backed_up != deploy["databases"]:
+        return "deploy.backups is not one of each database, in the order of databases"
+    return _order_problem("deploy", {**deploy, "packages": files, "backups": backed_up})
 
 
 def _setup_problem(statement: Mapping[str, Any]) -> str | None:

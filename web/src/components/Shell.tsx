@@ -15,6 +15,7 @@ import {
   lastApp,
   OUTSIDE_THE_MENUS,
   rememberApp,
+  searchOf,
   SETTINGS_GROUP,
   showsList,
   type Crumb,
@@ -160,8 +161,8 @@ function ShellFrame() {
       label: item.label,
       href:
         item.route +
-        (Object.keys(item.action.parameters).length
-          ? `?${new URLSearchParams(item.action.parameters)}`
+        (Object.keys(searchOf(item.action)).length
+          ? `?${new URLSearchParams(searchOf(item.action))}`
           : ""),
       current: current?.key === item.key,
       section: item.section,
@@ -177,7 +178,7 @@ function ShellFrame() {
       key={item.key}
       to={item.route}
       {...prefetch.onPath(item.route)}
-      search={() => item.action.parameters}
+      search={() => searchOf(item.action)}
       className={styles.navLink}
       aria-label={counted(item)}
       title={counted(item)}

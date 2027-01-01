@@ -132,6 +132,7 @@ def test_the_engine_audits_every_model_that_offers_a_write_or_it_is_listed_here(
         "monitoring.AlertRule", "monitoring.AlertMute", "monitoring.MaintenanceWindow",
         "monitoring.Channel", "monitoring.AlertRecipient",
         "vault.Secret",
+        "deploy.Deployment",  # deploy/tests: a check is an operation, a tick writes its own row
     }  # fmt: skip
     personal = {"mail.Notification"}  # one's own "read" mark: nothing others could ask about
     engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment", "mail_server.MailServer"}

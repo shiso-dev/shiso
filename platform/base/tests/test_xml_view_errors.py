@@ -54,10 +54,6 @@ CASES = {
         MENU.format(attrs='action="base.tenancy_project_action"'),
         "a top-level menuitem is a group and has no action",
     ),
-    "submenu of a group without an action": (
-        MENU.format(attrs='parent="base.menu_projects"'),
-        "a submenu of a group needs an action",
-    ),
     "submenu of an item that is active": (
         f'<odoo>{ITEM}<menuitem id="c" name="C" parent="i" '
         'action="base.tenancy_client_action"/></odoo>',

@@ -91,7 +91,6 @@ def test_entries_and_headings_are_ordered_by_sequence_and_a_headings_items_stay_
 @pytest.mark.parametrize(
     "lines, message",
     [
-        ((heading("setup", "top"),), "a submenu of a group needs an action"),
         (
             (heading("setup", "top"), heading("inner", "setup"), item("a", "inner")),
             "a heading belongs directly under a top-level menu",
@@ -173,6 +172,11 @@ def test_an_inactive_heading_is_hidden_with_its_items(tmp_path):
         ["one"],
     )
     assert [i.key for i in group_of(build(base, other), "one.top").items] == ["one.keep"]
+
+
+def test_a_heading_that_no_module_fills_is_not_drawn(tmp_path):
+    result = built(tmp_path, top(), heading("setup", "top"), item("a", "top"))
+    assert [i.key for i in group_of(result).items] == ["ext.a"]
 
 
 def test_a_heading_whose_items_are_all_inactive_does_not_stop_the_start(tmp_path):

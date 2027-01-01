@@ -179,8 +179,14 @@ export function createPrefetch(
     await queryClient.prefetchQuery({ ...check, staleTime: 0 });
     if (queryClient.getQueryState(check.queryKey)?.status !== "success") return;
     const module = await queryClient.ensureQueryData(clientModuleQuery(tag));
+    const { parameters } = queryClient.getQueryData(check.queryKey)!;
     await Promise.all(
-      module?.queries?.({ data, navigation }, queryClient, search) ?? [],
+      module?.queries?.(
+        { data, navigation },
+        queryClient,
+        search,
+        parameters,
+      ) ?? [],
     );
   };
   return {

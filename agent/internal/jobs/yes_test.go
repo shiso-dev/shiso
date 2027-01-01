@@ -75,7 +75,7 @@ func (w *world) verdict(l List) string {
 	w.t.Helper()
 	text, signature, _, order, now := signed(w.t)
 	state := deploy.NoState()
-	facts, err := w.s.orderFacts(l, l, state)
+	facts, err := w.s.orderFacts(context.Background(), l, l, state)
 	if err != nil && facts.Keys != "" {
 		w.t.Errorf("a key without a yes: %+v", facts)
 	}
@@ -551,7 +551,7 @@ func TestNoCommandAsksWithoutTheLock(t *testing.T) {
 		}
 		asks += strings.Count(string(raw), ".agreed(")
 	}
-	if asks != 14 { // allow and remove of three kinds of jobs and of databases, another address of one, the unit of a deploy job that is gone, allow server, the ticks, remove fetch and remove of the transfer job
+	if asks != 15 { // allow and remove of three kinds of jobs and of databases, another address of one, the unit of a deploy job that is gone, allow server, the ticks, remove fetch, remove place and remove of the transfer job
 		t.Errorf("%d commands ask", asks)
 	}
 }

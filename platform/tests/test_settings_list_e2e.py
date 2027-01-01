@@ -60,7 +60,7 @@ def four_more(monkeypatch):
     declared = menu.declared_groups
     more = tuple(
         Item(f"more.{i}", name, f"/more-{i}", tag="security", groups="administrator")
-        for i, name in enumerate((LONG, "Backups", "Backup destinations", "Code"))
+        for i, name in enumerate((LONG, "Print layouts", "Backup destinations", "Webhooks"))
     )
     monkeypatch.setattr(
         menu,
@@ -212,9 +212,9 @@ def test_the_arrows_move_and_enter_opens(page, live_server, admin):
     page.wait_for_url("**/security")
     settled(page)
     expect(tab(page, "Security")).to_have_attribute("aria-selected", "true")
-    # the arrows go past the heading "Alerts" as if it were not there
+    # the arrows go past the headings "Projects" and "Alerts" as if they were not there
     tab(page, "Security").focus()
-    for _ in range(3):
+    for _ in range(6):
         page.keyboard.press("ArrowDown")
     expect(tab(page, "Alert rules")).to_be_focused()
     expect(tab(page, "Alert rules")).to_have_accessible_description("Alerts")

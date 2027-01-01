@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   queryOptions,
   useQuery,
-  useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 import { Button } from "react-aria-components";
@@ -12,7 +11,6 @@ import { formErrors } from "../../lib/form-errors";
 import { useServices } from "../../lib/services";
 import { FieldHelp } from "../ui/FieldHelp";
 import { RequestState } from "../views/RequestState";
-import layout from "../views/MobileRows.module.css";
 import styles from "../views/Views.module.css";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 
@@ -48,22 +46,6 @@ function outsideSuggestion(value: string, range?: Range) {
   );
 }
 const FIELDS = new Set(["idle_minutes", "max_hours"]);
-const SESSIONS_KEY = ["own-sessions"];
-interface OwnSession {
-  id: number;
-  label: string;
-  ip: string;
-  created_at: string;
-  last_seen_at: string;
-  current: boolean;
-}
-interface OwnSessions {
-  sessions: OwnSession[];
-}
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
-
 const limitsQuery = queryOptions({
   queryKey: ["session-limits"],
   queryFn: () => readJSON<Limits>("/api/v1/session-limits"),
@@ -125,22 +107,6 @@ export default function Security() {
       }
     }
   }
-  const queryClient = useQueryClient();
-  const sessions = useQuery({
-    queryKey: SESSIONS_KEY,
-    queryFn: () => readJSON<OwnSessions>("/api/v1/session/sessions"),
-    retryOnMount: false,
-    staleTime: 0,
-  });
-  async function signOut(row: OwnSession) {
-    try {
-      await services.data.write(`/api/v1/session/sessions/${row.id}`, "DELETE");
-      services.notifications.notify(`${row.label} signed out.`);
-      await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
-    } catch (error) {
-      reportError(error);
-    }
-  }
   const changed =
     limits.data !== undefined &&
     (idle !== String(limits.data.idle_minutes) ||
@@ -191,8 +157,9 @@ export default function Security() {
               const range = limits.data?.ranges?.[field];
               const suggested =
                 range?.minimum != null && range.maximum != null
-                  ? `Suggested ${range.minimum} to ${range.maximum}. `
+                  ? `Suggested: ${range.minimum} to ${range.maximum}.`
                   : "";
+              const outside = !errors[field] && outsideSuggestion(value, range);
               return (
                 <div className={styles.column} key={id}>
                   <FieldGroup>
@@ -208,14 +175,13 @@ export default function Security() {
                       />
                       <FieldHelp
                         id={`${id}-help`}
-                        tone={errors[field] ? "error" : "hint"}
+                        tone={
+                          errors[field] ? "error" : outside ? "issue" : "hint"
+                        }
                       >
                         {errors[field]?.join(" ") ??
-                          `${suggested}${help}`.trim()}
+                          `${outside ? range?.warning : suggested} ${help}`.trim()}
                       </FieldHelp>
-                      {!errors[field] && outsideSuggestion(value, range) && (
-                        <FieldHelp tone="issue">{range?.warning}</FieldHelp>
-                      )}
                     </FieldRow>
                   </FieldGroup>
                 </div>
@@ -235,65 +201,6 @@ export default function Security() {
           </Button>
         </section>
       </form>
-      <div className={styles.sheet}>
-        <section aria-labelledby="own-sessions">
-          <h2 id="own-sessions">Sessions</h2>
-          {(sessions.data?.sessions ?? []).length === 0 ? (
-            <p className={styles.muted}>No signed-in sessions.</p>
-          ) : (
-            <div
-              className={`${styles.frame} ${layout.stacked}`}
-              role="region"
-              aria-label="Sessions list"
-              tabIndex={0}
-            >
-              <table className={`${styles.table} ${styles.lineTable}`}>
-                <caption className={styles.sr}>Sessions list</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Browser</th>
-                    <th scope="col">Address</th>
-                    <th scope="col">Last seen</th>
-                    <th scope="col">
-                      <span className={styles.sr}>Sign out</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(sessions.data?.sessions ?? []).map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <span className="phone-label">Browser</span>
-                        {row.label}
-                        {row.current && (
-                          <span className={styles.muted}> This session</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className="phone-label">Address</span>
-                        {row.ip}
-                      </td>
-                      <td>
-                        <span className="phone-label">Last seen</span>
-                        {day(row.last_seen_at)}
-                      </td>
-                      <td>
-                        <Button
-                          className={styles.button}
-                          aria-label={`Sign out ${row.label}`}
-                          onPress={() => void signOut(row)}
-                        >
-                          Sign out
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
     </section>
   );
 }

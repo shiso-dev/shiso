@@ -84,7 +84,7 @@ def test_an_edit_through_the_api_is_audited_with_actor_old_and_new():
 
 @pytest.mark.parametrize(
     ("key", "raw"),
-    [(IDLE, "500"), (IDLE, "1"), (PAGE, "5"), ("base.audit_retention_days", "5000"),
+    [("base.mfa_trust_days", "91"), (PAGE, "5"), ("base.audit_retention_days", "5000"),
      ("fleet.agent_stale_seconds", "45"), ("fleet.task_ttl_seconds", "60"),
      ("base.mfa_trust_days", "400")],
 )  # fmt: skip
@@ -107,7 +107,8 @@ def test_an_in_range_change_has_no_out_of_range_mark():
 
 @pytest.mark.parametrize(
     ("key", "raw"),
-    [(IDLE, "0"), (IDLE, "-5"), (IDLE, "soon"), (IDLE, ""), (PAGE, "0"), (PAGE, "101"),
+    [("base.mfa_trust_days", "-5"), ("base.mfa_trust_days", "soon"),
+     ("base.mfa_trust_days", ""), (PAGE, "0"), (PAGE, "101"),
      ("base.audit_retention_days", "0"), ("base.mfa_trust_days", "0"),
      ("fleet.agent_stale_seconds", "30"), ("fleet.agent_stale_seconds", "-1"),
      ("fleet.task_ttl_seconds", "0"), ("fleet.task_ttl_seconds", "86401"),
@@ -152,15 +153,16 @@ def test_a_plain_setting_outside_its_range_warns_with_the_range():
 
 def test_a_security_setting_outside_its_range_warns_more_strongly():
     api = api_as(make_admin("setting-admin"))
-    assert Setting.objects.get(key=IDLE).sensitive is True
+    trust = "base.mfa_trust_days"  # a security setting with a range, still on Configuration
+    assert Setting.objects.get(key=trust).sensitive is True
     assert Setting.objects.get(key=PAGE).sensitive is False
-    strong = patch(api, IDLE, "500").json()
+    strong = patch(api, trust, "500").json()
     assert strong["warning_level"] == "security"
-    assert "5" in strong["warning"] and "120" in strong["warning"]
+    assert "1 to 90" in strong["warning"]
     plain = patch(api, PAGE, "5").json()
     assert strong["warning"] != plain["warning"]
     # the warning is a property of the stored value, so a later read shows it too
-    assert api.get(url(IDLE)).json()["warning_level"] == "security"
+    assert api.get(url(trust)).json()["warning_level"] == "security"
 
 
 # 5.1 Session limits live in the store -----------------------------------------------------------

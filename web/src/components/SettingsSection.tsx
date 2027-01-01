@@ -17,7 +17,7 @@ import { TitleOwned, useFoldedTitle } from "./PageFrame";
 import { Icon } from "./views/Icon";
 import styles from "./SettingsSection.module.css";
 import viewStyles from "./views/Views.module.css";
-import { SETTINGS_GROUP } from "../lib/navigation";
+import { searchOf, SETTINGS_GROUP } from "../lib/navigation";
 
 /** Scrolls the list, never the page, until the current name is in view. */
 function bringIntoList(tab: HTMLElement | null) {
@@ -48,7 +48,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
     if (path === "/settings" && first)
       void navigate({
         to: first.route,
-        search: () => first.action.parameters,
+        search: () => searchOf(first.action),
         replace: true,
         state: { navigationKind: "menu", pointer: false },
       });

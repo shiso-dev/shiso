@@ -101,7 +101,8 @@ def without_added_parts(node: Any) -> Any:
                 out.append(item)
         return out
     if isinstance(node, dict):
-        added = ("clear_history", "address_filters")
+        # `group`: which filters mean "or" (test_statusor.py)
+        added = ("clear_history", "address_filters", "group")
         empty = (
             "help_field",
             "input_field",
@@ -163,6 +164,9 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "monitoring.monitoring_maintenancewindow_menu",
     "base.mail_server_mailserver_menu",
     "mail.mail_notification_menu",
+    "backup.backup_menu_backups",
+    "source.source_menu_code",
+    "deploy.deploy_menu_deployments",
     "base.tenancy_client_menu",  # Clients had no entry of its own before the app switcher
 }
 

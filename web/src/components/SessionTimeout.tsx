@@ -3,6 +3,8 @@ import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import {
   ApiError,
   NOT_SIGNED_IN,
+  refusalCode,
+  SESSION_EXPIRED,
   signIn,
   TWO_STEP_REQUIRED,
 } from "../api/client";
@@ -18,6 +20,12 @@ import styles from "./views/Views.module.css";
 
 const ACTIVITY = "/api/v1/session/activity";
 const PERSON_EVENTS = ["keydown", "pointerdown", "wheel", "scroll"] as const;
+/** SHISO's own words for "not signed in"; the read that meets one goes where it leads. */
+const ENDING_CODES: unknown[] = [
+  SESSION_EXPIRED,
+  NOT_SIGNED_IN,
+  TWO_STEP_REQUIRED,
+];
 
 /** Warns two minutes before the idle sign-out and reports that the person is typing, clicking or
  * scrolling (decision 0123). The server decides: at the limit this asks it, and goes to sign-in,
@@ -94,19 +102,16 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
         clock = new SessionClock(times);
         clock.touch(last); // what the person did while the question ran
       } catch (error) {
-        const refused = error instanceof ApiError && error.status < 500;
+        // Only SHISO's own word: a proxy's 403 page or a 429 is no answer.
+        const refused =
+          error instanceof ApiError &&
+          (error.status === 401 ||
+            (error.status === 403 &&
+              ENDING_CODES.includes(refusalCode(error.detail))));
         // Without an answer, only somebody who acted meanwhile stays.
         if (!ended && (refused || !timeLeft())) {
           ended = true;
-          const body = refused
-            ? (error.detail as { code?: unknown } | null)
-            : null;
-          // The read itself goes where these codes lead.
-          if (
-            body?.code !== "session_expired" &&
-            body?.code !== TWO_STEP_REQUIRED &&
-            body?.code !== NOT_SIGNED_IN
-          )
+          if (!refused || !ENDING_CODES.includes(refusalCode(error.detail)))
             signIn.go(signIn.href());
         }
       } finally {
@@ -127,6 +132,7 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
     };
     signIn.check = check;
     document.addEventListener("visibilitychange", shown);
+    window.addEventListener("focus", shown);
     const ping = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -162,6 +168,7 @@ export function SessionTimeout({ signOut }: { signOut: () => void }) {
       ended = true;
       signIn.check = () => {};
       document.removeEventListener("visibilitychange", shown);
+      window.removeEventListener("focus", shown);
       for (const name of PERSON_EVENTS)
         window.removeEventListener(name, person, { capture: true });
       window.clearInterval(tick);

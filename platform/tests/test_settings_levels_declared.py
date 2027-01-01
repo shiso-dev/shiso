@@ -153,9 +153,14 @@ def test_the_loader_refuses_a_bad_level_and_names_file_and_setting(tmp_path):
 @pytest.mark.django_db
 def test_no_setting_that_was_there_before_has_a_level_or_a_section():
     # declared with a section from their first day
-    newer = Q(key__startswith="source.") | Q(key__startswith="backup.")
+    newer = Q()
+    for module in ("source", "backup", "deploy"):
+        newer |= Q(key__startswith=f"{module}.")
+    times = ["base.session_idle_minutes", "base.session_max_hours"]  # they stand on Security
     rows = Setting.objects.exclude(newer).exclude(section="", heading="", levels=[])
-    assert list(rows.values_list("key", flat=True)) == []
+    assert list(rows.exclude(key__in=times).values_list("key", flat=True)) == []
+    moved = Setting.objects.filter(key__in=times).values_list("section", "heading", "levels")
+    assert list(moved) == [("security", "", [])] * 2
     assert Setting.objects.count() >= 38
 
 

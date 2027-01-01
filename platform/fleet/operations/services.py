@@ -12,10 +12,12 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.apps import apps
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.utils import timezone
 
+from base.accounts import permission_files
 from base.accounts.authority import (
     TARGET_MODELS,
     AuthorityContext,
@@ -23,6 +25,7 @@ from base.accounts.authority import (
     has_capability,
 )
 from base.accounts.models import User
+from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client
@@ -76,6 +79,14 @@ def _unknown_target() -> ValidationError:
 
 S = Operation.State
 TERMINAL = frozenset({S.SUCCEEDED, S.FAILED, S.CANCELED})
+CLIENT_TAKEN = (
+    "SHISO is running as many checks for this client as it can at one time. Wait until one of "
+    "them has ended, then try again."
+)
+ALL_TAKEN = (
+    "SHISO is running as many checks for all projects together as it can at one time. Wait a "
+    "moment, then try again."
+)
 RUNNING_STATES = frozenset({S.RUNNING, S.VERIFYING, S.CANCELING})  # its job may be running
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     S.REQUESTED: frozenset({S.PLANNING, S.FAILED, S.CANCELED}),
@@ -360,6 +371,33 @@ PRODUCTION_LEVELS = frozenset({"all", "assigned"})
 NON_PRODUCTION_LEVELS = frozenset({"all", "assigned", "assigned_nonprod"})
 
 
+def hold_place(
+    kinds: Sequence[str],
+    where: dict[str, Any],
+    most: int,
+    too_many: str,
+    client: Any,
+    per_client: int,
+) -> None:
+    """Refuses when the new operation, which the caller's transaction holds already, is one more
+    than there is room for: `most` of `kinds` on `where`, and of all actions that hold a place of
+    the main worker `per_client` for this client and half of the places for everybody."""
+    with connection.cursor() as cursor:  # so two requests cannot both take the last place
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext('operations.places'))")
+    open_ = Operation.objects.exclude(state__in=(*TERMINAL, S.NEEDS_ATTENTION))
+    if open_.filter(action_type__in=kinds, **where).count() > most:
+        raise Conflict(too_many)
+    holding = [key for key, action in ACTIONS.items() if action.holds_place]
+    started = open_.filter(action_type__in=holding)
+    # Half of the main worker stays free for everything else that people start.
+    places = max(1, settings.SHISO_WORKER_ACTIVITY_SLOTS // 2)
+    if started.count() > places:
+        raise Conflict(ALL_TAKEN)
+    # On a small worker too, one client leaves a place for the others.
+    if started.filter(target_rows__client__in=client).count() > max(1, min(per_client, places - 1)):
+        raise Conflict(CLIENT_TAKEN)
+
+
 def holds_capability(
     person: User,
     capability: str,
@@ -375,8 +413,13 @@ def holds_capability(
         if person.is_service_account:
             return False
         return AuthorityContext.for_user(person).holds(capability, "all")
+    action = ACTIONS[action_type]
     production = production_class(action_type, targets, effects)
     levels = PRODUCTION_LEVELS if production else NON_PRODUCTION_LEVELS
+    if action.request_is_enough:
+        levels |= {permission_files.REQUEST}
+    if production and action.production_capability:
+        capability = action.production_capability
     if held is None:
         return has_capability(person, capability, targets, levels)
     return not person.is_service_account and covers_targets(held(capability, levels), targets)

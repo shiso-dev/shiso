@@ -172,7 +172,9 @@ def test_a_changed_form_is_saved_when_another_record_is_clicked(page, live_serve
     page.keyboard.type("x")
     page.wait_for_load_state("networkidle")
     press(page, page.locator(f'main a[href*="child={env.pk}"]'))
-    expect(page.get_by_role("heading", name="A1x", level=1)).to_be_visible(timeout=SLOW)
+    expect(page.get_by_role("heading", name="A1-stg", level=1)).to_be_visible(timeout=SLOW)
+    path = page.get_by_role("navigation", name="Breadcrumb")
+    expect(path.get_by_role("link", name="A1x", exact=True)).to_be_visible(timeout=SLOW)
     world.a1.refresh_from_db()
     assert world.a1.name == "A1x"
 

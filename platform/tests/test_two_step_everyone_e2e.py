@@ -97,7 +97,7 @@ def test_a_dark_first_set_up_keeps_the_wanted_page_and_survives_back(page: Page,
 
     page.go_back()  # no browser error page, and no "cannot be turned off"
     expect(page).to_have_url(wanted)
-    expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
+    expect(page.locator("main").get_by_role("tab", name="Security", exact=True)).to_be_visible()
 
     page.goto(f"{live_server.url}/accounts/2fa/totp/deactivate/", referer=wanted)
     expect(page.locator("body")).to_contain_text("SHISO asks everyone for two-step sign-in, so it")
@@ -113,7 +113,7 @@ def test_a_click_in_an_open_page_opens_there_after_set_up_and_an_ended_session_s
     require_mfa_for("administrator")
     user = make_user("dev", "developer")
     authenticate(page, live_server, user)
-    page.goto(f"{live_server.url}/preferences")
+    page.goto(f"{live_server.url}/preferences#tab=security")
     expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
 
     require_mfa_for("everyone")

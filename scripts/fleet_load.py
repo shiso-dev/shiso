@@ -756,6 +756,7 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from base.tenancy.models import Environment, Team
     from base.tracking import track
     from base.vault import services as vault
+    from deploy.models import Deployment
     from discovery.models import DriftProposal, Resource
     from fleet.agents.models import Agent
     from mail.models import PersonSettings
@@ -839,6 +840,10 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         )  # fmt: skip
         for environment in project.environments.all():
             EnvironmentBranch.objects.create(environment=environment, branch=branch)
+            Deployment.objects.create(
+                environment=environment, commit=commit, commit_number=number, requested_by=admin,
+                state="failed", failure="Load test", checked_at=now,
+            )  # fmt: skip
     for client_id in sorted({project.client_id for project in projects}):
         Destination.objects.create(
             name=f"Load test {client_id}", kind="local", client_id=client_id, folder="/srv/backups"
