@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-const copies41 = "/var/lib/shiso-deploy/41/copies.json"
-
 func copiesRecord(databases ...string) string {
 	var all []string
 	for i, name := range databases {
