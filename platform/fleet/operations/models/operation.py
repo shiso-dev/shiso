@@ -111,6 +111,7 @@ class Operation(models.Model):
             targets__contains=models.OuterRef("targets"),
             finished_at__gt=models.OuterRef("updated_at"),
         )
+        # inside the "or", `good` is asked for each failed row, by its index, and never joined
         broken = models.Q(state__in=[cls.State.FAILED, cls.State.NEEDS_ATTENTION])
         return broken & (models.Q(dealt_with_at__isnull=False) | models.Q(models.Exists(good)))
 
