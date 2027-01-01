@@ -158,7 +158,13 @@ export function ActionButton({
     <div
       className={styles.action}
       onMouseEnter={() => setJustPressed(false)}
-      onBlur={() => setJustPressed(false)}
+      onMouseLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement))
+          setJustPressed(false);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.matches(":hover")) setJustPressed(false);
+      }}
     >
       <button
         ref={node.action === "edit" ? takeFocus : undefined}

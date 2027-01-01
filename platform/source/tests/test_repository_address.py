@@ -89,7 +89,7 @@ def test_a_page_of_the_git_host_is_refused_with_the_addresses_to_use(
         "https://github.com/acme/x.git",
         "https://github.com/acme/x/",
         "https://git.example.com/a/b/c/tree/x",  # groups in groups, and one is called tree
-        "git@github.com:acme/x.git",
+        "git@git.example.com:acme/x/-/y.git",
     ],
 )
 def test_the_address_of_a_repository_is_not_taken_for_a_page(address: str) -> None:

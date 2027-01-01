@@ -52,7 +52,7 @@ def test_a_repository_from_its_project_to_a_check(page, live_server, ui_world):
     button = page.get_by_role("button", name="Verify", exact=True)
     expect(button).to_have_attribute("aria-disabled", "true")
     # Why it is refused shows to who comes to the button, not to who has just pressed it.
-    hint = page.get_by_text("SHISO is verifying this repository now.")
+    hint = button.locator("xpath=following-sibling::p")
     expect(hint).to_be_hidden()
     page.mouse.move(0, 0)
     expect(hint).to_be_hidden()

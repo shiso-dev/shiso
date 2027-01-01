@@ -303,9 +303,9 @@ def test_a_path_the_database_cannot_hold_is_refused(world: Any, path: str) -> No
 
 
 def test_the_page_of_a_branch_is_refused_at_the_address(world: Any) -> None:  # noqa: F811
-    answer = add(api_of("boss"), world.a1, "https://github.com/acme/x/tree/19.0")
+    answer = add(api_of("boss"), world.a1, "https://git.example.com/acme/x/-/tree/19.0")
     assert answer.status_code == 400
-    assert "git@github.com:acme/x if it is private" in answer.json()["address"][0]
+    assert "git@git.example.com:acme/x if it is private" in answer.json()["address"][0]
 
 
 def test_deleting_the_modules_data_leaves_no_key_and_every_project(world: Any) -> None:  # noqa: F811
