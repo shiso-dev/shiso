@@ -102,7 +102,10 @@ def test_view_parts_come_from_discovery_and_fleet():
         "project.adopt",
     ]
     env = views["tenancy.Environment"]
-    assert [tab.key for tab in env.form.children if isinstance(tab, Tab)][-1] == "operations"
+    assert [tab.key for tab in env.form.children if isinstance(tab, Tab)][-2:] == [
+        "operations",
+        "settings",
+    ]
 
 
 def test_attention_count_comes_from_the_sources_of_every_module(world):
