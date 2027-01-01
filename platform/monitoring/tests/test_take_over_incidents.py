@@ -13,7 +13,6 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from fleet.tests.agents_helpers import make_host
 from monitoring.recipients import recipients_for
-from tests import chatter_world as cw
 
 from .alerts_helpers import make_incident
 
@@ -216,7 +215,7 @@ def test_the_name_of_who_took_it_over_is_shown_not_the_user_name(world):
     assert api.get(f"{LIST}{row.pk}").json()["acknowledged_by_name"] == "Omar Farooq"
     listed = api.get(LIST + "?page_size=100").json()["results"]
     assert [r["acknowledged_by_name"] for r in listed if r["id"] == row.pk] == ["Omar Farooq"]
-    history = api.get(cw.url(row, "messages"))
+    history = api.get(f"/api/v1/mail/threads/monitoring.incident/{row.pk}/messages/")
     assert history.status_code == 200, history.content
     values = {
         value
