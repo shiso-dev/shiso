@@ -244,7 +244,7 @@ services:
   # Temporal has no sign-in: whoever is in the network `jobs` commands every workflow.
   temporal:
     <<: *hardened
-    image: temporalio/server:1.32.1@sha256:acecbab5b0b8ae9cf4012b508866ca97feda3709577bf157b537239f40029049
+    image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
     entrypoint: ["sh", "/shiso/start.sh", "temporal"]
     environment:
       BIND_ON_IP: 0.0.0.0 # entrypoint then derives TEMPORAL_BROADCAST_ADDRESS from the container IP
@@ -323,7 +323,7 @@ services:
   temporal-schema:
     <<: *hardened
     profiles: [tools]
-    image: temporalio/admin-tools:1.32.1@sha256:9ef0dc5b063bf4ffd5c1512de72e0e73e225bd2c7006a18ce69bd592a8862a83
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
     entrypoint: ["sh", "/shiso/start.sh", "temporal-schema"]
     environment:
       TEMPORAL_DB_USER: temporal
@@ -338,7 +338,7 @@ services:
   temporal-namespace:
     <<: *hardened
     profiles: [tools]
-    image: temporalio/admin-tools:1.32.1@sha256:9ef0dc5b063bf4ffd5c1512de72e0e73e225bd2c7006a18ce69bd592a8862a83
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
