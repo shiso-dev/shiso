@@ -18,6 +18,7 @@ from fleet.agents.models import Host
 from fleet.operations import services
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
+from monitoring import probes
 from workflows import activities
 from workflows.tests.service_control_helpers import host, make_runtime, report
 from workflows.tests.service_control_helpers import one_connection as one_connection
@@ -364,9 +365,11 @@ def test_health_of_two_servers_has_a_heading_for_each(page, live_server, ui_worl
     odoo = Odoo(ui_world, server="web-server-1")
     second = host()
     Host.objects.filter(pk=second.pk).update(name="web-server-2")
-    make_agent(host=second)
+    agent, _ = make_agent(host=second)
     make_runtime(second, "odoo-second.service", [odoo.env])
-    view(page, live_server, ui_world["users"]["administrator"], odoo.url, 1440)
+    probes.probe_list(agent)  # Health is on the page once a probe reports
+    health = f"{odoo.url}#tab=health_tab"
+    view(page, live_server, ui_world["users"]["administrator"], health, 1440)
     for name in ("web-server-1", "web-server-2"):
         heading = page.locator("main").get_by_role("heading", name=re.compile(name))
         expect(heading).to_be_visible()
@@ -377,7 +380,7 @@ def test_health_of_two_servers_has_a_heading_for_each(page, live_server, ui_worl
         start = at[name]
         end = min([v for v in at.values() if v > start], default=len(text))
         assert unit in text[start:end], f"{unit} under {name}"
-    view(page, live_server, ui_world["users"]["functional_consultant"], odoo.url, 1440)
+    view(page, live_server, ui_world["users"]["functional_consultant"], health, 1440)
     expect(page.locator("main").get_by_role("heading", name="Its server")).to_have_count(2)
 
 

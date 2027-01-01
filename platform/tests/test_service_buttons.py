@@ -106,7 +106,7 @@ def test_the_operations_page_shows_the_reason_only_when_there_is_one() -> None:
         child for group in groups for child in group["children"] if child.get("field") == "reason"
     ]
     assert len(found) == 1
-    assert "reason" in json.dumps(found[0].get("invisible"))
+    assert "reason" in json.dumps(found[0].get("visible"))
 
 
 # --- stopped on purpose --------------------------------------------------------------------------
