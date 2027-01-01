@@ -389,6 +389,9 @@
    "reason"
   ],
   "operation.created": "<time>",
+  "operation.dealt_with": [
+   "note"
+  ],
   "operation.failed": [
    "reason",
    "services"
@@ -908,6 +911,10 @@
         "clear_history": {
          "allowed": true
         },
+        "deal_with": {
+         "allowed": false,
+         "reason": "Only a failed operation, or one that needs attention, can be dealt with once."
+        },
         "delete": {
          "allowed": false,
          "reason": "Operations are kept as history and cannot be deleted."
@@ -1186,6 +1193,10 @@
         },
         "clear_history": {
          "allowed": true
+        },
+        "deal_with": {
+         "allowed": false,
+         "reason": "Only a failed operation, or one that needs attention, can be dealt with once."
         },
         "delete": {
          "allowed": false,
@@ -2022,6 +2033,10 @@
          "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too."
         },
+        "deal_with": {
+         "allowed": false,
+         "reason": "Only a failed operation, or one that needs attention, can be dealt with once."
+        },
         "delete": {
          "allowed": false,
          "reason": "Operations are kept as history and cannot be deleted."
@@ -2432,6 +2447,10 @@
          "allowed": false,
          "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too."
+        },
+        "deal_with": {
+         "allowed": false,
+         "reason": "Only a failed operation, or one that needs attention, can be dealt with once."
         },
         "delete": {
          "allowed": false,
@@ -2899,6 +2918,10 @@
          "allowed": false,
          "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too."
+        },
+        "deal_with": {
+         "allowed": false,
+         "reason": "Only a failed operation, or one that needs attention, can be dealt with once."
         },
         "delete": {
          "allowed": false,

@@ -19,26 +19,46 @@ def _open_incidents(view: Any) -> QuerySet[Incident]:
     return found
 
 
+def _active_incidents(request: Request, view: Any) -> list[dict[str, Any]]:
+    """The open and the taken over ones, read once for the numbers on the clients and for what
+    they cover."""
+    cached: list[dict[str, Any]] | None = getattr(request, "active_incidents", None)
+    if cached is None:
+        found = view.get_queryset().filter(state__in=ACTIVE)
+        cached = list(
+            found.values(
+                "state",
+                "host_id",
+                "environment_id",
+                "environment__client_id",
+                "opened_at",
+                "last_seen_at",
+                "rule__event_type",
+                "rule__metric",
+            )
+        )
+        request.active_incidents = cached  # type: ignore[attr-defined]
+    return cached
+
+
 def _incident_clients(request: Request, view: Any) -> Iterable[int | None]:
-    return _open_incidents(view).values_list("environment__client_id", flat=True)
+    incidents = _active_incidents(request, view)
+    return [row["environment__client_id"] for row in incidents if row["state"] == "open"]
 
 
 def _incident_covers(request: Request, view: Any) -> Iterable[tuple[str, str]]:
     """The offline row of a server that an incident is about, and the failed operations that an
     "operation failed" incident counted. One taken over covers them too: it is on Incidents."""
-    active = view.get_queryset().filter(state__in=ACTIVE)
-    hosts = active.filter(rule__event_type="agent_offline", host__isnull=False)
-    covered = [("offline_host", str(pk)) for pk in hosts.values_list("host_id", flat=True)]
-    counted = Q()
-    failing = active.filter(rule__metric="operation.failed", environment__isnull=False)
-    for environment, since, last in failing.values_list(
-        "environment_id", "opened_at", "last_seen_at"
-    ):  # both are the minutes the evaluator judged
-        counted |= Q(
-            target_rows__target_environment_id=environment,
-            updated_at__gte=since,
-            updated_at__lt=last + MINUTE,
-        )
+    covered, counted = [], Q()
+    for row in _active_incidents(request, view):
+        if row["rule__event_type"] == "agent_offline" and row["host_id"] is not None:
+            covered.append(("offline_host", str(row["host_id"])))
+        elif row["rule__metric"] == "operation.failed" and row["environment_id"] is not None:
+            counted |= Q(  # both times are minutes the evaluator judged
+                target_rows__target_environment_id=row["environment_id"],
+                updated_at__gte=row["opened_at"],
+                updated_at__lt=row["last_seen_at"] + MINUTE,
+            )
     if counted:
         found = failed_operations().filter(counted).values_list("pk", flat=True)
         covered += [("failed_operation", str(pk)) for pk in found]

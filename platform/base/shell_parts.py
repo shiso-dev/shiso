@@ -162,8 +162,10 @@ def attention_clients(request: Request, source: AttentionSource) -> Iterable[int
     if not allowed:
         return ()
     kinds = {kind.key for kind in source.kinds}
-    # `clients` names no rows, so it cannot leave the covered ones out
-    if source.clients is not None and not any(kind in kinds for kind, _ in _covered(request)):
+    # `clients` names no rows, so it cannot leave the covered ones out; `no_clients` has none to
+    if source.clients is no_clients or (
+        source.clients is not None and not any(kind in kinds for kind, _ in _covered(request))
+    ):
         return source.clients(request, view)
     return [client for row in attention_rows(request, source) for client in row["clients"]]
 

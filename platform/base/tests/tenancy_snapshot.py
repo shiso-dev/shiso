@@ -87,9 +87,21 @@ ADDED_PARTS = (
     "agent_permissions",
 )
 # and its actions, with the chatter's Clear history
-ADDED_ACTIONS = ("clear_history", "set_up_server", "change_server_setup", "allow_operations")
-# the rows `backup` adds to a database, and the one `source` adds to an operation
-ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id", "repository_status")
+ADDED_ACTIONS = (
+    "clear_history",
+    "set_up_server",
+    "change_server_setup",
+    "allow_operations",
+    "deal_with",
+)
+# the rows `backup` adds to a database, the one `source` adds to an operation, and "Dealt with"
+ADDED_FIELDS = (
+    "odoo_enterprise",
+    "same_odoo_id",
+    "repository_status",
+    "dealt_with_at",
+    "dealt_with_by",
+)
 ADDED_FILTERS = ("resource", "within_project")  # the Operations tabs of a resource and a project
 SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
