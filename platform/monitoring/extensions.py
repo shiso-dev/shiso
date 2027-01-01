@@ -58,6 +58,8 @@ ODOO_STATE = {
         "at": {"type": "string", "format": "date-time", "nullable": True},
         "by": {"type": "string", "nullable": True},
         "href": {"type": "string", "nullable": True},
+        # the warning's words that this line says in more detail
+        "says": {"type": "string"},
     },
 }
 

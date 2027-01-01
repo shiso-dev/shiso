@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Fragment, lazy, Suspense } from "react";
 import { later } from "../../lib/error-routing";
-import { clock } from "./service-words";
+import { clock, splitOnNames } from "./service-words";
 import { usePageLocation } from "../../lib/use-page-location";
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { view_widgets } from "./Fields";
@@ -84,12 +84,10 @@ view_widgets.add("failure_note", ({ node, record }) => {
   const sentence = note.text.replace("{time}", note.at ? clock(note.at) : "");
   // each link on its name in the sentence; one whose name it lacks follows it
   const unplaced = [...note.links];
-  const names = unplaced.map((link) =>
-    link.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  const parts = splitOnNames(
+    sentence,
+    unplaced.map((link) => link.label),
   );
-  const parts = names.length
-    ? sentence.split(new RegExp(`(${names.join("|")})`))
-    : [sentence];
   const anchor = (link: { label: string; href: string }) => (
     <RecordLink key={link.href} to={link.href} label={link.label} />
   );

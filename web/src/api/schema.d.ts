@@ -3316,6 +3316,7 @@ export interface components {
                 at: string | null;
                 by: string | null;
                 href: string | null;
+                says?: string;
             } | null;
             readonly alert: {
                 tone: string;

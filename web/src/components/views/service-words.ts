@@ -27,3 +27,14 @@ export function serviceWord(operation: Record<string, unknown>): string {
     ? `${DOING[verb]} since ${clock(String(operation.updated_at))}`
     : `${verb} queued`;
 }
+
+/** The sentence cut at each whole name, the names among the parts: "prod" is not one inside
+ * "odoo-prod.service". */
+export function splitOnNames(sentence: string, names: string[]): string[] {
+  if (!names.length) return [sentence];
+  const any = [...names]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  return sentence.split(new RegExp(`(?<![\\w.-])(${any})(?![\\w-]|\\.\\w)`));
+}
