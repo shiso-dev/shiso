@@ -27,6 +27,17 @@ const metadata = {
     children: [{ type: "field", key: "name", field: "name", label: "Name" }],
   },
 };
+/** Commits have no page module of their own: theirs says which model it describes. */
+const commits = {
+  ...metadata,
+  hash: "not-found-commits",
+  resource: {
+    model: "source.Commit",
+    endpoint: "/api/v1/models/source.commit/",
+    route: "/commits",
+    label: "Commits",
+  },
+};
 const mounted: ReturnType<typeof makeRouter>[] = [];
 beforeAll(warmViews, 60_000);
 async function settle() {
@@ -60,7 +71,9 @@ function answer(views: number, records: number) {
         status !== 200
           ? { detail: status === 404 ? "Not found." : "Refused." }
           : url.pathname.includes("/views/")
-            ? metadata
+            ? url.pathname.endsWith("/commits")
+              ? commits
+              : metadata
             : url.pathname.includes("/view-preferences/")
               ? { columns: ["name"] }
               : { count: 0, next: null, previous: null, results: [] };
