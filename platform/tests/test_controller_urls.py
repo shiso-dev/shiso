@@ -17,6 +17,7 @@ from .url_inventory import inventory
 BEFORE = json.loads((Path(__file__).parent / "data" / "urls_before.json").read_text())
 LOGIN = ["accounts/login/", "account_login"]
 ADDED = (
+    "api/v1/hooks/git/",  # the trigger link of a repository
     "api/v1/models/modules.module/",
     "api/v1/modules/",  # the Modules screen (MOD5 1a)
     "api/v1/models/configuration.setting/",  # the Configuration app (0174)

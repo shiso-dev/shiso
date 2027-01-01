@@ -38,8 +38,9 @@ def written() -> Iterator[io.StringIO]:
     """What the configured handlers write, through their own filters, at the DEBUG level."""
     out = io.StringIO()
     handler = logging.StreamHandler(out)
-    for name in settings.LOGGING["handlers"]["console"]["filters"]:
-        handler.addFilter(import_string(settings.LOGGING["filters"][name]["()"])())
+    logged: dict[str, Any] = settings.LOGGING
+    for name in logged["handlers"]["console"]["filters"]:
+        handler.addFilter(import_string(logged["filters"][name]["()"])())
     loggers = [logging.getLogger(name) for name in ("", "django", "django.server")]
     levels = [logger.level for logger in loggers]
     for logger in loggers:

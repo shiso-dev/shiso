@@ -3,6 +3,7 @@ person; everything else is the 404 of a page that does not exist."""
 
 import io
 import json
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -115,7 +116,7 @@ def test_a_link_starts_a_look_of_its_own_repository_only(world: Any) -> None:  #
 
 
 GITHUB = json.dumps({"ref": "refs/heads/main", "repository": {"full_name": "acme/x"}})
-BODIES = {
+BODIES: dict[str, tuple[str, str, dict[str, Any]]] = {
     "empty": ("", "application/json", {}),
     "github": (GITHUB, "application/json", {"HTTP_X_GITHUB_EVENT": "push"}),
     "github-form": (
@@ -157,7 +158,7 @@ def test_every_other_method_is_an_unknown_page(world: Any, method: str) -> None:
     accepted(call(path))
 
 
-WRONG = {
+WRONG: dict[str, Callable[[str], str]] = {
     "other": lambda secret: other(secret),
     "shorter": lambda secret: secret[:-1],
     "longer": lambda secret: secret + "A",
@@ -303,11 +304,12 @@ def test_a_large_or_slow_body_is_not_read(world: Any, content_type: str, megabyt
     wrong = path_of(link).replace(secret_of(link), other(secret_of(link)))
     for path, statuses in ((path_of(link), {202, 413}), (wrong, {404, 413})):
         body = Unread()
-        answer = call(
-            path, content_type=content_type,
-            **{"wsgi.input": body, "CONTENT_TYPE": content_type,
-               "CONTENT_LENGTH": str(megabytes * 1024 * 1024)},
-        )  # fmt: skip
+        environ: dict[str, Any] = {
+            "wsgi.input": body,
+            "CONTENT_TYPE": content_type,
+            "CONTENT_LENGTH": str(megabytes * 1024 * 1024),
+        }
+        answer = call(path, content_type=content_type, **environ)
         assert answer.status_code in statuses, answer.status_code
     if megabytes == 1:  # a large push of a Git host must still start the look
         assert len(fetches()) == 1
@@ -327,7 +329,7 @@ def test_calls_are_limited_per_address(world: Any) -> None:  # noqa: F811
     link = new_link(working(world.a1))
     right = path_of(link)
     wrong = right.replace(secret_of(link), other(secret_of(link)))
-    one = {"REMOTE_ADDR": "203.0.113.9"}
+    one: dict[str, Any] = {"REMOTE_ADDR": "203.0.113.9"}
     refused = limited(wrong, **one)
     assert secret_of(link).encode() not in refused.content
     assert seen(call(wrong, **one))[:2] == seen(call(right, **one))[:2]  # no hint which is right
@@ -341,7 +343,7 @@ def test_behind_the_proxy_the_limit_counts_the_caller_and_no_forged_address(worl
     link = new_link(working(world.a1))
     right = path_of(link)
     wrong = right.replace(secret_of(link), other(secret_of(link)))
-    proxy = {"REMOTE_ADDR": "127.0.0.1"}
+    proxy: dict[str, Any] = {"REMOTE_ADDR": "127.0.0.1"}
     limited(wrong, HTTP_X_FORWARDED_FOR="203.0.113.9", **proxy)
     for forged in ("192.0.2.1", "192.0.2.2", "10.0.0.1"):
         header = f"{forged}, 203.0.113.9"

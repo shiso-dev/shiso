@@ -2,7 +2,7 @@
 and that the secret is shown once and kept as a hash."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -90,9 +90,9 @@ def test_the_page_says_when_it_was_created_and_last_used(world: Any) -> None:  #
     before = timezone.now()
     link = new_link(repository, boss)
     shown = boss.get(of(repository.pk)).json()
-    assert parse_datetime(shown[CREATED]) >= before and shown[USED] is None
+    assert datetime.fromisoformat(shown[CREATED]) >= before and shown[USED] is None
     assert call(path_of(link)).status_code == 202
-    assert parse_datetime(boss.get(of(repository.pk)).json()[USED]) >= before
+    assert datetime.fromisoformat(boss.get(of(repository.pk)).json()[USED]) >= before
     new_link(repository, boss)  # the new one has not been used
     assert boss.get(of(repository.pk)).json()[USED] is None
 
@@ -175,7 +175,8 @@ def test_the_link_needs_the_right_that_a_new_key_needs(world: Any, action: str) 
     api = api_as(person)
 
     def post(who: Any, repository: Any) -> int:
-        return who.post(of(repository.pk, action), {}, format="json").status_code
+        answer = who.post(of(repository.pk, action), {}, format="json")
+        return int(answer.status_code)
 
     assert post(api_as(consultant), mine) == 403
     assert post(api, theirs) == 403
