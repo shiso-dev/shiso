@@ -231,7 +231,11 @@ def test_the_records_of_clients_all_show_to_who_is_everywhere(model):
     rules = access.load()
     both = AuthorityContext(user_id=1, is_administrator=True, everywhere=True)
     assert str(rules.scoped(model, reaching_all()).query) == str(rules.scoped(model, both).query)
-    someone = AuthorityContext(user_id=1)
+    one = frozenset({1})  # with something to reach: a query that matches nothing has no SQL
+    someone = AuthorityContext(
+        user_id=1, client_ids=one, project_ids=one, environment_ids=one,
+        granted_client_ids=one, granted_project_ids=one,
+    )  # fmt: skip
     assert str(rules.scoped(model, someone).query) != str(rules.scoped(model, both).query)
 
 
