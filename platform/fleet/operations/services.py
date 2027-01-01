@@ -330,14 +330,15 @@ def may_request(person: User, operation: Operation) -> bool:
     """Whether this person could ask for this operation there now: every target within their
     access, and the permission its action needs."""
     ctx = AuthorityContext.for_user(person)
-    if ctx.is_administrator:
-        return True
-    try:
-        _resolve_targets(ctx, operation.targets)
-    except ValidationError:
-        return False
+    if not ctx.is_administrator:  # who may also clear what a deleted target left behind
+        try:
+            _resolve_targets(ctx, operation.targets)
+        except ValidationError:
+            return False
     action = ACTIONS.get(operation.action_type)
-    if action is None or action.capability is None:
+    if action is None:  # its module is gone: nobody can ask for it
+        return ctx.is_administrator
+    if action.capability is None:
         return True
     return holds_capability(
         person,

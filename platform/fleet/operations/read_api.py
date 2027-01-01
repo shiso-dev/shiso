@@ -208,7 +208,6 @@ class OperationSerializer(ActionSerializer[Operation]):
             reject=approvals.check_reject(self.approval_authority, obj),
             revise=approvals.check_revise(user, obj, True),
             cancel=decisions.check_cancel(self.authority, user, obj, True),
-            deal_with=decisions.check_deal_with(user, obj, True),
             fail=recovery.check_fail(self.authority, obj),
             retry=recovery.check_retry(self.authority, obj),
             reconcile=recovery.check_reconcile(self.authority, obj, self.blocked_operations),
@@ -381,6 +380,12 @@ class OperationDetailSerializer(OperationSerializer):
     def get_dealt_with_by(self, obj: Operation) -> dict[str, Any] | None:
         person = obj.dealt_with_by
         return {"id": person.pk, "display_name": display_name(person)} if person else None
+
+    def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
+        # not in a list's rows: it asks the person's permission for each failed one
+        user = self.context["request"].user
+        dealing = actions(deal_with=decisions.check_deal_with(user, obj, True))
+        return {**super().get_actions(obj), **dealing}
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
